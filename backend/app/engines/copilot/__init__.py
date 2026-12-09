@@ -59,6 +59,8 @@ def ask(session: Session, user: User | None, question: str, lang: str = "en", lo
             verdict = numeric_guard.check(text, copilot_llm.guard_facts(ctx))
     out = {
         "question": question, "lang": lang, "intent": p.intent, "confidence": p.confidence,
+        "alternatives": [{"intent": k, "score": round(v, 2)} for k, v in
+                         sorted(p.scores.items(), key=lambda kv: -kv[1]) if v > 0 and k != p.intent][:2],
         "entities": p.entities_out(cat), "method": method, "text": text, "cards": a.cards,
         "tools_used": ctx.calls, "suggestions": a.suggestions,
         "guard": {"ok": verdict.ok, "numbers": verdict.numbers, "unknown": verdict.unknown},

@@ -28,7 +28,7 @@ def gold_pairs(ent: dict[str, Any]) -> set[tuple[str, str]]:
 
 def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
     tp = fp = fn = 0
-    correct = 0
+    correct = top2 = 0
     per_lang: dict[str, Counter[str]] = defaultdict(Counter)
     per_type: dict[str, Counter[str]] = defaultdict(Counter)
     confusion: Counter[tuple[str, str]] = Counter()
@@ -39,6 +39,8 @@ def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
         gold = gold_pairs(c.get("ent", {}))
         ok_intent = p.intent == c["intent"]
         correct += ok_intent
+        ranked = [k for k, v in sorted(p.scores.items(), key=lambda kv: -kv[1]) if v > 0 and k != p.intent]
+        top2 += ok_intent or (bool(ranked) and ranked[0] == c["intent"])
         lang = c.get("lang", "en")
         per_lang[lang]["n"] += 1
         per_lang[lang]["intent_ok"] += ok_intent
@@ -68,6 +70,7 @@ def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
     n = len(cases)
     return {
         "n": n, "intent_accuracy": round(correct / n, 3) if n else 0.0,
+        "intent_top2_accuracy": round(top2 / n, 3) if n else 0.0,
         "entity": {**prf(tp, fp, fn), "tp": tp, "fp": fp, "fn": fn},
         "by_lang": {lang: {"n": c["n"], "intent_accuracy": round(c["intent_ok"] / c["n"], 3),
                            **prf(c["tp"], c["fp"], c["fn"])} for lang, c in sorted(per_lang.items())},

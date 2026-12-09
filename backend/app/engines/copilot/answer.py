@@ -725,9 +725,42 @@ HANDLERS = {
 }
 
 
+LOW_CONFIDENCE = 0.6
+
+
+def runner_up(p: Parse) -> str | None:
+    """Second-best data intent when the decision was close (confidence < LOW_CONFIDENCE)."""
+    if p.intent in ("clinical", "help") or p.confidence >= LOW_CONFIDENCE:
+        return None
+    ranked = sorted(((k, v) for k, v in p.scores.items() if k != p.intent and v > 0), key=lambda kv: -kv[1])
+    return ranked[0][0] if ranked else None
+
+
+def _alternative_question(a: Answer, intent: str) -> str | None:
+    """A canonical question for another intent, filled with the entities of this question."""
+    p, cat = a.p, a.cat
+    med = cat.medicine_ref(p.medicines[0].ids[0])["name"] if p.medicines else None
+    fac = cat.facility_ref(p.facilities[0].ids[0])["name"] if p.facilities else None
+    if intent == "availability" and med:
+        return t(a.lang, "s_where", fac=fac, med=med) if fac else t(a.lang, "s_where_me", med=med)
+    if intent == "risk":
+        if med and fac:
+            return t(a.lang, "s_risk_med", med=med, fac=fac)
+        return t(a.lang, "s_risk_fac", fac=fac) if fac else t(a.lang, "s_crit")
+    if intent == "proposals" and med:
+        return t(a.lang, "s_props", med=med)
+    return {"expiry": t(a.lang, "s_expiry"), "procurement": t(a.lang, "s_proc"),
+            "briefing": t(a.lang, "s_brief")}.get(intent)
+
+
 def answer(ctx: ToolContext, p: Parse, cat: Catalogue) -> Answer:
     a = Answer(ctx, p, cat)
     HANDLERS[p.intent](a)
+    alt = runner_up(p)
+    if alt is not None:  # close call: offer the other reading first ("did you mean ...")
+        q = _alternative_question(a, alt)
+        if q and q not in a.suggestions:
+            a.suggestions = [q, *a.suggestions][:4]
     if not a.suggestions:
         a.suggest("s_crit")
     return a

@@ -180,3 +180,16 @@ def test_end_to_end_tool_routing_and_grounding(cp_session) -> None:  # type: ign
     held = evaluate_end_to_end(cp_session, off, HELDOUT)
     assert held["routing_accuracy"] >= 0.875 and held["grounding_accuracy"] >= 0.9, held["misses"]
     assert held["guard_ok"] == held["n"]
+
+
+def test_close_calls_offer_the_other_reading_first(cp_session) -> None:  # type: ignore[no-untyped-def]
+    from app.engines import copilot
+    from app.tests.depth_copilot.conftest import user
+
+    out = copilot.ask(cp_session, user(cp_session, "officer"), "What's our purchase budget situation?",
+                      log_question=False)
+    assert out["intent"] == "briefing" and out["confidence"] < 0.6  # the measured held-out miss
+    assert out["alternatives"][0]["intent"] == "procurement"
+    assert out["suggestions"][0] == "What should we buy with the current budget?"
+    r = evaluate(_cat(cp_session), HELDOUT)
+    assert r["intent_top2_accuracy"] >= r["intent_accuracy"]

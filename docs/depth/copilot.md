@@ -105,9 +105,17 @@ Ties are broken by specificity (clinical > explain > availability > expiry > pro
 briefing > risk > search). No cue at all: a question with a facility/medicine is a status question
 (`risk`, confidence 0.5), otherwise `help`. Confidence = `top / (top + runner-up)`.
 
+**Close calls**: when confidence < 0.6 the copilot answers the top reading and puts a question for the
+runner-up reading first in `suggestions` ("did you mean ..."), filled with the same entities; the response
+also lists `alternatives` (next intents with scores). Example: "What's our purchase budget situation?" is
+read as a briefing (3.0 vs 2.5, confidence 0.545) and the first suggestion is "What should we buy with the
+current budget?".
+
 **Clinical detection runs first**: dosing/diagnosis/treatment/pregnancy/side-effect patterns (EN + TA)
 always refuse; substitution phrases ("instead of", "substitute", "பதிலாக") refuse only when they are about
 a medicine; "instead of Facility B" (followed by a facility mention) is a supply question and is answered.
+Product strengths from the catalogue ("100 mcg/dose") are masked before this check, so naming Salbutamol
+100 mcg/dose is not a dosing question (bug found by the suggestion round-trip test, Section 5.3).
 
 ### 2.6 Planner (rules path) and multi-step answers
 | Intent | Tools called |
@@ -178,6 +186,7 @@ Response (real output on the seed, officer; cards shortened to 2 of 3):
 ```json
 {
  "question": "Where can Facility A get Medicine X?", "lang": "en", "intent": "availability", "confidence": 1.0,
+ "alternatives": [],
  "entities": {
   "facilities": [{"id": 2, "code": "DH-01", "name": "Jasmine Hill District HQ Hospital", "label": "A",
                   "match": "facility a", "score": 1.05, "role": null}],
@@ -271,13 +280,16 @@ a clarifying question), **grounding** = every gold facility/medicine id appears 
 (clarifying answers excluded: they fetch no data by design).
 
 ### 5.2 Results
-| Set | n | Intent accuracy (Wilson 95% CI) | Entity P | Entity R | Entity F1 | Routing | Grounding |
-|---|---|---|---|---|---|---|---|
-| DEV | 66 | **1.000** (0.945-1.000) | 0.989 | 1.000 | **0.995** | 1.000 | 1.000 (38 cases) |
-| HELDOUT | 24 | **0.917** (0.742-0.977) | 1.000 | 1.000 | **1.000** | 0.917 | 1.000 (15 cases) |
-| All | 90 | **0.978** (0.923-0.994) | 0.992 | 1.000 | **0.996** | | |
-| All, English | 61 | 0.967 | 0.989 | 1.000 | 0.995 | | |
-| All, Tamil | 29 | 1.000 | 1.000 | 1.000 | 1.000 | | |
+| Set | n | Intent accuracy (Wilson 95% CI) | Top-2 intent | Entity P | Entity R | Entity F1 | Routing | Grounding |
+|---|---|---|---|---|---|---|---|---|
+| DEV | 66 | **1.000** (0.945-1.000) | 1.000 | 0.989 | 1.000 | **0.995** | 1.000 | 1.000 (38 cases) |
+| HELDOUT | 24 | **0.917** (0.742-0.977) | 0.958 | 1.000 | 1.000 | **1.000** | 0.917 | 1.000 (15 cases) |
+| All | 90 | **0.978** (0.923-0.994) | 0.989 | 0.992 | 1.000 | **0.996** | | |
+| All, English | 61 | 0.967 | | 0.989 | 1.000 | 0.995 | | |
+| All, Tamil | 29 | 1.000 | | 1.000 | 1.000 | 1.000 | | |
+
+Top-2 = the gold intent is the chosen one or the runner-up (the runner-up is offered as the first
+suggestion on close calls, Section 2.5).
 
 Target (intent accuracy and entity F1 >= 0.9) is met on both sets, but the held-out set is small: its 95%
 interval for intent accuracy reaches down to 0.74.
@@ -287,7 +299,8 @@ Per entity type (all 90): facility F1 1.0 (support 40), medicine 1.0 (48), horiz
 
 Every error, as measured:
 * HELDOUT "What's our purchase budget situation?" -> `briefing` (expected `procurement`): "situation" is a
-  strong briefing cue (3.0) and outweighs one procurement pattern (2.5).
+  strong briefing cue (3.0) and outweighs one procurement pattern (2.5). Mitigated, not fixed: confidence is
+  0.545, so the procurement question is offered as the first suggestion.
 * HELDOUT "Show me everything about albendazole" -> `risk` (expected `search_medicine`): no catalogue cue
   ("everything about" is not in the lexicon), so the bare-entity default (stock status) applies.
 * DEV "Why was metformin proposed from Facility A to Facility B?" -> extra entity status=PROPOSED (the verb
@@ -302,11 +315,12 @@ Every error, as measured:
 | Clinical refusal | 7 / 7 EN+TA clinical questions refused with no tool call; 5 / 5 clinical items in the labelled sets classified `clinical` | `test_clinical_questions_are_refused_without_tools` |
 | Scope | pharmacist A gets `denied: scope` for B in every tool; all risk cards link to A; out-of-scope proposal not explained; no on-hand figures for other facilities | `test_pharmacist_*`, `test_tool_layer_scope_and_aggregation` |
 | Read-only | 20 questions: transfer_proposals, audit_log, explanations, purchase_orders, stock_ledger row counts unchanged; 20 copilot_log rows | `test_answers_are_read_only_and_logged` |
-| Latency (rules path, includes DB) | parse p50 9.5 ms / p95 18.6 ms; full answer officer p50 28.6 ms / p95 90 ms (max 183 ms, briefing); pharmacist p50 25.4 ms / p95 45.1 ms | 90 questions on the seed, Windows laptop, single run |
+| Suggestion round trip | 70 / 70 distinct suggestions and examples (EN + TA, both roles) parse to a supply intent with no ambiguity | `test_every_suggestion_is_understood_by_the_copilot_itself`; it first found 6 failures: "Salbutamol 100 mcg/dose" was refused as a dosing question (fixed by masking product strengths) and the Tamil "focus on today" example was not understood (cue added) |
+| Latency (rules path, includes DB) | parse p50 9 ms / p95 21 ms; full answer officer p50 28 ms / p95 92 ms (max 258 ms, briefing); pharmacist p50 32 ms / p95 58 ms | 90 questions on the seed, Windows laptop, single run while other test suites were running (expect run-to-run variation) |
 | Determinism | same question -> identical text, cards and suggestions | `test_deterministic_and_fast` |
 | LLM path | fabricated number (987654) rejected -> RULES; tool numbers accepted -> LLM; out-of-scope tool call returns `denied` to the model; unknown tool refused; clinical never reaches the model; SDK error -> RULES; e-mail redacted | `test_llm_*` (scripted fake driver) |
 
-Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_copilot -q` (40 tests). The
+Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_copilot -q` (42 tests). The
 metrics come from `app.engines.copilot.evaluate.evaluate` / `evaluate_end_to_end` on the labelled sets.
 
 ## 6. Limitations (honest)
@@ -319,6 +333,8 @@ metrics come from `app.engines.copilot.evaluate.evaluate` / `evaluate_end_to_end
 * Bare "A" is treated as Facility A only after a preposition-like word ("at A", "can A"), because "a" is the
   English article; B and C are accepted when upper-case.
 * Verbs that are also statuses ("proposed", "approved") can add a status filter (one measured false positive).
+* "dose"/"doses" anywhere outside a catalogue strength triggers the clinical refusal, so a stock question
+  such as "how many doses of salbutamol are left" is refused (safe side, but a false refusal).
 * Intent weights are hand-set, not learned; two held-out misses show where they are brittle.
 * The numeric guard checks numbers, not words: names are safe because the rules text only uses tool-output
   names, but an LLM text could still mis-attribute a correct number to the wrong facility. This is why cards
