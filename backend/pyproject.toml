@@ -15,10 +15,37 @@ line-length = 120
 target-version = "py311"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
-ignore = ["B008", "E501"]
+# E/F pycodestyle + pyflakes, I isort, B bugbear, UP pyupgrade, SIM simplify, C4 comprehensions,
+# PERF perflint, RUF ruff-specific, BLE blind except (every broad except carries a reason). Rationale and results: docs/params/code-quality.md
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "PERF", "RUF", "BLE"]
+ignore = [
+    "B008",    # FastAPI's Depends()/Query() in argument defaults is the framework idiom
+    "E501",    # line length is handled by the formatter width (120); long SQL/text lines are allowed
+    "RUF001",  # ambiguous unicode in strings: Tamil / Hindi text and typographic symbols are intended
+    "RUF046",  # int(round(x)): round() of numpy scalars may return numpy types; int() keeps JSON-safe ints
+    "RUF023",  # __slots__ order follows the constructor, not the alphabet
+    "SIM905",  # multi-line """...""".split() word lists are more readable than one huge list literal
+    "PERF401", # append-in-loop that builds dicts/Paragraphs: clearer than a comprehension; lists are tiny
+    "SIM108",  # if/else that builds a query reads better than a long ternary
+    "SIM102",  # nested if inside an if/elif ladder mirrors the state machine
+    "RUF005",  # a + [b] list concatenation is idiomatic and clear here
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15  # reported with `ruff check --select C901`; see docs/params/code-quality.md
+
+[tool.ruff.lint.per-file-ignores]
+# Tests and benchmarks: readable data-building loops and literal fixtures matter more than these rules.
+"app/tests/**" = ["PERF401", "RUF005", "RUF007", "RUF015", "RUF017", "RUF059", "SIM905", "SIM300", "C408", "C416", "RUF021", "RUF100"]
+# Owned by other packages in this wave (only unused BLE001 noqa markers): fixed there, not here.
+"app/main.py" = ["RUF100"]
 
 [tool.mypy]
 python_version = "3.11"
-ignore_missing_imports = true
-warn_unused_ignores = false
+ignore_missing_imports = true   # numpy/scipy are typed; reportlab, ortools, google-genai only partially
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+strict_equality = true
+exclude = ["app/tests/"]

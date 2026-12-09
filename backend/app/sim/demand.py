@@ -12,6 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import lru_cache
+from typing import Any
 
 import numpy as np
 
@@ -105,7 +106,7 @@ def is_stocked(fac_spec: network.FacilitySpec, med_spec: catalogue.MedicineSpec)
     return not med_spec.cold_chain or fac_spec.cold_chain
 
 
-def build_profiles(facilities: list, medicines: list) -> list[SeriesProfile]:  # type: ignore[type-arg]
+def build_profiles(facilities: list[Any], medicines: list[Any]) -> list[SeriesProfile]:
     """One profile per stocked (non-warehouse facility x medicine) pair, ordered by (facility id, medicine id)."""
     out: list[SeriesProfile] = []
     for f in sorted(facilities, key=lambda x: x.id):

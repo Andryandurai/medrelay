@@ -144,6 +144,9 @@ class StockLedger(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     note: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
+    # dispatch / receive look up a transfer's ledger rows by reference (full scan of ~51k rows without it)
+    __table_args__ = (Index("ix_ledger_ref", "ref_type", "ref_id"),)
+
 
 class ConsumptionDaily(Base):
     __tablename__ = "consumption_daily"
@@ -243,7 +246,10 @@ class StockoutRisk(Base):
     days_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
     level: Mapped[str] = mapped_column(String(10))  # CRITICAL / HIGH / MEDIUM / LOW
     sort_score: Mapped[float] = mapped_column(Float, default=0.0)  # VED-weighted urgency
-    projected_stock: Mapped[list[Any]] = mapped_column(JSON, default=list)  # [{date,p10,p50,p90}] stock level
+    # [{date,p10,p50,p90}] stock level paths (60 days). Deferred: only GET /forecasts reads it (one row), while
+    # list endpoints, explanations and the briefing load every row of a run; decoding these JSON blobs was the
+    # largest cost of those requests (docs/params/efficiency.md). Accessing it still works (lazy load).
+    projected_stock: Mapped[list[Any]] = mapped_column(JSON, default=list, deferred=True)
 
 
 class ExpiryRisk(Base):
@@ -441,6 +447,9 @@ class AuditLog(Base):
     before: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     after: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # GET /audit?entity=&entity_id= and GET /trace filter by subject; the log only grows
+    __table_args__ = (Index("ix_audit_entity", "entity", "entity_id"),)
 
 
 class SimState(Base):

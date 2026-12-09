@@ -239,12 +239,12 @@ def verify_chain(session: Session, *, max_problems: int = 50, receipt: dict[str,
                              "detail": "audit row older than the chain head has no chain entry"})
         else:
             unchained_tail += 1
-    stored = {a: h for a, _p, h in chain}
-    cp_problems, cp_info = _check_checkpoints(rows, stored)
+    stored_hashes = {a: h for a, _p, h in chain}
+    cp_problems, cp_info = _check_checkpoints(rows, stored_hashes)
     problems.extend(cp_problems)
     receipt_info: dict[str, Any] | None = None
     if receipt is not None:
-        rc_problems, receipt_info = check_receipt(stored, receipt)
+        rc_problems, receipt_info = check_receipt(stored_hashes, receipt)
         problems.extend(rc_problems)
     problems.sort(key=lambda p: (p["audit_id"], p["kind"]))
     return {

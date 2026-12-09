@@ -135,4 +135,4 @@ def _prune(session: Session) -> None:
     if not keep:
         return
     for model in PRUNED_TABLES:
-        session.execute(delete(model).where(model.run_id.not_in(keep)))  # type: ignore[attr-defined]
+        session.execute(delete(model).where(model.run_id.not_in(keep)))

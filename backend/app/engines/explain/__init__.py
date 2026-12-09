@@ -52,7 +52,7 @@ from app.engines.explain.render import (
     template_context,
 )
 
-__all__ = ["SubjectNotFound", "build_briefing", "get_explanation", "run_step", "facts_hash"]
+__all__ = ["SubjectNotFound", "build_briefing", "facts_hash", "get_explanation", "run_step"]
 
 TOP_RISKS = 30
 TOP_EXPIRY = 20
@@ -122,12 +122,15 @@ def _prune(s: Session) -> None:
 def _refs(fctx: FactsContext, ids: list[int]) -> list[dict[str, Any]]:
     from app.api.v1.refs import facility_ref  # shared serializer (plain helper module)
 
-    out, seen = [], set()
+    out: list[dict[str, Any]] = []
+    seen: set[int] = set()
     for fid in ids:
         if fid in seen or fid not in fctx.facs:
             continue
         seen.add(fid)
-        out.append(facility_ref(fctx.facs[fid]))
+        ref = facility_ref(fctx.facs[fid])
+        if ref is not None:  # always: the facility exists
+            out.append(ref)
     return out
 
 

@@ -247,7 +247,9 @@ def localize_actions(actions: list[dict[str, Any]] | None, lang: str) -> list[di
 
 _env = Environment(
     loader=FileSystemLoader(str(TEMPLATE_DIR)),
-    autoescape=False,  # plain text; the SPA escapes on display
+    # Plain-text output (never HTML): React escapes on display and the PDFs escape via pdf._esc, so
+    # HTML-escaping here would corrupt text such as "A & B" -> "A &amp; B".
+    autoescape=False,  # nosec B701 - plain text by design (see above)
     undefined=ChainableUndefined,
     trim_blocks=False,  # keep newlines between sentences; clean() collapses whitespace
     lstrip_blocks=True,
@@ -299,7 +301,7 @@ def render(subject_type: str, facts: dict[str, Any] | None, lang: str = "en") ->
     try:
         mod = _module(subject_type, lang)
         headline, body = clean(mod.headline(c)), clean(mod.body(c))
-    except Exception:  # noqa: BLE001 - explanations must never break the page
+    except Exception:  # explanations must never break the page (logged with the traceback)
         log.exception("template render failed for %s/%s", lang, subject_type)
         headline, body = "", ""
     if not headline or not body:
@@ -313,7 +315,7 @@ def render_macro(template: str, macro: str, c: dict[str, Any], lang: str) -> str
     """Call one macro of a template (used by the briefing). Never raises."""
     try:
         return clean(getattr(_module(template, lang), macro)(c))
-    except Exception:  # noqa: BLE001
+    except Exception:  # never raises: logged, then the English template is tried
         log.exception("macro %s.%s failed (%s)", template, macro, lang)
         if lang != "en":
             return render_macro(template, macro, c, "en")

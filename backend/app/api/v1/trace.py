@@ -107,13 +107,13 @@ def _load(db: Session, subject_type: str, subject_id: str) -> tuple[Any, list[in
         pk = int(subject_id)
     except ValueError:
         pk = 0
-    row = db.get(model, pk) if 0 < pk < 2**63 else None
-    if row is None:
+    rec: Any = db.get(model, pk) if 0 < pk < 2**63 else None
+    if rec is None:
         raise HTTPException(404, f"Unknown {subject_type} {subject_id}")
     if subject_type == "proposal":
-        series = [(row.to_facility_id, row.medicine_id), (row.from_facility_id, row.medicine_id)]
-        return row, [row.from_facility_id, row.to_facility_id], series, row.run_id
-    return row, [row.facility_id], [(row.facility_id, row.medicine_id)], row.run_id
+        series = [(rec.to_facility_id, rec.medicine_id), (rec.from_facility_id, rec.medicine_id)]
+        return rec, [rec.from_facility_id, rec.to_facility_id], series, rec.run_id
+    return rec, [rec.facility_id], [(rec.facility_id, rec.medicine_id)], rec.run_id
 
 
 def params_at_run(db: Session, run: EngineRun | None) -> tuple[dict[str, Any], str, list[str]]:

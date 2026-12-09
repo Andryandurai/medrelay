@@ -261,9 +261,9 @@ def _load_base(session: Session, days: int) -> _Base:
     for fid, mid, d, q in session.execute(
             select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, ConsumptionDaily.date,
                    ConsumptionDaily.demand).where(ConsumptionDaily.date >= since, ConsumptionDaily.date < start)):
-        i = idx.get((int(fid), int(mid)))
-        if i is not None:
-            recent_hist[i, (d - since).days] = float(q or 0)
+        ix = idx.get((int(fid), int(mid)))
+        if ix is not None:
+            recent_hist[ix, (d - since).days] = float(q or 0)
     hist_mean = np.zeros(n_s, dtype=float)
     hist_sd = np.zeros(n_s, dtype=float)
     year_ago = start - timedelta(days=history.HISTORY_DAYS)
@@ -272,12 +272,12 @@ def _load_base(session: Session, days: int) -> _Base:
                    func.sum(ConsumptionDaily.demand), func.sum(ConsumptionDaily.demand * ConsumptionDaily.demand))
             .where(ConsumptionDaily.date >= year_ago, ConsumptionDaily.date < start)
             .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)):
-        i = idx.get((int(fid), int(mid)))
-        if i is None or not n:
+        ix = idx.get((int(fid), int(mid)))
+        if ix is None or not n:
             continue
         mean = float(s1 or 0) / int(n)
         var = max(0.0, float(s2 or 0) / int(n) - mean * mean)
-        hist_mean[i], hist_sd[i] = mean, math.sqrt(var)
+        hist_mean[ix], hist_sd[ix] = mean, math.sqrt(var)
 
     lots: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
     max_bid = 0
@@ -1035,5 +1035,16 @@ def clear_cache() -> None:
         _CACHE.clear()
 
 
-__all__ = ["LABEL", "POLICIES", "KPI_KEYS", "DEFAULT_REPLICATIONS", "simulate", "cached_simulate", "clear_cache",
-           "state_fingerprint", "summarize", "paired_diff", "cost_effectiveness"]
+__all__ = [
+    "DEFAULT_REPLICATIONS",
+    "KPI_KEYS",
+    "LABEL",
+    "POLICIES",
+    "cached_simulate",
+    "clear_cache",
+    "cost_effectiveness",
+    "paired_diff",
+    "simulate",
+    "state_fingerprint",
+    "summarize",
+]

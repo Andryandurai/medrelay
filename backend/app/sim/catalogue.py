@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+import numpy as np
 from sqlalchemy.orm import Session
 
 from app.db.models import LeadTime, Medicine, Supplier
@@ -152,7 +153,7 @@ SUPPLIER_SPECS: dict[str, tuple[str, float, float, float]] = {
 }
 
 
-def build_catalogue(session: Session, rng) -> tuple[dict[str, Medicine], dict[str, Supplier]]:  # type: ignore[no-untyped-def]
+def build_catalogue(session: Session, rng: np.random.Generator) -> tuple[dict[str, Medicine], dict[str, Supplier]]:
     """Insert suppliers, medicines and one lead-time row per medicine. ABC is set after history."""
     sups: dict[str, Supplier] = {}
     for key, (name, rel, _m, _s) in SUPPLIER_SPECS.items():

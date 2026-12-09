@@ -90,7 +90,7 @@ class GeminiDriver:
         resp = self.client.models.generate_content(model=self.model, contents=self.contents, config=self.config)
         calls = list(resp.function_calls or [])
         if calls:
-            self.contents.append(resp.candidates[0].content)
+            self.contents.append((resp.candidates or [])[0].content)  # function calls imply a candidate
             return {"calls": [{"name": c.name, "args": dict(c.args or {})} for c in calls]}
         return {"text": (resp.text or "").strip()}
 

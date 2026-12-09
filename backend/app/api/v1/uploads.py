@@ -91,7 +91,10 @@ def apply(upload_id: int = Path(..., ge=1, le=2**63 - 1), recompute: bool = Fals
         applied = svc.apply_upload(db, upload_id, user, facility_scope(user))
     except svc.UploadError as exc:
         _raise(exc)
-    out: dict[str, Any] = {"upload": svc.upload_out(db.get(UploadBatch, upload_id), {user.id: user.name}),
+    ub = db.get(UploadBatch, upload_id)
+    if ub is None:  # apply_upload already raised 404 for an unknown id; this only narrows the type
+        raise HTTPException(404, f"Unknown upload {upload_id}")
+    out: dict[str, Any] = {"upload": svc.upload_out(ub, {user.id: user.name}),
                            "applied": applied, "run": None}
     if recompute and has_permission(user, "engine:recompute"):
         from app.engines.pipeline import run_pipeline

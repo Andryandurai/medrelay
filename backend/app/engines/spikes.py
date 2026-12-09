@@ -316,7 +316,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     elif selected in ("cusum", "ewma"):
         rows_out = [_series_row(x, h_c if selected == "cusum" else h_e) for x in by_method[selected]]
     else:
-        rows_out = [o for o in rule_outbreaks]
+        rows_out = list(rule_outbreaks)
     # The D20 rule's rows are stored next to the selected detector's: it is the shipped behaviour and the
     # fastest trigger when it fires (day 2 of the demo fever scenario, where EWMA needs ~7 days and the
     # scan's p-value is borderline), unless the selected detector already has a signal for the same

@@ -18,7 +18,7 @@ class MemBatch:
     __slots__ = ("id", "facility_id", "medicine_id", "lot_no", "expiry_date", "qty_on_hand", "received_on",
                  "supplier_id")
 
-    def __init__(self, id: int, facility_id: int, medicine_id: int, lot_no: str, expiry_date: date,  # noqa: A002
+    def __init__(self, id: int, facility_id: int, medicine_id: int, lot_no: str, expiry_date: date,  # `id` mirrors the ORM column
                  qty_on_hand: int, received_on: date, supplier_id: int | None) -> None:
         self.id = id
         self.facility_id = facility_id

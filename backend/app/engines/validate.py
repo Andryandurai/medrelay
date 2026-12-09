@@ -202,17 +202,17 @@ def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]
     for f, m, d, q, u in rows:
         by.setdefault((int(f), int(m)), []).append((d, int(q), int(u)))
     for (f, m), items in by.items():
-        q = np.array([x[1] for x in items], dtype=float)
+        qs = np.array([x[1] for x in items], dtype=float)
         for d, qi, ui in items:
             if qi < 0 or ui < 0:
                 out.append(_issue("CONSUMPTION_OUTLIER", "HIGH", f, m, d, qty_issued=qi, unmet_qty=ui,
                                   reason="negative quantity"))
-        medn = float(np.median(q))
-        scale = max(1.4826 * float(np.median(np.abs(q - medn))), float(np.sqrt(max(medn, 1.0))))
-        z = (q - medn) / scale
-        for k in np.flatnonzero(z > OUTLIER_Z_LOW):
-            out.append(_issue("CONSUMPTION_OUTLIER", "MEDIUM" if z[k] > OUTLIER_Z_MEDIUM else "LOW", f, m,
-                              items[k][0], qty_issued=int(q[k]), series_median=medn, robust_z=round(float(z[k]), 2)))
+        medn = float(np.median(qs))
+        scale = max(1.4826 * float(np.median(np.abs(qs - medn))), float(np.sqrt(max(medn, 1.0))))
+        zs = (qs - medn) / scale
+        for k in np.flatnonzero(zs > OUTLIER_Z_LOW):
+            out.append(_issue("CONSUMPTION_OUTLIER", "MEDIUM" if zs[k] > OUTLIER_Z_MEDIUM else "LOW", f, m,
+                              items[k][0], qty_issued=int(qs[k]), series_median=medn, robust_z=round(float(zs[k]), 2)))
     return out
 
 

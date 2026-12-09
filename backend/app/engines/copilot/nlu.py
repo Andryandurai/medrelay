@@ -383,7 +383,7 @@ def _label_candidates(question: str, norm: str, toks: list[Token], cat: Catalogu
     if len(normalise(question)) == len(question.strip()) and question == question.strip():
         def designator(pos: int) -> bool:  # "vitamin C", "hepatitis B", "class X": a letter naming something else
             prev = re.search(r"([A-Za-z]+)[^A-Za-z0-9]*$", question[:pos])
-            return bool(prev) and prev.group(1).lower() in L.LETTER_NOUNS
+            return prev is not None and prev.group(1).lower() in L.LETTER_NOUNS
 
         for m in L.BARE_MED_LABEL_RE.finditer(question):
             if not designator(m.start(1)):
@@ -549,7 +549,7 @@ def is_clinical(norm: str, toks: list[Token], mentions: list[Mention]) -> bool:
 
 
 def score_intents(norm: str, p: Parse) -> dict[str, float]:
-    scores = {k: 0.0 for k in L.INTENT_CUES}
+    scores = dict.fromkeys(L.INTENT_CUES, 0.0)
     for intent, cues in L.INTENT_CUES.items():
         for rx, w in cues:
             if rx.search(norm):

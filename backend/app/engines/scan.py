@@ -260,8 +260,9 @@ def scan_max(Xs: np.ndarray, Es: np.ndarray, Z: np.ndarray, windows: tuple[int, 
              track: bool = False) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
     """Max LLR over zones and windows for each day. Xs / Es: (..., F, T) scaled counts / expectations.
     Returns (lambda (..., T), argmax zone, argmax window) (argmax only when track)."""
-    best = None
-    bz = bw = None
+    best: np.ndarray | None = None
+    bz: Any = None
+    bw: Any = None
     for w in windows:
         cx = _window_sums(Xs, w)
         ce = _window_sums(Es, w)
@@ -278,7 +279,8 @@ def scan_max(Xs: np.ndarray, Es: np.ndarray, Z: np.ndarray, windows: tuple[int, 
             if track:
                 bz = np.where(better, llr.argmax(axis=-2), bz)
                 bw = np.where(better, w, bw)
-    assert best is not None
+    if best is None:  # windows is never empty (WINDOWS); explicit instead of assert (stripped under -O)
+        raise ValueError("scan_max needs at least one window")
     return best, bz, bw
 
 
@@ -352,7 +354,7 @@ def space_time_scan(X: np.ndarray, base: Baseline, fac_ids: list[int], coords: d
     """Prospective scan of one group. X (F, T) counts of the group per facility (rows = fac_ids)."""
     F, T = X.shape
     Z, meta = build_zones(fac_ids, coords, radius_km)
-    evaluated = base.valid.any(axis=0)
+    evaluated = np.asarray(base.valid.any(axis=0))
     evaluated[: max(t_from, 0)] = False
     zeros = np.zeros(T)
     if F == 0 or Z.shape[0] == 0 or not evaluated.any():
@@ -378,7 +380,8 @@ def space_time_scan(X: np.ndarray, base: Baseline, fac_ids: list[int], coords: d
     out_l[t0:], out_pm[t0:], out_pg[t0:], out_pp[t0:] = lam_e, p_mc, p_g, p_pool
     zone = np.zeros(T, int)
     win = np.zeros(T, int)
-    assert bz is not None and bw is not None
+    if bz is None or bw is None:  # scan_max(track=True) always returns them
+        raise ValueError("scan_max did not return the argmax zone / window")
     zone[t0:], win[t0:] = bz[sl], bw[sl]
     obs = np.zeros(T)
     exp_ = np.zeros(T)
@@ -397,8 +400,8 @@ def scan_signals(res: ScanResult, group: str, start: date, p_alarm: float) -> li
     facilities, gap <= 7)."""
     out: list[dict[str, Any]] = []
     rr_ok = res.observed >= MIN_RR * np.maximum(res.expected, 1e-9)
-    for t in np.flatnonzero(res.evaluated & (res.p_pooled < p_alarm) & rr_ok):
-        t = int(t)
+    for t_alarm in np.flatnonzero(res.evaluated & (res.p_pooled < p_alarm) & rr_ok):
+        t = int(t_alarm)
         members = sorted(res.fac_ids[j] for j in np.flatnonzero(res.zones[res.zone[t]] > 0))
         cur = next((s for s in reversed(out) if set(s["facility_ids"]) & set(members)
                     and t - s["_last"] <= MERGE_GAP_DAYS), None)

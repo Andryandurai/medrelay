@@ -91,7 +91,7 @@ def _calibration(rows: list[ForecastEval]) -> list[dict[str, Any]]:
 
 def _coverage_by_lead(rows: list[ForecastEval]) -> list[dict[str, Any]]:
     """Calibrated P10 / P90 coverage per lead day of the backtest windows, from the stored folds."""
-    hits: dict[int, list[list[int]]] = {}
+    hits: dict[int, list[int]] = {}  # lead day -> [n, hits below P10, hits below P90]
     for r in rows:
         for f in (r.details or {}).get("folds", []):
             for j, (y, lo, hi) in enumerate(zip(f["actual"], f["p10"], f["p90"], strict=False)):

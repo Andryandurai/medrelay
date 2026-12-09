@@ -249,7 +249,7 @@ def nearest_availability(ctx: ToolContext, medicine_id: int, near_facility_id: i
             share[sp.facility_id] += int(sp.shareable_units)
     routes = {r.from_facility_id: r for r in s.scalars(select(Route).where(Route.to_facility_id == near))} \
         if near is not None else {}
-    rows = []
+    rows: list[dict[str, Any]] = []
     for fid, units in share.items():
         f = ctx.facs.get(fid)
         if units <= 0 or f is None or fid == near or f.type == "WAREHOUSE":

@@ -26,9 +26,9 @@ import statistics
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, TypeVar, cast
 
-from sqlalchemy import func, select, update
+from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -107,6 +107,16 @@ class UploadError(Exception):
         super().__init__(message)
         self.status = status
         self.message = message
+
+
+_Row = TypeVar("_Row")
+
+
+def _must(obj: _Row | None, what: str) -> _Row:
+    """A row this request validated or wrote earlier; missing only if the DB changed underneath (500)."""
+    if obj is None:
+        raise UploadError(500, f"{what} disappeared while the upload was being applied")
+    return obj
 
 
 # ------------------------------------------------------------------ parsing helpers
@@ -633,7 +643,8 @@ def _reconcile(session: Session, batch_ids: set[int]) -> dict[str, Any]:
         return {"batches_checked": 0, "mismatches": 0}
     sums = dict(session.execute(select(StockLedger.batch_id, func.sum(StockLedger.qty)).where(
         StockLedger.batch_id.in_(batch_ids)).group_by(StockLedger.batch_id)).all())
-    bad = [bid for bid in batch_ids if int(sums.get(bid, 0) or 0) != int(session.get(Batch, bid).qty_on_hand)]
+    bad = [bid for bid in batch_ids
+           if int(sums.get(bid, 0) or 0) != int(_must(session.get(Batch, bid), f"batch {bid}").qty_on_hand)]
     return {"batches_checked": len(batch_ids), "mismatches": len(bad), "mismatch_ids": sorted(bad)[:20]}
 
 
@@ -646,9 +657,9 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
     if ub.rows_error:
         raise UploadError(409, f"Upload {upload_id} has {ub.rows_error} row(s) with errors: fix the file and upload again")
     # Claim the upload atomically: of two concurrent applies (a double click) only one sees VALIDATED here.
-    claimed = session.execute(update(UploadBatch).where(
+    claimed = cast(CursorResult[Any], session.execute(update(UploadBatch).where(
         UploadBatch.id == upload_id, UploadBatch.status == "VALIDATED", UploadBatch.rows_error == 0)
-        .values(status="APPLYING").execution_options(synchronize_session=False)).rowcount
+        .values(status="APPLYING").execution_options(synchronize_session=False))).rowcount
     if claimed != 1:
         session.rollback()
         raise UploadError(409, f"Upload {upload_id} is already applied or being applied")
@@ -694,7 +705,8 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
                 moves = [(b, variance)]
                 note = f"Stock count {cdate}: new lot, counted {variance} (upload #{ub.id} row {r['row']})"
             else:
-                moves = [(session.get(Batch, int(a["batch_id"])), int(a["delta"])) for a in eff["allocation"]]
+                moves = [(_must(session.get(Batch, int(a["batch_id"])), f"batch {a['batch_id']}"), int(a["delta"]))
+                         for a in eff["allocation"]]
                 note = (f"Stock count {cdate}: counted {raw['counted_qty']}, system {eff['system_qty_at_count']} "
                         f"(upload #{ub.id} row {r['row']})")
             for b, delta in moves:
@@ -728,7 +740,7 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
         raise UploadError(500, f"Ledger invariant failed for {check['mismatches']} batch(es); nothing applied")
     freshness: list[dict[str, Any]] = []
     for fid, last in sorted(last_by_fac.items()):
-        f = session.get(Facility, fid)
+        f = _must(session.get(Facility, fid), f"facility {fid}")
         new = min(today, last + timedelta(days=1))
         old = f.last_data_update
         if old is None or new > old:
@@ -792,11 +804,11 @@ def template_csv(session: Session, kind: str, scope: int | None) -> str:
                          today.isoformat()]]
     else:
         y = today - timedelta(days=1)
-        q = select(ConsumptionDaily).where(ConsumptionDaily.date == y, ConsumptionDaily.qty_issued > 0).order_by(
+        cq = select(ConsumptionDaily).where(ConsumptionDaily.date == y, ConsumptionDaily.qty_issued > 0).order_by(
             ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)
         if scope is not None:
-            q = q.where(ConsumptionDaily.facility_id == scope)
-        for c in session.scalars(q.limit(2)):
+            cq = cq.where(ConsumptionDaily.facility_id == scope)
+        for c in session.scalars(cq.limit(2)):
             examples.append([facs[c.facility_id].code, meds[c.medicine_id].code, c.date.isoformat(), c.qty_issued,
                              c.unmet_qty or 0])
         if not examples:

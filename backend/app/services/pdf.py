@@ -6,6 +6,7 @@ Every document carries the MedRelay header and a SIMULATED DATA mark (plan Secti
 from __future__ import annotations
 
 import io
+from collections.abc import Callable
 from typing import Any
 
 from reportlab.lib import colors
@@ -33,8 +34,8 @@ def _styles() -> dict[str, ParagraphStyle]:
     }
 
 
-def _on_page(title: str):  # type: ignore[no-untyped-def]
-    def draw(canvas, doc) -> None:  # type: ignore[no-untyped-def]
+def _on_page(title: str) -> Callable[[Any, Any], None]:
+    def draw(canvas: Any, doc: Any) -> None:
         w, h = A4
         canvas.saveState()
         canvas.setFillColor(colors.HexColor("#0f766e"))

@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
-from sqlalchemy import or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
@@ -34,7 +34,7 @@ def alert_out(a: Alert, user: User, facs: dict, meds: dict) -> dict[str, Any]:
     }
 
 
-def _visible(user: User):  # type: ignore[no-untyped-def]
+def _visible(user: User) -> Select[Alert]:
     scope = facility_scope(user)
     q = select(Alert)
     if scope is not None:

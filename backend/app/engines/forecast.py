@@ -185,7 +185,7 @@ def load_history(session: Session, sim_date: date, days: int = HIST_DAYS) -> His
 
 def classify(Y: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """(demand_class, adi, cv2) per row of Y (S, T)."""
-    S, T = Y.shape
+    _, T = Y.shape
     nz = Y > 0
     n = nz.sum(axis=1)
     nn = np.maximum(n, 1)
@@ -522,7 +522,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     allowed = _pool_mask(cls)
     sel = _select(cand["pinball_mean"], cand_mase, cls, SELECT_MARGIN)
     best_any = _choose(cand["pinball_mean"], cand_mase, np.ones_like(allowed))
-    zero = ~(Y > 0).any(axis=1)
+    zero = np.asarray(~(Y > 0).any(axis=1))
     family = np.array([CANDIDATES[i] for i in sel], dtype=object)
     family[zero] = "zero"
 
@@ -622,7 +622,7 @@ def compute(session: Session, sim_date: date, params: EngineParams, stale: set[i
     S = len(hist.keys)
     if S == 0:
         empty = np.zeros((0, H))
-        fit = FitResult(*(np.zeros(0),) * 4, empty, empty, empty, *(np.zeros(0),) * 5)  # type: ignore[arg-type]
+        fit = FitResult(*(np.zeros(0),) * 4, empty, empty, empty, *(np.zeros(0),) * 5)
         return ForecastBundle(hist, fit, dates, {})
     Y = hist.demand[:, -FIT_DAYS:]
     fit = fit_and_forecast(Y, H, folds=int(params.backtest_folds), bt_h=int(params.backtest_horizon_days))

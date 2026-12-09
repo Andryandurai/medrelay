@@ -29,6 +29,7 @@ selection, calibration) and by the tests. Notation: y = actual demand, q = predi
 from __future__ import annotations
 
 import math
+from typing import Any
 
 import numpy as np
 
@@ -60,8 +61,8 @@ def crps_from_quantiles(y: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np
     return 2.0 * total / len(CRPS_TAUS)
 
 
-def coverage(y: np.ndarray, q: np.ndarray, axis: int | tuple[int, ...] | None = None) -> np.ndarray:
-    """Share of actuals <= q (ideal: the nominal quantile level)."""
+def coverage(y: np.ndarray, q: np.ndarray, axis: int | tuple[int, ...] | None = None) -> Any:
+    """Share of actuals <= q (ideal: the nominal quantile level): an array, or a numpy scalar when axis=None."""
     return np.mean(np.asarray(y) <= np.asarray(q) + EPS, axis=axis)
 
 

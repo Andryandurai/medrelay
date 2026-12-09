@@ -10,10 +10,11 @@ from __future__ import annotations
 
 import logging
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import func, insert, select
+from sqlalchemy import Table, func, insert, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -30,7 +31,7 @@ from app.db.models import (
     StockLedger,
 )
 from app.engines.common import get_sim_state, rng_for
-from app.engines.params import load_params
+from app.engines.params import EngineParams, load_params
 from app.sim import demand, history
 from app.sim.stock import Book
 
@@ -50,7 +51,7 @@ def _outbreaks(session: Session) -> list[demand.Outbreak]:
             for o in session.scalars(select(OutbreakEvent))]
 
 
-def _orm_new_batch(session: Session):  # type: ignore[no-untyped-def]
+def _orm_new_batch(session: Session) -> Callable[[int, int, str, date, int, date, int | None], Batch]:
     def make(f: int, m: int, lot: str, expiry: date, qty: int, received_on: date, sup: int | None) -> Batch:
         b = Batch(facility_id=f, medicine_id=m, lot_no=lot, expiry_date=expiry, qty_on_hand=qty,
                   received_on=received_on, supplier_id=sup)
@@ -71,7 +72,11 @@ def _recent_means(session: Session, d: date) -> dict[tuple[int, int], float]:
 
 
 def simulate_day(session: Session, d: date, *, data_gap_facility_id: int | None = None) -> list[dict[str, str]]:
-    """Simulate one day d (= the current sim date). Caller advances the date and commits."""
+    """Simulate one day d (= the current sim date). Caller advances the date and commits.
+
+    Steps, in this fixed order (each seeded RNG stream is keyed by name and date, see rng_for):
+    1. receive due shipments, 2. auto-progress transfers, 3. expiry write-offs, 4. demand and issues,
+    5. replenishment / supplier orders, 6. data freshness. Returns the day's events."""
     events: list[dict[str, str]] = []
     params = load_params(session)
     facs = {f.id: f for f in session.scalars(select(Facility))}
@@ -79,9 +84,25 @@ def simulate_day(session: Session, d: date, *, data_gap_facility_id: int | None 
     wh = next((f for f in facs.values() if f.type == "WAREHOUSE"), None)
     ts = datetime.combine(d, datetime.min.time()).replace(hour=6)
     book = Book(session.scalars(select(Batch).where(Batch.qty_on_hand > 0)), ts, _orm_new_batch(session))
-    iso = d.isoformat()
 
-    # 1. receive due shipments (warehouse replenishment and supplier POs)
+    _receive_due_shipments(session, book, d, facs, meds, wh, events)
+    book = _auto_progress_transfers(session, book, d, ts, events)
+    _write_off_expired(book, d, facs, meds, events)
+    profiles = _issue_demand(session, book, d, facs, meds, events)
+    _place_orders(session, book, d, facs, meds, wh, profiles, params)
+
+    # 6. data freshness: every facility reports today except one in a data gap
+    for f in facs.values():
+        if f.id != data_gap_facility_id:
+            f.last_data_update = d + timedelta(days=1)
+    session.flush()
+    return events
+
+
+def _receive_due_shipments(session: Session, book: Book, d: date, facs: dict[int, Facility],
+                           meds: dict[int, Medicine], wh: Facility | None, events: list[dict[str, str]]) -> None:
+    """1. Receive due shipments (warehouse replenishment and supplier POs); flushes the ledger rows."""
+    iso = d.isoformat()
     due = list(session.scalars(select(IncomingShipment).where(
         IncomingShipment.status == "PENDING", IncomingShipment.source.in_(("REPLENISHMENT", "PO")),
         IncomingShipment.expected_date <= d).order_by(IncomingShipment.id)))
@@ -121,9 +142,14 @@ def simulate_day(session: Session, d: date, *, data_gap_facility_id: int | None 
         book.ledger = []
     session.flush()
 
-    # 2. transfers auto-progress (other slice; optional)
+
+def _auto_progress_transfers(session: Session, book: Book, d: date, ts: datetime,
+                             events: list[dict[str, str]]) -> Book:
+    """2. Transfers auto-progress (transfers service; optional). Returns the book, re-read when transfers ran."""
+    iso = d.isoformat()
+    auto_progress: Callable[[Session, date], list[dict[str, str]]] | None
     try:
-        from app.services.transfers import auto_progress  # type: ignore[attr-defined]
+        from app.services.transfers import auto_progress
     except (ImportError, AttributeError):
         auto_progress = None
     if auto_progress is not None:
@@ -135,19 +161,28 @@ def simulate_day(session: Session, d: date, *, data_gap_facility_id: int | None 
             events.append({"date": iso, "type": "TRANSFER_ERROR", "message": f"Transfer auto-progress failed: {exc}"})
         session.flush()
         book = Book(session.scalars(select(Batch).where(Batch.qty_on_hand > 0)), ts, _orm_new_batch(session))
+    return book
 
-    # 3. expiry write-offs
+
+def _write_off_expired(book: Book, d: date, facs: dict[int, Facility], meds: dict[int, Medicine],
+                       events: list[dict[str, str]]) -> None:
+    """3. Expiry write-offs (one event per written-off batch)."""
+    iso = d.isoformat()
     for b, n in book.write_off_expired(d):
         m, f = meds.get(b.medicine_id), facs.get(b.facility_id)
         events.append({"date": iso, "type": "EXPIRY_WRITEOFF",
                        "message": f"{n} units of {m.generic_name if m else '?'} {m.strength if m else ''} "
                                   f"(lot {b.lot_no}) expired at {f.name if f else '?'}"})
 
-    # 4. demand
+
+def _issue_demand(session: Session, book: Book, d: date, facs: dict[int, Facility], meds: dict[int, Medicine],
+                  events: list[dict[str, str]]) -> list[demand.SeriesProfile]:
+    """4. Sample the day's demand, issue FEFO, record consumption (replacing the day's rows) and stock-outs."""
+    iso = d.isoformat()
     profiles = demand.build_profiles(list(facs.values()), list(meds.values()))
-    qtys = demand.sample_day(rng_for("demand", d), profiles, d, _outbreaks(session))
+    day_qtys = demand.sample_day(rng_for("demand", d), profiles, d, _outbreaks(session))
     cons: list[dict[str, Any]] = []
-    for p, q in zip(profiles, qtys, strict=True):
+    for p, q in zip(profiles, day_qtys, strict=True):
         q = int(q)
         issued = int(sum(n for _b, n in book.issue(d, p.facility_id, p.medicine_id, q))) if q > 0 else 0
         unmet = q - issued
@@ -157,19 +192,24 @@ def simulate_day(session: Session, d: date, *, data_gap_facility_id: int | None 
             events.append({"date": iso, "type": "STOCKOUT",
                            "message": f"{facs[p.facility_id].name}: {meds[p.medicine_id].generic_name} "
                                       f"{meds[p.medicine_id].strength} short by {unmet} of {q} units"})
-    session.execute(ConsumptionDaily.__table__.delete().where(ConsumptionDaily.date == d))
+    cd_table = cast(Table, ConsumptionDaily.__table__)  # Core DELETE (no ORM session synchronisation), as before
+    session.execute(cd_table.delete().where(ConsumptionDaily.date == d))
     if cons:
         session.execute(insert(ConsumptionDaily), cons)
     if book.ledger:
         session.execute(insert(StockLedger), book.ledger)
         book.ledger = []
     session.flush()
+    return profiles
 
-    # 5. ordering: monthly facility replenishment, weekly warehouse supplier review
+
+def _place_orders(session: Session, book: Book, d: date, facs: dict[int, Facility], meds: dict[int, Medicine],
+                  wh: Facility | None, profiles: list[demand.SeriesProfile], params: EngineParams) -> None:
+    """5. Ordering: monthly facility replenishment, weekly warehouse supplier review."""
     day_idx = (d - history_anchor()).days
     offsets = history.facility_order_offsets(list(facs.values()))
     means = _recent_means(session, d)
-    pending = defaultdict(int)
+    pending: defaultdict[tuple[int, int], int] = defaultdict(int)
     for f_id, m_id, q in session.execute(select(IncomingShipment.facility_id, IncomingShipment.medicine_id,
                                                 IncomingShipment.qty).where(IncomingShipment.status == "PENDING")):
         pending[(int(f_id), int(m_id))] += int(q)
@@ -205,13 +245,6 @@ def simulate_day(session: Session, d: date, *, data_gap_facility_id: int | None 
                                  "supplier_id": lt.supplier_id if lt else None})
     if new_rows:
         session.execute(insert(IncomingShipment), new_rows)
-
-    # 6. data freshness: every facility reports today except one in a data gap
-    for f in facs.values():
-        if f.id != data_gap_facility_id:
-            f.last_data_update = d + timedelta(days=1)
-    session.flush()
-    return events
 
 
 def advance(session: Session, days: int, user_id: int | None = None) -> dict[str, Any]:

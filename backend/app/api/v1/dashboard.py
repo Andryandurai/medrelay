@@ -29,7 +29,8 @@ def _run_text(r: EngineRun) -> str:
     if r.duration_ms is not None:
         bits.append(f"in {r.duration_ms} ms")
     extra = []
-    levels = risk.get("levels") if isinstance(risk.get("levels"), dict) else {}
+    lv = risk.get("levels")
+    levels: dict[str, Any] = lv if isinstance(lv, dict) else {}
     for key, label in (("CRITICAL", "critical risks"), ("HIGH", "high risks")):
         if isinstance(levels.get(key), int):
             extra.append(f"{levels[key]} {label}")

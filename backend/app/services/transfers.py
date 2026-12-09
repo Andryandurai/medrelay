@@ -226,7 +226,8 @@ def check(session: Session, proposal: TransferProposal, qty: int | None = None) 
     """Constraint checklist re-validated against CURRENT stock (does not save anything)."""
     ci = _check_inputs(session, proposal)
     med = session.get(Medicine, proposal.medicine_id)
-    assert med is not None
+    if med is None:  # FK: a proposal always references a medicine
+        raise NotFound(f"Medicine {proposal.medicine_id} not found")
     return build_checks(med=med_info(med, ci.params), qty=int(proposal.qty if qty is None else qty), donor=ci.donor,
                         batch_qty=ci.batch_qty, days_to_expiry=ci.days_to_expiry, receiver=ci.receiver,
                         route=ci.route, params=ci.params, available=ci.available)
@@ -303,7 +304,8 @@ def edit_qty(session: Session, proposal_id: int, user: User | None, qty: int) ->
         raise BadRequest("Quantity must be at least 1")
     ci = _check_inputs(session, p)
     med = session.get(Medicine, p.medicine_id)
-    assert med is not None
+    if med is None:  # FK: a proposal always references a medicine
+        raise NotFound(f"Medicine {p.medicine_id} not found")
     mi = med_info(med, ci.params)
     checks = build_checks(med=mi, qty=qty, donor=ci.donor, batch_qty=ci.batch_qty, days_to_expiry=ci.days_to_expiry,
                           receiver=ci.receiver, route=ci.route, params=ci.params, available=ci.available)

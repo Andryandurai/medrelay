@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.security import hash_password
 from app.db.models import Facility, User
 
-DEMO_PASSWORD = "Demo@12345"
+DEMO_PASSWORD = "Demo@12345"  # nosec B105 - public demo password, accounts exist only when DEMO_MODE=true
 
 # facility_ref: "A"/"B"/"C" = Facility.scenario_label; "WAREHOUSE" = the facility of type WAREHOUSE
 DEMO_ACCOUNTS: list[dict[str, str | None]] = [

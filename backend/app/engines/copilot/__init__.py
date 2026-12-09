@@ -25,7 +25,7 @@ from app.engines.copilot.answer import answer, t
 from app.engines.copilot.nlu import Catalogue, parse
 from app.engines.explain import numeric_guard
 
-__all__ = ["ask", "examples", "MAX_QUESTION_CHARS"]
+__all__ = ["MAX_QUESTION_CHARS", "ask", "examples"]
 
 log = logging.getLogger("medrelay.copilot")
 MAX_QUESTION_CHARS = 500

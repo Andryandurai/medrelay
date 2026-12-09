@@ -159,7 +159,8 @@ def run_step(ctx: Any) -> dict[str, Any]:
         if fm is not None:
             mean_d, sd_d = float(fm.mean_daily), float(fm.sd_daily)
         else:
-            assert rk is not None
+            if rk is None:  # keys come from the union of metrics and risks, so one of them exists
+                raise ValueError(f"no forecast metric or risk row for series {key}")
             mean_d = float(rk.daily_p50)
             sd_d = math.sqrt(max(0.0, mean_d))
         if mean_d <= 0:

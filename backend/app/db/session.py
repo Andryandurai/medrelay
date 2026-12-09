@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import Any
 
 from sqlalchemy import Engine, create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -20,14 +21,14 @@ _factory: sessionmaker[Session] | None = None
 
 
 def make_engine(url: str) -> Engine:
-    kwargs: dict = {}
+    kwargs: dict[str, Any] = {}
     if url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False, "timeout": 30}
     eng = create_engine(url, future=True, **kwargs)
     if url.startswith("sqlite"):
 
         @event.listens_for(eng, "connect")
-        def _pragmas(dbapi_conn, _rec):  # type: ignore[no-untyped-def]
+        def _pragmas(dbapi_conn: Any, _rec: Any) -> None:
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA journal_mode=WAL")
             cur.execute("PRAGMA synchronous=NORMAL")
@@ -44,9 +45,10 @@ def get_engine() -> Engine:
     return _engine
 
 
-def SessionLocal() -> Session:  # noqa: N802 - factory-style name
+def SessionLocal() -> Session:  # factory-style (PascalCase) name, kept for callers
     get_engine()
-    assert _factory is not None
+    if _factory is None:  # set by get_engine(); explicit check instead of assert (stripped under -O)
+        raise RuntimeError("session factory not initialised")
     return _factory()
 
 

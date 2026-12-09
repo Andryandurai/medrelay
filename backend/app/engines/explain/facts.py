@@ -261,7 +261,7 @@ def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
     )
     best = ctx.best_open_transfer(r.facility_id, r.medicine_id)
     transfer = _transfer_brief(ctx, best, unit) if best else None
-    donors = []
+    donors: list[dict[str, Any]] = []
     for s in ctx.surplus_by_med().get(r.medicine_id, []):
         if s.facility_id == r.facility_id:
             continue
@@ -363,7 +363,8 @@ def proposal_facts(ctx: FactsContext, p: TransferProposal) -> dict[str, Any]:
         if (p.waste_avoided_inr or 0) > 0 else None,
         driver("travel", "Travel time", values["travel_minutes"], "minutes", "neutral"),
         driver("checks", "Safety checks passed", None, "text", "good" if not failed else "risk",
-               raw=f"{values['checks_passed']['text']}/{values['checks_total']['text']}") if checks else None,
+               raw=f"{(values['checks_passed'] or {}).get('text')}/{(values['checks_total'] or {}).get('text')}")
+        if checks else None,
     ])
     actions = [action("OPEN_PROPOSAL", "Review the proposed transfer" if p.status == "PROPOSED"
                       else "Open the transfer", p.id)]

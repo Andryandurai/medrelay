@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -45,7 +46,7 @@ def availability(medicine_id: int, near_facility_id: int | None = None, user: Us
     # stock would travel from the holding facility TO the requesting one (cold_chain_ok is directional)
     routes = {r.from_facility_id: r for r in db.scalars(select(Route).where(Route.to_facility_id == near_id))} \
         if near_id is not None else {}
-    rows = []
+    rows: list[dict[str, Any]] = []
     for fid, qty in on_hand.items():
         f = facs.get(fid)
         if f is None or fid == near_id or f.type == "WAREHOUSE":

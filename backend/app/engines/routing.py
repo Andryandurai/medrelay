@@ -348,7 +348,11 @@ def solve_heuristic(jobs: Sequence[Job], idx: Sequence[int], vans: Sequence[Van]
     vans_by = {v.id: v for v in vans}
     routes: dict[int, list[Visit]] = {v.id: [] for v in vans}
     solo = {ji: dedicated_trip(jobs[ji], ji, vans, jobs, legs, cost, rp) for ji in idx}
-    order = sorted(idx, key=lambda ji: (-(solo[ji][1].cost_inr if solo[ji] else 0.0), jobs[ji].transfer_id))
+    def solo_cost(ji: int) -> float:
+        trip = solo[ji]
+        return trip[1].cost_inr if trip else 0.0
+
+    order = sorted(idx, key=lambda ji: (-solo_cost(ji), jobs[ji].transfer_id))
     dropped: list[int] = []
     for ji in order:
         best = _best_insertion(ji, routes, vans, jobs, legs, cost, rp)
@@ -379,6 +383,40 @@ _STATUS = {0: "NOT_SOLVED", 1: "SUCCESS", 2: "PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_
            4: "FAIL_TIMEOUT", 5: "INVALID", 6: "INFEASIBLE", 7: "OPTIMAL"}
 
 
+def _arc_matrices(node_fac: Sequence[int], node_kind: Sequence[str], legs: Mapping[tuple[int, int], Leg],
+                  cost: CostModel, rp: RoutingParams, big: int
+                  ) -> tuple[list[list[bool]], list[list[int]], list[list[int]]]:
+    """Node-indexed (allowed, cost in paise, time in seconds incl. service) matrices for OR-Tools.
+    A missing or closed leg is not allowed and costs `big`."""
+    n = len(node_fac)
+    service_s = int(math.ceil(rp.service_min * 60))
+    ok_m = [[True] * n for _ in range(n)]
+    cost_m = [[0] * n for _ in range(n)]
+    time_m = [[0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            lg = leg_between(legs, node_fac[i], node_fac[j])
+            if lg is None or not lg.available:
+                ok_m[i][j] = False
+                cost_m[i][j] = big
+                time_m[i][j] = big
+                continue
+            cost_m[i][j] = int(round(cost.per_km_inr * lg.km * 100))  # paise
+            svc = 0
+            if node_kind[i] != "DEPOT" and (node_fac[i] != node_fac[j] or node_kind[j] == "DEPOT"):
+                svc = service_s
+            time_m[i][j] = int(math.ceil(lg.minutes * 60 - 1e-9)) + svc  # ceil: OR-Tools-feasible => feasible
+    return ok_m, cost_m, time_m
+
+
+def _node_load(jobs: Sequence[Job], node_job: Sequence[int | None], node_kind: Sequence[str], k: int) -> int:
+    """Load change at routing node k: +qty at a pickup, -qty at a delivery, 0 at a depot."""
+    jk = node_job[k]
+    if jk is None:
+        return 0
+    return jobs[jk].qty if node_kind[k] == "P" else -jobs[jk].qty
+
+
 def solve_ortools(jobs: Sequence[Job], idx: Sequence[int], vans: Sequence[Van],
                   legs: Mapping[tuple[int, int], Leg], cost: CostModel,
                   rp: RoutingParams) -> tuple[dict[int, list[Visit]], list[int], dict[str, Any]] | None:
@@ -403,30 +441,13 @@ def solve_ortools(jobs: Sequence[Job], idx: Sequence[int], vans: Sequence[Van],
         node_kind.append("D")
     n = len(node_fac)
     big = 10**9
-    service_s = int(math.ceil(rp.service_min * 60))
-    ok_m = [[True] * n for _ in range(n)]
-    cost_m = [[0] * n for _ in range(n)]
-    time_m = [[0] * n for _ in range(n)]
-    for i in range(n):
-        for j in range(n):
-            lg = leg_between(legs, node_fac[i], node_fac[j])
-            if lg is None or not lg.available:
-                ok_m[i][j] = False
-                cost_m[i][j] = big
-                time_m[i][j] = big
-                continue
-            cost_m[i][j] = int(round(cost.per_km_inr * lg.km * 100))  # paise
-            svc = 0
-            if node_kind[i] != "DEPOT" and (node_fac[i] != node_fac[j] or node_kind[j] == "DEPOT"):
-                svc = service_s
-            time_m[i][j] = int(math.ceil(lg.minutes * 60 - 1e-9)) + svc  # ceil: OR-Tools-feasible => feasible
+    ok_m, cost_m, time_m = _arc_matrices(node_fac, node_kind, legs, cost, rp, big)
     starts = [depots.index(v.base) for v in vans]
     manager = pywrapcp.RoutingIndexManager(n, len(vans), starts, starts)
     routing = pywrapcp.RoutingModel(manager)
     solver = routing.solver()
 
-    loads = [0 if node_job[k] is None else (jobs[node_job[k]].qty if node_kind[k] == "P" else -jobs[node_job[k]].qty)
-             for k in range(n)]
+    loads = [_node_load(jobs, node_job, node_kind, k) for k in range(n)]
     # node-indexed matrices evaluated in C++ (no Python callback per arc evaluation)
     ccb = routing.RegisterTransitMatrix(cost_m)
     routing.SetArcCostEvaluatorOfAllVehicles(ccb)
@@ -594,7 +615,7 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
     if idx and method in ("auto", "ortools"):
         try:
             ort = solve_ortools(jobs, idx, vans, legs, cost, rp)
-        except Exception as exc:  # noqa: BLE001 - fall back to the heuristic
+        except Exception as exc:  # fall back to the heuristic (logged)
             log.exception("OR-Tools routing failed")
             ort_error = f"{type(exc).__name__}: {exc}"
         if ort is not None and not all(simulate(vans_by[v], seq, jobs, legs, cost, rp).ok
@@ -741,7 +762,7 @@ def plan_for_db(session: Any, *, include_proposed: bool = False, method: str = "
         return {"transfer_id": j.transfer_id, "medicine": m, "qty": j.qty, "cold_chain": j.cold_chain,
                 "status": j.status}
 
-    vehicles_out = []
+    vehicles_out: list[dict[str, Any]] = []
     for r in plan.routes:
         stops: list[dict[str, Any]] = []
         for k, (ji, kind) in enumerate(r.visits):

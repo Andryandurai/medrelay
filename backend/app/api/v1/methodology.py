@@ -109,7 +109,8 @@ def _data_volumes(db: Session) -> dict[str, Any]:
 
 
 def _steps(run: EngineRun | None) -> dict[str, dict[str, Any]]:
-    return {s.get("name"): s for s in (run.steps if run is not None else []) if isinstance(s, dict)}
+    return {s["name"]: s for s in (run.steps if run is not None else [])
+            if isinstance(s, dict) and isinstance(s.get("name"), str)}
 
 
 def _forecasting(db: Session, run_id: str | None, step: dict[str, Any], params: Any) -> dict[str, Any]:
@@ -129,7 +130,11 @@ def _forecasting(db: Session, run_id: str | None, step: dict[str, Any], params: 
         "fit_ms": (step.get("summary") or {}).get("fit_ms"), "horizon_days": params.forecast_horizon_days,
         "backtest": {"folds": params.backtest_folds, "horizon_days": params.backtest_horizon_days},
     }
-    evals = db.scalars(select(ForecastEval).where(ForecastEval.run_id == run_id)).all() if run_id else []
+    # Only scalar columns: loading whole rows would decode every row's large `details` / `candidates` JSON.
+    evals = db.execute(select(ForecastEval.pinball_p10, ForecastEval.pinball_p50, ForecastEval.pinball_p90,
+                              ForecastEval.crps, ForecastEval.coverage_p10, ForecastEval.coverage_p50,
+                              ForecastEval.coverage_p90, ForecastEval.fva_pct)
+                       .where(ForecastEval.run_id == run_id)).all() if run_id else []
     if evals:
         live["probabilistic_evaluation"] = {
             "series": len(evals), "mean_pinball": {"p10": _mean([e.pinball_p10 for e in evals]),

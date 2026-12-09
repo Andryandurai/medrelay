@@ -40,11 +40,12 @@ Explainability (depth wave):
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 import time
 from collections import defaultdict
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
@@ -403,7 +404,8 @@ def _pairs(med: MedInfo, batches: list[DonorBatch], donors: Mapping[int, DonorIn
             route = routes.get((b.facility_id, r.facility_id))
             if not route_feasible(med, r, route, params):
                 continue
-            assert route is not None
+            if route is None:  # route_feasible() is False for a missing route
+                continue
             usable = usable_units(r.daily_p50, b.days_to_expiry, route.transit_days, med.min_remaining_shelf_days)
             cap = min(avail, usable, r.need + r.buffer)
             mq = min_quantity(med, params, r.need, avail)
@@ -611,7 +613,7 @@ def solve_medicine(med: MedInfo, batches: list[DonorBatch], donors: Iterable[Don
         try:
             res = _solve_cpsat(med, batches, receivers, routes, params, pairs, cap, seed,
                                force_trip=(force_trip[0], j_of[force_trip[1]]), time_limit_s=time_limit_s)
-        except Exception:  # noqa: BLE001 - pricing is best-effort
+        except Exception:  # pricing a forced trip is best-effort (logged)
             log.exception("forced CP-SAT failed for medicine %s", med.id)
             res = None
         if res is None:
@@ -621,7 +623,7 @@ def solve_medicine(med: MedInfo, batches: list[DonorBatch], donors: Iterable[Don
     if method in ("auto", "cpsat"):
         try:
             res = _solve_cpsat(med, batches, receivers, routes, params, pairs, cap, seed, time_limit_s=time_limit_s)
-        except Exception:  # noqa: BLE001 - fall back to the greedy heuristic
+        except Exception:  # fall back to the greedy heuristic (logged)
             log.exception("CP-SAT failed for medicine %s", med.id)
             res = None
         if res is not None:
@@ -738,7 +740,8 @@ def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None
                 f"Its stock would arrive with {left} days of shelf life left; the minimum is {min_shelf} days.",
                 {"batch_id": longest.batch_id, "days_to_expiry": longest.days_to_expiry, "transit_days": transit,
                  "remaining_on_arrival": left, "min_remaining_shelf_days": min_shelf})
-    assert best_usable is not None
+    if best_usable is None:  # every branch above that leaves it unset has returned a reason already
+        raise ValueError("binding_reason: no usable donor batch")
     usable, mq, b = best_usable
     return ("USABLE_BEFORE_EXPIRY",
             f"The receiver (about {receiver.daily_p50:.2f} units/day) could use only {usable} units before its "
@@ -986,13 +989,69 @@ def supersede_engine_proposals(session: Session, run_id: str) -> list[int]:
 # ---------------------------------------------------------------- pipeline step
 
 
+def _collect_donors(mi: MedInfo, surplus_rows: Mapping[int, list[Surplus]], *, facs: Mapping[int, Facility],
+                    network: set[int], stats: Mapping[tuple[int, int], SeriesStats],
+                    batches_by_fm: Mapping[tuple[int, int], list[Batch]], sim_date: date,
+                    committed_b: Mapping[int, int], committed_fm: Mapping[tuple[int, int], int],
+                    at_risk: Mapping[int, int], ss_for: Callable[[int, int], float]
+                    ) -> tuple[list[DonorBatch], dict[int, DonorInfo], dict[int, list[DonorBatch]]]:
+    """Donor facilities of one medicine and their shareable batches, in facility-id order.
+
+    Returns (all donor batches, donors by facility id, derived batches by facility id incl. facilities that
+    ended up with no capacity: the alternatives report explains those)."""
+    mid = mi.id
+    donor_batches: list[DonorBatch] = []
+    donors: dict[int, DonorInfo] = {}
+    dbs_by_fac: dict[int, list[DonorBatch]] = {}
+    for fid, rows in sorted(surplus_rows.items()):
+        if fid not in network:
+            continue  # the warehouse is never a donor (DECISIONS D5)
+        evacuating = mi.cold_chain and cold_store_down(facs[fid])
+        level = (stats.get((fid, mid)) or SeriesStats()).level
+        if level in NON_DONOR_LEVELS and not evacuating:
+            continue  # a facility at CRITICAL / HIGH risk for this medicine never gives it away
+            # (unless its fridge failed: cold-chain stock cannot stay there, plan 5.5)
+        dbs = derive_donor_batches(rows, batches_by_fm.get((fid, mid), []), sim_date, committed_b, at_risk)
+        dbs_by_fac[fid] = dbs
+        donor = DonorInfo(fid, sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), [])),
+                          ss_for(fid, mid), committed_fm.get((fid, mid), 0))
+        if not dbs or donor.capacity <= 0:
+            continue
+        donors[fid] = donor
+        donor_batches.extend(dbs)
+    return donor_batches, donors, dbs_by_fac
+
+
+def _collect_receivers(mi: MedInfo, candidates: set[int], evac: bool, *, facs: Mapping[int, Facility],
+                       stats: Mapping[tuple[int, int], SeriesStats],
+                       batches_by_fm: Mapping[tuple[int, int], list[Batch]],
+                       incoming: Mapping[tuple[int, int], int], ss_for: Callable[[int, int], float]
+                       ) -> list[ReceiverInfo]:
+    """Facilities (non-donors, in id order) with a positive need for the medicine, or with a working fridge
+    when cold-chain stock is being evacuated."""
+    mid = mi.id
+    receivers: list[ReceiverInfo] = []
+    for fid in sorted(candidates):
+        f = facs[fid]
+        if mi.cold_chain and cold_store_down(f):
+            continue  # never send cold-chain stock to a facility whose fridge is offline
+        st = stats.get((fid, mid))
+        if st is None:
+            continue
+        oh = sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), []))
+        need = receiver_need(st.p90_h, ss_for(fid, mid), oh, incoming.get((fid, mid), 0))
+        if need <= 0 and not (evac and f.has_cold_chain and f.fridge_online):
+            continue
+        receivers.append(ReceiverInfo(fid, need, st.p50_daily, bool(f.has_cold_chain), bool(f.fridge_online),
+                                      st.level))
+    return receivers
+
+
 def run_step(ctx: Any) -> dict[str, Any]:
     from app.engines.common import rng_for
 
-    try:  # load OR-Tools before timing the first solve (import time is not solve time)
-        from ortools.sat.python import cp_model  # noqa: F401
-    except ImportError:  # pragma: no cover - greedy fallback handles it
-        pass
+    with contextlib.suppress(ImportError):  # load OR-Tools before timing the first solve (import is not solve time)
+        from ortools.sat.python import cp_model  # noqa: F401  (greedy fallback handles a missing OR-Tools)
 
     session: Session = ctx.session
     params: EngineParams = ctx.params
@@ -1037,43 +1096,14 @@ def run_step(ctx: Any) -> dict[str, Any]:
         if med is None:
             continue
         mi = med_info(med, params)
-        donor_batches: list[DonorBatch] = []
-        donors: dict[int, DonorInfo] = {}
-        dbs_by_fac: dict[int, list[DonorBatch]] = {}
-        for fid, rows in sorted(surplus_by_med[mid].items()):
-            if fid not in network:
-                continue  # the warehouse is never a donor (DECISIONS D5)
-            evacuating = mi.cold_chain and cold_store_down(facs[fid])
-            level = (stats.get((fid, mid)) or SeriesStats()).level
-            if level in NON_DONOR_LEVELS and not evacuating:
-                continue  # a facility at CRITICAL / HIGH risk for this medicine never gives it away
-                # (unless its fridge failed: cold-chain stock cannot stay there, plan 5.5)
-            dbs = derive_donor_batches(rows, batches_by_fm.get((fid, mid), []), sim_date, committed_b, at_risk)
-            dbs_by_fac[fid] = dbs
-            donor = DonorInfo(fid, sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), [])),
-                              ss_for(fid, mid), committed_fm.get((fid, mid), 0))
-            if not dbs or donor.capacity <= 0:
-                continue
-            donors[fid] = donor
-            donor_batches.extend(dbs)
-            evacuated.update(b.batch_id for b in dbs if b.evacuate)
+        donor_batches, donors, dbs_by_fac = _collect_donors(
+            mi, surplus_by_med[mid], facs=facs, network=network, stats=stats, batches_by_fm=batches_by_fm,
+            sim_date=sim_date, committed_b=committed_b, committed_fm=committed_fm, at_risk=at_risk, ss_for=ss_for)
         if not donor_batches:
             continue
-        evac = any(b.evacuate for b in donor_batches)
-        receivers: list[ReceiverInfo] = []
-        for fid in sorted(network - set(donors)):
-            f = facs[fid]
-            if mi.cold_chain and cold_store_down(f):
-                continue  # never send cold-chain stock to a facility whose fridge is offline
-            st = stats.get((fid, mid))
-            if st is None:
-                continue
-            oh = sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), []))
-            need = receiver_need(st.p90_h, ss_for(fid, mid), oh, incoming.get((fid, mid), 0))
-            if need <= 0 and not (evac and f.has_cold_chain and f.fridge_online):
-                continue
-            receivers.append(ReceiverInfo(fid, need, st.p50_daily, bool(f.has_cold_chain), bool(f.fridge_online),
-                                          st.level))
+        evacuated.update(b.batch_id for b in donor_batches if b.evacuate)
+        receivers = _collect_receivers(mi, network - set(donors), any(b.evacuate for b in donor_batches), facs=facs,
+                                       stats=stats, batches_by_fm=batches_by_fm, incoming=incoming, ss_for=ss_for)
         if not receivers:
             continue
         med_routes: dict[tuple[int, int], RouteInfo] = {}
