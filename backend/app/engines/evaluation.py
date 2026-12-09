@@ -16,6 +16,9 @@ selection, calibration) and by the tests. Notation: y = actual demand, q = predi
   mid coverage              share of actuals < q plus half the share equal to q: the expected
                             randomised-PIT coverage for count data with ties (Czado, Gneiting & Held 2009)
   FVA %                     forecast value added = 100 * (1 - loss_model / loss_naive)
+  Diebold-Mariano           d_t = loss_naive_t - loss_model_t; DM = mean(d) / sqrt(HAC var / n) with Newey-West
+                            (Bartlett) weights up to lag h - 1 and the Harvey-Leybourne-Newbold small-sample
+                            factor sqrt((n + 1 - 2h + h(h - 1)/n) / n); one-sided p-value from Student t(n - 1)
   conformal offset          one-sided split-conformal quantile of the scores s = y - q_base: the
                             ceil((n+1) tau)-th smallest score for tau >= 0.5, the floor((n+1) tau)-th for
                             tau < 0.5 (both conservative for the central interval).
@@ -26,6 +29,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from scipy import stats
 
 QUANTILES = (0.1, 0.5, 0.9)
 CRPS_TAUS = tuple(round(0.1 * k, 1) for k in range(1, 10))
@@ -105,3 +109,27 @@ def quantile_scores(y: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np.nda
         "mid_p10": mid_coverage(y, p10, axis), "mid_p50": mid_coverage(y, p50, axis),
         "mid_p90": mid_coverage(y, p90, axis),
     }
+
+
+def diebold_mariano(d: np.ndarray, h: int) -> tuple[np.ndarray, np.ndarray]:
+    """One-sided Diebold-Mariano test per row of d (S, n), H1: mean(d) > 0 (the model beats the benchmark).
+
+    d = loss_benchmark - loss_model per period (chronological). Returns (statistic, p-value) arrays; rows with
+    zero variance get statistic 0 and p-value 0.5 (no evidence either way).
+    """
+    d = np.atleast_2d(np.asarray(d, dtype=float))
+    S, n = d.shape
+    if n < 3:
+        return np.zeros(S), np.full(S, 0.5)
+    lag = max(0, min(int(h) - 1, n - 2))
+    mean = d.mean(axis=1)
+    u = d - mean[:, None]
+    var = (u * u).sum(axis=1) / n
+    for k in range(1, lag + 1):
+        var = var + 2.0 * (1.0 - k / (lag + 1)) * (u[:, k:] * u[:, :-k]).sum(axis=1) / n
+    ok = var > 1e-12
+    stat = np.where(ok, mean / np.sqrt(np.where(ok, var, 1.0) / n), 0.0)
+    hh = lag + 1
+    stat = stat * np.sqrt(max((n + 1 - 2 * hh + hh * (hh - 1) / n) / n, 1e-12))
+    p = np.where(ok, stats.t.sf(stat, df=n - 1), 0.5)
+    return stat, p

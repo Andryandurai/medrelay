@@ -32,7 +32,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Batch, ConsumptionDaily, Facility, Forecast, ForecastEval, ForecastMetric, IncomingShipment
-from app.engines.evaluation import conformal_offset, fva_pct, pinball, quantile_scores
+from app.engines.evaluation import conformal_offset, diebold_mariano, fva_pct, pinball, quantile_scores
 from app.engines.params import EngineParams
 
 HIST_DAYS = 365  # loaded history (seasonal factor needs a year)
@@ -514,6 +514,11 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     naive_i = CANDIDATES.index("naive")
     naive_pin = cand["pinball_mean"][naive_i]
     fva = fva_pct(after["pinball_mean"], naive_pin)
+    # significance of the FVA: Diebold-Mariano on the daily mean-pinball differential over the 4 x h contiguous days
+    def day_loss(lo: np.ndarray, mid: np.ndarray, hi: np.ndarray) -> np.ndarray:
+        return (pinball(AF, lo, QLO) + pinball(AF, mid, 0.5) + pinball(AF, hi, QHI)) / 3.0
+    d_naive = day_loss(LO[naive_i], MID[naive_i], HI[naive_i]) - day_loss(lo_s, mid_s, hi_s)
+    dm_stat, dm_p = diebold_mariano(d_naive.reshape(S, -1), h)
     res = AF - mid_s
     mase = np.abs(res).mean(axis=(1, 2)) / scale_bt
     naive_mase = cand_mase[naive_i]
@@ -557,7 +562,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     ev: dict[str, Any] = {
         "h": h, "fold_offsets": [o - T for o in fold_origins], "class_bt": cls_bt, "scale": scale_bt,
         "allowed": allowed, "cand": cand, "cand_mase": cand_mase, "best_any": best_any,
-        "after": after, "before": before, "fva": fva, "naive_pinball": naive_pin,
+        "after": after, "before": before, "fva": fva, "naive_pinball": naive_pin, "dm_stat": dm_stat, "dm_p": dm_p,
         "scaled_pinball": after["pinball_mean"] / scale_bt, "nested": nested,
         "actual": AF, "lo": lo_s, "mid": mid_s, "hi": hi_s, "naive_point": MID[naive_i],
         "fold_origins": fold_origins, "cand_lo": LO, "cand_mid": MID, "cand_hi": HI,  # (M, S, F, h), in memory only
@@ -696,7 +701,11 @@ def eval_summary(fit: FitResult) -> dict[str, Any]:
         "mean_scaled_pinball": _mean_live(ev["scaled_pinball"], live),
         "mean_crps": _mean_live(ev["after"]["crps"], live),
         "fva": {"median": round(float(np.median(fva)), 2) if fva.size else None,
-                "share_positive": round(float((fva > 0).mean()), 4) if fva.size else None, "n": int(fva.size)},
+                "share_positive": round(float((fva > 0).mean()), 4) if fva.size else None, "n": int(fva.size),
+                "share_significant": round(float((np.asarray(ev["dm_p"])[live] < 0.05).mean()), 4)
+                if live.any() else None,
+                "share_naive_significant": round(float((np.asarray(ev["dm_p"])[live] > 0.95).mean()), 4)
+                if live.any() else None},
         "calibration": calibration_table(ev["before"], ev["after"], live),
         "calibration_by_class": by_class,
         "model_selection": {m: sel.count(m) for m in CANDIDATES if m in sel},
@@ -746,6 +755,7 @@ def eval_rows(run_id: str, bundle: ForecastBundle) -> list[dict[str, Any]]:
                              "p90": _r(after["mid_p90"][i])},
             "mid_coverage_before": {"p10": _r(before["mid_p10"][i]), "p90": _r(before["mid_p90"][i])},
             "best_unconstrained": CANDIDATES[int(ev["best_any"][i])],
+            "dm_vs_naive": {"stat": _r(ev["dm_stat"][i], 3), "p_value": _r(ev["dm_p"][i], 4)},
             "nested_scaled_pinball": {p: _r(v[i]) for p, v in ev["nested"].items()},
             "band_offsets": {k: _r(v[i], 3) for k, v in ev["offsets"].items()},
             "folds": folds,

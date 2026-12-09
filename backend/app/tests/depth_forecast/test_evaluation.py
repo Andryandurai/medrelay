@@ -11,6 +11,7 @@ from app.engines.evaluation import (
     conformal_offset,
     coverage,
     crps_from_quantiles,
+    diebold_mariano,
     fva_pct,
     interp_quantile,
     mid_coverage,
@@ -88,3 +89,24 @@ def test_fva_sign_and_undefined() -> None:
     assert float(fva_pct(0.8, 1.0)) == pytest.approx(20.0)
     assert float(fva_pct(1.2, 1.0)) == pytest.approx(-20.0)
     assert np.isnan(fva_pct(0.5, 0.0))
+
+
+def test_diebold_mariano_detects_a_real_difference_only() -> None:
+    rng = np.random.default_rng(0)
+    d = np.vstack([rng.normal(0.5, 1.0, 200), rng.normal(0.0, 1.0, 200), np.zeros(200)])
+    _, p = diebold_mariano(d, h=1)
+    assert p[0] < 0.001  # the model is clearly better
+    assert p[1] > 0.05  # no real difference
+    assert p[2] == 0.5  # identical losses: no evidence either way
+
+
+def test_diebold_mariano_size_with_overlapping_horizons() -> None:
+    """MA(13) loss differentials (14-day windows), n = 56, no true difference: HAC + HLN keeps the false-positive
+    rate far below the i.i.d. formula (measured 0.113 vs 0.336 at nominal 0.05; small-sample oversizing remains)."""
+    rng = np.random.default_rng(1)
+    e = rng.normal(size=(4000, 56 + 13))
+    d = np.stack([e[:, k:k + 56] for k in range(14)]).sum(axis=0)
+    _, p_hac = diebold_mariano(d, h=14)
+    _, p_iid = diebold_mariano(d, h=1)
+    assert float((p_hac < 0.05).mean()) < 0.15
+    assert float((p_iid < 0.05).mean()) > 2 * float((p_hac < 0.05).mean())

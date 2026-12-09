@@ -49,7 +49,8 @@ def test_metrics_extended_additively(client: TestClient, net: dict) -> None:
     assert all(set(c) == CAL_KEYS for c in m["calibration"]["overall"])
     assert set(m["calibration"]["by_class"]) <= {"SMOOTH", "ERRATIC", "INTERMITTENT", "LUMPY"}
     assert m["mean_pinball"] > 0 and m["mean_crps"] > 0
-    assert set(m["fva"]) >= {"median", "share_positive"} and 0 <= m["fva"]["share_positive"] <= 1
+    assert set(m["fva"]) >= {"median", "share_positive", "share_significant", "share_naive_significant"}
+    assert 0 <= m["fva"]["share_positive"] <= 1 and 0 <= m["fva"]["share_significant"] <= m["fva"]["share_positive"]
     assert sum(m["model_selection"].values()) == m["n_series"] == 16
     assert set(m["selection_eval"]["nested_scaled_pinball"]) == set(POLICIES)
     assert {"pinball_mean", "crps", "fva_pct"} <= set(m["series"][0])
@@ -77,6 +78,7 @@ def test_backtest_shape(client: TestClient, net: dict) -> None:
     assert all(folds[i]["dates"][-1] < folds[i + 1]["origin"] for i in range(3))  # non-overlapping, in order
     assert METRIC_KEYS <= set(out["metrics"])
     assert len(out["candidates"]) == len(CANDIDATES)
+    assert set(out["dm_vs_naive"]) == {"stat", "p_value"} and 0 <= out["dm_vs_naive"]["p_value"] <= 1
     assert client.get(f"/api/v1/models/backtest/{a.id}/99999", headers=h).status_code == 404
 
 

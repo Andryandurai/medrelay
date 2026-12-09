@@ -96,6 +96,7 @@ def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
     for r in live:
         by_class.setdefault(str((r.details or {}).get("demand_class", "UNKNOWN")), []).append(r)
     fva = _vals([r.fva_pct for r in live])
+    dm_p = _vals([_num(r.details, "dm_vs_naive", "p_value") for r in live])  # one-sided DM p-values
     selection: dict[str, int] = {}
     for r in rows:
         name = MODEL_NAMES.get(r.selected_model, r.selected_model)
@@ -110,7 +111,9 @@ def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
         "mean_scaled_pinball": _mean(_vals([_num(r.details, "scaled_pinball") for r in live])),
         "mean_crps": _mean(_vals([r.crps for r in live])),
         "fva": {"median": round(float(statistics.median(fva)), 2) if fva else None,
-                "share_positive": _share([x > 0 for x in fva]), "n": len(fva)},
+                "share_positive": _share([x > 0 for x in fva]), "n": len(fva),
+                "share_significant": _share([p < 0.05 for p in dm_p]),
+                "share_naive_significant": _share([p > 0.95 for p in dm_p])},
         "model_selection": selection,
         "selection_eval": {"nested_scaled_pinball": nested, "share_unconstrained_best_differs": _share(differs),
                            "n_series": len(live)},
@@ -198,6 +201,7 @@ def _row_out(e: ForecastEval, fac: Facility | None, med: Medicine | None) -> dic
         "metrics": _metrics_of(e),
         "before_calibration": d.get("before"), "mid_coverage": d.get("mid_coverage"),
         "best_unconstrained": d.get("best_unconstrained"), "nested_scaled_pinball": d.get("nested_scaled_pinball"),
+        "dm_vs_naive": d.get("dm_vs_naive"),
         "band_offsets": d.get("band_offsets"), "candidates": e.candidates or [],
     }
 
