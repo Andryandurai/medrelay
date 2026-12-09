@@ -3,6 +3,13 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 23:02 — Official rubric and deadline; Google services package stopped
+- Official parameters + impact: **HIGH** Code Quality, Problem Statement Alignment; **MEDIUM** Security, Efficiency;
+  **LOW** Testing, Accessibility. Google Services is not part of this event's rubric. README must explain the chosen
+  vertical, approach and logic, how the solution works, and assumptions. Deadline per event page: **10 Dec 17:00 IST**.
+- Stopped workflow `medrelay-google-services` (no commits yet); worktree removed, branch `params/google` left unmerged;
+  removed the dangling `google` router name (commit `3278802`). Priority shifts to code quality and problem alignment.
+
 ## 23:01 — Hosting = Vercel + Render (organisers confirmed); shortlisting criteria; performance budget measured
 - Organisers confirmed Vercel + Render/Netlify is fine (no Cloud Run needed): frontend on Vercel, backend Docker on Render.
 - FAQ shortlisting criteria: innovation, functionality, creativity, problem-solving approach, overall execution — added to
