@@ -3,6 +3,40 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 13:56 — Integration wave started (3 agents, due ~15:00)
+- `impact`: impact simulator `POST /api/v1/sim/impact` (90-day replay: Reactive vs static max–min vs MedRelay).
+- `scenario-fixes`: supplier delay raises facility lead time/risk; cold-chain failure moves cold-chain
+  stock out; range checks on `PUT /settings`.
+- `e2e`: Playwright (installed Edge) runs the demo script against the real app, fixes UI defects, map tiles
+  switched to a no-key provider, Cancel action on the Transfers board, screenshots in `docs/screenshots/`.
+- Docs: `DECISIONS.md` D9–D27 (simulation assumptions, engine/insight/frontend choices); `API.md` now
+  documents `POST /transfers/{id}/cancel` and the as-built details (nullable fields, extra params/fields).
+
+## 13:52 — Wave 1 complete (commit `150a490`: 214 files, ~21k lines)
+All 13 agents finished (each backend slice built, then reviewed by an independent agent that wrote extra
+tests). Quality gate: **230 backend tests pass**, ruff clean (7 auto-fixes), **frontend build passes,
+57 Vitest tests pass**.
+- **Simulation** (`backend/app/sim/*`, `db/seed_demo.py`, routers facilities/medicines/inventory/availability/sim):
+  13-facility fictional district, 20 NLEM 2022 medicines, 365-day history (83k consumption rows, 51k ledger
+  rows, ledger reconciles), Scenario 0 exactly as plan 5.4, time machine, 5 scenarios, seed in ~5 s
+  (pipeline 3.7 s, 10/10 steps OK). On the seed: A×X and B×Y CRITICAL (P50 stockout 4 days); proposals
+  B→A (X), A→B (Y), C→B and C→A (Z); +7 days after approving → no stockout at A×X.
+- **Engines I** (`engines/{validate,forecast,risk,expiry,surplus,spikes}.py`, routers forecasts/risks/expiry/models):
+  ADI/CV² classification, Holt-Winters / Croston-SBA / TSB in numpy, rolling-origin backtests (MASE, WAPE,
+  P90 coverage), Monte Carlo stockout risk, FEFO expiry, surplus, spike + outbreak signals.
+- **Engines II** (`engines/{redistribute,procurement}.py`, `services/{transfers,pdf}.py`, routers proposals/transfers/procurement):
+  CP-SAT optimiser + greedy fallback with constraint checklists, full transfer state machine with ledger +
+  audit, transfer-note and PO PDFs, max–min procurement with VED/ABC budget; added `POST /transfers/{id}/cancel`.
+- **Insights** (`engines/explain/*`, `engines/notify.py`, routers explanations/briefing/alerts/dashboard/audit):
+  facts → EN/TA/HI templates → optional Gemini rewrite behind a numeric guard (93 tests), daily briefing,
+  de-duplicated alerts, dashboard KPIs, audit log API.
+- **Frontend** (`frontend/`): app shell (sidebar, sim-date chip, language EN/தமிழ், dark mode, alerts bell,
+  one-click demo role switch, SIMULATED DATA ribbon), login with 6 demo cards, Command Centre (KPIs, Network
+  Pulse map, briefing, top risks, proposals, activity), Medicine detail (forecast band + stock projection),
+  Facility, Redistribution Studio (live constraint re-check, approve/reject, PDF), Transfers board,
+  Availability finder, Procurement planner (budget slider, PO + PDF), Expiry radar, Time machine & scenario
+  lab, Impact, Models, Audit, Settings.
+
 ## 13:05 — Change log started
 - Added this file and a rule in `CLAUDE.md`: every change is recorded here.
 

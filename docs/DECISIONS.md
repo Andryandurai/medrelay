@@ -10,3 +10,36 @@
 | D6 | Scenario 0 maps Facilities A/B/C to the District HQ Hospital, one CHC and one PHC (`facilities.scenario_label`) and Medicines X/Y/Z to three catalogue medicines (`medicines.scenario_label`), labelled "Medicine X · <generic>". | Judges see their table, while data stays realistic. |
 | D7 | Forecast input = `qty_issued + unmet_qty` (recorded demand), so stockout days don't bias demand down. | Censored-demand correction. |
 | D8 | Multi-agent build: foundation contract first, then parallel slices with disjoint file ownership in one working tree (no worktrees: venv/node_modules are untracked). | Speed under the deadline without merge conflicts. |
+
+## Wave 1 decisions (agents, 12:55–13:50)
+
+### Simulation (plan 5.3 assumptions — all simulated)
+| # | Decision |
+|---|---|
+| D9 | Network: 13 fictional facilities in "Kaveri Valley District (simulated)": warehouse WH-01; DH-01 Jasmine Hill District HQ Hospital = **A**; CHC-01 Kingfisher Bend CHC = **B**; PHC-01 Lotus Pond PHC = **C** (A, B, C within 25 km). Cold chain at WH, DH, CHCs, PHC-02 and PHC-07. Routes = haversine × 1.3 at 30 km/h; cost ₹300 + ₹18/km. |
+| D10 | Catalogue: 20 NLEM 2022 medicines; X = Amoxicillin 500 mg, Y = Metformin 500 mg, Z = Amlodipine 5 mg. 13 items verified against the NLEM 2022 PDF text (`catalogue.NLEM_VERIFIED`); 7 from best knowledge (ceftriaxone, zinc, amlodipine, insulin, magnesium sulphate, salbutamol, cetirizine). Iron-folic acid 45 mg + 400 mcg was deleted in NLEM 2022 → swapped for ferrous salts 60 mg (8.1). |
+| D11 | Demand: negative binomial; mean = base rate by facility type × size × weekday (PHC Sunday ≈ 0.4) × season × outbreak; dispersion k = 12 / 8 / 5 (DH / CHC / PHC). Season: fever group peaks 1.45 in Nov (Oct–Dec), diarrhoea group peaks 1.5 in May (Apr–Jun), ORS both; chronic/maternal/general flat. |
+| D12 | Outbreak ground truth: 4 historical clusters (PHC + 2 nearest PHCs, +150 % for 10 days) plus one recent diarrhoea outbreak 4–13 Nov 2026 at PHC-03/02/05 (the only PHC triangle within 15 km). |
+| D13 | Replenishment: facilities order monthly (staggered) up to 45 days of recent demand, arriving after 7 days; warehouse reviews weekly from suppliers (Normal(mean + delay, sd), ≥ 3 days). Deliberate imbalances: CHC-02 and PHC-07 over-stock 5 medicines to 100 days; 8 random series get a bulk lot expiring 20–80 days after today. |
+| D14 | Scenario 0: the 9 series use a low-noise generator at the plan rates; exact stocks set by ADJUSTMENT rows ("Scenario 0 stock count"); B×X expires in 30 days, C×Z in 45 days; other facilities hold ~16 days of X/Y/Z. |
+| D15 | Scenario lab: fever_outbreak at PHC-03/02/05 for 10 days (signal appears after ~2 simulated days); supplier_delay +14 days for Riverstone Pharma Supply (anti-infectives incl. X); flood closes CHC-01↔PHC-07 and DH-01↔PHC-08 and triples A↔B travel time; cold_chain_failure at CHC-02; data_gap freezes PHC-05 for 5 days. |
+| D16 | Determinism: all randomness from `rng_for(SIM_SEED, stage, date)`; identical seeds give identical totals (tested). Route `cold_chain_ok` depends on direction and the receiving facility. |
+
+### Engines
+| # | Decision |
+|---|---|
+| D17 | Forecast smoothing parameters chosen per series from a small grid by one-step SSE (no scipy.optimize). Trailing data gaps filled with the last-28-day mean and flagged low-confidence. |
+| D18 | Expiry action order: WRITE_OFF > TRANSFER > USE_FIRST > RETURN (> 90 days left) > NONE; WRITE_OFF under the minimum shelf days only when units are at risk. |
+| D19 | Surplus never exceeds on_hand − safety stock − reserved; risk and surplus subtract APPROVED-but-not-dispatched outgoing transfers (RiskRow.on_hand is net of them). |
+| D20 | Spike rule tightened beyond the plan wording to cut false alarms (min excess max(3 units, 50 % of mean); z > 3 must also beat the trailing 28-day max). Outbreak = ≥ 3 facilities within 15 km of the cluster centroid spiking on the fever or diarrhoea group in 5 days. |
+| D21 | Redistribution: transit days = max(1, ceil(minutes/1440)); receiver buffer = 2 days of P50; effective min shelf = max(medicine, global); dispatch re-checks the hard rules (donor safety stock, shelf life, usable before expiry, cold chain, route). |
+| D22 | Procurement follows plan 6.6 literally; budget funds strictly V → E → D then ABC and stops at the first item that does not fit. Old un-ordered suggestions are replaced each run. |
+| D23 | Pharmacists asking for out-of-scope items get 404 (proposals, explanations) or 403 (explicit facility_id on risks/expiry/forecasts/facilities). |
+
+### Insights and frontend
+| # | Decision |
+|---|---|
+| D24 | Template text is rendered fresh per request; only accepted Gemini rewrites are cached (by facts_hash). The briefing rewrites only its headline with the LLM. Guard false positives fall back to the always-safe template. |
+| D25 | Alert severities: expiry HIGH ≤ 7 days else MEDIUM; outbreak HIGH; spike and stale data MEDIUM. Caps: 60 stock-out and 30 expiry alerts per run. Read alerts are kept and marked `cleared`. |
+| D26 | KPI "critical medicines" counts CRITICAL facility × medicine rows. |
+| D27 | Frontend: page strings live in per-area i18n bundles merged at runtime; charts use one unit per chart (no dual axes); query cache cleared on user switch; crash screens keep the SIMULATED DATA ribbon. |

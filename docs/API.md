@@ -120,6 +120,7 @@ type ModelsOut = { run_id; n_series; share_beating_naive; median_mase; mean_wape
 | GET | `/transfers` | `status=` (default: all non-PROPOSED lifecycle states) | `Proposal[]` |
 | POST | `/transfers/{id}/dispatch` | perm `transfer:dispatch` (pharmacist/warehouse: own donor facility only) | `Proposal` |
 | POST | `/transfers/{id}/receive` | perm `transfer:receive` (own receiving facility only); `{received_qty?}` | `Proposal` |
+| POST | `/transfers/{id}/cancel` | approver (`proposal:reject`) or the requester; `{reason}` (required) | `Proposal` with status CANCELLED (409 unless PROPOSED or APPROVED) |
 | GET | `/transfers/{id}/note.pdf` | | `application/pdf` |
 | GET | `/procurement/suggestions` | `budget_inr=&facility_id=` | `ProcurementOut` |
 | POST | `/procurement/po` | perm `procurement:manage`; `{suggestion_ids: number[], budget_inr?}` | `PurchaseOrderOut` |
@@ -172,5 +173,18 @@ type DashboardOut = { sim_date; run_id; kpis: { facilities_at_risk: number; crit
 type AuditOut = { id; ts; sim_date; user_id; user_name: string|null; action; entity; entity_id; before; after; reason };
 ```
 
-## Later (integration wave)
+## Impact simulator (integration wave)
 `POST /sim/impact?days=90` → `{days, seed, label: "Simulated outcome on simulated data", policies: {key:"REACTIVE"|"STATIC_MAXMIN"|"MEDRELAY", name, kpis:{stockout_days, unmet_units, units_expired, value_wasted_inr, transfers, transport_cost_inr, service_level}}[]}`
+
+## Implementation notes (as built)
+- Extra optional query params: `GET /proposals?limit=` (default 500); `GET /transfers?medicine_id=&facility_id=`;
+  `GET /risks?level=` accepts a comma list (e.g. `CRITICAL,HIGH`). `GET /proposals` without status omits SUPERSEDED;
+  `GET /transfers` without status returns APPROVED, DISPATCHED, IN_TRANSIT, RECEIVED, CLOSED.
+- Nullable: `ForecastOut.batches[].expected_consumed_before_expiry`, `units_at_risk`, `action` (no FEFO projection
+  for batches expiring > 365 days out); `ForecastOut.run_id` and model/risk before the first engine run.
+- Extra fields (ignored safely by the UI): `FacilitySummary.storage_capacity`, `AvailabilityRow.route_available`,
+  `AlertOut.message_key` + `params` (incl. `cleared`), `Proposal.packs` is `qty / pack_size` (1 decimal).
+- `RiskRow.on_hand` / `days_of_cover` are net of APPROVED, not-yet-dispatched outgoing transfers.
+- Briefing actions: OPEN_PROPOSAL / OPEN_RISK / OPEN_EXPIRY / OPEN_PROCUREMENT (id may be null). Explanation
+  `recommended_actions` may also contain FIND_STOCK (target = medicine id) and OPEN_FORECAST.
+- Scope: pharmacists get 403 for an explicit other `facility_id`, and 404 for out-of-scope proposals/explanations/PO PDFs.
