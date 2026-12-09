@@ -3,6 +3,15 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 23:01 — Hosting = Vercel + Render (organisers confirmed); shortlisting criteria; performance budget measured
+- Organisers confirmed Vercel + Render/Netlify is fine (no Cloud Run needed): frontend on Vercel, backend Docker on Render.
+- FAQ shortlisting criteria: innovation, functionality, creativity, problem-solving approach, overall execution — added to
+  the final multi-agent judge panel alongside the 7 AI-evaluator categories.
+- Measured on this laptop (in-process, seed DB, machine loaded by agents): page GETs 0.05–0.17 CPU-s; copilot 0.14;
+  `POST /sim/advance?days=1` 18.3 CPU-s; `POST /engine/recompute` 17.6; impact R=1 2.9; impact R=20 44.9.
+  Render free (~0.1 CPU, 512 MB, sleeps after 15 min) would make heavy actions take minutes → next wave: incremental
+  pipeline, precomputed impact intervals, async jobs with progress, small-host profile, memory check, keep-alive.
+
 ## 22:55 — Scoring is automatic (AI evaluator, 7 categories incl. Google Services); Google services package started
 - From the organisers' sample video: H2S "AI Evaluation Score" /100 over **Code Quality, Security, Efficiency, Testing,
   Accessibility, Google Services, Problem Statement Alignment**. The submission form's deployed link is a **Cloud Run

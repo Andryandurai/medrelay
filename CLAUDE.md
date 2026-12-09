@@ -5,7 +5,8 @@ human approval, plan procurement, explain why). Spec: `docs/MedRelay-Plan.pdf` (
 numbers). API contract: `docs/API.md`. Progress: `docs/PROGRESS.md`. Decisions: `docs/DECISIONS.md`.
 
 **Deadline:** EXTENDED to **10 Dec 2026, 18:00 IST** (original was 9 Dec 17:00). Target: deployed + public repo by 16:00, submitted by 17:30.
-Needs: a public GitHub repo, a deployed link (Cloud Run preferred; no GCP billing, so Hugging Face Spaces planned — confirm with organisers), and the user's LinkedIn PROFILE link (a LinkedIn post is optional; draft in submission/).
+Needs: a public GitHub repo, a deployed link (organisers confirmed Vercel + Render/Netlify is fine: frontend on Vercel, backend Docker on Render free), and the user's LinkedIn PROFILE link (post optional).
+Scoring: automatic AI evaluator on 7 categories (Code Quality, Security, Efficiency, Testing, Accessibility, Google Services, Problem Statement Alignment); shortlisting on innovation, functionality, creativity, problem-solving approach, overall execution.
 A working deployed demo beats an unfinished feature.
 
 **New session? Get context first:** read `.claude-history/SESSION-NOTES.md` (local only, git-ignored: the
