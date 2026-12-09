@@ -3,6 +3,11 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 23:07 — Local preview running; two-submission plan
+- Clean preview of the committed state (`38c22ca`) in worktree `C:\Users\Andry\Projects\medrelay-preview` (frontend
+  built there, seed copied), served at **http://127.0.0.1:8090** (health OK, 29 routers, demo login OK).
+- The event allows two submissions: #1 in the morning of 10 Dec, #2 by ~16:30 after reading the score breakdown.
+
 ## 23:02 — Official rubric and deadline; Google services package stopped
 - Official parameters + impact: **HIGH** Code Quality, Problem Statement Alignment; **MEDIUM** Security, Efficiency;
   **LOW** Testing, Accessibility. Google Services is not part of this event's rubric. README must explain the chosen
