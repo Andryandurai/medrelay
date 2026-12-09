@@ -1271,8 +1271,18 @@ def _price_alternative(mi: MedInfo, res: SolveResult, ev_opt: Mapping[str, float
                        delta_trips=round(ev_f["trips"] - ev_opt["trips"], 1),
                        forced_status=forced.status)
         if delta > 0:
-            text = (f"Feasible, but using it would worsen the plan objective by {delta:g} points "
-                    f"(trip cost {alt_cost - chosen_cost:+.0f} INR vs the chosen donor).")
+            why: list[str] = []
+            d_unmet = ev_f["unmet_units"] - ev_opt["unmet_units"]
+            d_waste = ev_f["waste_units"] - ev_opt["waste_units"]
+            if d_unmet > 0:
+                why.append(f"{d_unmet:g} more units of need left unmet")
+            if d_waste > 0:
+                why.append(f"{d_waste:g} more units expiring unused")
+            why.append(f"trip cost {alt_cost - chosen_cost:+.0f} INR vs the chosen donor")
+            text = f"Feasible, but choosing it would worsen the plan by {delta:g} objective points: " + "; ".join(why)
+            if given > 0:
+                text += f" (its stock already covers {given} units for other receivers)"
+            text += "."
         else:
             text = ("Feasible and equally good on the objective; the solver's tie-break chose the other donor "
                     f"(trip cost {alt_cost - chosen_cost:+.0f} INR).")

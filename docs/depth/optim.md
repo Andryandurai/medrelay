@@ -1,0 +1,377 @@
+# Optimisation depth: explainable allocation and multi-stop route bundling
+
+Package `optim` of the depth wave (9 Dec 2026). Everything runs on **simulated data**. The engines propose and
+people decide (plan 12.1 #3). No clinical advice is given and no medicine is substituted for another.
+
+| Piece | Where | What it adds |
+|---|---|---|
+| Alternatives considered | `app/engines/redistribute.py` (`binding_reason`, `_write_alternatives`, `_price_alternative`), table `proposal_alternatives` | For every proposal, the other donors the engine looked at and the **binding reason** each was not chosen. A donor that passes every rule is priced by a **forced CP-SAT re-solve**. |
+| Solver transparency | `redistribute.py` (`_solve_cpsat` stats, `_medicine_stats`, `solver_totals`) | Model size, solve time, status, best bound and gap, branches and conflicts, the objective split into its 4 terms, and the greedy objective on the **same instance**, for each medicine. |
+| Route bundling | `app/engines/routing.py`, `app/api/v1/routing.py` | Approved transfers become vehicle routes: an OR-Tools **pickup-and-delivery VRP** with capacities, cold chain, a cold-box time limit, an 8 h shift and closed roads. A heuristic is the fallback, and the plan is compared with one trip per transfer. |
+| API | `app/api/v1/proposals.py`, `app/api/v1/routing.py` | `GET /proposals/solver-stats`, `GET /proposals/{id}/alternatives`, `alternatives` added to `GET /proposals/{id}`, and `GET /routing/plan` |
+| Tests | `app/tests/depth_optim/` (25 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, determinism, fallback, an end-to-end test on the seed, and RBAC |
+
+---
+
+## 1. Alternatives considered (why not another donor?)
+
+### Method
+
+When the optimise step writes the proposals for one medicine, `_write_alternatives` runs once for each
+receiver `j` that has a need of its own (`need_j > 0`):
+
+1. **Candidates.** Network facilities (never the warehouse) that hold the medicine (`on_hand > 0`), leaving out
+   the receiver and every donor already chosen for `(medicine, j)`. They are sorted by road distance to `j`
+   (`routes` row, or a straight-line estimate × road factor), nearest first. The nearest
+   `MAX_ALTERNATIVES = 5` are kept.
+2. **Binding reason.** `binding_reason()` applies the optimiser's own rules in a fixed order. The **first**
+   rule that fails is the binding one:
+
+   | # | Key | Rule (same as `run_step` / `_pairs`) | Numbers stored in `details` |
+   |---|---|---|---|
+   | 1 | `OWN_RISK` | donor risk level is CRITICAL or HIGH (except stock being evacuated from a failed fridge) | `level, on_hand` |
+   | 2 | `SAFETY_STOCK` | `capacity = floor(on_hand - committed_out - SS) <= 0` with `SS = z * sigma_d * sqrt(L)` | `on_hand, committed_out, safety_stock` |
+   | 3 | `NO_SURPLUS` | no shareable units after the surplus engine (6.4) | `on_hand, safety_stock, capacity_above_safety_stock` |
+   | 4 | `ROUTE_CLOSED` | the directed route is unavailable (flood or road closure) | `route_available` |
+   | 5 | `DISTANCE` | `distance_km > max_transfer_km` (60) | `distance_km, max_transfer_km` |
+   | 6 | `COLD_CHAIN` | cold-chain medicine and (no cold-chain route, or `travel_h > 4`, or the receiver has no working fridge) | the four flags and hours |
+   | 7 | `SHELF_LIFE` | for every batch, `days_to_expiry - transit_days < min_shelf` (15) | `remaining_on_arrival, min_remaining_shelf_days` |
+   | 8 | `USABLE_BEFORE_EXPIRY` | for every batch, `min(avail, dailyP50_j * (dte - transit - min_shelf), need_j + buffer_j) < min_qty` | `max_usable_units, min_qty, usable_days` |
+   | 9 | `HIGHER_COST` | the pair is **feasible**: the solver chose not to use it | see below |
+
+3. **Pricing a feasible candidate (marginal objective).** This uses the same CP-SAT model plus one constraint:
+
+   ```
+   y[i*, j] = 1            (the trip candidate i* -> receiver j must be used, so x >= min_qty units move)
+   delta_objective = OPT(model + constraint) - OPT(model)     >= 0  (a restriction cannot improve an optimum)
+   ```
+
+   Both optima are scored with the same `evaluate()` (`alpha * VED * unmet + beta * waste + gamma * trip_cost
+   + delta * trips`). `details` keeps `objective_chosen`, `objective_if_forced`, `delta_objective`,
+   `delta_unmet_units`, `delta_waste_units`, `delta_trips`, the trip costs of the candidate and the chosen donor,
+   and `units_given_to_other_receivers`. So "a nearer donor was not used" is explained by numbers. For example,
+   its stock already covers another receiver, so forcing it would leave 12 more units unmet.
+   Prices are cached per `(candidate, receiver)`. The run allows at most `MAX_ALT_RESOLVES = 60` forced solves
+   (2 s each at most). After that, or when the medicine was solved by the greedy fallback, the price falls back
+   to an estimate: the trip-cost difference only, `details.method = "estimate ..."`.
+
+The rows are written to `proposal_alternatives` with these fields: `proposal_id, run_id, facility_id, batch_id,
+available_units, distance_km, reason_key, reason, details`. When several proposals go to the same receiver
+for the same medicine, each of them gets the same candidate rows.
+
+**Consistency guarantee (tested).** For any donor, receiver and route, `binding_reason(...) is None` holds
+**exactly when** the optimiser's `_pairs()` has a feasible pair. A hypothesis property test checks this on
+150 random cases (`test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair`). So the
+reason shown is never a guess that disagrees with the solver.
+
+### RBAC
+
+`GET /proposals/{id}/alternatives` and the `alternatives` field use the same visibility as the proposal: a
+pharmacist sees only proposals that involve their own facility (404 otherwise). Pharmacists see other
+facilities only in aggregate (the same rule as the availability finder). Each row keeps `reason_key`,
+`available_units` and `distance_km`. `reason` is replaced by a sentence without numbers, `details` is `{}` and
+`batch_id` is `null`.
+
+## 2. Solver transparency
+
+For each medicine, `_solve_cpsat` records the following (from `CpModel.proto` and `CpSolver`):
+`variables`, `constraints`, `status`, `wall_ms`, `branches`, `conflicts`, `solver_objective`, `best_bound` and
+`gap_pct = 100 * (obj - bound) / obj`. `run_step` also measures the wall time of `solve_medicine`
+(`solve_ms`). OR-Tools is imported before the clock starts, so import time is not counted. The CP-SAT
+allocation and the greedy heuristic's allocation on the **same instance** are scored with the same objective,
+split into terms:
+
+```
+total = shortfall + waste + trip_cost + trips
+shortfall = alpha * VED_w * unmet_units         (alpha = 100, VED_w = V 3 / E 2 / D 1)
+waste     = beta * expiring_units (+ evacuation weight for stock left at a failed fridge)   (beta = 10)
+trip_cost = gamma * sum route.cost_per_trip_inr                                           (gamma = 1)
+trips     = delta * number_of_trips                                                       (delta = 5)
+improvement_pct = 100 * (greedy_total - cpsat_total) / greedy_total
+```
+
+The step summary keeps `solver_stats = {medicines: [...], totals: {...}}`. The `totals` block holds model
+size, time, the count of OPTIMAL solves, the largest gap, both objectives, improvement %, the number of
+medicines improved, tied and worse, and the unmet, waste, trips and trip-cost totals for both solvers. The
+older `greedy_baseline` block is unchanged.
+
+## 3. Multi-stop route bundling (plan 3, "bundling several transfers into one vehicle trip")
+
+### Formulation (pickup-and-delivery VRP)
+
+* **Transfers in scope:** status `APPROVED` (not yet dispatched). With `include_proposed=true`, `PROPOSED`
+  transfers are added too, for planning.
+* **Nodes:** each transfer `t` has a pickup node `P_t` at the donor and a delivery node `D_t` at the receiver.
+  Each vehicle's base facility is its start and end depot (several depots).
+* **Vehicles:** rows of the `vehicles` table: `capacity_units`, `cold_chain`, `base_facility_id`. The seed has
+  4 vans: 2 cold-chain vans (3,000 and 2,000 units) and 2 normal vans (8,000 and 6,000 units), based at WH-01
+  and DH-01.
+* **Cost model:** a least-squares fit on the `routes` table, `cost_per_trip_inr = fixed + per_km * km`. On the
+  seed it gives `fixed = ₹300.05`, `per_km = ₹17.9992`, R² = 1.0000 over 156 routes. The simulator prices
+  routes as `300 + 18 km`, rounded.
+* **Objective (minimised, in paise):** `sum over arcs of per_km * km(directed route) + fixed * vehicles used
+  + 10^10 * dropped nodes`. This is the trip cost in INR, which is total distance plus a charge for each van
+  used.
+* **Time model:** `transit(i, j) = travel_minutes(route i -> j) + service(i)`. `service = 15 min` is charged
+  when the vehicle **leaves** a facility. Several actions in a row at one facility count as one stop, and
+  leaving the last stop for the base also charges it. Travel times are rounded **up** to whole seconds, so a
+  plan that OR-Tools finds feasible is also feasible in exact arithmetic.
+* **Constraints:**
+  * pickup and delivery on the same vehicle: `VehicleVar(P_t) == VehicleVar(D_t)`, and `AddPickupAndDelivery`;
+  * pickup before delivery: `Time(P_t) <= Time(D_t)`;
+  * capacity: a `Load` dimension (`+qty` at P, `-qty` at D) with each vehicle's capacity;
+  * shift: the `Time` dimension capacity is 480 min, start time is 0 at the base, and the return to base is
+    included;
+  * cold chain: a cold-chain medicine may only use cold-chain vans (`VehicleVar` domain = compatible vans), and
+    **cold box** `Time(D_t) - Time(P_t) <= max_cold_chain_hours * 60` (240 min);
+  * closed roads: an unavailable directed route is a **forbidden arc** (`NextVar(i).RemoveValue(j)`). Routes
+    are directed (flood scenarios close single directions).
+  * every node is in a disjunction with penalty `10^10`. A transfer that cannot be served is dropped and
+    reported, and the solver never fails because of it.
+* **Pre-screen (exact reasons):** before the solver runs, each transfer is checked alone:
+  `NO_COLD_CHAIN_VAN`, `OVER_CAPACITY`, `ROUTE_CLOSED` (direct road closed), `COLD_BOX_TIME` (direct drive plus
+  loading is longer than the cold box), `SHIFT_TOO_SHORT` (even a dedicated round trip does not fit), and
+  `UNREACHABLE`. Transfers the solver drops later are reported as `FLEET_FULL` (no vehicle time or capacity
+  left today).
+* **Search:** the first solution is `PARALLEL_CHEAPEST_INSERTION`, then `GREEDY_DESCENT` local search runs to a
+  local optimum. It stops by itself, so the result is **deterministic**. `time_limit_s = min(5,
+  opt_time_limit_s)` is only a safety cap. Measured on the seed's 35-transfer instance (72 nodes): guided local
+  search for the full 5 s found **no cheaper plan** than greedy descent (both ₹11,537.14). Guided search is
+  therefore not the default, because it runs until the clock stops and its result depends on timing.
+* **Fallback and comparator:** a pure-Python cheapest-insertion heuristic. It inserts the most expensive
+  dedicated trip first, at the best (vehicle, pickup position, delivery position), then applies relocate moves
+  until nothing improves. It always runs. The returned plan is the better one by (fewer dropped transfers, then
+  lower cost). If OR-Tools raises an error, the heuristic plan is returned and the error is shown in
+  `solver.ortools_error`.
+* **Safety net:** every route from either solver is **re-simulated** in plain Python (`simulate()`), which
+  checks order, capacity, cold chain, cold box, closed roads and shift. If an OR-Tools route fails, OR-Tools is
+  discarded (tested with a fake solver bug).
+
+### Baseline and savings
+
+Baseline: **one dedicated round trip per served transfer**, `base -> pickup -> delivery -> base`, with the
+cheapest compatible vehicle, the same cost model and the same service times. The savings are
+`baseline - plan` in km, minutes, INR and trips, so they measure the effect of bundling alone.
+
+**When the savings are guaranteed to be at least 0 (and tested).** Take one depot, road distances that obey the
+triangle inequality (true for the simulator's haversine × 1.3 network), and no binding shift, capacity or
+cold-box limit. Adding a transfer at the end of an existing route then adds `d(last, P) + d(P, D) + d(D, base)
+- d(last, base) <= d(base, P) + d(P, D) + d(D, base)` km. That is at most the dedicated trip's km, without the
+fixed cost. Cheapest insertion therefore never costs more than the dedicated trips, relocate moves only
+improve, and the planner keeps the cheaper of the two plans. So `plan_cost <= baseline_cost`. A hypothesis
+property test checks this on 15 random instances. With several depots and a tight shift the bound is not a
+theorem: the savings are still reported honestly and could in principle be negative. On the seed they are
+large and positive (below).
+
+## 4. Endpoints
+
+### `GET /api/v1/proposals/solver-stats`
+
+Roles: ADMIN, OFFICER, AUDITOR, WAREHOUSE. PHARMACIST gets 403 and an unauthenticated call gets 401. It
+returns the latest run's optimise-step statistics. The route is declared before `/{proposal_id}`.
+
+```json
+{
+  "run_id": "R20261209-a05f45", "sim_date": "2026-12-09", "step_status": "ok", "step_ms": 3147,
+  "medicines": [
+    {"medicine_id": 4, "medicine": {"id": 4, "code": "...", "name": "Azithromycin 500 mg", "label": null, "...": "..."},
+     "ved_class": "V", "cold_chain": false, "solver": "CP-SAT", "status": "OPTIMAL", "solve_ms": 13.0,
+     "variables": 22, "constraints": 44, "branches": 91, "conflicts": 2, "best_bound": 1340.0, "gap_pct": 0.0,
+     "donors": 7, "receivers": 1, "batches": 10, "feasible_pairs": 8, "allocations": 2,
+     "objective": {"total": 1340.0, "shortfall": 0.0, "waste": 0.0, "trip_cost": 1335.0, "trips": 5.0,
+                   "unmet_units": 0.0, "waste_units": 0.0, "trip_count": 1.0, "trip_cost_inr": 1335.0},
+     "greedy":    {"total": 4128.0, "shortfall": 0.0, "waste": 0.0, "trip_cost": 4108.0, "trips": 20.0,
+                   "unmet_units": 0.0, "waste_units": 0.0, "trip_count": 4.0, "trip_cost_inr": 4108.0},
+     "improvement_pct": 67.54}
+  ],
+  "totals": {"medicines": 14, "cpsat_medicines": 14, "greedy_medicines": 0, "no_feasible_pair_medicines": 0,
+             "optimal": 14, "variables": 460, "constraints": 794, "solve_ms": 2052.7, "max_gap_pct": 0.0,
+             "objective_cpsat": 116432.0, "objective_greedy": 135186.0, "improvement_pct": 13.87,
+             "medicines_improved": 11, "medicines_worse": 0,
+             "unmet_units": {"cpsat": 365.0, "greedy": 382.0}, "waste_units": {"cpsat": 10.0, "greedy": 5.0},
+             "trips": {"cpsat": 31.0, "greedy": 45.0}, "trip_cost_inr": {"cpsat": 25677.0, "greedy": 39711.0}},
+  "greedy_baseline": {"cpsat_objective": 116432.0, "greedy_objective": 135186.0, "medicines": 14.0, "...": "..."},
+  "alternatives": {"rows": 175, "resolves": 46, "estimates": 0},
+  "objective": {"alpha_shortfall_x_ved": 100.0, "beta_waste": 10.0, "gamma_trip_cost": 1.0, "delta_trips": 5.0,
+                "time_limit_s": 5.0, "ved_weight": {"V": 3.0, "E": 2.0, "D": 1.0}}
+}
+```
+
+Rows are sorted by `improvement_pct` (largest first). In the seed shown, `solve_ms` of the first medicine
+(1,930 ms) included the OR-Tools import. That has since been fixed: the module is imported before the clock
+starts.
+
+### `GET /api/v1/proposals/{id}/alternatives` (and `alternatives` in `GET /api/v1/proposals/{id}`)
+
+Any logged-in user who can see the proposal. Pharmacists get redacted rows (section 1). Real response, seed
+proposal 1 (Paracetamol 125 mg/5 mL, PHC-06 to PHC-05):
+
+```json
+[
+  {"facility": {"id": 4, "code": "CHC-02", "name": "Peacock Ridge Community Health Centre", "label": null, "lat": 11.32, "lon": 78.84},
+   "available_units": 0, "distance_km": 12.7, "reason_key": "OWN_RISK",
+   "reason": "It is itself at CRITICAL stockout risk for this medicine, so it never gives it away.",
+   "details": {"level": "CRITICAL", "on_hand": 11}, "batch_id": null, "run_id": "R20261209-a05f45"},
+  {"facility": {"code": "PHC-02", "...": "..."}, "available_units": 12, "distance_km": 27.4, "reason_key": "HIGHER_COST",
+   "reason": "Feasible, but choosing it would worsen the plan by 385 objective points: 12 more units of need left unmet; 12 more units expiring unused; trip cost -185 INR vs the chosen donor (its stock already covers 10 units for other receivers).",
+   "details": {"method": "forced re-solve (CP-SAT, y[candidate, receiver] = 1)", "objective_chosen": 1833.0,
+               "objective_if_forced": 2218.0, "delta_objective": 385.0, "delta_unmet_units": 12.0,
+               "delta_waste_units": 12.0, "delta_trips": -1.0, "alt_trip_cost_inr": 793.0,
+               "chosen_trip_cost_inr": 978.0, "delta_trip_cost_inr": -185.0, "alt_distance_km": 27.4,
+               "chosen_distance_km": 37.7, "units_given_to_other_receivers": 10, "forced_status": "OPTIMAL"}},
+  {"facility": {"code": "PHC-03", "...": "..."}, "available_units": 0, "distance_km": 29.3, "reason_key": "NO_SURPLUS",
+   "reason": "No surplus: its 8 units are needed for its own projected demand and safety stock.",
+   "details": {"on_hand": 8, "safety_stock": 2.9, "shareable_units": 0, "capacity_above_safety_stock": 5}}
+]
+```
+
+The HIGHER_COST sentence above uses the final wording. The seed DB measured in section 5 was built before
+that wording was finalised, and its numbers are the same. This example is useful because the nearer and
+cheaper donor, PHC-02, was **not** chosen: its stock was already the best use for another receiver.
+
+### `GET /api/v1/routing/plan?include_proposed=false`
+
+Roles: ADMIN, OFFICER, WAREHOUSE. PHARMACIST and AUDITOR get 403, and an unauthenticated call gets 401. Real
+response after approving the three Scenario-0 proposals on the seed (trimmed):
+
+```json
+{
+  "sim_date": "2026-12-09", "include_proposed": false, "transfers_considered": 3,
+  "vehicles": [{
+    "vehicle": {"id": 2, "code": "VAN-CC-02", "cold_chain": true, "capacity_units": 2000,
+                "base": {"code": "DH-01", "label": "A", "lat": 11.15, "lon": 79.02, "...": "..."}},
+    "stops": [
+      {"seq": 1, "facility": {"id": 2, "code": "DH-01", "label": "A", "lat": 11.15, "lon": 79.02, "...": "..."}, "action": "PICKUP",
+       "transfer_ids": [16], "medicines": [{"transfer_id": 16, "medicine": {"label": "Y", "name": "Metformin 500 mg", "...": "..."},
+       "qty": 38, "cold_chain": false, "status": "APPROVED"}], "arrive_minute": 0.0, "load_after": 38},
+      {"seq": 2, "facility": {"code": "PHC-01", "label": "C", "...": "..."}, "action": "PICKUP", "transfer_ids": [18],
+       "medicines": [{"transfer_id": 18, "medicine": {"label": "Z", "name": "Amlodipine 5 mg", "...": "..."}, "qty": 21, "...": "..."}],
+       "arrive_minute": 53.5, "load_after": 59},
+      {"seq": 3, "facility": {"code": "CHC-01", "label": "B", "...": "..."}, "action": "PICKUP", "transfer_ids": [3],
+       "medicines": [{"transfer_id": 3, "medicine": {"label": "X", "name": "Amoxicillin 500 mg", "...": "..."}, "qty": 16, "...": "..."}],
+       "arrive_minute": 123.7, "load_after": 75},
+      {"seq": 4, "facility": {"code": "CHC-01", "...": "..."}, "action": "DELIVERY", "transfer_ids": [18, 16], "arrive_minute": 123.7, "load_after": 16, "...": "..."},
+      {"seq": 5, "facility": {"code": "DH-01", "...": "..."}, "action": "DELIVERY", "transfer_ids": [3], "arrive_minute": 175.5, "load_after": 0, "...": "..."}
+    ],
+    "transfers": 3, "distance_km": 65.2, "duration_min": 190.5, "cost_inr": 1473.6, "max_load": 75,
+    "utilisation_pct": 3.8, "shift_used_pct": 39.7}],
+  "idle_vehicles": [{"code": "VAN-CC-01", "...": "..."}, {"code": "VAN-01", "...": "..."}, {"code": "VAN-02", "...": "..."}],
+  "unassigned": [],
+  "totals": {"vehicles_used": 1, "transfers": 3, "distance_km": 65.2, "duration_min": 190.5, "cost_inr": 1473.6},
+  "baseline": {"trips": 3, "distance_km": 138.8, "duration_min": 367.7, "cost_inr": 3398.44,
+               "method": "one dedicated round trip per served transfer: base -> pickup -> delivery -> base, cheapest compatible vehicle, same cost model"},
+  "savings": {"km": 73.6, "km_pct": 53.0, "minutes": 177.2, "inr": 1924.84, "inr_pct": 56.6, "trips": 2},
+  "solver": {"status": "SUCCESS", "method": "OR-Tools routing (pickup-and-delivery VRP, cheapest insertion + local search)",
+             "ms": 2.8, "heuristic_ms": 0.7, "nodes": 8, "vehicles": 4, "time_limit_s": 5.0, "metaheuristic": "GREEDY_DESCENT",
+             "ortools_cost_inr": 1473.6, "ortools_dropped": 0, "heuristic_cost_inr": 1473.6, "heuristic_dropped": 0, "plan_cost_inr": 1473.6},
+  "cost_model": {"fixed_inr": 300.05, "per_km_inr": 17.9992, "r2": 1.0, "fitted_on_routes": 156, "method": "least squares: ..."},
+  "params": {"service_min": 15.0, "shift_min": 480.0, "max_cold_chain_min": 240.0, "time_limit_s": 5.0, "metaheuristic": "GREEDY_DESCENT"}
+}
+```
+
+The van leaves DH-01 (A) with Y, collects Z at PHC-01 (C), collects X and unloads Y and Z at CHC-01 (B), and
+brings X back to DH-01. That is 1 trip instead of 3. `unassigned` rows look like this: `{transfer_id,
+reason_key, reason, status, qty, medicine, from_facility, to_facility}`. The plan is computed on request and
+is not stored.
+
+## 5. Measured results on the seed
+
+How these were measured: `python -m app.db.seed_demo --out <scratch>/seed.db` on this branch (sim date 9 Dec
+2026, seed 42), then a script reading `engine_runs.steps` and `proposal_alternatives`, and
+`routing.plan_for_db()` on a copy of the DB (the Scenario-0 approvals use `services.transfers.approve`). Wall
+times were measured while other agents were running test suites on the same machine, so they are pessimistic.
+
+**Optimiser transparency (14 medicines with donors and receivers):**
+
+| | CP-SAT | Greedy (same instances) |
+|---|---|---|
+| Objective (sum) | **116,432** | 135,186 (CP-SAT is 13.87% lower) |
+| Unmet units | **365** | 382 |
+| Expiring units | 10 | **5** |
+| Trips | **31** | 45 |
+| Trip cost | **₹25,677** | ₹39,711 |
+
+* All 14 solves are OPTIMAL with a 0% gap. Model size is 4 to 66 variables per medicine (median 31), 460
+  variables and 794 constraints in total. Median solve time is 10 ms.
+* CP-SAT improves 11 medicines, ties 3 and is never worse. Improvement per medicine runs from 0% to 79.8%.
+* The objective trade-off is visible in the numbers: CP-SAT accepts **5 more expiring units** (weight 10 each) to
+  save **14 trips** and **₹14,034** of trip cost, while still covering 17 more units of need.
+
+**Alternatives (35 proposals):** 175 rows, and every proposal has 5. By reason: NO_SURPLUS 99,
+HIGHER_COST 58, OWN_RISK 17, SAFETY_STOCK 1. Route and shelf-life reasons do not occur on a normal seed day
+(no closures, every pair is within 60 km). The unit tests cover them. HIGHER_COST prices took 46 forced
+re-solves (0 estimates), with Δobjective min 25, median 609, max 1,217. No ties.
+
+**Cost of the explanations:** the optimise step on the seed's run inputs took about 0.35 s without
+alternatives and 0.87 to 0.98 s with them (two repeats each, after warm-up). So the 46 forced re-solves add
+about 0.6 s per pipeline run. The pipeline step time in the seed (3.1 s) also includes the one-off OR-Tools
+import.
+
+**Route bundling:**
+
+| Instance | Plan | Baseline (dedicated trips) | Savings | Solver |
+|---|---|---|---|---|
+| 3 approved Scenario-0 transfers | 1 van, 65.2 km, 190.5 min, ₹1,473.60 | 3 trips, 138.8 km, 367.7 min, ₹3,398.44 | **73.6 km (53.0%), 177 min, ₹1,924.84 (56.6%)** | OR-Tools 2.8 ms (heuristic gives the same cost) |
+| Planning mode: all 35 proposals | 4 vans, **all 35 served** within 8 h shifts, 574.3 km, 1,493.9 van-min, ₹11,537.14 | 35 trips, 2,826.8 km, 6,703.7 min, ₹61,381.86 | **2,252.5 km (79.7%), 5,210 min, ₹49,844.72 (81.2%)** | OR-Tools 195 to 274 ms; the heuristic serves only 28 (7 FLEET_FULL) for ₹13,914.83 |
+
+* Same answer on repeated calls (deterministic): tested on the seed and on built instances.
+* Guided local search for the full 5 s on the 35-transfer instance found no cheaper plan than greedy descent.
+* The end-to-end request takes about 0.1 s for the approved-only plan and about 1.1 s in planning mode. The
+  heuristic comparator (0.84 s) is most of that.
+* The 35-transfer baseline assumes 35 separate trips (about 14 van-shifts of driving). The real fleet of 4 vans
+  could not do that in one day, so in planning mode bundling also makes a one-day plan possible at all.
+
+**Seed build time:** see the final line in section 8. The target was under 15 s; it was about 5 to 8 s before
+this package on an idle machine.
+
+## 6. Tests (`app/tests/depth_optim`, 25 tests)
+
+* `test_alternatives.py` (9 tests). Every reason key, with its numbers and precedence, on built inputs. The
+  hypothesis consistency property (binding reason is None exactly when `_pairs` is feasible, 150 cases). A
+  forced trip never lowers the objective. A built pipeline world with 8 extra facilities, one per reason (C:
+  NO_SURPLUS, D1: SAFETY_STOCK, D2: OWN_RISK, D3: ROUTE_CLOSED, D4: DISTANCE, D5: SHELF_LIFE, D6:
+  USABLE_BEFORE_EXPIRY, D8: HIGHER_COST with Δ > 0, D7 chosen). The default keeps the 5 nearest. API,
+  pharmacist redaction, 404 and 401.
+* `test_solver_stats.py` (3 tests). Per-medicine stats: the terms add up to the total, CP-SAT ≤ greedy, the
+  improvement % formula. A greedy-only run is reported honestly. The endpoint, its roles, and routing next to
+  `/{proposal_id}`.
+* `test_routing.py` (10 tests). Feasibility, checked independently of `simulate()`: pickup before delivery on
+  the same van, capacity, cold chain, cold box, shift, closed roads never driven. Savings against the
+  dedicated-trip baseline. Determinism. Fallback when OR-Tools fails. A fake solver bug (delivery before
+  pickup) is rejected. Every unassigned reason. The cost-model fit. A hypothesis property for feasibility (20
+  random instances, shifts of 90, 240 and 480 min), and the savings property from section 3 (15 instances).
+* `test_seeded.py` (3 tests). Full seed: an empty plan before approval; approve the three Scenario-0 proposals,
+  then 1 plan serves all 3 with savings ≥ 0 and consistent totals; planning mode; determinism; RBAC (admin,
+  officer and warehouse get 200, the 2 pharmacists and the auditor get 403, no token gets 401); solver stats
+  and alternatives exist on the seed.
+
+## 7. Limitations (honest)
+
+* **One shift, one route per van.** A van does one base-to-base tour per day. Transfers that do not fit are
+  `FLEET_FULL` and should go into the next shift. Multi-trip days, driver breaks and time windows at
+  facilities are not modelled.
+* **Savings guarantee.** It is proven (and property-tested) only for one depot with metric roads and no binding
+  limits. With several depots or tight shifts the savings are measured, not guaranteed.
+* **Cold vans as general vans.** The cost objective does not hold cold-chain vans back for cold-chain work. On
+  the seed, the 3 Scenario-0 transfers (not cold chain) ride on a cold-chain van because it ties on cost with
+  the normal van at DH-01. A small use-cost per cold van would change this.
+* **The plan is advisory and not stored.** `GET /routing/plan` computes a plan on request. Dispatching is still
+  done per transfer by the existing workflow (each transfer is still dispatched on its own).
+* **Alternatives.** They cover facilities that hold the medicine. Receivers that have no need of their own
+  (pure cold-chain evacuation targets) get none. The warehouse is never listed (DECISIONS D5). When the
+  re-solve budget runs out, prices are estimated (marked as estimates in `details.method`). That did not
+  happen on the seed (46 of 60).
+* **Timing numbers** were taken on a loaded machine and are indicative. The determinism tests do not depend on
+  them.
+
+## 8. Changelog entry (for the integrator; CHANGELOG.md is not owned by this package)
+
+> **9 Dec 2026, about 21:15 IST, depth/optim.** Optimiser explainability: `proposal_alternatives` rows with
+> the binding reason for up to 5 other donors per proposal; feasible ones are priced by a forced CP-SAT
+> re-solve. Per-medicine solver stats (model size, time, status, gap, objective terms, greedy on the same
+> instance) are added to the optimise step summary. New endpoints: `GET /proposals/solver-stats`,
+> `GET /proposals/{id}/alternatives` (plus `alternatives` on `GET /proposals/{id}`), and `GET /routing/plan`
+> (OR-Tools pickup-and-delivery VRP with capacities, cold chain, cold box, 8 h shift and closed roads; a
+> heuristic fallback; savings against dedicated trips). Files: `backend/app/engines/redistribute.py`,
+> `backend/app/engines/routing.py` (new), `backend/app/api/v1/proposals.py`, `backend/app/api/v1/routing.py`
+> (new), `backend/app/tests/depth_optim/` (new), `docs/depth/optim.md` (new).
