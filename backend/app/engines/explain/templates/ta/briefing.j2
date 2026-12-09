@@ -1,0 +1,44 @@
+{# Daily briefing, Tamil. #}
+{% macro headline(c) -%}
+{% set t = c.t %}{% set v = c.v %}
+{% if v.n_critical or v.n_high %}{{ t.n_facilities_at_risk }} மையங்களில் {{ t.n_critical }} மிக அதிக, {{ t.n_high }} அதிக தீர்ந்துபோகும் அபாயங்கள்{% else %}இன்று மிக அதிக / அதிக அபாயங்கள் இல்லை{% endif %}; {{ t.n_pending }} இடமாற்றங்கள் ஒப்புதலுக்குக் காத்திருக்கின்றன{% if v.expiry_value_30d %}; {{ t.window_30d }} நாளில் {{ t.expiry_value_30d }} மதிப்புள்ள இருப்பு காலாவதியாகலாம்{% endif %}.
+{%- endmacro %}
+
+{% macro empty(c) -%}
+இன்னும் இயந்திர முடிவுகள் இல்லை. இன்றைய சுருக்கத்தைப் பார்க்க இயந்திரத்தை இயக்கவும்.
+{%- endmacro %}
+
+{% macro risk_title(c) -%}
+{{ c.med.display_name }} · {{ c.fac.display_name }}
+{%- endmacro %}
+
+{% macro risk_text(c) -%}
+{% set t = c.t %}{% set f = c.f %}
+{{ c.level }} அபாயம்: {% if c.v.on_hand == 0 %}கையிருப்பு இல்லை{% else %}{{ t.on_hand }} {{ c.units }} கையிருப்பு{% endif %}{% if t.days_of_cover and c.v.on_hand %} (சுமார் {{ t.days_of_cover }} நாள்){% endif %}; {{ t.horizon_7d }} நாளில் தீர்ந்துபோகும் வாய்ப்பு {{ t.p_stockout_7d }}.
+{% if f.transfer %} {{ f.transfer.donor.display_name }}-இலிருந்து {{ f.transfer.qty.text }} {{ c.units }} இடமாற்றம் ஒப்புதலுக்குத் தயார்.{% elif f.suggestion %} {{ f.suggestion.qty.text }} {{ c.units }} கொள்முதல் பரிந்துரைக்கப்படுகிறது.{% endif %}
+{%- endmacro %}
+
+{% macro expiry_title(c) -%}
+காலாவதி · {{ c.med.display_name }} · {{ c.fac.display_name }}
+{%- endmacro %}
+
+{% macro expiry_text(c) -%}
+{% set t = c.t %}{% set f = c.f %}
+{{ t.value_at_risk }} மதிப்புள்ள {{ t.units_at_risk }} {{ c.units }} (தொகுதி {{ f.batch.lot_no }}) {{ t.days_to_expiry }} நாளில் பயன்படாமல் காலாவதியாகலாம்.
+{%- endmacro %}
+
+{% macro outbreak_title(c) -%}
+பரவல் சமிக்ஞை · {{ group_word(c.f.group, 'ta') }}
+{%- endmacro %}
+
+{% macro outbreak_text(c) -%}
+{{ c.t.n_facilities }} மையங்களில் {{ group_word(c.f.group, 'ta') }} மருந்துகளுக்கான தேவை ஒரே நேரத்தில் உயர்கிறது. வலையமைப்பு முழுவதும் இவற்றின் இருப்பைச் சரிபார்க்கவும்.
+{%- endmacro %}
+
+{% macro procurement_title(c) -%}
+கொள்முதல் திட்டம்
+{%- endmacro %}
+
+{% macro procurement_text(c) -%}
+{{ c.t.total_value }} மதிப்புள்ள {{ c.t.n_suggestions }} கொள்முதல் பரிந்துரைகள் தயார்{% if c.v.n_unfunded %}; {{ c.t.n_unfunded }} நிதிக்குள் அடங்கவில்லை{% endif %}.
+{%- endmacro %}

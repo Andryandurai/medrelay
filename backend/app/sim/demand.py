@@ -39,7 +39,8 @@ SEASONAL: dict[str, tuple[float, ...]] = {
 _ANCHOR_DOY = (15, 46, 74, 105, 135, 166, 196, 227, 258, 288, 319, 349)
 
 OUTBREAK_MULTIPLIER = 2.5  # +150 %
-DISPERSION = {"DISTRICT_HOSPITAL": 6.0, "CHC": 4.0, "PHC": 2.5}  # NB size k (var = mu + mu^2/k)
+# NB size k (var = mu + mu^2/k): overdispersed but not so noisy that a +150 % outbreak is invisible
+DISPERSION = {"DISTRICT_HOSPITAL": 12.0, "CHC": 8.0, "PHC": 5.0}
 
 
 def season_key(med_code: str, group: str) -> str:

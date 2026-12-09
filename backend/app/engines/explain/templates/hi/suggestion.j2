@@ -1,0 +1,12 @@
+{# Purchase suggestion, Hindi. #}
+{% macro headline(c) -%}
+खरीद सुझाव: {{ c.fac.display_name }} के लिए {{ c.med.display_name }} की {{ c.t.qty }} {{ c.units }}
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}
+{{ c.fac.display_name }} की अनुमानित स्टॉक स्थिति {{ t.position }} {{ c.units }} है; पुनः ऑर्डर स्तर (Min) {{ t.reorder_point }} {{ c.units }} है।
+Min = {{ t.lead_time }} दिन के आपूर्ति समय में प्रतिदिन {{ t.mean_daily }} की खपत + {{ t.safety_stock }} {{ c.units }} सुरक्षा स्टॉक; Max {{ t.max_level }} {{ c.units }} है।
+{{ t.qty }} {{ c.units }} ({{ t.packs }} पैक, {{ t.value_inr }}) ऑर्डर करने से स्टॉक Max की ओर लौटेगा।
+{% if c.flags.budget_ok %}यह मौजूदा बजट में आता है (प्राथमिकता {{ t.priority }})।{% else %}यह मौजूदा बजट में नहीं आता (प्राथमिकता {{ t.priority }})।{% endif %}
+{%- endmacro %}

@@ -1,0 +1,19 @@
+{# Transfer proposal, Hindi. #}
+{% macro headline(c) -%}
+{{ c.med.display_name }} की {{ c.t.qty }} {{ c.units }} का स्थानांतरण: {{ c.f.donor.display_name }} → {{ c.f.receiver.display_name }}
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{% if f.receiver_level %}
+{{ f.receiver.display_name }} में {{ c.med.name }} खत्म होने का जोखिम {{ level_word(f.receiver_level, 'hi') }} है{% if t.receiver_days_of_cover %}; स्टॉक लगभग {{ t.receiver_days_of_cover }} दिन का है{% endif %}{% if v.receiver_p_stockout_7d %}; {{ t.horizon_7d }} दिन में खत्म होने की संभावना {{ t.receiver_p_stockout_7d }}{% endif %}।
+{% else %}
+{{ f.receiver.display_name }} को और {{ c.med.name }} चाहिए।
+{% endif %}
+{{ f.donor.display_name }} {{ t.qty }} {{ c.units }} साझा कर सकता है{% if f.batch %} (बैच {{ f.batch.lot_no }}, {{ t.batch_days_to_expiry }} दिन में समाप्त){% endif %}।
+{% if t.distance_km %}यात्रा {{ t.distance_km }} कि.मी., लगभग {{ t.travel_minutes }} मिनट{% if c.flags.cold_chain %}, कोल्ड चेन में{% endif %}।{% endif %}
+{% if v.waste_avoided_inr %}इससे लगभग {{ t.waste_avoided_inr }} की समाप्ति बर्बादी बचती है।{% endif %}
+भेजे जाने वाले स्टॉक का मूल्य {{ t.value_inr }} है{% if c.flags.requires_admin %}; यह अधिकारी सीमा {{ t.approval_threshold_inr }} से अधिक है, इसलिए प्रशासक की स्वीकृति चाहिए{% endif %}।
+{% if v.checks_total %}{{ t.checks_total }} सुरक्षा जांचों में से {{ t.checks_passed }} पास हैं।{% endif %}
+{% if f.status == 'PROPOSED' %}यह अधिकृत अधिकारी की स्वीकृति की प्रतीक्षा में है।{% endif %}
+{%- endmacro %}

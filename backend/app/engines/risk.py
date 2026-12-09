@@ -4,7 +4,9 @@ For every series: params.mc_paths demand paths over the forecast horizon. Daily 
 binomial with mean = forecast P50 and the variance implied by the P10-P90 spread (Poisson when that
 variance <= mean), sampled by inverse CDF from common uniforms (so more demand never lowers the risk
 on any path). Stock is consumed FEFO: usable batches stop counting from their expiry date; PENDING
-incoming shipments are added at the start of their expected day (overdue ones tomorrow).
+incoming shipments are added at the start of their expected day (overdue ones tomorrow). Units of
+APPROVED (not yet dispatched) transfers out of a facility are not available to it, so on_hand and
+days_of_cover are net of them.
 Stockout day = first day k (0 = today) on which demand cannot be met, i.e. cumulative demand
 exceeds the available stock. stockout date = sim_date + k.
 """
@@ -19,7 +21,7 @@ import numpy as np
 from scipy import stats
 from sqlalchemy import insert, select
 
-from app.db.models import Batch, Facility, IncomingShipment, Medicine, StockoutRisk
+from app.db.models import Batch, Facility, IncomingShipment, Medicine, StockoutRisk, TransferProposal
 from app.engines.common import lead_time_days, rng_for
 from app.engines.forecast import Z90, ensure_forecasts
 from app.engines.params import VED_WEIGHT
@@ -147,15 +149,35 @@ def sort_score(level: str, p7: float, p14: float, p30: float, ved_class: str) ->
 
 def load_stock(session: Any, sim_date: date, horizon: int) -> tuple[dict[tuple[int, int], list[tuple[int, float]]],
                                                                     dict[tuple[int, int], np.ndarray]]:
-    """Usable batches [(expiry_day, qty)] sorted FEFO, and pending incoming per day (overdue -> tomorrow)."""
-    batches: dict[tuple[int, int], list[tuple[int, float]]] = {}
+    """Usable batches [(expiry_day, qty)] sorted FEFO, and pending incoming per day (overdue -> tomorrow).
+
+    Units of APPROVED transfers out of a facility (not dispatched yet) are no longer available to it:
+    they are taken off the proposal's batch first, then FEFO (the receiver already counts them as a
+    PENDING incoming shipment).
+    """
+    with_ids: dict[tuple[int, int], list[list[float]]] = {}
     rows = session.execute(
         select(Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand, Batch.id)
         .where(Batch.qty_on_hand > 0, Batch.expiry_date > sim_date)
         .order_by(Batch.expiry_date, Batch.id)
     ).all()
-    for f, m, exp, qty, _id in rows:
-        batches.setdefault((int(f), int(m)), []).append(((exp - sim_date).days, float(qty)))
+    for f, m, exp, qty, bid in rows:
+        with_ids.setdefault((int(f), int(m)), []).append([float((exp - sim_date).days), float(qty), int(bid)])
+    for f, m, bid, qty in session.execute(
+        select(TransferProposal.from_facility_id, TransferProposal.medicine_id, TransferProposal.batch_id,
+               TransferProposal.qty).where(TransferProposal.status == "APPROVED")
+    ).all():
+        bl = with_ids.get((int(f), int(m)), [])
+        left = float(qty or 0)
+        for b in sorted(bl, key=lambda b: (b[2] != bid, b[0], b[2])):  # the proposal's batch first, then FEFO
+            take = min(b[1], left)
+            b[1] -= take
+            left -= take
+            if left <= 0:
+                break
+    batches: dict[tuple[int, int], list[tuple[int, float]]] = {
+        key: [(int(e), q) for e, q, _bid in bl if q > 0] for key, bl in with_ids.items()
+    }
     incoming: dict[tuple[int, int], np.ndarray] = {}
     for f, m, exp_date, qty in session.execute(
         select(IncomingShipment.facility_id, IncomingShipment.medicine_id, IncomingShipment.expected_date,
@@ -174,7 +196,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     s = ctx.session
     bundle = ensure_forecasts(ctx)
     H = len(bundle.dates)
-    paths = int(ctx.params.mc_paths)
+    paths = max(1, int(ctx.params.mc_paths))  # guard against a zero/negative setting
     facilities = {f.id: f for f in s.scalars(select(Facility))}
     medicines = {m.id: m for m in s.scalars(select(Medicine))}
     batches, incoming = load_stock(s, ctx.sim_date, H)

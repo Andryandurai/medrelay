@@ -1,0 +1,35 @@
+{# Stock-out risk, Hindi. #}
+{% macro headline(c) -%}
+{{ c.fac.display_name }} – {{ c.med.display_name }}: {{ c.level }} स्टॉक-खत्म जोखिम
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{% if v.on_hand == 0 %}{{ c.fac.display_name }} में {{ c.med.display_name }} का स्टॉक नहीं है{% else %}{{ c.fac.display_name }} में {{ c.med.display_name }} की {{ t.on_hand }} {{ c.units }} उपलब्ध हैं{% endif %}{% if t.days_of_cover and v.on_hand %}; प्रतिदिन {{ t.daily_p50 }} की अनुमानित खपत पर यह लगभग {{ t.days_of_cover }} दिन चलेगा{% endif %}।
+{% if c.flags.stockout_expected %}
+कार्रवाई न होने पर स्टॉक संभवतः {{ t.days_p50 }} दिन में खत्म होगा{% if t.days_p10 and t.days_p90 %} (संभावित सीमा {{ t.days_p10 }} – {{ t.days_p90 }} दिन){% endif %}।
+{% else %}
+{{ t.forecast_horizon }} दिन के पूर्वानुमान में स्टॉक खत्म होने की उम्मीद नहीं है।
+{% endif %}
+{{ t.horizon_7d }} दिन में स्टॉक खत्म होने की संभावना {{ t.p_stockout_7d }} और {{ t.horizon_14d }} दिन में {{ t.p_stockout_14d }} है।
+पुनः आपूर्ति में लगभग {{ t.lead_time }} दिन लगते हैं{% if v.incoming %}; {{ t.incoming }} {{ c.units }} रास्ते में हैं{% endif %}।
+{% if c.flags.outbreak %}
+पास में {{ group_word(c.med.therapeutic_group, 'hi') }} दवाओं की मांग एक साथ बढ़ रही है; मांग और बढ़ सकती है।
+{% elif c.flags.spike %}
+हाल की मांग पूर्वानुमान सीमा से अधिक है (अचानक वृद्धि)।
+{% elif c.flags.trend_up %}
+पिछले हफ्तों की तुलना में मांग {{ t.trend_abs_pct }} बढ़ी है।
+{% elif c.flags.trend_down %}
+पिछले हफ्तों की तुलना में मांग {{ t.trend_abs_pct }} घटी है।
+{% endif %}
+{% if f.transfer %}
+{{ f.transfer.donor.display_name }} से {{ f.transfer.qty.text }} {{ c.units }} का स्थानांतरण प्रस्तावित है और स्वीकृति की प्रतीक्षा में है।
+{% elif f.donors %}
+{{ f.donors[0].facility.display_name }} के पास {{ f.donors[0].shareable.text }} {{ c.units }} साझा करने योग्य हैं।
+{% endif %}
+{% if f.suggestion %}
+अगले ऑर्डर में {{ f.suggestion.qty.text }} {{ c.units }} खरीदने का सुझाव है।
+{% endif %}
+{% if c.flags.vital %}यह जीवन रक्षक (V) दवा है, इसलिए इसे अधिक प्राथमिकता मिलती है।{% endif %}
+{% if c.flags.low_confidence %}इस वस्तु का डेटा अधूरा है; संख्याओं को सावधानी से देखें।{% endif %}
+{%- endmacro %}

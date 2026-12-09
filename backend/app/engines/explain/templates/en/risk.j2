@@ -5,9 +5,9 @@
 
 {% macro body(c) -%}
 {% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
-{{ c.fac.display_name }} has {{ t.on_hand }} {{ unit_word(c.med.unit, 'en', v.on_hand) }} of {{ c.med.display_name }} on hand{% if t.days_of_cover %}, enough for about {{ t.days_of_cover }} days at the expected use of {{ t.daily_p50 }} per day{% endif %}.
+{% if v.on_hand == 0 %}{{ c.fac.display_name }} has no {{ c.med.display_name }} in stock (expected use {{ t.daily_p50 }} per day).{% else %}{{ c.fac.display_name }} has {{ t.on_hand }} {{ unit_word(c.med.unit, 'en', v.on_hand) }} of {{ c.med.display_name }} on hand{% if t.days_of_cover %}, enough for about {{ t.days_of_cover }} days at the expected use of {{ t.daily_p50 }} per day{% endif %}.{% endif %}
 {% if c.flags.stockout_expected %}
-Without action, stock is most likely to run out in {{ t.days_p50 }} days{% if t.days_p10 and t.days_p90 %} (likely range {{ t.days_p10 }} to {{ t.days_p90 }} days){% elif t.days_p10 %} (possibly as early as {{ t.days_p10 }} days){% endif %}.
+{% if v.days_p50 < 0.5 %}Without action, the shortage starts now{% else %}Without action, stock is most likely to run out in {{ t.days_p50 }} days{% endif %}{% if v.days_p50 < 0.5 %}{% elif t.days_p10 and t.days_p90 %} (likely range {{ t.days_p10 }} to {{ t.days_p90 }} days){% elif t.days_p10 %} (possibly as early as {{ t.days_p10 }} days){% endif %}.
 {% else %}
 No stock-out is expected within the {{ t.forecast_horizon }}-day forecast.
 {% endif %}

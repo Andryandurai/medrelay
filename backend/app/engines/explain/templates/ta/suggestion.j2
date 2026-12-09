@@ -1,0 +1,12 @@
+{# Purchase suggestion, Tamil. #}
+{% macro headline(c) -%}
+கொள்முதல் பரிந்துரை: {{ c.fac.display_name }}-க்கு {{ c.med.display_name }} {{ c.t.qty }} {{ c.units }}
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}
+{{ c.fac.display_name }}-இன் எதிர்பார்க்கும் இருப்பு நிலை {{ t.position }} {{ c.units }}; மறு ஆர்டர் நிலை (Min) {{ t.reorder_point }} {{ c.units }}.
+Min என்பது {{ t.lead_time }} நாள் விநியோக நேரத்தில் நாளொன்றுக்கு {{ t.mean_daily }} பயன்பாடும், {{ t.safety_stock }} {{ c.units }} பாதுகாப்பு இருப்பும்; Max {{ t.max_level }} {{ c.units }}.
+{{ t.qty }} {{ c.units }} ({{ t.packs }} பொதிகள், {{ t.value_inr }}) ஆர்டர் செய்தால் இருப்பு Max நோக்கித் திரும்பும்.
+{% if c.flags.budget_ok %}இது தற்போதைய நிதிக்குள் அடங்கும் (முன்னுரிமை {{ t.priority }}).{% else %}இது தற்போதைய நிதிக்குள் அடங்கவில்லை (முன்னுரிமை {{ t.priority }}).{% endif %}
+{%- endmacro %}

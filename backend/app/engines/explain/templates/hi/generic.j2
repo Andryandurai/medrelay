@@ -1,0 +1,8 @@
+{# Fallback, Hindi. #}
+{% macro headline(c) -%}
+{% if c.f.medicine and c.f.facility %}{{ c.f.facility.display_name }} – {{ c.f.medicine.display_name }}{% else %}अभी कोई विवरण नहीं{% endif %}
+{%- endmacro %}
+
+{% macro body(c) -%}
+इसे समझाने के लिए अभी पर्याप्त डेटा नहीं है। हर इंजन रन के बाद विवरण अपडेट होते हैं।
+{%- endmacro %}

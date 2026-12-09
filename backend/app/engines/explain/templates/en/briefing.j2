@@ -14,7 +14,7 @@ No engine results yet. Run the engine to see today's briefing.
 
 {% macro risk_text(c) -%}
 {% set t = c.t %}{% set f = c.f %}
-{{ c.level | capitalize }} risk: {% if t.days_of_cover %}{{ t.days_of_cover }} days of cover left ({{ t.on_hand }} {{ c.units }}){% else %}{{ t.on_hand }} {{ c.units }} on hand{% endif %}, {{ t.p_stockout_7d }} chance of running out within {{ t.horizon_7d }} days.
+{{ c.level | capitalize }} risk: {% if c.v.on_hand == 0 %}out of stock{% elif t.days_of_cover %}{{ t.days_of_cover }} days of cover left ({{ t.on_hand }} {{ unit_word(c.med.unit, 'en', c.v.on_hand) }}){% else %}{{ t.on_hand }} {{ c.units }} on hand{% endif %}, {{ t.p_stockout_7d }} chance of running out within {{ t.horizon_7d }} days.
 {% if f.transfer %} A transfer of {{ f.transfer.qty.text }} {{ c.units }} from {{ f.transfer.donor.display_name }} is ready for approval.{% elif f.suggestion %} A purchase of {{ f.suggestion.qty.text }} {{ c.units }} is suggested.{% endif %}
 {%- endmacro %}
 
@@ -41,5 +41,5 @@ Procurement plan
 {%- endmacro %}
 
 {% macro procurement_text(c) -%}
-{{ c.t.n_suggestions }} purchase suggestions worth {{ c.t.total_value }} are ready{% if c.v.n_unfunded %}; {{ c.t.n_unfunded }} are not funded within the budget{% endif %}.
+{{ c.t.n_suggestions }} purchase suggestions worth {{ c.t.total_value }} are ready{% if c.v.n_unfunded %}; not funded within the budget: {{ c.t.n_unfunded }}{% endif %}.
 {%- endmacro %}

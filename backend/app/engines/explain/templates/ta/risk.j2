@@ -1,0 +1,35 @@
+{# Stock-out risk, Tamil. #}
+{% macro headline(c) -%}
+{{ c.fac.display_name }} – {{ c.med.display_name }}: {{ c.level }} தீர்ந்துபோகும் அபாயம்
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{% if v.on_hand == 0 %}{{ c.fac.display_name }}-இல் {{ c.med.display_name }} கையிருப்பு இல்லை{% else %}{{ c.fac.display_name }}-இல் {{ c.med.display_name }} {{ t.on_hand }} {{ c.units }} கையிருப்பில் உள்ளது{% endif %}{% if t.days_of_cover and v.on_hand %}; நாளொன்றுக்கு {{ t.daily_p50 }} பயன்பாட்டில் இது சுமார் {{ t.days_of_cover }} நாள் போதும்{% endif %}.
+{% if c.flags.stockout_expected %}
+நடவடிக்கை இல்லையெனில், இருப்பு பெரும்பாலும் {{ t.days_p50 }} நாளில் தீர்ந்துவிடும்{% if t.days_p10 and t.days_p90 %} (வாய்ப்புள்ள வரம்பு {{ t.days_p10 }} – {{ t.days_p90 }} நாள்){% endif %}.
+{% else %}
+{{ t.forecast_horizon }} நாள் முன்கணிப்பில் இருப்பு தீர்ந்துபோகும் என எதிர்பார்க்கப்படவில்லை.
+{% endif %}
+{{ t.horizon_7d }} நாளில் தீர்ந்துபோகும் வாய்ப்பு {{ t.p_stockout_7d }}, {{ t.horizon_14d }} நாளில் {{ t.p_stockout_14d }}.
+மறுவிநியோகத்திற்கு சுமார் {{ t.lead_time }} நாள் ஆகும்{% if v.incoming %}; {{ t.incoming }} {{ c.units }} ஏற்கனவே வந்து கொண்டிருக்கிறது{% endif %}.
+{% if c.flags.outbreak %}
+அருகில் {{ group_word(c.med.therapeutic_group, 'ta') }} மருந்துகளுக்கான தேவை ஒரே நேரத்தில் உயர்கிறது; தேவை மேலும் கூடலாம்.
+{% elif c.flags.spike %}
+சமீபத்திய தேவை முன்கணிப்பு வரம்பை விட அதிகம் (திடீர் உயர்வு).
+{% elif c.flags.trend_up %}
+முந்தைய வாரங்களை விட தேவை {{ t.trend_abs_pct }} உயர்ந்துள்ளது.
+{% elif c.flags.trend_down %}
+முந்தைய வாரங்களை விட தேவை {{ t.trend_abs_pct }} குறைந்துள்ளது.
+{% endif %}
+{% if f.transfer %}
+{{ f.transfer.donor.display_name }}-இலிருந்து {{ f.transfer.qty.text }} {{ c.units }} இடமாற்றம் முன்மொழியப்பட்டு ஒப்புதலுக்காகக் காத்திருக்கிறது.
+{% elif f.donors %}
+{{ f.donors[0].facility.display_name }}-இல் பகிரக்கூடிய {{ f.donors[0].shareable.text }} {{ c.units }} உள்ளது.
+{% endif %}
+{% if f.suggestion %}
+அடுத்த ஆர்டரில் {{ f.suggestion.qty.text }} {{ c.units }} வாங்க பரிந்துரைக்கப்படுகிறது.
+{% endif %}
+{% if c.flags.vital %}இது உயிர் காக்கும் (V) மருந்து; எனவே அதிக முன்னுரிமை.{% endif %}
+{% if c.flags.low_confidence %}இந்தப் பொருளுக்கான தரவு முழுமையில்லை; எண்களைக் கவனமாகப் பயன்படுத்தவும்.{% endif %}
+{%- endmacro %}

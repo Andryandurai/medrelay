@@ -87,6 +87,14 @@ def facility_cold_chain_ok(f: Facility) -> bool:
     return bool(f.has_cold_chain and f.fridge_online)
 
 
+def route_cold_chain_ok(receiver: Facility | None, available: bool, minutes: float, params: EngineParams) -> bool:
+    """A cold-chain transfer is possible on this (directed) route: the road is open, the trip fits the
+    cold-box limit and the RECEIVING facility has working cold-chain storage. The sender's own fridge is
+    not required, so stock can still be evacuated from a facility whose fridge failed (plan 5.5)."""
+    return bool(receiver is not None and facility_cold_chain_ok(receiver) and available
+                and minutes <= params.max_cold_chain_hours * 60)
+
+
 def route_metrics(a: Facility, b: Facility, params: EngineParams) -> tuple[float, float, float]:
     """(road distance km, travel minutes, cost per trip INR) between two facilities."""
     km = haversine_km(a.lat, a.lon, b.lat, b.lon) * params.road_factor
@@ -114,7 +122,7 @@ def build_network(session: Session, today: date, params: EngineParams) -> dict[s
             if a.id == b.id:
                 continue
             km, minutes, cost = route_metrics(a, b, params)
-            cc_ok = facility_cold_chain_ok(a) and facility_cold_chain_ok(b) and minutes <= params.max_cold_chain_hours * 60
+            cc_ok = route_cold_chain_ok(b, True, minutes, params)
             rows.append({
                 "from_facility_id": a.id, "to_facility_id": b.id, "distance_km": km,
                 "base_travel_minutes": minutes, "travel_minutes": minutes, "cold_chain_ok": cc_ok,
@@ -140,11 +148,7 @@ def refresh_route_state(session: Session, params: EngineParams, *, flooded_close
         key = (r.from_facility_id, r.to_facility_id)
         r.available = key not in closed
         r.travel_minutes = round(r.base_travel_minutes * (slow_factor if key in slow else 1.0), 1)
-        a, b = facs.get(r.from_facility_id), facs.get(r.to_facility_id)
-        r.cold_chain_ok = bool(
-            a is not None and b is not None and facility_cold_chain_ok(a) and facility_cold_chain_ok(b)
-            and r.available and r.travel_minutes <= params.max_cold_chain_hours * 60
-        )
+        r.cold_chain_ok = route_cold_chain_ok(facs.get(r.to_facility_id), r.available, r.travel_minutes, params)
     session.flush()
 
 

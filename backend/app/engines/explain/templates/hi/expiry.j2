@@ -1,0 +1,19 @@
+{# Expiry risk, Hindi. #}
+{% macro headline(c) -%}
+{{ c.fac.display_name }} – {{ c.med.display_name }}: बैच {{ c.f.batch.lot_no }} {{ c.t.days_to_expiry }} दिन में समाप्त
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{{ c.fac.display_name }} में बैच {{ f.batch.lot_no }} की {{ t.qty_on_hand }} {{ c.units }} हैं, जो {{ f.batch.expiry_date }} को, यानी {{ t.days_to_expiry }} दिन में समाप्त होंगी।
+{% if v.units_at_risk %}
+अनुमानित खपत पर लगभग {{ t.expected_use }} {{ c.units }} ही उपयोग होंगी; इसलिए {{ t.value_at_risk }} मूल्य की {{ t.units_at_risk }} {{ c.units }} बिना उपयोग के समाप्त हो सकती हैं।
+{% else %}
+अनुमानित खपत पर यह पूरा स्टॉक समाप्ति से पहले उपयोग हो जाएगा।
+{% endif %}
+{% if f.best_receiver and f.best_receiver.proposal_id is not none %}
+{{ f.best_receiver.facility.display_name }} को {{ f.best_receiver.qty.text }} {{ c.units }} का स्थानांतरण पहले से प्रस्तावित है।
+{% elif f.best_receiver %}
+{{ f.best_receiver.facility.display_name }} को इस दवा की ज़रूरत है।
+{% endif %}
+{%- endmacro %}

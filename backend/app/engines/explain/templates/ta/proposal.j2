@@ -1,0 +1,19 @@
+{# Transfer proposal, Tamil. #}
+{% macro headline(c) -%}
+{{ c.med.display_name }} {{ c.t.qty }} {{ c.units }} இடமாற்றம்: {{ c.f.donor.display_name }} → {{ c.f.receiver.display_name }}
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{% if f.receiver_level %}
+{{ f.receiver.display_name }}-இல் {{ c.med.name }} தீர்ந்துபோகும் அபாயம் {{ level_word(f.receiver_level, 'ta') }}{% if t.receiver_days_of_cover %}; சுமார் {{ t.receiver_days_of_cover }} நாள் கையிருப்பு மட்டுமே{% endif %}{% if v.receiver_p_stockout_7d %}; {{ t.horizon_7d }} நாளில் தீர்ந்துபோகும் வாய்ப்பு {{ t.receiver_p_stockout_7d }}{% endif %}.
+{% else %}
+{{ f.receiver.display_name }}-க்கு கூடுதல் {{ c.med.name }} தேவை.
+{% endif %}
+{{ f.donor.display_name }} {{ t.qty }} {{ c.units }} பகிர முடியும்{% if f.batch %} (தொகுதி {{ f.batch.lot_no }}, {{ t.batch_days_to_expiry }} நாளில் காலாவதி){% endif %}.
+{% if t.distance_km %}பயணம் {{ t.distance_km }} கி.மீ, சுமார் {{ t.travel_minutes }} நிமிடம்{% if c.flags.cold_chain %}, குளிர் சங்கிலியில்{% endif %}.{% endif %}
+{% if v.waste_avoided_inr %}இது சுமார் {{ t.waste_avoided_inr }} காலாவதி வீணைத் தவிர்க்கிறது.{% endif %}
+நகர்த்தப்படும் இருப்பின் மதிப்பு {{ t.value_inr }}{% if c.flags.requires_admin %}; இது அலுவலர் வரம்பான {{ t.approval_threshold_inr }}-ஐ மீறுவதால் நிர்வாகி ஒப்புதல் தேவை{% endif %}.
+{% if v.checks_total %}{{ t.checks_total }} பாதுகாப்பு சரிபார்ப்புகளில் {{ t.checks_passed }} தேறியுள்ளன.{% endif %}
+{% if f.status == 'PROPOSED' %}அங்கீகரிக்கப்பட்ட அலுவலரின் ஒப்புதலுக்காகக் காத்திருக்கிறது.{% endif %}
+{%- endmacro %}

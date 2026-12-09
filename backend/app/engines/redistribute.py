@@ -57,8 +57,10 @@ CHECK_KEYS = (
     "donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain", "distance",
     "min_quantity", "receiver_not_flooded",
 )
-# Checks that block a dispatch when they fail at dispatch time (hard safety rules, plan 12.1 #4).
-HARD_CHECKS = frozenset({"donor_safety_stock", "shelf_life_on_arrival", "cold_chain", "distance"})
+# Checks that block a dispatch when they fail at dispatch time (hard safety rules, plan 12.1 #4:
+# donor safety stock, never send stock that would expire before use, cold chain, route/distance).
+HARD_CHECKS = frozenset({"donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain",
+                         "distance"})
 
 
 # ---------------------------------------------------------------- pure data types
@@ -517,6 +519,24 @@ def solve_medicine(med: MedInfo, batches: list[DonorBatch], donors: Iterable[Don
     return _solve_greedy(med, batches, receivers, routes, pairs, cap)
 
 
+def evaluate(med: MedInfo, res: SolveResult, batches: list[DonorBatch], receivers: list[ReceiverInfo],
+             routes: Mapping[tuple[int, int], RouteInfo], params: EngineParams) -> dict[str, float]:
+    """Score any allocation with the optimiser's objective (used for the greedy-baseline comparison)."""
+    got: dict[int, int] = defaultdict(int)
+    used_b: dict[int, int] = defaultdict(int)
+    trips = {(a.donor_id, a.receiver_id) for a in res.allocations}
+    for a in res.allocations:
+        got[a.receiver_id] += a.qty
+        used_b[a.batch_id] += a.qty
+    unmet = sum(max(0, r.need - got.get(r.facility_id, 0)) for r in receivers)
+    waste = sum(max(0, b.units_at_risk - used_b.get(b.batch_id, 0)) for b in batches)
+    cost = sum(routes[t].cost_per_trip_inr for t in trips if t in routes)
+    obj = (params.opt_alpha * ved_weight(med.ved_class) * unmet + params.opt_beta * waste
+           + params.opt_gamma * cost + params.opt_delta * len(trips))
+    return {"unmet_units": float(unmet), "waste_units": float(waste), "trips": float(len(trips)),
+            "objective": round(float(obj), 1)}
+
+
 # ---------------------------------------------------------------- DB loaders (shared with services)
 
 
@@ -773,6 +793,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
 
     created: list[TransferProposal] = []
     solvers: dict[str, int] = defaultdict(int)
+    baseline: dict[str, float] = defaultdict(float)
     for mid in sorted(surplus_by_med):
         med = meds.get(mid)
         if med is None:
@@ -819,6 +840,15 @@ def run_step(ctx: Any) -> dict[str, Any]:
         seed = int(rng_for(sim_date, "optimise", mid).integers(0, 2**31 - 2))
         res = solve_medicine(mi, donor_batches, donors.values(), receivers, med_routes, params, seed=seed)
         solvers[res.solver] += 1
+        if res.solver == "CP-SAT":  # greedy-baseline comparison on the same instance (plan 6, table)
+            greedy = solve_medicine(mi, donor_batches, donors.values(), receivers, med_routes, params,
+                                    method="greedy")
+            ev_c = evaluate(mi, res, donor_batches, receivers, med_routes, params)
+            ev_g = evaluate(mi, greedy, donor_batches, receivers, med_routes, params)
+            for k in ("unmet_units", "waste_units", "trips", "objective"):
+                baseline[f"cpsat_{k}"] += ev_c[k]
+                baseline[f"greedy_{k}"] += ev_g[k]
+            baseline["medicines"] += 1
         if res.allocations:
             created.extend(_write_proposals(session, run_id, sim_date, mi, res, donor_batches, donors, receivers,
                                             med_routes, params, batches_by_fm, committed_b))
@@ -832,6 +862,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
         "value_inr": round(sum(p.value_inr for p in created), 2),
         "waste_avoided_inr": round(sum(p.waste_avoided_inr for p in created), 2),
         "shortfall_covered_units": sum(p.shortfall_covered_units for p in created),
+        "greedy_baseline": {k: round(v, 1) for k, v in sorted(baseline.items())},
     }
 
 

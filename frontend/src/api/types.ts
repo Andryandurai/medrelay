@@ -214,10 +214,12 @@ export type ForecastModel = {
   low_confidence: boolean
 }
 
+// The backend sends null for these three when the batch has no FEFO projection (e.g. it expires
+// beyond the expiry horizon), so they are nullable here even though docs/API.md omits it.
 export type ForecastBatch = Batch & {
-  expected_consumed_before_expiry: number
-  units_at_risk: number
-  action: ExpiryAction
+  expected_consumed_before_expiry: number | null
+  units_at_risk: number | null
+  action: ExpiryAction | null
 }
 
 export type ForecastOut = {

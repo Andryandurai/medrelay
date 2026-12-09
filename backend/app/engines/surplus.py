@@ -3,6 +3,7 @@
     shareable = on_hand - P90 demand over (lead time + review period) - safety_stock - reserved   (>= 0)
     safety_stock = z * sigma_daily * sqrt(L)
     reserved = units of APPROVED transfer proposals out of this facility for the medicine
+               (units reserved from a specific near-expiry batch are also taken off that batch's offer)
 
 Near-expiry units that the FEFO projection says will expire unused are fully shareable (reason
 NEAR_EXPIRY, one row per batch, offered first), but never beyond on_hand - safety_stock - reserved:
@@ -98,12 +99,15 @@ def run_step(ctx: Any) -> dict[str, Any]:
     ).all():
         on_hand[(int(f), int(m))] = float(qty or 0)
     reserved: dict[tuple[int, int], float] = {}
-    for f, m, qty in s.execute(
-        select(TransferProposal.from_facility_id, TransferProposal.medicine_id, func.sum(TransferProposal.qty))
+    reserved_batch: dict[int, int] = {}  # APPROVED units already leaving a specific batch
+    for f, m, bid, qty in s.execute(
+        select(TransferProposal.from_facility_id, TransferProposal.medicine_id, TransferProposal.batch_id,
+               TransferProposal.qty)
         .where(TransferProposal.status == "APPROVED")
-        .group_by(TransferProposal.from_facility_id, TransferProposal.medicine_id)
     ).all():
-        reserved[(int(f), int(m))] = float(qty or 0)
+        reserved[(int(f), int(m))] = reserved.get((int(f), int(m)), 0.0) + float(qty or 0)
+        if bid is not None:
+            reserved_batch[int(bid)] = reserved_batch.get(int(bid), 0) + int(qty or 0)
 
     rows: list[dict[str, Any]] = []
     cache: dict[tuple[int, int], dict[str, Any]] = {}
@@ -122,9 +126,11 @@ def run_step(ctx: Any) -> dict[str, Any]:
         ss = float(p.z) * float(fc["sd_daily"]) * math.sqrt(max(lt, 0.0))
         res = reserved.get(key, 0.0)
         min_shelf = int(med.min_remaining_shelf_days or p.min_remaining_shelf_days)
-        ne = [(int(b["batch_id"]), int(b["units_at_risk"]))
+        # units an APPROVED transfer already takes out of a near-expiry batch are not offered again
+        ne = [(int(b["batch_id"]), int(b["units_at_risk"]) - reserved_batch.get(int(b["batch_id"]), 0))
               for b in sorted(expiry.get(key, []), key=lambda b: (b["days_to_expiry"], b["batch_id"]))
               if b["units_at_risk"] > 0 and b["days_to_expiry"] > min_shelf and b.get("action") != "WRITE_OFF"]
+        ne = [(bid, u) for bid, u in ne if u > 0]
         shares, excess = shareable_split(oh, ne, p90_cover, ss, res)
         issued_idx = np.flatnonzero(hist.issued[hist.index[key]] > 0) if key in hist.index else np.array([])
         idle = (ctx.sim_date - hist.date_at(int(issued_idx[-1]))).days if issued_idx.size else None

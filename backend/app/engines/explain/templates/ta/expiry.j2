@@ -1,0 +1,19 @@
+{# Expiry risk, Tamil. #}
+{% macro headline(c) -%}
+{{ c.fac.display_name }} – {{ c.med.display_name }}: தொகுதி {{ c.f.batch.lot_no }} {{ c.t.days_to_expiry }} நாளில் காலாவதி
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{{ c.fac.display_name }}-இல் தொகுதி {{ f.batch.lot_no }}-இல் {{ t.qty_on_hand }} {{ c.units }} உள்ளது; இது {{ f.batch.expiry_date }} அன்று, அதாவது {{ t.days_to_expiry }} நாளில் காலாவதியாகும்.
+{% if v.units_at_risk %}
+எதிர்பார்க்கும் பயன்பாட்டில் சுமார் {{ t.expected_use }} {{ c.units }} மட்டுமே பயன்படும்; எனவே {{ t.value_at_risk }} மதிப்புள்ள {{ t.units_at_risk }} {{ c.units }} பயன்படாமல் காலாவதியாகலாம்.
+{% else %}
+எதிர்பார்க்கும் பயன்பாட்டில் இது முழுவதும் காலாவதிக்கு முன் பயன்படும்.
+{% endif %}
+{% if f.best_receiver and f.best_receiver.proposal_id is not none %}
+{{ f.best_receiver.facility.display_name }}-க்கு {{ f.best_receiver.qty.text }} {{ c.units }} இடமாற்றம் ஏற்கனவே முன்மொழியப்பட்டுள்ளது.
+{% elif f.best_receiver %}
+{{ f.best_receiver.facility.display_name }}-க்கு இந்த மருந்து தேவை.
+{% endif %}
+{%- endmacro %}

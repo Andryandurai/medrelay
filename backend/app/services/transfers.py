@@ -521,7 +521,8 @@ def auto_progress(session: Session, sim_date: date) -> list[dict[str, str]]:
         receive(session, p.id, None, None, sim_date=sim_date)
         med, src, dst = names(p)
         events.append({"date": sim_date.isoformat(), "type": "TRANSFER_RECEIVED",
-                       "message": f"Transfer #{p.id}: {p.received_qty} units of {med} received at {dst} from {src}"})
+                       "message": f"Transfer #{p.id}: {p.received_qty} unit{'' if p.received_qty == 1 else 's'} of {med} "
+                                  f"received at {dst} from {src}"})
     max_days = params.proposal_expiry_hours / 24.0
     pending = list(session.scalars(select(TransferProposal).where(
         TransferProposal.status == "PROPOSED").order_by(TransferProposal.id)))

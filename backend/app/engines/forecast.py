@@ -305,6 +305,10 @@ class FitResult:
 def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14) -> FitResult:
     """Classify, backtest (rolling origin) and forecast every row of Y (S, T) in one vectorised pass."""
     Y = np.asarray(Y, dtype=float)
+    bt_h = max(1, int(bt_h))
+    min_t = 2 * SEASON + 14 + bt_h  # at least one backtest origin after the warm-up
+    if Y.shape[1] < min_t:  # very short history: no data before it means zero recorded demand
+        Y = np.concatenate([np.zeros((Y.shape[0], min_t - Y.shape[1])), Y], axis=1)
     S, T = Y.shape
     folds = max(1, min(folds, (T - 2 * SEASON - 14) // bt_h))
     origins = [T - bt_h * (folds - k) for k in range(folds)]
@@ -396,7 +400,7 @@ def stale_set(ctx: Any) -> set[int]:
 
 def compute(session: Session, sim_date: date, params: EngineParams, stale: set[int]) -> ForecastBundle:
     hist = load_history(session, sim_date)
-    H = int(params.forecast_horizon_days)
+    H = max(1, int(params.forecast_horizon_days))  # guard against a zero/negative setting
     dates = [sim_date + timedelta(days=k) for k in range(H)]
     S = len(hist.keys)
     if S == 0:

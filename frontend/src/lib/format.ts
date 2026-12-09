@@ -41,20 +41,32 @@ export function formatINR(n: Num, opts: { compact?: boolean; decimals?: number }
   return `${sign}₹${nf(opts.decimals ?? 0).format(v)}`
 }
 
+/** True while the UI language is Tamil. i18n mirrors the language to <html lang>, and every component
+ * that renders these strings re-renders on a language change (useTranslation), so no import of i18n here. */
+function isTamil(): boolean {
+  return typeof document !== 'undefined' && document.documentElement.lang === 'ta'
+}
+
+/** "day"/"days" in the UI language. */
+function dayWord(v: number): string {
+  if (isTamil()) return v === 1 ? 'நாள்' : 'நாட்கள்'
+  return v === 1 ? 'day' : 'days'
+}
+
 /** Days with one decimal below 10: 4.24 -> "4.2 days", 1 -> "1 day", 23.6 -> "24 days". */
 export function formatDays(n: Num, opts: { short?: boolean } = {}): string {
   if (!isNum(n)) return DASH
   const v = Math.abs(n) < 10 ? Math.round(n * 10) / 10 : Math.round(n)
-  if (opts.short) return `${formatNumber(v, 1)} d`
-  return `${formatNumber(v, 1)} ${v === 1 ? 'day' : 'days'}`
+  if (opts.short) return `${formatNumber(v, 1)} ${isTamil() ? 'நா' : 'd'}`
+  return `${formatNumber(v, 1)} ${dayWord(v)}`
 }
 
 /** P10–P90 day range: (3, 4, 6) -> "3–6 days". Null bounds mean "beyond the horizon". */
 export function formatDayRange(p10: Num, p90: Num, horizon = 60): string {
-  if (!isNum(p10) && !isNum(p90)) return `> ${horizon} days`
+  if (!isNum(p10) && !isNum(p90)) return `> ${horizon} ${dayWord(horizon)}`
   const lo = isNum(p10) ? formatNumber(Math.round(p10)) : DASH
   const hi = isNum(p90) ? formatNumber(Math.round(p90)) : `${horizon}+`
-  return lo === hi ? `${lo} days` : `${lo}–${hi} days`
+  return lo === hi ? `${lo} ${dayWord(2)}` : `${lo}–${hi} ${dayWord(2)}`
 }
 
 /** 0.384 -> "38%" (input is a 0..1 share). */
@@ -125,6 +137,12 @@ export function daysBetween(fromIso: string, toIso: string): number {
 export function formatRelativeDays(iso: string | null | undefined, simToday: string | null | undefined): string {
   if (!iso || !simToday) return DASH
   const d = daysBetween(simToday, iso)
+  if (isTamil()) {
+    if (d === 0) return 'இன்று'
+    if (d === 1) return 'நாளை'
+    if (d === -1) return 'நேற்று'
+    return d > 0 ? `${d} நாட்களில்` : `${-d} நாட்களுக்கு முன்`
+  }
   if (d === 0) return 'today'
   if (d === 1) return 'tomorrow'
   if (d === -1) return 'yesterday'

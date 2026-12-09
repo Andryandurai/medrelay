@@ -6,7 +6,7 @@ Transfer {{ c.t.qty }} {{ c.units }} of {{ c.med.display_name }}: {{ c.f.donor.d
 {% macro body(c) -%}
 {% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
 {% if f.receiver_level %}
-{{ f.receiver.display_name }} is at {{ level_word(f.receiver_level, 'en') }} risk of running out of {{ c.med.name }}{% if t.receiver_days_of_cover %}, with about {{ t.receiver_days_of_cover }} days of cover{% endif %}{% if t.receiver_p_stockout_7d %} and a {{ t.receiver_p_stockout_7d }} chance of a stock-out within {{ t.horizon_7d }} days{% endif %}.
+{{ f.receiver.display_name }} is at {{ level_word(f.receiver_level, 'en') }} risk of running out of {{ c.med.name }}{% if t.receiver_days_of_cover %}, with about {{ t.receiver_days_of_cover }} days of cover{% endif %}{% if v.receiver_p_stockout_7d %} and an estimated {{ t.receiver_p_stockout_7d }} chance of a stock-out within {{ t.horizon_7d }} days{% endif %}.
 {% else %}
 {{ f.receiver.display_name }} needs more {{ c.med.name }}.
 {% endif %}

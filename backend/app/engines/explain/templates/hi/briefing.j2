@@ -1,0 +1,44 @@
+{# Daily briefing, Hindi. #}
+{% macro headline(c) -%}
+{% set t = c.t %}{% set v = c.v %}
+{% if v.n_critical or v.n_high %}{{ t.n_facilities_at_risk }} केंद्रों पर {{ t.n_critical }} अति गंभीर और {{ t.n_high }} उच्च स्टॉक-खत्म जोखिम{% else %}आज कोई अति गंभीर या उच्च जोखिम नहीं{% endif %}; {{ t.n_pending }} स्थानांतरण स्वीकृति की प्रतीक्षा में{% if v.expiry_value_30d %}; {{ t.window_30d }} दिन में {{ t.expiry_value_30d }} का स्टॉक समाप्त हो सकता है{% endif %}।
+{%- endmacro %}
+
+{% macro empty(c) -%}
+अभी इंजन परिणाम नहीं हैं। आज का सारांश देखने के लिए इंजन चलाएं।
+{%- endmacro %}
+
+{% macro risk_title(c) -%}
+{{ c.med.display_name }} · {{ c.fac.display_name }}
+{%- endmacro %}
+
+{% macro risk_text(c) -%}
+{% set t = c.t %}{% set f = c.f %}
+{{ c.level }} जोखिम: {% if c.v.on_hand == 0 %}स्टॉक खत्म{% else %}{{ t.on_hand }} {{ c.units }} उपलब्ध{% endif %}{% if t.days_of_cover and c.v.on_hand %} (लगभग {{ t.days_of_cover }} दिन){% endif %}; {{ t.horizon_7d }} दिन में खत्म होने की संभावना {{ t.p_stockout_7d }}।
+{% if f.transfer %} {{ f.transfer.donor.display_name }} से {{ f.transfer.qty.text }} {{ c.units }} का स्थानांतरण स्वीकृति के लिए तैयार।{% elif f.suggestion %} {{ f.suggestion.qty.text }} {{ c.units }} खरीदने का सुझाव।{% endif %}
+{%- endmacro %}
+
+{% macro expiry_title(c) -%}
+समाप्ति · {{ c.med.display_name }} · {{ c.fac.display_name }}
+{%- endmacro %}
+
+{% macro expiry_text(c) -%}
+{% set t = c.t %}{% set f = c.f %}
+{{ t.value_at_risk }} मूल्य की {{ t.units_at_risk }} {{ c.units }} (बैच {{ f.batch.lot_no }}) {{ t.days_to_expiry }} दिन में बिना उपयोग के समाप्त हो सकती हैं।
+{%- endmacro %}
+
+{% macro outbreak_title(c) -%}
+प्रकोप संकेत · {{ group_word(c.f.group, 'hi') }}
+{%- endmacro %}
+
+{% macro outbreak_text(c) -%}
+{{ c.t.n_facilities }} केंद्रों पर {{ group_word(c.f.group, 'hi') }} दवाओं की मांग एक साथ बढ़ रही है। पूरे नेटवर्क में इनका स्टॉक जांचें।
+{%- endmacro %}
+
+{% macro procurement_title(c) -%}
+खरीद योजना
+{%- endmacro %}
+
+{% macro procurement_text(c) -%}
+{{ c.t.total_value }} मूल्य के {{ c.t.n_suggestions }} खरीद सुझाव तैयार{% if c.v.n_unfunded %}; बजट से बाहर: {{ c.t.n_unfunded }}{% endif %}।
+{%- endmacro %}

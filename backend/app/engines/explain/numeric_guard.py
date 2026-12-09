@@ -3,7 +3,9 @@
 Numbers are extracted from free text in English, Tamil or Hindi:
   1,234 / 1,23,456 (Indian grouping) / 1.5 / 12% / INR 500 / Rs. 500 / ₹1,23,456 / -12% (sign ignored)
   Tamil and Devanagari digits (௧௨ -> 12, १२ -> 12), digits glued to Tamil letters (120ல்),
-  scale words (1.2 lakh -> 120000, 3 crore, 12 thousand, 2k) and a few English number words (two ... ninety).
+  scale words (1.2 lakh -> 120000, 3 crore, 12 thousand, 2k), bare scale words ("a thousand", "lakhs"),
+  English number words incl. compounds ("twenty-five" -> 25), Tamil and Hindi number words (பத்து, दस),
+  superscript digits and vulgar fractions (½).
 Comparison is normalised: Decimal value equality (4.30 == 4.3, 1,23,456 == 123456).
 Allowed numbers = every number value in the facts (plus 0/1/2-decimal roundings of floats) and every
 number found inside fact strings (formatted texts such as "₹1,23,456", names, dates, check details).
@@ -28,6 +30,7 @@ _WESTERN_GROUPS = re.compile(r"^[0-9]{1,3}(?:,[0-9]{3})+$")
 _INDIAN_GROUPS = re.compile(r"^[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3}$")
 
 _SCALES: list[tuple[re.Pattern[str], int]] = [
+    (re.compile(r"^\s*(?:hundreds?|நூறு|सौ)(?![a-z])", re.IGNORECASE), 100),
     (re.compile(r"^\s*(?:thousand|ஆயிரம்|हज़ार|हजार)", re.IGNORECASE), 1_000),
     (re.compile(r"^\s*k(?![a-z])", re.IGNORECASE), 1_000),
     (re.compile(r"^\s*(?:lakhs?|lacs?|லட்சம்|இலட்சம்|लाख)", re.IGNORECASE), 100_000),
@@ -36,14 +39,38 @@ _SCALES: list[tuple[re.Pattern[str], int]] = [
     (re.compile(r"^\s*(?:billion|bn(?![a-z]))", re.IGNORECASE), 1_000_000_000),
 ]
 
-# English number words ("one" is excluded: too common as a pronoun).
+# Number words. "one" / Tamil "ஒரு" / Hindi "एक" are excluded: too common as an article or pronoun.
+_UNITS_EN = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
+_TENS_EN = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
+            "ninety": 90}
 _WORDS = {
-    "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    **{k: v for k, v in _UNITS_EN.items() if k != "one"}, **_TENS_EN, "zero": 0, "ten": 10,
     "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
-    "seventeen": 17, "eighteen": 18, "nineteen": 19, "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
-    "sixty": 60, "seventy": 70, "eighty": 80, "ninety": 90, "hundred": 100, "dozen": 12,
+    "seventeen": 17, "eighteen": 18, "nineteen": 19, "dozen": 12,
+    # Tamil
+    "இரண்டு": 2, "மூன்று": 3, "நான்கு": 4, "ஐந்து": 5, "ஆறு": 6, "ஏழு": 7, "எட்டு": 8, "ஒன்பது": 9,
+    "பத்து": 10, "இருபது": 20, "முப்பது": 30, "நாற்பது": 40, "ஐம்பது": 50, "அறுபது": 60, "எழுபது": 70,
+    "எண்பது": 80, "தொண்ணூறு": 90,
+    # Hindi
+    "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
+    "बीस": 20, "पच्चीस": 25, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80,
+    "नब्बे": 90,
 }
-_WORD_RE = re.compile(r"\b(" + "|".join(sorted(_WORDS, key=len, reverse=True)) + r")\b", re.IGNORECASE)
+# Scale words written without digits ("a thousand", "lakhs of rupees") count as numbers too.
+_SCALE_WORDS = {
+    "hundred": 100, "hundreds": 100, "thousand": 1_000, "thousands": 1_000, "lakh": 100_000,
+    "lakhs": 100_000, "lac": 100_000, "lacs": 100_000, "million": 1_000_000, "millions": 1_000_000,
+    "crore": 10_000_000, "crores": 10_000_000, "billion": 1_000_000_000,
+    "நூறு": 100, "ஆயிரம்": 1_000, "லட்சம்": 100_000, "இலட்சம்": 100_000, "கோடி": 10_000_000,
+    "सौ": 100, "हज़ार": 1_000, "हजार": 1_000, "लाख": 100_000, "करोड़": 10_000_000, "करोड": 10_000_000,
+}
+# Word boundaries that also work for Tamil/Devanagari (combining marks are not \w in Python's re).
+_LB, _RB = r"(?<![\w஀-௿ऀ-ॿ])", r"(?![\w஀-௿ऀ-ॿ])"
+_ALT = "|".join(re.escape(w) for w in sorted({*_WORDS, *_SCALE_WORDS}, key=len, reverse=True))
+_WORD_RE = re.compile(_LB + "(" + _ALT + ")" + _RB, re.IGNORECASE)
+_COMPOUND_RE = re.compile(_LB + "(" + "|".join(_TENS_EN) + r")[\s-]+(" + "|".join(_UNITS_EN) + ")" + _RB,
+                          re.IGNORECASE)
+_GAP_RE = re.compile(r"^[\s-]*(?:and[\s-]+)?$", re.IGNORECASE)
 
 _ID_KEYS = {"id", "code", "facts_hash"}
 
@@ -58,7 +85,11 @@ def _ascii_digits(text: str) -> str:
             try:
                 out.append(str(unicodedata.decimal(ch)))
             except (TypeError, ValueError):
-                out.append(" ")
+                d = unicodedata.digit(ch, None)  # superscripts / circled digits
+                out.append(str(d) if d is not None else " ")
+        elif ch.isnumeric() and not ("0" <= ch <= "9"):  # vulgar fractions (½), Roman numerals, CJK numerals ...
+            n = unicodedata.numeric(ch, None)
+            out.append(f" {Decimal(str(n)).normalize():f} " if n is not None else " ")
         else:
             out.append(ch)
     return "".join(out)
@@ -92,9 +123,39 @@ def extract_numbers(text: str | None) -> list[Decimal]:
                 values[-1] = values[-1] * mult
                 break
         found.extend(v for v in values if v is not None)
-    for w in _WORD_RE.finditer(s):
-        found.append(Decimal(_WORDS[w.group(1).lower()]))
+    found.extend(_word_numbers(s))
     return found
+
+
+def _word_numbers(s: str) -> list[Decimal]:
+    """Numbers written in words: "ten", "twenty-five", "a thousand", "two lakh", Tamil/Hindi words."""
+    spans: list[tuple[int, int, int, bool]] = []  # start, end, value, is_scale
+    taken: set[int] = set()
+    for m in _COMPOUND_RE.finditer(s):
+        spans.append((m.start(), m.end(), _TENS_EN[m.group(1).lower()] + _UNITS_EN[m.group(2).lower()], False))
+        taken.update(range(m.start(), m.end()))
+    for m in _WORD_RE.finditer(s):
+        if m.start() in taken:
+            continue
+        w = m.group(1).lower()
+        if w in _SCALE_WORDS:
+            spans.append((m.start(), m.end(), _SCALE_WORDS[w], True))
+        else:
+            spans.append((m.start(), m.end(), _WORDS[w], False))
+    spans.sort()
+    out: list[Decimal] = []
+    prev_end = -1
+    for start, end, value, is_scale in spans:
+        before = s[:start].rstrip()
+        if is_scale and before[-1:].isdigit():
+            prev_end = end  # "12 thousand": already scaled by the digit path
+            continue
+        if is_scale and out and prev_end >= 0 and _GAP_RE.match(s[prev_end:start]):
+            out[-1] = out[-1] * value  # "two lakh" -> 200000
+        else:
+            out.append(Decimal(value))
+        prev_end = end
+    return out
 
 
 def _is_id_key(key: object) -> bool:

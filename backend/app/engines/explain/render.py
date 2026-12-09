@@ -160,6 +160,24 @@ ACTION_LABELS = {
 }
 
 
+GROUP_WORDS = {
+    "en": {"fever": "fever", "diarrhoea": "diarrhoea", "chronic": "chronic-care", "maternal": "maternal-care",
+           "symptomatic": "symptom-relief", "general": "general", "emergency": "emergency",
+           "supportive": "supportive-care", "insulin": "insulin", "respiratory": "respiratory"},
+    "ta": {"fever": "காய்ச்சல்", "diarrhoea": "வயிற்றுப்போக்கு", "chronic": "நீண்டகால நோய்",
+           "maternal": "தாய்மை நல", "symptomatic": "அறிகுறி நிவாரண", "general": "பொது",
+           "emergency": "அவசர", "supportive": "ஆதரவு", "insulin": "இன்சுலின்", "respiratory": "சுவாச"},
+    "hi": {"fever": "बुखार", "diarrhoea": "दस्त", "chronic": "दीर्घकालिक रोग", "maternal": "मातृ स्वास्थ्य",
+           "symptomatic": "लक्षण राहत", "general": "सामान्य", "emergency": "आपातकालीन",
+           "supportive": "सहायक", "insulin": "इंसुलिन", "respiratory": "श्वसन"},
+}
+
+
+def group_word(group: str | None, lang: str = "en") -> str:
+    g = (group or "general").lower()
+    return GROUP_WORDS.get(norm_lang(lang), {}).get(g, g.replace("_", " "))
+
+
 def norm_lang(lang: str | None) -> str:
     lang = (lang or "en").lower()
     return lang if lang in LANGS else "en"
@@ -231,11 +249,12 @@ _env = Environment(
     loader=FileSystemLoader(str(TEMPLATE_DIR)),
     autoescape=False,  # plain text; the SPA escapes on display
     undefined=ChainableUndefined,
-    trim_blocks=True,
+    trim_blocks=False,  # keep newlines between sentences; clean() collapses whitespace
     lstrip_blocks=True,
     finalize=lambda x: "" if x is None else x,
 )
-_env.globals.update(unit_word=unit_word, level_word=level_word, ved_word=ved_word, plural_en=plural_en)
+_env.globals.update(unit_word=unit_word, level_word=level_word, ved_word=ved_word, plural_en=plural_en,
+                    group_word=group_word)
 
 
 def clean(text: str | None) -> str:
@@ -272,6 +291,11 @@ def render(subject_type: str, facts: dict[str, Any] | None, lang: str = "en") ->
     """(headline, text) for one subject. Never raises: falls back to a generic sentence."""
     lang = norm_lang(lang)
     c = template_context(facts, lang)
+    if not (facts or {}).get("values"):
+        # No numbers to explain (facts builder failed / empty facts): TA and HI templates would otherwise
+        # render half-empty sentences silently (missing values become ""), so use the generic text.
+        g = _module("generic", lang)
+        return clean(g.headline(c)), clean(g.body(c))
     try:
         mod = _module(subject_type, lang)
         headline, body = clean(mod.headline(c)), clean(mod.body(c))

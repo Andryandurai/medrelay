@@ -498,6 +498,8 @@ def load_subject(session: Session, subject_type: str, subject_id: Any) -> Any:
         pk = int(str(subject_id))
     except ValueError:
         pk = None
+    if pk is not None and not 0 < pk < 2**63:  # SQLite INTEGER range: larger ids would raise OverflowError
+        pk = None
     row = session.get(model, pk) if model is not None and pk is not None else None
     if row is None:
         raise SubjectNotFound(f"Unknown {subject_type} {subject_id}")

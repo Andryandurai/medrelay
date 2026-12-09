@@ -1,0 +1,8 @@
+{# Fallback, Tamil. #}
+{% macro headline(c) -%}
+{% if c.f.medicine and c.f.facility %}{{ c.f.facility.display_name }} – {{ c.f.medicine.display_name }}{% else %}இன்னும் விவரங்கள் இல்லை{% endif %}
+{%- endmacro %}
+
+{% macro body(c) -%}
+இதை விளக்க இன்னும் போதுமான தரவு இல்லை. ஒவ்வொரு இயந்திர ஓட்டத்திற்குப் பிறகும் விளக்கங்கள் புதுப்பிக்கப்படும்.
+{%- endmacro %}

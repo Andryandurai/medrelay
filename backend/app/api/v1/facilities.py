@@ -1,0 +1,31 @@
+"""Facilities (simulation slice): network list with risk counts and data freshness."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.core.rbac import facility_scope, get_current_user
+from app.db.models import Facility, User
+from app.db.session import get_db
+from app.sim.views import facility_summaries, inventory_rows
+
+router = APIRouter(prefix="/facilities", tags=["facilities"])
+
+
+@router.get("")
+def list_facilities(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    scope = facility_scope(user)
+    return facility_summaries(db, None if scope is None else [scope])
+
+
+@router.get("/{facility_id}")
+def get_facility(facility_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    if db.get(Facility, facility_id) is None:
+        raise HTTPException(404, "Facility not found")
+    scope = facility_scope(user)
+    if scope is not None and scope != facility_id:
+        raise HTTPException(403, "You can view only your own facility in full")
+    out = facility_summaries(db, [facility_id])[0]
+    out["inventory"] = inventory_rows(db, facility_id=facility_id)
+    return out
