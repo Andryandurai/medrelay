@@ -51,9 +51,9 @@ offers 30 / 60 / 90 days, the API allows up to 180):
 
 Between day 91 and day 180 MedRelay accumulates more stockout days (+47.75) than static max-min (+40.3), so
 the 180-day gap is smaller than the 90-day gap and MedRelay loses one replication (replication 0: 64 vs 66).
-The 90-day headline is therefore not the most favourable horizon by accident of choice, but it is also not
-evidence that the gap keeps widening; the cause of the late-horizon stockouts was not investigated in this
-time box. MedRelay beats Reactive in 20 / 20 replications at every horizon.
+Of the four horizons measured, the 90-day headline (the UI default) has the largest gap; the gap does not
+keep widening with the horizon. The cause of the late-horizon stockouts was not investigated in this time
+box. MedRelay beats Reactive in 20 / 20 replications at every horizon.
 
 ### Where the gain comes from (ablation, same 20 replications)
 
@@ -98,10 +98,11 @@ min(4, cpu_count) threads (CP-SAT releases the GIL; measured: 4 MedRelay replays
 4 threads). Each job owns its world and RNG streams and CP-SAT runs with one worker and a fixed seed, so the
 result does not depend on the thread count (tested with 1 vs 4 threads). Caveat (review): CP-SAT's limit is
 wall-clock time (2 s in the replay), so determinism holds only while every solve finishes with status OPTIMAL;
-a time-limited (FEASIBLE) solve could make results depend on machine load. Measured across all review runs
-(30-180 days, R = 20, 1-4 threads, machine at full load): 15,092 solves, all OPTIMAL; median 24 ms, p99
-337 ms, slowest call 3.9 s wall including Python model building under GIL contention (the search itself is
-capped at 2 s). The response does not report a time-limited-solve count.
+a time-limited (FEASIBLE) solve could make results depend on machine load. Measured in the reviewer's
+instrumented re-run (90 days with 4 and 2 threads, 30 / 60 / 180 days with 4 threads, all R = 20, machine at
+full load): 15,092 solves, all OPTIMAL; median 24 ms and p99 337 ms in the 90-day run; slowest call 3.9 s
+wall including Python model building under GIL contention (the search itself is capped at 2 s). The response
+does not report a time-limited-solve count.
 
 Replication 0 was also checked against the ORIGINAL replay code (commit b01b6c5) on the same seed: the
 `policies` blocks (KPIs, details and series) are identical for 14, 90 and 180 days, and a test pins the
@@ -325,7 +326,7 @@ same request showed 87%, because x1.2 was realised as only about x1.1 on this lo
 |---|---|
 | Single replay, 90 days (R = 1; MedRelay ~1.1 s of it, CP-SAT dominated) | ~1.2 s |
 | 90 days x R = 20, 3 policies only (60 replays, measured BEFORE the ablation was added), 4 threads, idle machine | **6.8 s** |
-| Current code: 90 days x R = 20 = 80 replays (3 policies + ablation), 4 threads, re-measured by the reviewer while two other test processes and other agents' jobs ran | 45.0 s |
+| Current code: 90 days x R = 20 = 80 replays (3 policies + ablation), 4 threads, re-measured by the reviewer while other processes ran (the reviewer's probes / tests and other agents' jobs) | 45.0 s |
 | same, 2 threads (same load period) | 31.7 s |
 | Current code, R = 20, 4 threads, same load: 30 / 60 / 180 days | 12.8 s / 33.6 s / 111.3 s |
 | same, while the full test suite ran in parallel | 10.5 s |
