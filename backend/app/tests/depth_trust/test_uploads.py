@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import AuditLog, Batch, ConsumptionDaily, Facility, Medicine, StockLedger, UploadBatch
-from app.engines.common import get_sim_date
+from app.engines.common import get_sim_date, get_sim_state
 from app.services.audit import verify_chain
 from app.services.uploads import MAX_BYTES, robust_z
 from app.tests.conftest import login
@@ -221,8 +221,12 @@ def test_consumption_rules_and_apply(tclient: TestClient, tdb: Session) -> None:
             f"{fac.code},{med.code},{d2},{ex.qty_issued},0\n")
     rep2 = _post(tclient, "consumption", good, ha).json()
     assert rep2["applicable"] is True
-    ap = tclient.post(f"/api/v1/uploads/{rep2['id']}/apply", headers=ha).json()["applied"]
+    res = tclient.post(f"/api/v1/uploads/{rep2['id']}/apply?recompute=true", headers=ha).json()
+    ap = res["applied"]
     assert ap["consumption_rows"] >= 1
+    assert res["run"]["status"] in ("OK", "PARTIAL")
+    tdb.expire_all()
+    assert get_sim_state(tdb).latest_run_id == res["run"]["id"]  # forecasts now include the corrected history
     tdb.expire_all()
     row = tdb.get(ConsumptionDaily, (fac.id, med.id, y))
     assert (row.qty_issued, row.unmet_qty, row.demand, row.stockout_flag) == (q0 + 1, 2, q0 + 3, True)

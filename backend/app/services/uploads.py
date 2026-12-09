@@ -532,7 +532,8 @@ def create_upload(session: Session, kind: str, filename: str | None, content: by
         raise UploadError(413, f"File larger than {MAX_BYTES // (1024 * 1024)} MB")
     rows, info, file_errors = parse_csv(kind, content)
     info["filename"] = safe_filename(filename)
-    dup = session.scalars(select(UploadBatch).where(UploadBatch.kind == kind).order_by(UploadBatch.id.desc())).all()
+    dup = session.scalars(select(UploadBatch).where(UploadBatch.kind == kind)
+                          .order_by(UploadBatch.id.desc()).limit(100)).all()
     same = next((u for u in dup if (u.report or {}).get("file", {}).get("sha256") == info["sha256"]), None)
     report: dict[str, Any] = {"kind": kind, "file": info, "file_errors": file_errors,
                               "sim_date": get_sim_date(session).isoformat()}
