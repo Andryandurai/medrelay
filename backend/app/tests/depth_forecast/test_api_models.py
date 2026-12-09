@@ -48,6 +48,10 @@ def test_metrics_extended_additively(client: TestClient, net: dict) -> None:
     assert [c["q"] for c in m["calibration"]["overall"]] == [0.1, 0.5, 0.9]
     assert all(set(c) == CAL_KEYS for c in m["calibration"]["overall"])
     assert set(m["calibration"]["by_class"]) <= {"SMOOTH", "ERRATIC", "INTERMITTENT", "LUMPY"}
+    lead = m["calibration"]["by_lead"]
+    assert [x["lead"] for x in lead] == list(range(1, 15)) and all(0 <= x["p10"] <= x["p90"] <= 1 for x in lead)
+    summ = next(s for s in net["run"].steps if s["name"] == "forecast")["summary"]["eval"]
+    assert summ["coverage_by_lead"] == lead  # API (from stored folds) == engine (in memory)
     assert m["mean_pinball"] > 0 and m["mean_crps"] > 0
     assert set(m["fva"]) >= {"median", "share_positive", "share_significant", "share_naive_significant"}
     assert 0 <= m["fva"]["share_positive"] <= 1 and 0 <= m["fva"]["share_significant"] <= m["fva"]["share_positive"]

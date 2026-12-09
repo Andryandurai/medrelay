@@ -89,6 +89,19 @@ def _calibration(rows: list[ForecastEval]) -> list[dict[str, Any]]:
     return out
 
 
+def _coverage_by_lead(rows: list[ForecastEval]) -> list[dict[str, Any]]:
+    """Calibrated P10 / P90 coverage per lead day of the backtest windows, from the stored folds."""
+    hits: dict[int, list[list[int]]] = {}
+    for r in rows:
+        for f in (r.details or {}).get("folds", []):
+            for j, (y, lo, hi) in enumerate(zip(f["actual"], f["p10"], f["p90"], strict=False)):
+                acc = hits.setdefault(j + 1, [0, 0, 0])
+                acc[0] += 1
+                acc[1] += int(y <= lo + 1e-9)
+                acc[2] += int(y <= hi + 1e-9)
+    return [{"lead": j, "p10": round(a[1] / a[0], 4), "p90": round(a[2] / a[0], 4)} for j, a in sorted(hits.items())]
+
+
 def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
     """Aggregates of the probabilistic evaluation over the visible series (all-zero series excluded)."""
     live = [r for r in rows if r.selected_model != "zero"]
@@ -105,7 +118,8 @@ def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
     differs = [(r.details or {}).get("best_unconstrained") != r.selected_model for r in live]
     return {
         "calibration": {"overall": _calibration(live),
-                        "by_class": {c: _calibration(v) for c, v in sorted(by_class.items())}},
+                        "by_class": {c: _calibration(v) for c, v in sorted(by_class.items())},
+                        "by_lead": _coverage_by_lead(live)},
         "mean_pinball": _mean(_vals([_num(r.details, "pinball_mean") for r in live])),
         "mean_pinball_before": _mean(_vals([_num(r.details, "before", "pinball_mean") for r in live])),
         "mean_scaled_pinball": _mean(_vals([_num(r.details, "scaled_pinball") for r in live])),

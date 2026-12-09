@@ -79,6 +79,10 @@ QLO, QHI = 0.1, 0.9
 # intermittent / lumpy) only if its backtest pinball loss is at least SELECT_MARGIN lower (guards against
 # selection noise: 4 folds x 14 days per series).
 SELECT_MARGIN = 0.05
+# Error scaling for the bands: "sqrt" pools standardised errors e / sqrt(max(yhat, BAND_FLOOR)) (count data: variance
+# grows with the mean, so a weekday with low forecast demand gets a narrower band); "none" pools raw errors.
+BAND_SCALING = "sqrt"
+BAND_FLOOR = 1.0
 POLICIES = ("class_gated", "class_gated_no_margin", "unconstrained", "class_rule_v1", "seasonal_naive")
 
 
@@ -449,23 +453,30 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
              "ses": _ses_pass(Y, snap_at)}
     Fc = np.stack([np.stack([_point(m, snaps, Y, o, h) for o in dense], axis=1) for m in CANDIDATES])  # (M,S,nO,h)
     A = np.stack([Y[:, o:o + h] for o in dense], axis=1)  # (S, nO, h)
-    E = A[None] - Fc
+    sqrt_mode = BAND_SCALING == "sqrt"
+
+    def unit(x: np.ndarray) -> np.ndarray:
+        """Per-day error scale: sqrt of the point forecast (floored) in "sqrt" mode, else 1."""
+        return np.sqrt(np.maximum(x, BAND_FLOOR)) if sqrt_mode else np.ones_like(x)
+
+    SQ = unit(Fc)  # (M, S, nO, h)
+    Z = (A[None] - Fc) / SQ  # standardised h-step errors
 
     def base_offsets(o: int) -> tuple[np.ndarray, bool]:
-        """(2, M, S) empirical 10 % / 90 % h-step error quantiles for forecasts made at origin o."""
+        """(2, M, S) empirical 10 % / 90 % quantiles of standardised h-step errors for forecasts made at origin o."""
         elig = [i for i, o2 in enumerate(dense) if o2 + h <= o and o2 >= o - ERR_WINDOW]
         if elig:
-            return np.quantile(E[:, :, elig, :].reshape(M, S, -1), (QLO, QHI), axis=2), len(elig) >= MIN_ERR_ORIGINS
+            return np.quantile(Z[:, :, elig, :].reshape(M, S, -1), (QLO, QHI), axis=2), len(elig) >= MIN_ERR_ORIGINS
         s0 = max(SEASON, o - ERR_WINDOW)  # no model errors yet: seasonal differences as a proxy
         if o > s0:
-            d = Y[:, s0:o] - Y[:, s0 - SEASON:o - SEASON]
+            d = (Y[:, s0:o] - Y[:, s0 - SEASON:o - SEASON]) / unit(Y[:, s0 - SEASON:o - SEASON])
             return np.repeat(np.quantile(d, (QLO, QHI), axis=1)[:, None, :], M, axis=1), False
         return np.zeros((2, M, S)), False
 
     base = [base_offsets(o) for o in dense]
-    B = np.stack([b for b, _ in base], axis=3)  # (2, M, S, nO)
+    B = np.stack([b for b, _ in base], axis=3)  # (2, M, S, nO) standardised
     has_err = np.array([ok for _, ok in base])  # band estimated from enough earlier windows
-    R = A[None, None] - (Fc[None] + B[..., None])  # conformity scores vs unclamped base quantiles (2,M,S,nO,h)
+    R = A[None, None] - (Fc[None] + B[..., None] * SQ[None])  # conformity scores vs unclamped base quantiles
 
     def deltas(o: int, groups: np.ndarray, sc: np.ndarray) -> tuple[np.ndarray, dict[str, dict[str, list[float]]]]:
         """Conformal offsets in units (2, M, S) for forecasts made at origin o, plus the scaled table."""
@@ -490,9 +501,13 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     AF = A[:, fidx, :]  # (S, F, h)
     MID = np.maximum(Fc[:, :, fidx, :], 0.0)  # (M, S, F, h)
     Bf = B[:, :, :, fidx]  # (2, M, S, F)
+    SQf = SQ[:, :, fidx, :]  # (M, S, F, h)
     D = np.stack([deltas(o, cls_bt, scale_bt)[0] for o in fold_origins], axis=3)  # (2, M, S, F)
-    LOb, HIb = _clamp_lo(MID + Bf[0][..., None], MID), _clamp_hi(MID + Bf[1][..., None], MID)
-    LO, HI = _clamp_lo(MID + (Bf[0] + D[0])[..., None], MID), _clamp_hi(MID + (Bf[1] + D[1])[..., None], MID)
+    LOb, HIb = _clamp_lo(MID + Bf[0][..., None] * SQf, MID), _clamp_hi(MID + Bf[1][..., None] * SQf, MID)
+    LO = _clamp_lo(MID + Bf[0][..., None] * SQf + D[0][..., None], MID)
+    HI = _clamp_hi(MID + Bf[1][..., None] * SQf + D[1][..., None], MID)
+    # score exactly what is stored and shown (3 decimals, like the forecasts table); rounding keeps the order
+    LOb, HIb, LO, HI, MID = (np.round(x, 3) for x in (LOb, HIb, LO, HI, MID))
     cand = quantile_scores(AF[None], LO, MID, HI, axis=(2, 3))  # each (M, S)
     pin_fold = (pinball(AF[None], LO, QLO) + pinball(AF[None], MID, 0.5) + pinball(AF[None], HI, QHI)).mean(axis=3) / 3
     mae_fold = np.abs(AF[None] - MID).mean(axis=3)  # (M, S, F)
@@ -532,8 +547,9 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     DT, offset_table = deltas(T, cls, scale_full)
     p50 = PT[sel, ar]
     widen = np.maximum(1.0, np.sqrt((np.arange(horizon) + 1) / h))[None, :]  # beyond h: sqrt(h) widening
-    off_lo = (BT[0] + DT[0])[sel, ar][:, None]
-    off_hi = (BT[1] + DT[1])[sel, ar][:, None]
+    SQT = unit(PT)[sel, ar]  # (S, H)
+    off_lo = BT[0][sel, ar][:, None] * SQT + DT[0][sel, ar][:, None]
+    off_hi = BT[1][sel, ar][:, None] * SQT + DT[1][sel, ar][:, None]
     p10 = _clamp_lo(p50 + off_lo * widen, p50)
     p90 = _clamp_hi(p50 + off_hi * widen, p50)
     p10[zero] = p50[zero] = p90[zero] = 0.0
@@ -566,7 +582,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
         "scaled_pinball": after["pinball_mean"] / scale_bt, "nested": nested,
         "actual": AF, "lo": lo_s, "mid": mid_s, "hi": hi_s, "naive_point": MID[naive_i],
         "fold_origins": fold_origins, "cand_lo": LO, "cand_mid": MID, "cand_hi": HI,  # (M, S, F, h), in memory only
-        "offsets": {"base_p10": BT[0][sel, ar], "base_p90": BT[1][sel, ar],
+        "offsets": {"base_p10": BT[0][sel, ar] * SQT[:, 0], "base_p90": BT[1][sel, ar] * SQT[:, 0],
                     "conformal_p10": DT[0][sel, ar], "conformal_p90": DT[1][sel, ar]},
         "offset_table": offset_table,
     }
@@ -680,6 +696,15 @@ def calibration_table(before: dict[str, np.ndarray], after: dict[str, np.ndarray
     return out
 
 
+def coverage_by_lead(actual: np.ndarray, lo: np.ndarray, hi: np.ndarray) -> list[dict[str, Any]]:
+    """Calibrated P10 / P90 coverage per lead day 1..h, pooled over series and folds (arrays (S, F, h))."""
+    if actual.size == 0:
+        return []
+    c10 = (actual <= lo + 1e-9).mean(axis=(0, 1))
+    c90 = (actual <= hi + 1e-9).mean(axis=(0, 1))
+    return [{"lead": j + 1, "p10": round(float(c10[j]), 4), "p90": round(float(c90[j]), 4)} for j in range(c10.size)]
+
+
 def eval_summary(fit: FitResult) -> dict[str, Any]:
     """Network-level probabilistic evaluation of one run (step summary; the API recomputes it per scope)."""
     ev = fit.ev
@@ -708,6 +733,7 @@ def eval_summary(fit: FitResult) -> dict[str, Any]:
                 if live.any() else None},
         "calibration": calibration_table(ev["before"], ev["after"], live),
         "calibration_by_class": by_class,
+        "coverage_by_lead": coverage_by_lead(ev["actual"][live], ev["lo"][live], ev["hi"][live]),
         "model_selection": {m: sel.count(m) for m in CANDIDATES if m in sel},
         "share_unconstrained_differs": round(sum(a != b for a, b in zip(sel, best_any, strict=True)) / len(sel), 4)
         if sel else None,
