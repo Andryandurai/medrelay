@@ -120,13 +120,46 @@ def test_infeasible_solver_output_is_rejected(monkeypatch) -> None:  # type: ign
     check_plan(plan, JOBS, VANS, LEGS, rp)
 
 
-def test_closed_road_is_never_driven_and_blocks_its_transfer() -> None:
+def test_closed_road_is_never_driven() -> None:
     legs = euclid_legs(COORDS, closed={(2, 3), (4, 5)})
     rp = R.RoutingParams(max_cold_min=240.0)
     plan = R.plan_routes(JOBS, VANS, legs, COST, rp)
+    check_plan(plan, JOBS, VANS, legs, rp)  # asserts no closed directed road is driven
     reasons = dict(plan.unassigned)
-    assert reasons[101] == "ROUTE_CLOSED" and reasons[105] == "ROUTE_CLOSED"
-    check_plan(plan, JOBS, VANS, legs, rp)
+    for tid in (101, 105):  # direct road closed: served only through a detour stop, or ROUTE_CLOSED
+        assert tid not in reasons or reasons[tid] == "ROUTE_CLOSED"
+
+
+def test_closed_direct_road_alone_is_unassigned_but_a_bundle_can_bypass_it() -> None:
+    legs = euclid_legs(COORDS, closed={(2, 3)})
+    rp = R.RoutingParams(max_cold_min=240.0)
+    alone = R.plan_routes([R.Job(1, 2, 3, 10)], VANS, legs, COST, rp)
+    assert alone.unassigned == [(1, "ROUTE_CLOSED")] and alone.routes == []
+    # a second transfer 2 -> 4 lets the van go 2 -> 4 -> 3 instead of the closed 2 -> 3
+    both = R.plan_routes([R.Job(1, 2, 3, 10), R.Job(2, 2, 4, 10)], VANS, legs, COST, rp)
+    assert both.unassigned == []
+    check_plan(both, [R.Job(1, 2, 3, 10), R.Job(2, 2, 4, 10)], VANS, legs, rp)
+    assert both.baseline["served_only_by_bundling"] == 1 and both.baseline["trips"] == 1
+    assert both.solver["proved_optimal"] is True
+
+
+def test_small_plans_are_proven_optimal_by_enumeration() -> None:
+    rp = R.RoutingParams(max_cold_min=240.0)
+    for k in range(0, len(JOBS) - 3):
+        jobs = JOBS[k:k + 4]
+        plan = R.plan_routes(jobs, VANS, LEGS, COST, rp)
+        served, cost, _routes = R.exhaustive_plan(jobs, VANS, LEGS, COST, rp)
+        assert plan.solver["proved_optimal"] is True and plan.solver["exact_served"] == served == len(jobs)
+        assert abs(plan.solver["plan_cost_inr"] - cost) <= 0.05 and plan.solver["exact_cost_inr"] == cost
+    big = R.plan_routes(JOBS, VANS, LEGS, COST, rp)  # 6 transfers: too many to enumerate
+    assert big.solver["proved_optimal"] is None and "exact_cost_inr" not in big.solver
+
+
+def test_pd_sequences_count() -> None:
+    for k, expected in ((1, 1), (2, 6), (3, 90)):
+        seqs = R._pd_sequences(list(range(k)))
+        assert len(seqs) == expected == math.factorial(2 * k) // 2**k
+        assert len({tuple(x) for x in seqs}) == expected
 
 
 def test_unassigned_reasons() -> None:
@@ -177,14 +210,25 @@ def instances(draw):  # type: ignore[no-untyped-def]
     return coords, vans, jobs
 
 
-@settings(max_examples=20, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(inst=instances(), shift=st.sampled_from([90.0, 240.0, 480.0]))
-def test_property_any_instance_gives_a_feasible_plan(inst, shift) -> None:  # type: ignore[no-untyped-def]
+@settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(inst=instances(), shift=st.sampled_from([90.0, 240.0, 480.0]),
+       closed=st.sets(st.tuples(st.integers(1, 6), st.integers(1, 6)), max_size=8),
+       method=st.sampled_from(["auto", "ortools", "heuristic"]))
+def test_property_any_instance_gives_a_feasible_plan(inst, shift, closed, method) -> None:  # type: ignore[no-untyped-def]
+    """Feasible on random instances with random closed roads, for every method (this property, with closures,
+    is what exposed a relocate-move bug in the fallback during development)."""
     coords, vans, jobs = inst
-    legs = euclid_legs(coords)
+    legs = euclid_legs(coords, closed=closed)
     rp = R.RoutingParams(shift_min=shift, max_cold_min=120.0, time_limit_s=2.0)
-    plan = R.plan_routes(jobs, vans, legs, COST, rp)
+    plan = R.plan_routes(jobs, vans, legs, COST, rp, method=method)
     check_plan(plan, jobs, vans, legs, rp)
+    served, cost, _r = R.exhaustive_plan(jobs, vans, legs, COST, rp) if len(jobs) <= 3 else (None, None, None)
+    if served is not None:  # never better than the exact optimum; auto is exactly optimal
+        n = sum(1 for r in plan.routes for _j, kd in r.visits if kd == "P")
+        c = sum(r.ev.cost_inr for r in plan.routes)
+        assert n <= served and (n < served or c >= cost - 0.05)
+        if method == "auto":
+            assert n == served and abs(c - cost) <= 0.05
 
 
 @settings(max_examples=15, deadline=None, suppress_health_check=[HealthCheck.too_slow])

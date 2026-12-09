@@ -15,13 +15,18 @@ routing problem (VRP-PD) solved with OR-Tools routing:
                stop; shift (start at base -> back at base) <= shift_min; cold-chain transfers only on
                cold-chain vehicles and at most max_cold_min between pickup and delivery (cold box)
   dropping     every transfer may be dropped at a large penalty; dropped ones are reported as unassigned
-               with a reason (pre-screen reasons are exact; FLEET_FULL = no room left in today's shifts)
+               with a reason: structural ones before solving (NO_COLD_CHAIN_VAN, OVER_CAPACITY), the rest
+               after (drop_reason(): ROUTE_CLOSED / COLD_BOX_TIME / SHIFT_TOO_SHORT / UNREACHABLE when even a
+               dedicated trip is impossible, else FLEET_FULL = no room left in today's shifts). A closed direct
+               road is not a pre-screen reason: inside a bundle the van can bypass it through another stop.
   search       PARALLEL_CHEAPEST_INSERTION first solution, then GREEDY_DESCENT local search to a local
                optimum (deterministic: it stops by itself; time_limit_s <= 5 s is only a safety cap). Measured
                on the seed (35 transfers, 72 nodes): guided local search for the full 5 s found no cheaper plan
                than greedy descent's local optimum (0.6 s), so the deterministic option is the default.
   fallback     pure-Python cheapest-insertion construction + relocate local search. It always runs as a
                comparator; the better plan (more transfers served, then lower cost) is returned.
+  certificate  up to EXACT_MAX_JOBS transfers the exact optimum is also enumerated (exhaustive_plan()), so
+               small plans (the usual approved-today case) are PROVEN optimal (solver.proved_optimal).
   baseline     one dedicated round trip per served transfer: base -> pickup -> delivery -> base with the
                cheapest compatible vehicle and the same cost model, so savings measure bundling alone.
 
@@ -45,6 +50,7 @@ SHIFT_MIN = 480.0  # 8 h shift, base to base
 TIME_LIMIT_S = 5.0  # wall-clock cap of the OR-Tools search
 SOLUTION_LIMIT = 100_000  # bound on solutions (only matters for metaheuristics that do not stop by themselves)
 DROP_PENALTY = 10**10  # paise: dropping a transfer costs more than any route could
+EXACT_MAX_JOBS = 4  # up to this many transfers plan_routes also enumerates the exact optimum (<= ~0.3 s, 4 vans)
 REASONS = {
     "NO_COLD_CHAIN_VAN": "Cold-chain medicine but no cold-chain vehicle in the fleet.",
     "OVER_CAPACITY": "The quantity exceeds the capacity of every compatible vehicle.",
@@ -227,21 +233,28 @@ def dedicated_trip(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job],
 
 def prescreen(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job], legs: Mapping[tuple[int, int], Leg],
               cost: CostModel, rp: RoutingParams) -> str | None:
-    """Reason a transfer cannot be served even alone (None when a dedicated trip is feasible)."""
+    """Structural reasons no vehicle can ever carry the transfer (None otherwise). Road, shift and cold-box
+    problems are NOT decided here: inside a bundle a closed direct road can be bypassed through another
+    stop, so the solver decides and drop_reason() explains what it could not place."""
     typed = [v for v in vans if v.cold_chain or not job.cold_chain]
     if not typed:
         return "NO_COLD_CHAIN_VAN"
     if not [v for v in typed if job.qty <= v.capacity]:
         return "OVER_CAPACITY"
+    return None
+
+
+def drop_reason(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job], legs: Mapping[tuple[int, int], Leg],
+                cost: CostModel, rp: RoutingParams) -> str:
+    """Why the solver left a (structurally possible) transfer unassigned."""
+    if dedicated_trip(job, ji, vans, jobs, legs, cost, rp) is not None:
+        return "FLEET_FULL"  # it fits alone: today's shifts are full
     direct = leg_between(legs, job.pickup, job.delivery)
     if direct is None or not direct.available:
         return "ROUTE_CLOSED"
     if job.cold_chain and direct.minutes + rp.service_min > rp.max_cold_min + 1e-6:
         return "COLD_BOX_TIME"
-    if dedicated_trip(job, ji, vans, jobs, legs, cost, rp) is not None:
-        return None
-    reasons = {simulate(v, [(ji, "P"), (ji, "D")], jobs, legs, cost, rp).reason for v in typed
-               if job.qty <= v.capacity}
+    reasons = {simulate(v, [(ji, "P"), (ji, "D")], jobs, legs, cost, rp).reason for v in vans if compatible(v, job)}
     return "SHIFT_TOO_SHORT" if "SHIFT" in reasons else "UNREACHABLE"
 
 
@@ -271,7 +284,15 @@ def fit_cost_model(rows: Sequence[tuple[float, float]]) -> CostModel:
 
 def _total(routes: Mapping[int, list[Visit]], vans_by: Mapping[int, Van], jobs: Sequence[Job],
            legs: Mapping[tuple[int, int], Leg], cost: CostModel, rp: RoutingParams) -> float:
-    return sum(simulate(vans_by[v], seq, jobs, legs, cost, rp).cost_inr for v, seq in routes.items() if seq)
+    """Plan cost; +inf when any route is infeasible (e.g. removing a stop leaves a closed direct road)."""
+    total = 0.0
+    for v, seq in routes.items():
+        if seq:
+            ev = simulate(vans_by[v], seq, jobs, legs, cost, rp)
+            if not ev.ok:
+                return math.inf
+            total += ev.cost_inr
+    return total
 
 
 def _best_insertion(ji: int, routes: Mapping[int, list[Visit]], vans: Sequence[Van], jobs: Sequence[Job],
@@ -445,13 +466,86 @@ def solve_ortools(jobs: Sequence[Job], idx: Sequence[int], vans: Sequence[Van],
     return routes, dropped, info
 
 
+# ---------------------------------------------------------------- exact search (validation only)
+
+
+def _pd_sequences(js: Sequence[int]) -> list[list[Visit]]:
+    """All visit orders of the jobs `js` with each pickup before its delivery ((2k)! / 2^k orders)."""
+    out: list[list[Visit]] = []
+
+    def rec(seq: list[Visit], open_: set[int], todo: set[int]) -> None:
+        if not open_ and not todo:
+            out.append(list(seq))
+            return
+        for ji in sorted(todo):
+            seq.append((ji, "P"))
+            rec(seq, open_ | {ji}, todo - {ji})
+            seq.pop()
+        for ji in sorted(open_):
+            seq.append((ji, "D"))
+            rec(seq, open_ - {ji}, todo)
+            seq.pop()
+
+    rec([], set(), set(js))
+    return out
+
+
+def exhaustive_plan(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[int, int], Leg],
+                    cost: CostModel, rp: RoutingParams | None = None,
+                    idx: Sequence[int] | None = None) -> tuple[int, float, dict[int, list[Visit]]]:
+    """Exact optimum of the routing model by enumeration, for TINY instances (<= EXACT_MAX_JOBS transfers):
+    every assignment of transfers to vehicles (or dropped) x every pickup-before-delivery visit order per
+    vehicle, each scored by simulate(). Returns (max transfers served, min cost INR among plans serving that
+    many, routes by vehicle id). Used by plan_routes() as a certificate and by the validation tests."""
+    import itertools
+
+    rp = rp or RoutingParams()
+    vans = sorted(vans, key=lambda v: v.id)
+    ids = list(range(len(jobs))) if idx is None else list(idx)
+    memo: dict[tuple[int, tuple[int, ...]], tuple[float, list[Visit]] | None] = {}
+
+    def van_best(vi: int, js: tuple[int, ...]) -> tuple[float, list[Visit]] | None:
+        key = (vi, js)
+        if key not in memo:
+            best: tuple[float, list[Visit]] | None = None
+            for seq in _pd_sequences(js):
+                ev = simulate(vans[vi], seq, jobs, legs, cost, rp)
+                if ev.ok and (best is None or ev.cost_inr < best[0] - 1e-9):
+                    best = (ev.cost_inr, seq)
+            memo[key] = best
+        return memo[key]
+
+    best_served, best_cost = 0, 0.0
+    best_routes: dict[int, list[Visit]] = {v.id: [] for v in vans}
+    for assign in itertools.product(range(-1, len(vans)), repeat=len(ids)):
+        total = 0.0
+        routes: dict[int, list[Visit]] = {v.id: [] for v in vans}
+        feasible = True
+        for vi in range(len(vans)):
+            js = tuple(j for j, a in zip(ids, assign, strict=True) if a == vi)
+            if not js:
+                continue
+            got = van_best(vi, js)
+            if got is None:
+                feasible = False
+                break
+            total += got[0]
+            routes[vans[vi].id] = list(got[1])
+        if not feasible:
+            continue
+        served = sum(1 for a in assign if a >= 0)
+        if served > best_served or (served == best_served and total < best_cost - 1e-9):
+            best_served, best_cost, best_routes = served, total, routes
+    return best_served, round(best_cost, 2), best_routes
+
+
 # ---------------------------------------------------------------- the planner (pure)
 
 
 def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[int, int], Leg], cost: CostModel,
                 rp: RoutingParams | None = None, *, method: str = "auto") -> Plan:
-    """Bundle transfers into multi-stop vehicle routes. method: auto (OR-Tools + heuristic comparator,
-    better plan wins), ortools, heuristic."""
+    """Bundle transfers into multi-stop vehicle routes. method: auto (OR-Tools + heuristic comparator, plus
+    exact enumeration up to EXACT_MAX_JOBS transfers; the best plan wins), ortools, heuristic."""
     rp = rp or RoutingParams()
     vans = sorted(vans, key=lambda v: v.id)
     vans_by = {v.id: v for v in vans}
@@ -482,6 +576,12 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
             ort = None
         if ort is None and heur is None:
             heur = solve_heuristic(jobs, idx, vans, legs, cost, rp)
+    exact: tuple[int, float, dict[int, list[Visit]]] | None = None
+    exact_ms = 0.0
+    if idx and method == "auto" and len(idx) <= EXACT_MAX_JOBS:
+        t1 = time.perf_counter()
+        exact = exhaustive_plan(jobs, vans, legs, cost, rp, idx)
+        exact_ms = round((time.perf_counter() - t1) * 1000.0, 1)
 
     def score(routes: Mapping[int, list[Visit]], dropped: list[int]) -> tuple[int, float]:
         return (len(dropped), _total(routes, vans_by, jobs, legs, cost, rp))
@@ -496,7 +596,13 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
                           ort[0], ort[1]))
         if heur is not None:
             cands.append(("cheapest-insertion + relocate heuristic", heur[0], heur[1]))
-        best = min(cands, key=lambda c: score(c[1], c[2]))
+        if exact is not None:
+            served_ids = {ji for seq in exact[2].values() for ji, _k in seq}
+            cands.append(("exact enumeration (proven optimal)", exact[2], [ji for ji in idx if ji not in served_ids]))
+        cands = [c for c in cands if math.isfinite(score(c[1], c[2])[1])]  # every route re-simulated feasible
+        if not cands:  # pragma: no cover - construction only ever inserts feasibly
+            raise RuntimeError("no feasible routing plan")
+        best = min(cands, key=lambda c: score(c[1], c[2]))  # first listed wins ties: OR-Tools, heuristic, exact
         chosen_routes, dropped = best[1], best[2]
         solver = {"status": ort[2]["status"] if ort is not None else "HEURISTIC", "method": best[0],
                   "ms": ort[2]["ms"] if ort is not None else heur_ms, "heuristic_ms": heur_ms}
@@ -507,31 +613,41 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
         if heur is not None:
             solver["heuristic_cost_inr"] = round(score(heur[0], heur[1])[1], 2)
             solver["heuristic_dropped"] = len(heur[1])
+        if exact is not None:
+            chosen = score(chosen_routes, dropped)
+            solver.update(exact_cost_inr=exact[1], exact_served=exact[0], exact_ms=exact_ms,
+                          proved_optimal=bool(len(idx) - chosen[0] == exact[0] and chosen[1] <= exact[1] + 0.05))
+        else:
+            solver["proved_optimal"] = None  # too large to enumerate
     if ort_error:
         solver["ortools_error"] = ort_error
     for ji in dropped:
-        unassigned.append((jobs[ji].transfer_id, "FLEET_FULL"))
+        unassigned.append((jobs[ji].transfer_id, drop_reason(jobs[ji], ji, vans, jobs, legs, cost, rp)))
 
     routes = [VanRoute(vans_by[v], seq, simulate(vans_by[v], seq, jobs, legs, cost, rp))
               for v, seq in sorted(chosen_routes.items()) if seq]
     served = [ji for r in routes for ji, kind in r.visits if kind == "P"]
     base_km = base_min = base_inr = 0.0
+    only_bundled = 0  # served only thanks to bundling (no feasible dedicated trip): no baseline cost
     for ji in served:
         dt = dedicated_trip(jobs[ji], ji, vans, jobs, legs, cost, rp)
-        assert dt is not None  # prescreened
+        if dt is None:
+            only_bundled += 1
+            continue
         base_km += dt[1].distance_km
         base_min += dt[1].duration_min
         base_inr += dt[1].cost_inr
     plan_km = sum(r.ev.distance_km for r in routes)
     plan_min = sum(r.ev.duration_min for r in routes)
     plan_inr = sum(r.ev.cost_inr for r in routes)
-    baseline = {"trips": len(served), "distance_km": round(base_km, 1), "duration_min": round(base_min, 1),
-                "cost_inr": round(base_inr, 2)}
+    baseline = {"trips": len(served) - only_bundled, "distance_km": round(base_km, 1),
+                "duration_min": round(base_min, 1), "cost_inr": round(base_inr, 2),
+                "served_only_by_bundling": only_bundled}
     savings = {
         "km": round(base_km - plan_km, 1), "km_pct": round(100.0 * (base_km - plan_km) / base_km, 1) if base_km else 0.0,
         "minutes": round(base_min - plan_min, 1), "inr": round(base_inr - plan_inr, 2),
         "inr_pct": round(100.0 * (base_inr - plan_inr) / base_inr, 1) if base_inr else 0.0,
-        "trips": len(served) - len(routes),
+        "trips": len(served) - only_bundled - len(routes),
     }
     solver["plan_cost_inr"] = round(plan_inr, 2)
     return Plan(routes, unassigned, baseline, savings, solver)
