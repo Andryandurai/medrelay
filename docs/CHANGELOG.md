@@ -3,6 +3,10 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 22:48 — Submission requirement update (user)
+- The form accepts the user's LinkedIn **profile** link; a LinkedIn post is optional. The draft stays in
+  `submission/LINKEDIN-POST.md` for optional use. `CLAUDE.md` updated.
+
 ## 22:45 — LinkedIn post draft (user request)
 - Draft v1 saved to `submission/LINKEDIN-POST.md` (local only: `submission/` is ignored by git, Docker and gcloud).
   It covers the problem, the features and all six judging parameters; bracketed numbers are filled from verified
