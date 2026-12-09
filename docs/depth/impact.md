@@ -74,7 +74,8 @@ mu_i(t) = base_i x weekday x season, Scenario 0 series low-noise):
 Inside a replication the three policies face the same demand (common random numbers), so the comparison is
 paired. Shared precomputation: the DB load, routes, medicine info and the expected-mean matrix
 mu [228 x days] are computed once; a replication only draws `days` NB vectors (same RNG consumption order as
-`demand.sample_day`). The 3 x R replays are independent jobs run in a thread pool of
+`demand.sample_day`). The 4 x R replays (3 policies + the attribution ablation) are independent jobs run in a
+thread pool of
 min(4, cpu_count) threads (CP-SAT releases the GIL; measured: 4 MedRelay replays 3.14 s serial vs 1.12 s on
 4 threads). Each job owns its world and RNG streams and CP-SAT runs with one worker and a fixed seed, so the
 result does not depend on the thread count (tested with 1 vs 4 threads).
@@ -134,9 +135,11 @@ Findings (honest):
   distance only move MedRelay (Reactive ignores safety stock and transfers: its numbers are exactly
   unchanged, which is a tested invariant).
 - **Counter-intuitive result, not hidden: a SHORTER lead time (3.5 days) gives MedRelay MORE stockout days
-  (41.0 vs 8.8).** Cause: the donor rule keeps only P90 cover for (lead time + review period) days, so a
-  shorter lead time releases more "excess" stock to transfers (units transferred roughly doubled) and leaves
-  donors thinner against demand noise before their own replenishment arrives. Before this package the
+  (41.0 vs 8.8).** Cause: the donor rule keeps only P90 cover for (lead time + review period) days - the same
+  rule as the live engine (`app/engines/surplus.py`: cover_days = lead time + review period), so this is a
+  property of the product's donor rule, not of the replay. A shorter lead time releases more "excess" stock to
+  transfers (units transferred 722 -> 1,504, mean of replications 0-4) and leaves donors thinner against
+  demand noise before their own replenishment arrives. Before this package the
   transfer horizon was a constant 7 days, which made it worse (61.2 stockout days, transport 151,647 INR,
   4,444 units transferred); the horizon now follows the lead-time parameter (identical at the default 7
   days, so the default results are unchanged). A minimum donor cover independent of the lead time would be
@@ -167,8 +170,7 @@ own RNG key `rng_for(sim_date, "risk", facility, medicine)` and `params.mc_paths
     expected lead-time demand). This one is deliberately not claimed monotone (a longer lead time also counts
     more incoming shipments).
   Measured: 600 monotonicity checks (demand x {0.5..3}, stock -1000..+1000, every 5th of the 248 series = 50
-  series), 0 violations; the
-  tests repeat this on 21 series for demand, stock and incoming.
+  series), 0 violations; the tests repeat this on 21 series for demand, stock and incoming.
 - `units_for_target`: the smallest extra non-expiring stock that brings P(stockout within 14 days) to <= 5%,
   by bisection over the same paths (valid because P is nonincreasing in extra stock); tested minimal (x
   reaches the target, x - 1 does not).
@@ -321,6 +323,9 @@ afterwards (the cache key includes days, replications and sensitivity).
   t-interval assumes roughly normal paired differences; the sign test does not.
 - The tornado uses 5 replications per variant and changes one parameter at a time (no interactions). The
   lead-time finding above shows MedRelay's donor rule is not robust to short lead times.
+- The attribution ablation judges the replay's cheap procurement forecast (28-day mean x seasonal ratio), not
+  the backtested forecasting engine of the live pipeline; "forecasting does not help" applies to that proxy on
+  these mostly stationary simulated series.
 - Transport cost is per vehicle trip from the route table; waste is valued at simulated unit cost, which is
   small, so "waste INR avoided" is minor next to transport cost.
 - What-if keeps the forecast quantiles of the latest run (no re-forecast) and scales demand paths rather than
