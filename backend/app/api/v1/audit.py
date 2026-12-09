@@ -1,16 +1,22 @@
-"""Audit log: GET /audit?entity=&entity_id=&user_id=&limit=200 (perm audit:read)."""
+"""Audit log (perm audit:read).
+
+GET /audit?entity=&entity_id=&user_id=&limit=200   rows, newest first
+GET /audit/verify                                    recompute the tamper-evident hash chain
+GET /audit/chain/{audit_id}                          one entry with its canonical payload (verify by hand)
+"""
 
 from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.rbac import require_permission
-from app.db.models import AuditLog, User
+from app.db.models import AuditChain, AuditLog, User
 from app.db.session import get_db
+from app.services.audit import HASH_ALGORITHM, canonical_payload, chain_hash, ensure_chain, verify_chain
 
 router = APIRouter(prefix="/audit", tags=["insights"])
 
@@ -34,3 +40,32 @@ def list_audit(entity: str | None = None, entity_id: str | None = None, user_id:
         "action": a.action, "entity": a.entity, "entity_id": a.entity_id, "before": a.before, "after": a.after,
         "reason": a.reason,
     } for a, name in rows]
+
+
+@router.get("/verify")
+def verify(_user: User = Depends(require_permission("audit:read")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Backfill entries for rows newer than the chain head (idempotent), then recompute every hash."""
+    backfilled = ensure_chain(db)
+    if backfilled:
+        db.commit()
+    out = verify_chain(db)
+    out["backfilled"] = backfilled
+    return out
+
+
+@router.get("/chain/{audit_id}")
+def chain_entry(audit_id: int = Path(..., ge=1, le=2**63 - 1),
+                _user: User = Depends(require_permission("audit:read")),
+                db: Session = Depends(get_db)) -> dict[str, Any]:
+    entry = db.get(AuditChain, audit_id)
+    row = db.get(AuditLog, audit_id)
+    if entry is None and row is None:
+        raise HTTPException(404, f"Unknown audit row {audit_id}")
+    payload = canonical_payload(row) if row is not None else None
+    recomputed = chain_hash(entry.prev_hash, row) if (row is not None and entry is not None) else None
+    return {
+        "audit_id": audit_id, "algorithm": HASH_ALGORITHM,
+        "prev_hash": entry.prev_hash if entry else None, "hash": entry.hash if entry else None,
+        "canonical_payload": payload, "recomputed_hash": recomputed,
+        "matches": bool(entry is not None and recomputed == entry.hash),
+    }
