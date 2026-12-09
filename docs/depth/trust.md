@@ -343,13 +343,20 @@ Live numbers on the seed (latest run `seed`):
 
 ## 5. Tests and checks
 
-* `backend/app/tests/depth_trust/` has 36 tests in 3 files:
+* `backend/app/tests/depth_trust/` has 53 tests in 4 files:
   * `test_audit_chain.py` (20);
   * `test_uploads.py` (11, on a full seed copy): template round trip, stock-count rules, back-dated `NEGATIVE_RESULT`, apply plus ledger invariant over all batches, re-validation on apply, consumption rules plus apply plus recompute, file-level checks, RBAC and scope, service-level scope rule, robust z, evaluation endpoint;
-  * `test_trace_methodology.py` (5).
+  * `test_trace_methodology.py` (5);
+  * `test_adversarial_review.py` (17, added in review): the findings in section 7. They cover double counting, the racing apply, formula and over-long lots, UTF-16, BOM + `;` + oversize, trace redaction, checkpoint deletion, tail truncation, receipts (including one taken on an empty chain) and the backfill race.
 * The session fixture builds the seed once, about 6-10 s.
-* Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_trust -q -p no:cacheprovider -o addopts=""`: **36 passed**.
-* Full suite in the worktree, final commit: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` gave **312 passed, 0 failed, 0 skipped** in 279 s.
+* Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_trust -q -p no:cacheprovider -o addopts=""`: 36 passed before the review. All 53 pass in the full-suite run below.
+* Full suite in the worktree: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`. The builder's run gave 312 passed in 279 s. After the review fixes (commit `1eb0c7c`, the final code): **329 passed, 0 failed, 0 skipped** in 144 s.
+* Review re-measurements on a fresh seed built from this branch:
+  * The validator evaluation (`evaluate_validator`) reproduces every number in section 2 exactly: 0 / 200 false errors, 0 / 200 false warnings, 20 / 20 per rule with no other codes, 6,840 real days, and the whole sweep table.
+  * The `/methodology` live numbers equal the database and the run's step summaries: 248 series, median MASE 0.888 vs 1.085, 87.1 %, P90 coverage 0.865, levels 8 / 10 / 17 / 213, 35 proposals, CP-SAT 116,432 vs greedy 135,186.
+  * Scenario 0 is unchanged: A × X and B × Y CRITICAL; B→A 16 X, A→B 38 Y, C→B 21 Z, C→A 10 Z.
+  * The seed built in **7.0 s** with no other job running; the review changes are not on the seed path.
+  * Cost of the new as-of query in stock-count validation: 303 existing-lot rows took 0.81 s with it and 0.94 s with it stubbed out (best of 3, machine shared with the test suite). That is within noise: no measurable overhead.
 * `ruff check` passes on every owned file.
 * Seed: `python -m app.db.seed_demo --out <tmp>/seed.db` was timed back to back under the same machine load (other agents were building): baseline `b01b6c5` took **11.0 s and 10.5 s**, this branch **10.9 s**, so there is no regression. The seed writes no audit rows, so the package adds nothing to the seed path. Machine load moved absolute times between 6 and 17 s during the session. **Scenario 0 is identical** to the baseline: A × X and B × Y are CRITICAL; the PROPOSED transfers are B→A 16 X, A→B 38 Y, C→B 21 Z and C→A 10 Z; risk levels are 8 / 10 / 17 / 213 in both.
 * Benchmark: `python -m app.tests.depth_trust.bench_trust --db <copy of seed.db>` (not collected by pytest).
