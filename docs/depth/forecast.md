@@ -89,6 +89,13 @@ Calibrated band: `P_tau = clamp(yhat + Q_tau(e) + delta_{c,m,tau} * scale)` with
 * MASE (MAE / in-sample seasonal-naive MAE before the first fold), WAPE as before.
 * **FVA %** = `100 * (1 - pinball_mean_model / pinball_mean_naive)`, where the naive benchmark is the seasonal-naive
   candidate with its own calibrated empirical bands (apples to apples).
+* **Is the FVA significant?** One-sided **Diebold-Mariano** test per series on the daily loss differential
+  `d_t = QSbar_naive,t - QSbar_model,t` (QSbar = mean of the three pinball losses) over the 56 contiguous backtest
+  days: `DM = mean(d) / sqrt(V_HAC / n)`, `V_HAC` Newey-West with Bartlett weights up to lag h - 1 = 13 (the
+  windows overlap in information), times the Harvey-Leybourne-Newbold factor
+  `sqrt((n + 1 - 2h + h(h - 1)/n) / n)`, p-value from Student t(n - 1). Monte Carlo under H0 with MA(13)
+  differentials and n = 56: false-positive rate 11.3 % at nominal 5 % (33.6 % if the dependence is ignored), so
+  "significant" is indicative, not exact (test `test_diebold_mariano_size_with_overlapping_horizons`).
 
 ### 2.7 Model selection
 * **Pool by class** (Syntetos-Boylan-Croston prior): SMOOTH {ets, ses, ma, naive}; ERRATIC {all six};
@@ -130,7 +137,7 @@ sqrt(horizon) beyond it (an assumption, not validated beyond day 14).
 six, so an ineligible model can rank above the selected one), `details`:
 `{demand_class, calibration_class, selected_model_name, h, n_points, pinball_mean, scaled_pinball, scale,
 naive_pinball, mase, wape, before{pinball_p10, pinball_p90, pinball_mean, crps, coverage_p10, coverage_p90},
-mid_coverage{p10,p50,p90}, mid_coverage_before{p10,p90}, best_unconstrained, nested_scaled_pinball{policy: x},
+mid_coverage{p10,p50,p90}, mid_coverage_before{p10,p90}, best_unconstrained, dm_vs_naive{stat, p_value}, nested_scaled_pinball{policy: x},
 band_offsets{base_p10, base_p90, conformal_p10, conformal_p90} (units/day, production), folds[4]{origin, actual[14],
 p10[14], p50[14], p90[14], naive[14]}}`. About 1 MB of JSON per run (3 runs kept).
 
@@ -147,7 +154,8 @@ officer view):
 ```json
 {
   "mean_pinball": 0.3856, "mean_pinball_before": 0.3867, "mean_scaled_pinball": 0.2881, "mean_crps": 0.9636,
-  "fva": {"median": 21.3, "share_positive": 0.9234, "n": 248},
+  "fva": {"median": 21.3, "share_positive": 0.9234, "n": 248, "share_significant": 0.4839,
+          "share_naive_significant": 0.0121},
   "model_selection": {"Holt-Winters weekly": 68, "Moving average 28d": 8, "Simple exp. smoothing": 11,
                       "Croston-SBA": 92, "TSB": 69},
   "selection_eval": {"nested_scaled_pinball": {"class_gated": 0.2945, "class_gated_no_margin": 0.2951,
@@ -182,6 +190,7 @@ Real response for Facility A x Medicine X (arrays shortened):
                          "coverage_p10": 0.2857, "coverage_p90": 0.875},
   "mid_coverage": {"p10": 0.2857, "p50": 0.7679, "p90": 0.9643},
   "best_unconstrained": "tsb",
+  "dm_vs_naive": {"stat": 1.145, "p_value": 0.1285},
   "nested_scaled_pinball": {"class_gated": 0.273, "unconstrained": 0.2668, "class_rule_v1": 0.2837, "...": "..."},
   "band_offsets": {"base_p10": -0.268, "base_p90": 0.827, "conformal_p10": -0.018, "conformal_p90": 0.094},
   "candidates": [
@@ -204,7 +213,7 @@ seasonal-naive point forecast for the same window.
 `limit` 1..1000. Response `{run_id, total, items[]}`; each item = the backtest object above without `folds`
 (`facility`, `medicine`, `run_id`, `demand_class`, `selected_model`, `selected_model_name`, `metrics`,
 `before_calibration`, `mid_coverage`, `best_unconstrained`, `nested_scaled_pinball`, `band_offsets`,
-`candidates`). Pharmacists: defaults to their facility, 403 for another `facility_id`. Before the first engine
+`candidates`, `dm_vs_naive`). Pharmacists: defaults to their facility, 403 for another `facility_id`. Before the first engine
 run: `{"run_id": null, "total": 0, "items": []}`.
 
 ## 6. Measured results (demo seed, 248 series, 4 folds x 14 days)
@@ -218,6 +227,7 @@ How: `python -m app.db.seed_demo --out <tmp>/seed.db`, then read `engine_runs.st
 | mean scaled pinball | 0.2881 |
 | mean CRPS (approx.) | 0.9636 |
 | FVA vs seasonal naive (pinball) | median **+21.3 %**, positive for **92.3 %** of series |
+| FVA significant (one-sided DM, p < 0.05) | **48.4 %** of series better than naive; 1.2 % significantly worse |
 | median MASE / share beating naive (MAE) | 0.884 / 87.1 % (before this package: 0.8878 / 87.1 %) |
 
 Calibration (share of actuals <= Pq on the backtest folds; "after" is out of sample by cross-fitting):
@@ -250,10 +260,10 @@ Speed: `fit_and_forecast` on 260 series x 180 days about 0.2-0.4 s on the dev la
 seed about 0.6 s including writing 248 `forecast_eval` rows (was 0.39 s). Seed build 6.1-6.8 s (was 5.9 s).
 Scenario 0 unchanged: A x X and B x Y CRITICAL (p7 0.869 / 0.937); proposals B->A X 16, A->B Y 37, C->B Z 19.
 
-## 7. Tests (`backend/app/tests/depth_forecast`, 25 tests)
+## 7. Tests (`backend/app/tests/depth_forecast`, 27 tests)
 * `test_evaluation.py`: pinball loss vs hand-computed values; CRPS = |y - x| for point forecasts and within
   (1.0, 1.15) of the closed-form Gaussian CRPS; quantile interpolation; coverage and mid coverage with ties;
-  conformal order statistics; FVA.
+  conformal order statistics; FVA; Diebold-Mariano power and size (MA(13) Monte Carlo).
 * `test_selection_calibration.py`: Croston/TSB selected on synthetic intermittent series and ETS on smooth
   weekly-seasonal series (ETS beats SES and MA there); calibrated coverage within 0.07 of nominal on a known
   distribution; calibration fixes under-covering bands under growing noise; no leakage; nested policies and FVA;
@@ -282,7 +292,8 @@ Scenario 0 unchanged: A x X and B x Y CRITICAL (p7 0.869 / 0.937); proposals B->
   data, not as an absolute number.
 * Bands beyond day 14 use sqrt-horizon widening that the 14-day backtest does not validate.
 * The fold metrics of the selected model are optimistic (selection used the folds); the nested numbers are the
-  honest estimate.
+  honest estimate. The same applies to the DM test of the selected model against naive, and the DM test itself is
+  oversized with 56 days (11.3 % false positives at nominal 5 % in the Monte Carlo above).
 
 ## 9. For the integrator
 * No changes to `models.py`, `pipeline.py`, `params.py` or other packages' files. `forecast_eval` is already pruned.

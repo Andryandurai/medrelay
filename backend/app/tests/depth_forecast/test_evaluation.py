@@ -17,6 +17,7 @@ from app.engines.evaluation import (
     mid_coverage,
     pinball,
     quantile_scores,
+    t_sf,
 )
 
 
@@ -110,3 +111,11 @@ def test_diebold_mariano_size_with_overlapping_horizons() -> None:
     _, p_iid = diebold_mariano(d, h=1)
     assert float((p_hac < 0.05).mean()) < 0.15
     assert float((p_iid < 0.05).mean()) > 2 * float((p_hac < 0.05).mean())
+
+
+def test_t_survival_approximation_matches_scipy() -> None:
+    from scipy import stats
+
+    ts = np.linspace(-6.0, 6.0, 121)
+    for df in (5, 10, 55, 200):
+        assert np.abs(t_sf(ts, df) - stats.t.sf(ts, df)).max() < (5e-4 if df < 10 else 1e-4)

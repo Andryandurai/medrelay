@@ -106,3 +106,29 @@ def test_fit_speed_260_series() -> None:
     elapsed = time.perf_counter() - t0
     assert fit.p50.shape == (260, 60)
     assert elapsed < 5.0, elapsed  # measured ~0.2-0.4 s on the dev laptop
+
+
+def test_every_allowed_backtest_setting_works() -> None:
+    """Settings page ranges: backtest_folds 1..8, backtest_horizon_days 7..28 (DECISIONS D33)."""
+    from datetime import date, timedelta
+
+    from app.engines.forecast import ForecastBundle, History, eval_rows, eval_summary
+
+    rng = np.random.default_rng(8)
+    Y = np.vstack([_weekly(rng, 3), _intermittent(rng, 3), np.zeros((1, 180))])
+    keys = [(1, m) for m in range(Y.shape[0])]
+    hist = History(keys=keys, index={k: i for i, k in enumerate(keys)}, start=date(2026, 6, 12),
+                   end=date(2026, 12, 8), demand=Y, issued=Y, observed=Y > 0)
+    for folds, h in ((1, 7), (1, 28), (2, 7), (4, 14), (8, 7), (8, 28), (5, 11)):
+        fit = fit_and_forecast(Y, 60, folds=folds, bt_h=h)
+        F = len(fit.ev["fold_origins"])
+        assert 1 <= F <= folds
+        assert (fit.p10 <= fit.p50 + 1e-9).all() and (fit.p50 <= fit.p90 + 1e-9).all() and (fit.p10 >= 0).all()
+        bundle = ForecastBundle(hist, fit, [date(2026, 12, 9) + timedelta(days=k) for k in range(60)], {})
+        rows = eval_rows("R1", bundle)
+        assert len(rows) == Y.shape[0]
+        assert all(len(r["details"]["folds"]) == F and len(r["details"]["folds"][0]["actual"]) == h for r in rows)
+        assert rows[-1]["selected_model"] == "zero" and rows[-1]["details"]["folds"][0]["p90"] == [0.0] * h
+        summ = eval_summary(fit)
+        assert summ["calibration"][2]["q"] == 0.9
+        assert set(summ["nested_scaled_pinball"]) == (set(POLICIES) if F >= 2 else set())
