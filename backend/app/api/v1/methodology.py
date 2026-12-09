@@ -317,13 +317,15 @@ def _governance(db: Session) -> dict[str, Any]:
         "key": "governance", "name": "Governance and provenance",
         "technique": "Hash-chained audit log, validated CSV ingestion, per-number provenance (/trace)",
         "formulas": ["hash_i = SHA-256(hash_{i-1} || canonical JSON of audit row i), hash_0 = 64 zeros",
+                     "checkpoint = HMAC-SHA256(key from JWT_SECRET, head_id | head_hash), stored as a chained audit row",
                      "stock count variance v = counted - book(count date); posted today as one ADJUSTMENT"],
-        "assumptions": ["the chain proves integrity relative to a head hash kept elsewhere; a full rewrite of the "
-                        "table by a DB admin is detectable only against such an external copy"],
+        "assumptions": ["a full rewrite of the chain by someone with DB access is caught by signed checkpoints "
+                        "as long as JWT_SECRET (an environment secret) is not also compromised"],
         "validation": ["tamper tests: any edited field, deleted row or chain entry breaks verification at that id",
                        "uploads keep sum(ledger) == on-hand per batch (tested)"],
         "live": {"audit_rows": _count(db, AuditLog), "chain_entries": _count(db, AuditChain),
                  "chain_head_id": head[0] if head else None, "chain_head_hash": head[1] if head else None,
+                 "signed_checkpoints": _count(db, AuditLog, AuditLog.action == "audit.checkpoint"),
                  "uploads_by_status": uploads, "users": _count(db, User)},
     }
 

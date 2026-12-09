@@ -3,6 +3,7 @@
 GET /audit?entity=&entity_id=&user_id=&limit=200   rows, newest first
 GET /audit/verify                                    recompute the tamper-evident hash chain
 GET /audit/chain/{audit_id}                          one entry with its canonical payload (verify by hand)
+POST /audit/checkpoint                               sign the current chain head (HMAC, auditor action)
 """
 
 from __future__ import annotations
@@ -16,7 +17,15 @@ from sqlalchemy.orm import Session
 from app.core.rbac import require_permission
 from app.db.models import AuditChain, AuditLog, User
 from app.db.session import get_db
-from app.services.audit import HASH_ALGORITHM, canonical_payload, chain_hash, ensure_chain, verify_chain
+from app.services.audit import (
+    HASH_ALGORITHM,
+    MAC_ALGORITHM,
+    canonical_payload,
+    chain_hash,
+    ensure_chain,
+    verify_chain,
+    write_checkpoint,
+)
 
 router = APIRouter(prefix="/audit", tags=["insights"])
 
@@ -69,3 +78,11 @@ def chain_entry(audit_id: int = Path(..., ge=1, le=2**63 - 1),
         "canonical_payload": payload, "recomputed_hash": recomputed,
         "matches": bool(entry is not None and recomputed == entry.hash),
     }
+
+
+@router.post("/checkpoint")
+def checkpoint(user: User = Depends(require_permission("audit:read")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Sign the current head. A later full rewrite of the chain cannot reproduce this signature."""
+    row = write_checkpoint(db, user.id)
+    db.commit()
+    return {"checkpoint_id": row.id, **(row.after or {}), "algorithm": MAC_ALGORITHM}

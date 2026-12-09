@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -162,3 +164,72 @@ def test_real_endpoint_writes_are_chained(client: TestClient, db_session: Sessio
     assert client.put("/api/v1/settings", json={"mc_paths": 1000}, headers=ha).status_code == 200
     out = client.get("/api/v1/audit/verify", headers=ha).json()
     assert out["ok"] is True and out["checked"] == 2 and out["backfilled"] == 0
+
+
+def _rehash_everything(s: Session) -> None:
+    """The strongest DB-only attacker: recompute every chain entry so all links and hashes are consistent."""
+    from app.services.audit import GENESIS as G
+
+    s.expire_all()
+    prev = G
+    for row in s.query(AuditLog).order_by(AuditLog.id).all():
+        entry = s.get(AuditChain, row.id)
+        entry.prev_hash = prev
+        entry.hash = chain_hash(prev, row)
+        prev = entry.hash
+    s.commit()
+
+
+def test_signed_checkpoint_catches_a_full_rewrite(db_session: Session) -> None:
+    from app.services.audit import write_checkpoint
+
+    ids = [r.id for r in _five(db_session)]
+    cp = write_checkpoint(db_session, user_id=6)
+    db_session.commit()
+    write_audit(db_session, user_id=1, action="after.checkpoint", entity="x")
+    db_session.commit()
+    good = verify_chain(db_session)
+    assert good["ok"] is True and good["checkpoints"] == {"count": 1, "valid": 1, "last_verified_head_id": ids[-1]}
+    # rewrite row 2 and re-hash the whole chain: the plain chain looks intact ...
+    db_session.execute(text("UPDATE audit_log SET reason = 'rewritten' WHERE id = :i"), {"i": ids[1]})
+    db_session.commit()
+    _rehash_everything(db_session)
+    out = verify_chain(db_session)
+    kinds = {p["kind"] for p in out["problems"]}
+    assert not kinds & {"ROW_ALTERED", "LINK_BROKEN"}
+    # ... but the signed checkpoint no longer matches, and it bounds where the rewrite happened
+    assert out["ok"] is False and kinds == {"CHECKPOINT_MISMATCH"}
+    mm = out["problems"][0]
+    assert mm["audit_id"] == ids[-1] and mm["range"] == [1, ids[-1]] and mm["checkpoint_id"] == cp.id
+
+
+def test_editing_the_checkpoint_itself_is_forgery(db_session: Session) -> None:
+    from app.services.audit import write_checkpoint
+
+    _five(db_session)
+    cp = write_checkpoint(db_session, user_id=6)
+    db_session.commit()
+    db_session.execute(text("UPDATE audit_log SET reason = 'x' WHERE id = 2"))
+    db_session.commit()
+    _rehash_everything(db_session)
+    fake = dict(db_session.get(AuditLog, cp.id).after)
+    fake["head_hash"] = db_session.get(AuditChain, fake["head_id"]).hash  # point it at the rewritten head
+    db_session.execute(text("UPDATE audit_log SET after = :a WHERE id = :i"),
+                       {"a": json.dumps(fake), "i": cp.id})
+    db_session.commit()
+    _rehash_everything(db_session)
+    out = verify_chain(db_session)
+    assert out["ok"] is False and {p["kind"] for p in out["problems"]} == {"CHECKPOINT_FORGED"}
+
+
+def test_checkpoint_endpoint(client: TestClient, db_session: Session) -> None:
+    seed_demo_users(db_session)
+    _five(db_session)
+    h = login(client, "auditor@medrelay.demo")
+    r = client.post("/api/v1/audit/checkpoint", headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["head_id"] == 5 and len(body["mac"]) == 64 and body["checkpoint_id"] == 6
+    v = client.get("/api/v1/audit/verify", headers=h).json()
+    assert v["ok"] is True and v["checkpoints"]["valid"] == 1
+    assert client.post("/api/v1/audit/checkpoint", headers=login(client, "officer@medrelay.demo")).status_code == 403

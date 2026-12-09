@@ -9,13 +9,18 @@ Hash chain (one audit_chain row per audit_log row, in id order):
 Canonical JSON = sorted keys, no whitespace, UTF-8, ISO dates; `before`/`after` are normalised exactly as
 the JSON column stores them, so the hash computed at write time equals the one recomputed from the DB.
 Changing any audited field, deleting a row, or deleting / re-ordering a chain entry breaks the chain at
-that id (verify_chain). Limit: an attacker with DB write access who rewrites a row AND recomputes every
-later hash is detected only against a head hash recorded elsewhere (verify returns head_hash for that).
+that id (verify_chain).
+
+Checkpoints close the "rewrite everything" gap: an auditor action stores (head_id, head_hash) signed with
+HMAC-SHA256 under a key derived from JWT_SECRET (an environment secret, never in the DB). Someone with DB
+access who rewrites a row AND recomputes every later hash still cannot produce a valid MAC for the new head,
+so verify reports CHECKPOINT_MISMATCH (or CHECKPOINT_FORGED if the checkpoint row itself was edited).
 """
 
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import time
 from datetime import date, datetime
@@ -30,6 +35,8 @@ from app.engines.common import get_sim_date
 GENESIS = "0" * 64
 HASH_ALGORITHM = "sha256(prev_hash || canonical_json(row))"
 AUDITED_FIELDS = ("id", "ts", "sim_date", "user_id", "action", "entity", "entity_id", "before", "after", "reason")
+CHECKPOINT_ACTION = "audit.checkpoint"
+MAC_ALGORITHM = "HMAC-SHA256(key = SHA-256('medrelay-audit-checkpoint|' + JWT_SECRET), 'head_id|head_hash')"
 
 
 # ------------------------------------------------------------------ canonical form + hashing
@@ -113,6 +120,57 @@ def write_audit(
     return row
 
 
+# ------------------------------------------------------------------ signed checkpoints
+
+
+def _mac_key() -> bytes:
+    from app.core.config import get_settings
+
+    return hashlib.sha256(("medrelay-audit-checkpoint|" + get_settings().jwt_secret).encode("utf-8")).digest()
+
+
+def checkpoint_mac(head_id: int, head_hash: str) -> str:
+    return hmac.new(_mac_key(), f"{int(head_id)}|{head_hash}".encode(), hashlib.sha256).hexdigest()
+
+
+def write_checkpoint(session: Session, user_id: int | None) -> AuditLog:
+    """Sign the current chain head and store the signature as an (itself chained) audit row."""
+    ensure_chain(session)
+    head_id, head_hash = chain_head(session)
+    return write_audit(session, user_id=user_id, action=CHECKPOINT_ACTION, entity="audit_chain", entity_id=head_id,
+                       after={"head_id": head_id, "head_hash": head_hash, "mac": checkpoint_mac(head_id, head_hash)},
+                       reason="Signed audit-chain checkpoint")
+
+
+def _check_checkpoints(rows: dict[int, AuditLog], stored: dict[int, str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    problems: list[dict[str, Any]] = []
+    cps = [r for r in rows.values() if r.action == CHECKPOINT_ACTION]
+    valid = 0
+    last_good = 0
+    for r in sorted(cps, key=lambda x: x.id):
+        a = r.after if isinstance(r.after, dict) else {}
+        try:
+            hid, hh, mac = int(a.get("head_id", -1)), str(a.get("head_hash", "")), str(a.get("mac", ""))
+        except (TypeError, ValueError):
+            hid, hh, mac = -1, "", ""
+        if not hmac.compare_digest(mac, checkpoint_mac(hid, hh)):
+            problems.append({"audit_id": r.id, "kind": "CHECKPOINT_FORGED",
+                             "detail": "checkpoint signature is invalid (the checkpoint row was edited)"})
+            continue
+        if hid == 0:
+            valid += 1
+            continue
+        if stored.get(hid) != hh:
+            problems.append({"audit_id": hid, "kind": "CHECKPOINT_MISMATCH",
+                             "detail": f"chain up to id {hid} differs from signed checkpoint row {r.id}: "
+                                       f"history in ids {last_good + 1}..{hid} was rewritten",
+                             "range": [last_good + 1, hid], "checkpoint_id": r.id})
+            continue
+        valid += 1
+        last_good = max(last_good, hid)
+    return problems, {"count": len(cps), "valid": valid, "last_verified_head_id": last_good or None}
+
+
 # ------------------------------------------------------------------ verification
 
 
@@ -121,7 +179,8 @@ def verify_chain(session: Session, *, max_problems: int = 50) -> dict[str, Any]:
 
     Problem kinds: ROW_ALTERED (stored hash != recomputed), LINK_BROKEN (prev_hash != previous hash:
     an entry was deleted, inserted or re-ordered), ROW_DELETED (chain entry without its audit row),
-    UNCHAINED_ROW (audit row older than the head without a chain entry).
+    UNCHAINED_ROW (audit row older than the head without a chain entry), CHECKPOINT_MISMATCH (a signed
+    checkpoint no longer matches the chain: history was rewritten and re-hashed), CHECKPOINT_FORGED.
     """
     t0 = time.perf_counter()
     verified_at = utcnow()
@@ -154,6 +213,8 @@ def verify_chain(session: Session, *, max_problems: int = 50) -> dict[str, Any]:
                              "detail": "audit row older than the chain head has no chain entry"})
         else:
             unchained_tail += 1
+    cp_problems, cp_info = _check_checkpoints(rows, {a: h for a, _p, h in chain})
+    problems.extend(cp_problems)
     problems.sort(key=lambda p: (p["audit_id"], p["kind"]))
     return {
         "ok": not problems,
@@ -168,6 +229,8 @@ def verify_chain(session: Session, *, max_problems: int = 50) -> dict[str, Any]:
         "head_hash": chain[-1][2] if chain else GENESIS,
         "algorithm": HASH_ALGORITHM,
         "genesis": GENESIS,
+        "checkpoints": cp_info,
+        "checkpoint_algorithm": MAC_ALGORITHM,
         "verified_at": verified_at.isoformat() + "Z",
         "duration_ms": round((time.perf_counter() - t0) * 1000, 2),
     }
