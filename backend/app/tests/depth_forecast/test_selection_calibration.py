@@ -60,7 +60,7 @@ def test_calibration_widens_under_covering_bands() -> None:
     fit = fit_and_forecast(Y, 60)
     b10, a10 = (float(fit.ev[w]["coverage_p10"].mean()) for w in ("before", "after"))
     b90, a90 = (float(fit.ev[w]["coverage_p90"].mean()) for w in ("before", "after"))
-    # measured: P10 0.174 -> 0.105 and P90 0.822 -> 0.892
+    # measured: P10 0.175 -> 0.104 and P90 0.824 -> 0.893
     assert abs(b10 - 0.1) > 0.05 and abs(b90 - 0.9) > 0.05  # the empirical bands alone are miscalibrated
     assert abs(a10 - 0.1) < 0.03 and abs(a90 - 0.9) < 0.03  # the conformal offsets fix most of it
 
