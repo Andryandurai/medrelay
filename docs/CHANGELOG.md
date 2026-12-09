@@ -3,6 +3,17 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 19:45 — UI/UX spec ready; implementation wave started
+- `docs/UI-POLISH.md` (1,583 lines): merged from three design critiques (hero moments & motion, visual system,
+  judge demo story). 32 items in 4 file-owned packages: PKG-A shell/tokens/shared components (13: self-explaining
+  Network Pulse map, meaningful motion, in-house judge tour, KPI v2, Why fact grid, checklist verdict, page
+  transitions, Ctrl+K palette, AA contrast fixes), PKG-B Command Centre/Medicine/Facility (9: Scenario 0 card,
+  forecast story, '+1 day' map changes, next-step card), PKG-C Studio/Transfers (5: approval moment, RelayTrack
+  'who acts next'), PKG-D Login/Scenario Lab/Impact/Expiry (5: impact finale, login first impression, time-machine
+  before/after story). No new npm packages.
+- Implementation workflow `medrelay-ui-implement`: PKG-A first, then B/C/D in parallel, then a verifier (build,
+  Vitest, Playwright E2E, 1366 px + 390 px, dark mode, Tamil, reduced motion) that retakes the screenshots.
+
 ## 19:10 — Integration wave complete (commits `3c3dbec`, next)
 - **Impact simulator** `POST /api/v1/sim/impact` (`backend/app/sim/impact.py`, `api/v1/impact.py`, 11 tests): on the seed,
   90 simulated days: Reactive 635 stock-out days / Static max–min 30 / **MedRelay 12**; units expired 246 / 246 / 206;
