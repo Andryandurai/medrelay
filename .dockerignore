@@ -1,19 +1,35 @@
+# Build context for the one-container image: only frontend/ (built in stage "web") and backend/requirements.txt
+# + backend/app are used. Keep secrets, local state, tests and tooling out of the context and the image.
 .git
 .gitignore
+.gitattributes
 .vscode
+.idea
 .env
 .env.*
 !.env.example
+**/.env
+**/.env.*
+*.pem
+*.key
 **/__pycache__
 **/*.pyc
 **/.pytest_cache
 **/.mypy_cache
 **/.ruff_cache
 **/.hypothesis
+**/.coverage
+**/htmlcov
+**/node_modules
+**/test-results
+**/playwright-report
 backend/.venv
 backend/data
 backend/app/static
-frontend/node_modules
+backend/app/tests
+**/*.db
+**/*.db-wal
+**/*.db-shm
 frontend/dist
 e2e
 docs

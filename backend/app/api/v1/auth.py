@@ -1,23 +1,27 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.ratelimit import client_ip, login_limiter
 from app.core.rbac import facility_scope, get_current_user, permissions_for
-from app.core.security import create_token, verify_password
+from app.core.security import create_token, verify_password, verify_password_or_dummy
 from app.db.demo_accounts import DEMO_ACCOUNTS, DEMO_PASSWORD
 from app.db.models import Facility, User
 from app.db.session import get_db
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+LOGIN_FAILED = "Incorrect email or password"  # same text for an unknown email and a wrong password
+TOO_MANY = "Too many failed sign-in attempts. Try again later."
+
 
 class LoginIn(BaseModel):
-    email: str
-    password: str
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=1024)
 
 
 def user_out(db: Session, u: User) -> dict:
@@ -32,13 +36,31 @@ def user_out(db: Session, u: User) -> dict:
 
 
 @router.post("/login")
-def login(body: LoginIn, db: Session = Depends(get_db)) -> dict:
-    u = db.scalars(select(User).where(User.email == body.email.strip().lower())).first()
-    if u is None or not verify_password(body.password, u.password_hash):
-        raise HTTPException(401, "Incorrect email or password")
-    if u.is_demo and not get_settings().demo_mode:
+def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """Sign in. Brute-force protection: after LOGIN_MAX_FAILURES failed attempts from one client IP or for one
+    email within LOGIN_WINDOW_SECONDS, attempts get 429 with Retry-After (the password is then not checked).
+    Exception: in DEMO_MODE a demo account with its published password still signs in, so the one-click demo
+    login cannot be locked out by someone else's failures (there is no secret to guess there)."""
+    st = get_settings()
+    email = body.email.strip().lower()
+    keys = (f"ip:{client_ip(request)}", f"email:{email}")
+    limiter = login_limiter()
+    u = db.scalars(select(User).where(User.email == email)).first()
+    retry = limiter.retry_after(*keys)
+    if retry:
+        public_demo = u is not None and u.is_demo and st.demo_mode
+        if not (public_demo and u is not None and verify_password(body.password, u.password_hash)):
+            raise HTTPException(429, TOO_MANY, headers={"Retry-After": str(retry)})
+    elif not verify_password_or_dummy(body.password, u.password_hash if u else None):
+        limiter.hit(*keys)
+        raise HTTPException(401, LOGIN_FAILED)
+    if u is None:  # not reachable: both checks above pass only for an existing user (narrows the type)
+        raise HTTPException(401, LOGIN_FAILED)
+    if u.is_demo and not st.demo_mode:
         raise HTTPException(403, "Demo accounts are disabled")
-    return {"access_token": create_token(u.id, u.role), "token_type": "bearer", "user": user_out(db, u)}
+    limiter.reset(keys[1])  # a successful sign-in clears that account's failures (not the IP's)
+    token = create_token(u.id, u.role)
+    return {"access_token": token, "token_type": "bearer", "user": user_out(db, u)}  # OAuth2 token type, not a password  # nosec B105
 
 
 @router.get("/me")

@@ -1,0 +1,304 @@
+# Security (and platform efficiency): evidence for the judges
+
+Branch `params/security` (from `574c525`), 9 Dec 2026. Every number below was **measured** in this worktree
+on Windows 11 (a loaded laptop, so timings are noisy; sizes are exact). Simulated data only. Commands to
+reproduce everything are in [section 8](#8-how-to-reproduce).
+
+**Before this package** (commit `574c525`): argon2, JWT with expiry, RBAC and the audit chain already existed,
+but responses carried no security headers or CSP, CORS allowed every method/header with credentials, an
+unset `JWT_SECRET` fell back to a secret published in the repo, login had no attempt limit and answered
+unknown emails 50× faster than wrong passwords, request bodies were unbounded (except the 2 MB upload
+check after reading), nothing was compressed or cache-controlled, and the container ran as root.
+
+## 1. Scorecard
+
+| Control | Result (measured) | Code | Test / evidence |
+|---|---|---|---|
+| Every API endpoint authenticated | **65 / 65** non-public `/api/v1` operations return 401 to anonymous **and** forged-token callers (68 operations; 3 public on purpose: health, login, demo cards) | `app/core/rbac.py` | `params_security/test_auth_coverage.py` walks the real route table |
+| JWT | HS256 pinned; `sub`, `iat`, `exp`, `iss`, `aud` required and verified; `alg:none`, HS512, tampered, foreign-key, public-dev-key, expired, wrong/missing iss/aud, malformed: **all rejected** (21 cases) | `app/core/security.py` | `test_jwt_and_secret.py` |
+| No public signing key | `JWT_SECRET` unset or a committed placeholder → random 384-bit per-process secret + warning; secret never logged (`repr=False`) | `app/core/config.py` | `test_jwt_and_secret.py` |
+| Login brute force | 10 failures / 5 min per client IP **and** per email → **429 + Retry-After** (live: 10× 401 then 429, `retry-after: 288`) | `app/core/ratelimit.py`, `app/api/v1/auth.py` | `test_login_rate_limit.py` (11 tests) |
+| No account enumeration | same status + body for unknown email and wrong password; timing equalised (below) | `app/api/v1/auth.py` | `test_unknown_email_and_wrong_password_look_identical` |
+| Security headers + CSP | on every response (API, SPA, assets, 404, 413, 500); real SPA in Edge: **15 routes, 0 CSP violations, 0 console errors, every map-tile request OK** (2 runs: 12/12 and 16/16) | `app/core/middleware.py` | `test_headers_csp_cache.py` + `csp_browser_check.mjs` |
+| Inline script allowed by hash only | `script-src 'self' 'sha256-n4Pw…qhM='` computed at startup from the built `index.html` (no `'unsafe-inline'` / `'unsafe-eval'` for scripts) | `app/core/middleware.py` | `test_spa_csp_contains_the_hash_of_the_inline_script` |
+| Request size | bodies > 3 MB → **413** (declared length and chunked streams; uploads included) | `app/core/middleware.py` | `test_limits_errors_gzip.py` |
+| Error hygiene | unhandled exception → `{"detail": "Internal error"}`, no stack trace; full trace in the server log | `app/core/middleware.py` | `test_unhandled_error_returns_a_generic_500` |
+| CORS | dev origins only (settings); production same-origin (`CORS_ORIGINS=""` in the image); `*` ignored | `app/core/middleware.py` | `test_cors_only_for_configured_dev_origins` |
+| Efficiency: gzip | `/risks` 142,822 → 9,787 B (**−93 %**), `/models/metrics` 177,889 → 13,183 B (−93 %), main JS 505,355 → 160,443 B | `app/core/middleware.py` | `test_large_json_is_gzipped` |
+| Efficiency: caching | `/assets/*` `public, max-age=31536000, immutable`; `index.html` `no-cache` | `app/main.py` | `test_hashed_assets_are_immutable_and_index_is_revalidated` |
+| Container | non-root uid 1000, read-only app dir, writable `/tmp` only, HEALTHCHECK via urllib, no compiler/Node in the runtime stage, `$PORT` (default 8080) | `Dockerfile`, `.dockerignore` | review (not built locally, see 7) |
+| Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history | `scripts/security_scan.ps1` | section 5 |
+| Tests | `params_security`: **57 passed**; full backend suite **604 passed / 0 failed / 0 skipped**; existing Playwright e2e against the hardened server (CSP on): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/params_security/`, `e2e/tests/` | |
+
+## 2. Threat model
+
+**Assets.** (1) Integrity of stock, transfer and purchase decisions (a forged approval moves real medicine in a
+real deployment); (2) approval authority (who may approve what, for which facility); (3) the audit trail;
+(4) accounts and the JWT signing key; (5) the optional Gemini API key; (6) availability of the public demo.
+There is no real patient or personal data: all people, facilities and numbers are simulated (plan 12.1).
+
+**Actors.** A1 anonymous internet user of the public demo URL; A2 a signed-in low-privilege user (pharmacist,
+auditor) trying to act beyond their role or facility; A3 an insider with database access (rewriting history);
+A4 an attacker injecting script or content into the SPA (XSS, clickjacking, malicious third-party content);
+A5 the LLM provider (data leaving the system); A6 a network attacker (TLS is terminated by the platform).
+
+**Trust boundaries.** Browser ↔ platform proxy (TLS) ↔ container (FastAPI + SQLite file in `/tmp`);
+container → Gemini API (optional, server-side only); browser → `tile.openstreetmap.org` (images only).
+
+| STRIDE | Threat (actor) | Controls | Residual |
+|---|---|---|---|
+| **S**poofing | Guess a password (A1); forge or replay a token (A1/A2); mint a token with the public dev secret (A1) | argon2id; sliding-window lockout per IP + per email with 429; HS256 pinned with iss/aud/exp required; placeholder secrets replaced by a random secret at startup | Demo passwords are public in demo mode (by design); 12 h token lifetime, no revocation list |
+| **T**ampering | Approve beyond threshold / other facility (A2); edit audit rows (A3); inject oversized or malformed input (A1/A2) | RBAC on every endpoint (65/65 tested) + facility scope + server-side state machine with re-checked constraints; audit hash chain + HMAC checkpoints + external receipts; Pydantic validation, bounded path ids, settings RANGES, CSV validator (dry run before apply), 3 MB body cap, 2 MB/5000-row upload caps | An insider holding both the DB and `JWT_SECRET` can re-sign checkpoints (receipts kept outside still detect it) |
+| **R**epudiation | Deny an approval or edit (A2) | Every state change writes `audit_log` (who, when, before/after, reason) inside the chain | Single-node clock |
+| **I**nformation disclosure | Account enumeration (A1); stack traces (A1); pharmacist reads other facilities (A2); PII to the LLM (A5); secrets in the public repo (all) | identical 401 text and argon2 work for unknown users; generic 500; facility scope (403/404, D23); facts-only prompts with user names/emails stripped and copilot redaction; `.env` ignored, `repr=False`, history scan; `Cache-Control: no-store` on API data; `Referrer-Policy` | Health endpoint shows router names and demo/LLM flags (used by the login page) |
+| **D**enial of service | Huge bodies (A1); login flooding to lock out the demo (A1); memory growth via email sprays (A1) | 413 before reading; bounded limiter (10,000 keys, LRU); demo accounts with the published password are exempt from the lockout in DEMO_MODE; gzip only ≥ 1 KB | One container, one worker, no global rate limit on other endpoints (all need a token) |
+| **E**levation of privilege | XSS stealing the token from localStorage (A4); clickjacking an approve button (A4); calling an admin endpoint as a pharmacist (A2) | strict CSP (no inline/eval scripts, hash-pinned pre-paint script, `object-src 'none'`, `base-uri 'self'`), React escaping, no `dangerouslySetInnerHTML` in the SPA; `frame-ancestors 'none'` + `X-Frame-Options: DENY`; `require_permission` on every mutating route | `style-src-attr 'unsafe-inline'` (needed by Leaflet markup, see 3.4) |
+
+## 3. Controls implemented (with file references)
+
+### 3.1 Passwords and tokens: `backend/app/core/security.py`, `backend/app/core/config.py`
+- **argon2id** via `argon2-cffi` 25.1 defaults (RFC 9106 low-memory profile: t=3, m=64 MiB, p=4, 16-byte salt).
+- **JWT**: `create_token` adds `iss` (`medrelay`) and `aud` (`medrelay-web`); `decode_token` pins
+  `algorithms=["HS256"]`, requires `sub, iat, exp, iss, aud` and verifies signature, expiry, issuer and
+  audience. Any failure returns `None` → 401 in `get_current_user` (`app/core/rbac.py`).
+- **Signing key**: before this change an unset `JWT_SECRET` meant signing with
+  `dev-only-insecure-secret-change-me`, a value published in the repository, so anyone could mint an ADMIN
+  token and forge audit checkpoints (their HMAC key is derived from the same secret). Now `Settings`
+  replaces that value, the empty string and the `.env.example` placeholder with `secrets.token_urlsafe(48)`
+  (once per process), logs one warning, and keeps the secret out of `repr` (also `gemini_api_key`). Secrets
+  shorter than 32 characters are kept but warned about. `scripts/deploy.ps1` already generates a random
+  `JWT_SECRET` for Cloud Run; on Hugging Face Spaces set it as a Space secret.
+
+### 3.2 Brute-force protection: `backend/app/core/ratelimit.py`, `backend/app/api/v1/auth.py`
+- `SlidingWindowLimiter`: per key a deque of failure times; blocked once a key holds `LOGIN_MAX_FAILURES`
+  (10) failures in `LOGIN_WINDOW_SECONDS` (300); `Retry-After` = seconds until the oldest counted failure
+  leaves the window (rounded up, never 0 while blocked). Thread-safe, at most 10,000 keys (LRU eviction);
+  emptied at every server start (`lifespan`), which also keeps test clients independent.
+- Keys: `ip:<client>` and `email:<normalised email>` (unknown emails too, so lockout behaviour does not reveal
+  which accounts exist). While blocked, the password is **not checked** (no guessing oracle) and 429 is
+  returned. A success clears the account's failures but not the IP's (an attacker cannot reset their IP
+  budget by signing in to their own account).
+- **Demo stays one-click**: in `DEMO_MODE`, a demo account presented with its *published* password still
+  signs in during a lockout, so someone else's failures cannot lock judges out (there is no secret to guess).
+- **Client IP**: socket peer by default; with `FORWARDED_FOR_HOPS=n` (n trusted proxies) the n-th address
+  from the right of `X-Forwarded-For`, which a client cannot spoof (the image sets 1: one platform proxy).
+- **Enumeration**: unknown email and wrong password give the same 401 body; unknown emails pay one argon2
+  verification against a dummy hash. Measured medians (15 requests each, loaded machine):
+
+  | Login attempt | before | after |
+  |---|---|---|
+  | wrong password for an existing account | ≈ 518 ms | 518 ms |
+  | unknown email | **9 ms** (50× faster: enumerable) | 628 ms (same order) |
+
+- Login input is bounded (`email` ≤ 254, `password` ≤ 1024 characters → 422) before any hashing.
+
+### 3.3 RBAC, facility scope and the state machine (existing, now covered end to end)
+`app/core/rbac.py` (`require_permission`, `facility_scope`, roles × permissions), services re-check scope
+and constraints (`app/services/transfers.py`), D23 (pharmacists: 403 for another facility, 404 for
+out-of-scope objects). New: `test_auth_coverage.py` enumerates all 68 `/api/v1` operations from the live
+OpenAPI document and asserts 401 for anonymous and tampered-token callers on the 65 non-public ones, and
+that no router hides a route from the schema. Existing role matrices: `tests/engines2/test_api.py`,
+`tests/depth_impact/test_review.py::test_rbac_every_role`, `tests/depth_trust/test_uploads.py`, …
+
+### 3.4 Headers and Content-Security-Policy: `backend/app/core/middleware.py`
+Every response (including 404/413/500 and static files) carries `X-Content-Type-Options: nosniff`,
+`Referrer-Policy: strict-origin-when-cross-origin`,
+`Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()`,
+`Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin`,
+`X-Frame-Options: DENY`; `Strict-Transport-Security: max-age=31536000; includeSubDomains` only on HTTPS
+(direct or `X-Forwarded-Proto: https`). Three CSPs:
+
+| Area | Policy |
+|---|---|
+| SPA | `default-src 'self'; script-src 'self' 'sha256-<hash of the inline pre-paint script>'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` |
+| JSON API | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (+ `Cache-Control: no-store`) |
+| Swagger UI `/api/v1/docs`, ReDoc `/redoc` | FastAPI's pages: jsDelivr bundles + their inline bootstrap script (`'unsafe-inline'` on these two static pages only) |
+
+- **Script hash**: `inline_script_hashes()` reads the built `index.html` at startup, hashes every inline
+  `<script>` body after the same CRLF→LF normalisation the browser's HTML parser applies, and adds
+  `'sha256-…'` to `script-src` (built SPA today: `'sha256-n4PwmaQyjgsMVs0lbxb2kBhoI/jyLbmNI5txwfaXqhM='`).
+  A rebuilt `index.html` gets its new hash automatically on the next start.
+- **Why `style-src-attr 'unsafe-inline'`** (measured, not guessed): with the attribute relaxation removed,
+  the real SPA logs **3 violations** (Command Centre 1, Redistribution 2), all from `NetworkMap` (Leaflet
+  `divIcon` HTML with `style="transform: rotate(…)"`). React/Recharts styles use the CSSOM and are not
+  affected. `<style>` elements and style sheets stay `'self'`-only, and `img-src` limits what a style
+  attribute could load. Removing it needs a 1-line frontend change (section 10).
+- **Verified in a real browser**: `backend/app/tests/params_security/csp_browser_check.mjs` (installed Edge,
+  headless, temporary profile) against the built SPA served by this backend on 127.0.0.1:8201 with a fresh
+  seed: logged-out `/login` + one-click demo login, then `/`, `/availability`, `/expiry`, `/time-machine`,
+  `/redistribution`, `/transfers`, `/procurement`, `/impact`, `/models`, `/audit`, `/settings`,
+  `/facilities/2`, `/medicine/2/3`, `/no-such-page` as the admin:
+
+  ```
+  routes 15 · csp_violations 0 · console_errors 0 · page_errors 0 · tile responses ok 12 / failed 0 · tiles loaded on / : 8
+  final code, second run: identical, tile responses ok 16 / failed 0
+  ```
+  Swagger UI rendered 68 operations with 0 violations; ReDoc showed 1 (its logo host), fixed by allowing
+  `https://cdn.redoc.ly` images on that page.
+
+### 3.5 Input, upload and request-size validation
+- `BodySizeLimitMiddleware`: `Content-Length` > 3 MB → 413 before the app runs; chunked bodies are
+  counted while read and stopped with 413 at the limit (tested with a 4 MB chunked stream). Applies to
+  `POST /uploads/{kind}` as well (its own validator caps files at 2 MB / 5000 rows, `app/services/uploads.py`).
+- Pydantic models on every body; path ids bounded (`Path(..., ge=1, le=2**63-1)`); `PUT /settings`
+  validates every value against `RANGES` (D33); uploads are a dry-run validation report first and only an
+  error-free batch can be applied (`docs/depth/trust.md`).
+
+### 3.6 Audit trail: `backend/app/services/audit.py`
+Tamper-evident SHA-256 hash chain over every audit row, `GET /audit/verify`, HMAC-signed checkpoints and
+external receipts (`POST /audit/checkpoint`). The checkpoint key derives from `JWT_SECRET`, so the
+auto-generated secret also closes "forge a checkpoint with the public dev key". Note: with an auto-generated
+secret, receipts from before a restart no longer verify; set `JWT_SECRET` to keep them valid.
+
+### 3.7 LLM safety (existing): `backend/app/engines/explain/`, `backend/app/engines/copilot/`
+The app works with no key (template text). With a key, `numeric_guard.check()` rejects any LLM text that
+contains a number not present in the computed facts (fallback: template); prompts carry facts only, with
+user names, emails and ids stripped (`explain/llm.py::_strip_private`) and emails/phone numbers redacted
+from copilot questions (`copilot/llm.py::redact`). The key is server-side only and never sent to the SPA.
+
+### 3.8 Errors and CORS
+`internal_error_handler` logs method, path and traceback server-side and returns
+`{"detail": "Internal error"}` with the strict API headers (the response is produced outside the middleware
+stack, so it sets them itself). Router import failures in `/health` now show only the exception type.
+CORS is installed only when `CORS_ORIGINS` lists explicit origins (`*` is dropped), without credentials
+(tokens travel in the `Authorization` header, not cookies, so CSRF does not apply), methods limited to
+GET/POST/PUT/PATCH/DELETE and headers to Authorization/Content-Type/Accept-Language. The image sets
+`CORS_ORIGINS=` (same-origin only).
+
+### 3.9 Container: `Dockerfile`, `.dockerignore`
+Three stages; the runtime stage is `python:3.11-slim` + a copied virtualenv + the app + the SPA build + the
+seed. No compiler or Node toolchain is installed in it (wheels only; Node exists only in the discarded `web`
+stage). Runs as `USER 1000` (Hugging Face Spaces requirement); `/app` is root-owned and read-only for that
+user (`chmod -R a+rX,go-w`); the only writes go to `/tmp` (working DB copy, WAL files). `HEALTHCHECK` uses
+`python -c "urllib.request.urlopen('http://127.0.0.1:$PORT/api/v1/health')"`; `$PORT` is honoured (default
+8080). `.dockerignore` keeps `.env*`, keys, databases, tests, node_modules, docs, scripts and the local chat
+history out of the build context.
+
+## 4. Platform efficiency (gzip and caching)
+
+`GZipMiddleware(minimum_size=1024, compresslevel=6)`; already-compressed types (fonts, images, PDF) are
+skipped. Sizes on the wire from the running server (seeded Scenario 0, admin token; `curl -w %{size_download}`
+with `Accept-Encoding: identity` = before, `gzip` = after; the app had no compression before):
+
+| Endpoint | before (bytes) | after gzip (bytes) | after / before |
+|---|---:|---:|---:|
+| `GET /api/v1/models/metrics` | 177,889 | 13,183 | 7.4 % |
+| `GET /api/v1/risks` | 142,822 | 9,787 | 6.9 % |
+| `GET /api/v1/proposals` | 95,980 | 7,575 | 7.9 % |
+| `GET /api/v1/forecasts/2/3` (Facility A × Medicine X) | 16,996 | 2,336 | 13.7 % |
+| `GET /api/v1/expiry` | 5,335 | 1,193 | 22.4 % |
+| `GET /api/v1/facilities` | 5,028 | 872 | 17.3 % |
+| `GET /api/v1/routing/plan` | 1,648 | 711 | 43.1 % |
+| `GET /api/v1/dashboard/summary` (< 1 KB: not compressed) | 375 | 375 | 100 % |
+| `/assets/index-*.js` (main bundle) | 505,355 | 160,443 | 31.7 % |
+| `/assets/index-*.css` | 75,908 | 13,913 | 18.3 % |
+
+Caching: hashed `/assets/*` → `Cache-Control: public, max-age=31536000, immutable` (a returning visitor
+re-downloads nothing until a deploy changes the hash); `index.html` and every client route →
+`no-cache` (always revalidated, so a redeploy is visible at once); un-hashed root files (`favicon.svg`) →
+`public, max-age=3600`; API data → `no-store`.
+
+## 5. Scan results (`scripts/security_scan.ps1`, 9 Dec 2026 23:17 IST, exit 0, 39 s)
+
+| Scan | Result | Gate |
+|---|---|---|
+| bandit 1.9.4 on `backend/app` (16.4 k LOC, tests reported separately) | 10 findings in application code: **1 HIGH** B701 (`engines/explain/render.py`, Jinja2 `autoescape=False`) **reviewed**: the templates produce plain text that React renders as text (there is no `dangerouslySetInnerHTML` in the SPA), so HTML escaping would only corrupt it; **9 LOW**: 8× B101 `assert` used for internal invariants (`db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py`) and 1× B105 for the published demo password (`db/demo_accounts.py`). 2 false positives in this package's files are marked `# nosec B105` with a reason (`"token_type": "bearer"`, the public placeholder constant). No B311 in application code (simulation randomness uses NumPy generators). Test code of all packages: 1,925 findings, 1,920 of them B101 (pytest `assert`), plus B105×2, B107×1, B311×1, B608×1 in test fixtures; 11 `# nosec` markers in the whole backend, all in this package's files: 2 in application code with the reason on the line, 9 on test fixture passwords, the secret-scan patterns and its fixed-argument `git` call | PASS (0 open HIGH/MEDIUM) |
+| pip-audit 2.10.1 on `backend/requirements.txt` (`--no-deps --disable-pip`, the file is fully pinned) | **54 packages, 0 known vulnerabilities** | PASS |
+| npm audit `--omit=dev`, frontend | 65 production packages: **1 moderate** — `i18next` 25.10.10 < 26.3.4, GHSA-6jcc-5g8w-32mx (`deepExtend` DoS when merging untrusted resource bundles; MedRelay merges only its own bundled strings). Fix = major upgrade to 27.x (frontend owners). Including dev dependencies (305): 2 critical + 2 moderate, all in the test runner (`vitest` ≤ 4.1.10, `tinypool`, `@vitest/mocker`; fix: vitest 5.x) — never shipped (the runtime image has no Node) | PASS (no high/critical in production deps) |
+| npm audit `--omit=dev`, e2e | 1 production package (only dev deps exist), 0 vulnerabilities; including dev (5): 0 | PASS |
+| secrets, working tree (405 tracked + untracked-not-ignored files) | **0** high-confidence matches (Google/GitHub/AWS/Slack/OpenAI/Anthropic key formats, private-key blocks). Generic `key/token/password = "..."` assignments: only the allow-listed public values (`Demo@12345`, the dev placeholder) and benign literals (OAuth `"bearer"`, test fixtures, i18n labels) — values are printed masked | PASS |
+| secrets, full git history (`git log -p --all`: **101 commits** on all local branches, including the other parameter branches at scan time; every added line) | **0** high-confidence matches; generic matches are test fixtures (e.g. a wrong-secret JWT test value), version ranges and the allow-listed public values | PASS |
+
+## 6. Tests
+
+- `python -m pytest app/tests/params_security -q -p no:cacheprovider -o addopts=""` → **57 passed**
+  (rate limit + Retry-After, per-IP and per-email windows, demo exemption, enumeration, headers on API and
+  SPA responses, HSTS only on HTTPS, CSP script hash (synthetic CRLF build + the real build), cache headers
+  for assets vs `index.html`, docs CSP, CORS, 413 for declared/chunked/upload bodies, generic 500, 21 JWT
+  negative cases, secret auto-generation and log hygiene, gzip on large JSON (wire bytes < 25 %), no gzip for
+  small/PDF responses, auth coverage of all 65 non-public operations, limiter reset on server start, no
+  credentials in tracked files).
+- Full backend suite in this worktree, final code: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`
+  → **604 passed, 0 failed, 0 skipped in 694 s** (the 547 existing tests, including the Scenario 0 checks such as
+  `engines2/test_redistribution.py::test_scenario0_proposals`, unchanged and green, plus the 57 new ones).
+- Existing Playwright e2e suite (`e2e/`, installed Edge, headless) against this backend serving the built SPA
+  with all headers and the CSP active: **9 passed (5.4 min)** — demo flow steps 1-8 (approve, dispatch, receive,
+  PDFs), admin and pharmacist page sweeps (no console errors), phone width, dark mode + Tamil (exercises the
+  hash-allowed pre-paint script), map unmount, cancel, pharmacist/auditor RBAC.
+- ruff clean and mypy clean on every Python file of this package.
+
+## 7. Residual risks and honest limitations
+
+1. **Public demo accounts** (`DEMO_MODE=true`): six fictional accounts share the password `Demo@12345`, shown
+   on the login page, and are exempt from the lockout. Anyone can act as any demo role — intended for judging;
+   `DEMO_MODE=false` disables them (login → 403, `/auth/demo-accounts` → 404).
+2. **Single instance, SQLite in `/tmp`**: no high availability; a restart restores the seed (demo state is
+   lost); horizontal scaling would need PostgreSQL and a shared limiter.
+3. **In-memory rate limiter**: per process, cleared on restart; N instances would allow N× the attempts. Its
+   per-IP key depends on `FORWARDED_FOR_HOPS` matching the real proxy chain: too low and all users share the
+   proxy's address (one attacker can make others hit 429 — except demo logins), too high and the IP can be
+   spoofed; the per-email limit holds in both cases.
+4. **Auto-generated secret**: without `JWT_SECRET`, every restart signs everyone out and invalidates older
+   audit receipts. Set `JWT_SECRET` (32+ random characters) in the platform's secret store.
+5. **Tokens**: bearer token in `localStorage` (readable by any script that runs in the page — mitigated by the
+   strict script CSP), 12-hour lifetime, no server-side revocation.
+6. **CSP relaxations**: `style-src-attr 'unsafe-inline'` for the SPA (Leaflet markup); `'unsafe-inline'` +
+   jsDelivr on the two API documentation pages (can be turned off with `docs_url=None` in production).
+7. **Compression**: gzip runs per request (no pre-compressed assets); responses mixing secrets with reflected
+   attacker input could in theory leak through compressed sizes (BREACH) — no MedRelay response reflects
+   attacker-controlled input next to a secret, and the token is only in the login response.
+8. **Container not built locally**: the Docker engine was not running on this machine, so the Dockerfile was
+   reviewed but not built or run here; the first platform build is its first execution.
+9. **Scans are point-in-time** (9 Dec 2026); advisories appear daily — rerun `scripts/security_scan.ps1`.
+10. Not in scope: WAF/DDoS protection (platform), MFA, password policy/rotation (demo accounts only), malware
+    scanning of uploads (CSV text only, parsed with the standard library, never executed or stored as files).
+
+## 8. How to reproduce
+
+```powershell
+# backend tests (from the repo root)
+cd backend; .venv\Scripts\python.exe -m pytest app/tests/params_security -q -p no:cacheprovider -o addopts=""
+.venv\Scripts\python.exe -m ruff check app/core app/main.py app/api/v1/auth.py app/tests/params_security
+
+# all scans + summary (network needed for pip-audit / npm audit)
+powershell -ExecutionPolicy Bypass -File scripts\security_scan.ps1
+
+# real-browser CSP check (installed Microsoft Edge; temporary profile; nothing else is touched)
+cd frontend; npm ci; npm run build; cd ..\e2e; npm ci; cd ..
+cd backend; .venv\Scripts\python.exe -m app.db.seed_demo --out $env:TEMP\mr\seed.db
+Copy-Item $env:TEMP\mr\seed.db $env:TEMP\mr\work.db
+$env:DATABASE_URL="sqlite:///$($env:TEMP -replace '\\','/')/mr/work.db"; $env:SEED_DB_PATH="$env:TEMP\mr\seed.db"; $env:CORS_ORIGINS=""
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8201   # leave running
+# second terminal, repo root:
+node backend\app\tests\params_security\csp_browser_check.mjs    # MEDRELAY_URL to override; exit 1 on any finding
+
+# gzip sizes (second terminal; $T = access_token from POST /api/v1/auth/login)
+curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: identity" -H "Authorization: Bearer $T" http://127.0.0.1:8201/api/v1/risks
+curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Authorization: Bearer $T" http://127.0.0.1:8201/api/v1/risks
+
+# live brute-force check: ten 401s, then 429 with Retry-After
+1..11 | % { curl.exe -s -o NUL -w "%{http_code} " -X POST http://127.0.0.1:8201/api/v1/auth/login -H "Content-Type: application/json" -d '{\"email\":\"officer@medrelay.demo\",\"password\":\"wrong\"}' }
+```
+
+## 9. Configuration added (all optional, safe defaults)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `JWT_SECRET` | (random per process if unset/placeholder) | HS256 signing key; also keys audit checkpoints |
+| `JWT_ISSUER` / `JWT_AUDIENCE` | `medrelay` / `medrelay-web` | required `iss` / `aud` claims |
+| `MAX_BODY_BYTES` | 3145728 | larger request bodies → 413 |
+| `LOGIN_MAX_FAILURES` / `LOGIN_WINDOW_SECONDS` | 10 / 300 | brute-force window (per IP and per email) |
+| `FORWARDED_FOR_HOPS` | 0 (image: 1) | trusted proxies appending to `X-Forwarded-For` |
+| `CORS_ORIGINS` | Vite dev origins (image: empty) | explicit cross-origin callers; empty = same-origin only |
+
+## 10. Follow-ups for other file owners (not changed by this package)
+
+| File | Issue | Suggested fix |
+|---|---|---|
+| `frontend/src/components/NetworkMap.tsx` (`ArcChevron`) | `divIcon` HTML sets `style="transform:rotate(…)"`, the only reason for `style-src-attr 'unsafe-inline'` (3 violations without it) | use the SVG attribute `transform="rotate(${deg} 6 6)"` on the `<path>`, then drop `style-src-attr` from `spa_csp()` and rerun `csp_browser_check.mjs` |
+| `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script |
+| `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O` |
+| `frontend/package.json` | `i18next` 25.10.10: GHSA-6jcc-5g8w-32mx (moderate, prod); `vitest` 3.2.7 → `tinypool` / `@vitest/mocker` advisories (critical, dev only) | upgrade i18next to 27.x and vitest to 5.x after checking the release notes |
+| deployment (Hugging Face Spaces) | the image listens on `$PORT` (default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`) | set `app_port: 8080` in the Space README; add `JWT_SECRET` as a Space secret; check the `X-Forwarded-For` chain once deployed |
+| `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names |
+| `e2e/tests/demo-flow.spec.ts` | every run rewrites tracked `docs/screenshots/*.png` | write to `test-results/` unless a flag asks for doc screenshots |

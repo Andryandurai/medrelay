@@ -1,4 +1,9 @@
-"""FastAPI application: /api/v1/* plus the built React SPA (client-route fallback to index.html)."""
+"""FastAPI application: /api/v1/* plus the built React SPA (client-route fallback to index.html).
+
+HTTP hardening lives in app/core/middleware.py (security headers + CSP with the hash of the SPA's inline
+script, 3 MB body limit, gzip, generic 500 handler, CORS for dev origins only). Static caching: hashed
+/assets/* are immutable for a year; index.html is always revalidated (no-cache).
+"""
 
 from __future__ import annotations
 
@@ -7,13 +12,15 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Any
 
-from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi import APIRouter, FastAPI, HTTPException
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.core.config import BACKEND_DIR, REPO_DIR, get_settings
+from app.core.middleware import IMMUTABLE, NO_CACHE, install_http_hardening
+from app.core.ratelimit import login_limiter
 from app.db.session import ensure_database
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -21,6 +28,7 @@ log = logging.getLogger("medrelay")
 
 API_PREFIX = "/api/v1"
 VERSION = "1.0.0"
+SHORT_CACHE = "public, max-age=3600"  # un-hashed files next to index.html (favicon.svg)
 
 # Router modules under app.api.v1; each defines `router = APIRouter(prefix="/<name>", ...)`.
 ROUTER_MODULES = [
@@ -34,29 +42,43 @@ ROUTER_MODULES = [
 ]
 
 LOADED: list[str] = []
-FAILED: dict[str, str] = {}
+FAILED: dict[str, str] = {}  # router -> exception type (details are in the server log only)
+_ROUTERS: list[APIRouter] | None = None
+
+
+def _load_routers() -> list[APIRouter]:
+    global _ROUTERS
+    if _ROUTERS is not None:
+        return _ROUTERS
+    routers: list[APIRouter] = []
+    for name in ROUTER_MODULES:
+        mod_path = f"app.api.v1.{name}"
+        try:
+            mod = importlib.import_module(mod_path)
+        except ModuleNotFoundError as exc:
+            if exc.name == mod_path:
+                continue  # slice not built yet
+            FAILED[name] = type(exc).__name__
+            log.exception("router %s failed to import", name)
+            continue
+        except Exception as exc:  # noqa: BLE001
+            FAILED[name] = type(exc).__name__
+            log.exception("router %s failed to import", name)
+            continue
+        routers.append(mod.router)
+        LOADED.append(name)
+    _ROUTERS = routers
+    return routers
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     ensure_database()
+    login_limiter().clear()  # in-memory state starts empty with every server start (also per TestClient)
     yield
 
 
-app = FastAPI(title="MedRelay API", version=VERSION, lifespan=lifespan,
-              docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json")
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[o.strip() for o in get_settings().cors_origins.split(",") if o.strip()],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-
-@app.api_route(f"{API_PREFIX}/health", methods=["GET", "HEAD"], tags=["meta"])
-def health() -> dict:
+def health() -> dict[str, Any]:
     st = get_settings()
     sim_date = None
     try:
@@ -73,26 +95,8 @@ def health() -> dict:
     }
 
 
-for _name in ROUTER_MODULES:
-    _mod_path = f"app.api.v1.{_name}"
-    try:
-        _mod = importlib.import_module(_mod_path)
-    except ModuleNotFoundError as _exc:
-        if _exc.name == _mod_path:
-            continue  # slice not built yet
-        FAILED[_name] = f"{type(_exc).__name__}: {_exc}"
-        log.exception("router %s failed to import", _name)
-        continue
-    except Exception as _exc:  # noqa: BLE001
-        FAILED[_name] = f"{type(_exc).__name__}: {_exc}"
-        log.exception("router %s failed to import", _name)
-        continue
-    app.include_router(_mod.router, prefix=API_PREFIX)
-    LOADED.append(_name)
-
-
 # ------------------------------------------------------------------ SPA
-def _static_dir() -> Path | None:
+def find_static_dir() -> Path | None:
     st = get_settings()
     for cand in (st.static_dir, BACKEND_DIR / "app" / "static", REPO_DIR / "frontend" / "dist"):
         if cand and (Path(cand) / "index.html").exists():
@@ -100,18 +104,44 @@ def _static_dir() -> Path | None:
     return None
 
 
-_STATIC = _static_dir()
-if _STATIC is not None and (_STATIC / "assets").exists():
-    app.mount("/assets", StaticFiles(directory=_STATIC / "assets"), name="assets")
+class ImmutableStaticFiles(StaticFiles):
+    """Vite puts a content hash in every /assets/* file name, so a year-long immutable cache is safe."""
+
+    def file_response(self, *args: Any, **kwargs: Any) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = IMMUTABLE
+        return response
 
 
-@app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False, response_model=None)
-def spa(full_path: str) -> FileResponse | JSONResponse:
-    if full_path.startswith("api/"):
-        raise HTTPException(404, "Not found")
-    if _STATIC is None:
-        return JSONResponse({"detail": "Frontend not built. Run the Vite dev server on :5173."}, status_code=404)
-    candidate = (_STATIC / full_path).resolve()
-    if full_path and candidate.is_file() and _STATIC.resolve() in candidate.parents:
-        return FileResponse(candidate)
-    return FileResponse(_STATIC / "index.html")
+def _mount_spa(app: FastAPI, static: Path | None) -> None:
+    if static is not None and (static / "assets").is_dir():
+        app.mount("/assets", ImmutableStaticFiles(directory=static / "assets"), name="assets")
+    root = static.resolve() if static is not None else None
+
+    @app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False, response_model=None)
+    def spa(full_path: str) -> FileResponse | JSONResponse:
+        if full_path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        if root is None:
+            return JSONResponse({"detail": "Frontend not built. Run the Vite dev server on :5173."}, status_code=404)
+        candidate = (root / full_path).resolve()
+        if full_path and candidate.is_file() and root in candidate.parents and candidate.name != "index.html":
+            return FileResponse(candidate, headers={"Cache-Control": SHORT_CACHE})
+        return FileResponse(root / "index.html", headers={"Cache-Control": NO_CACHE})
+
+
+def create_app(static_dir: Path | None = None) -> FastAPI:
+    """Build the application. static_dir: the built SPA (default: find_static_dir())."""
+    static = static_dir if static_dir is not None else find_static_dir()
+    application = FastAPI(title="MedRelay API", version=VERSION, lifespan=lifespan,
+                          docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json")
+    index_html = (static / "index.html").read_text(encoding="utf-8") if static is not None else None
+    application.state.csp = install_http_hardening(application, get_settings(), index_html)
+    application.add_api_route(f"{API_PREFIX}/health", health, methods=["GET", "HEAD"], tags=["meta"])
+    for router in _load_routers():
+        application.include_router(router, prefix=API_PREFIX)
+    _mount_spa(application, static)
+    return application
+
+
+app = create_app()

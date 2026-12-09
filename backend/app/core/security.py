@@ -1,4 +1,9 @@
-"""Password hashing (argon2) and JWT tokens."""
+"""Password hashing (argon2id) and JWT access tokens.
+
+Tokens: HS256 only (the algorithm is pinned on decode, so `alg: none` and algorithm-confusion tokens are
+rejected); `sub`, `iat`, `exp`, `iss` and `aud` are required and verified. The signing key comes from
+Settings.jwt_secret, which is replaced by a random per-process secret when unset (app/core/config.py).
+"""
 
 from __future__ import annotations
 
@@ -7,12 +12,14 @@ from typing import Any
 
 import jwt
 from argon2 import PasswordHasher
-from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 
 from app.core.config import get_settings
 
-_ph = PasswordHasher()
+_ph = PasswordHasher()  # argon2id with the library's RFC 9106 low-memory defaults
 ALGO = "HS256"
+REQUIRED_CLAIMS = ("sub", "iat", "exp", "iss", "aud")
+_dummy_hash: str | None = None
 
 
 def hash_password(plain: str) -> str:
@@ -22,8 +29,20 @@ def hash_password(plain: str) -> str:
 def verify_password(plain: str, hashed: str) -> bool:
     try:
         return _ph.verify(hashed, plain)
-    except (VerifyMismatchError, InvalidHashError):
+    except (VerifyMismatchError, VerificationError, InvalidHashError):
         return False
+
+
+def verify_password_or_dummy(plain: str, hashed: str | None) -> bool:
+    """verify_password that costs one argon2 verification even for an unknown user (hashed=None), so the
+    response time does not reveal whether an account exists."""
+    global _dummy_hash
+    if hashed is None:
+        if _dummy_hash is None:
+            _dummy_hash = _ph.hash("medrelay-timing-equaliser")
+        verify_password(plain, _dummy_hash)
+        return False
+    return verify_password(plain, hashed)
 
 
 def create_token(user_id: int, role: str) -> str:
@@ -32,6 +51,8 @@ def create_token(user_id: int, role: str) -> str:
     payload: dict[str, Any] = {
         "sub": str(user_id),
         "role": role,
+        "iss": st.jwt_issuer,
+        "aud": st.jwt_audience,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(minutes=st.jwt_expire_minutes)).timestamp()),
     }
@@ -39,7 +60,14 @@ def create_token(user_id: int, role: str) -> str:
 
 
 def decode_token(token: str) -> dict[str, Any] | None:
+    """The verified claims, or None for any invalid token (bad signature, other algorithm, expired, wrong
+    issuer/audience, missing claim, malformed)."""
+    st = get_settings()
     try:
-        return jwt.decode(token, get_settings().jwt_secret, algorithms=[ALGO])
+        return jwt.decode(
+            token, st.jwt_secret, algorithms=[ALGO], audience=st.jwt_audience, issuer=st.jwt_issuer,
+            options={"require": list(REQUIRED_CLAIMS), "verify_signature": True, "verify_exp": True,
+                     "verify_iat": True, "verify_aud": True, "verify_iss": True},
+        )
     except jwt.PyJWTError:
         return None
