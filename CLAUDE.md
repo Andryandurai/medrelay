@@ -4,8 +4,9 @@
 human approval, plan procurement, explain why). Spec: `docs/MedRelay-Plan.pdf` (refer to its section
 numbers). API contract: `docs/API.md`. Progress: `docs/PROGRESS.md`. Decisions: `docs/DECISIONS.md`.
 
-**Deadline:** live on Google Cloud Run + public GitHub repo by 16:05 IST, 9 Dec 2026 (form closes
-17:00). FEATURE FREEZE 15:30 IST. A working deployed demo beats an unfinished feature.
+**Deadline:** EXTENDED to 10 Dec 2026 (exact time TBC with the organisers; original was 9 Dec 17:00 IST).
+Needs: a public GitHub repo, a deployed link (Cloud Run preferred; no GCP billing so far), a LinkedIn post.
+A working deployed demo beats an unfinished feature.
 
 ## Hard rules (plan Section 12)
 1. Simulated data only; fictional people/facility names; "SIMULATED DATA" ribbon on every page.

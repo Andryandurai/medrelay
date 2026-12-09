@@ -3,6 +3,9 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 18:40 — Deadline extended
+- The organisers extended the submission deadline to 10 Dec 2026 (exact time to be confirmed). `CLAUDE.md` and `PROGRESS.md` updated.
+
 ## 18:31 — Integration wave relaunched (workflow `medrelay-wave2b`, due ~19:40)
 - The 13:56 integration agents were stopped at ~14:02 when the Claude Code session ended; nothing ran
   until 18:28. Their partial, uncommitted work is kept and continued: `backend/app/sim/impact.py`,

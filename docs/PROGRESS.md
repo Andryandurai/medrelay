@@ -1,5 +1,7 @@
 # Progress (IST, 9 Dec 2026)
 
+**Deadline extended to 10 Dec 2026 (time TBC).**
+
 Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 
 | Step | Plan target | Status |
