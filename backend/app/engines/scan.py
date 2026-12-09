@@ -30,9 +30,10 @@ the baseline's own, day-to-day correlated estimation error is part of the null.
 p_mc = (1 + #{lambda_r >= lambda}) / (R + 1) (resolution 1/200); p_gumbel fits a Gumbel law to the
 R null maxima (reported; it was anti-conservative on null data, ~0.15 at alpha 0.05);
 p_pooled pools the null maxima of the days within +-POOL_DAYS (31 x 199 draws, resolution ~1/6000).
-A day alarms when p_pooled < 1 / RECURRENCE_DAYS and the cluster's relative risk >= MIN_RR. Alarms are merged into signals (same group, overlapping facilities, gap <= 7
-days); a signal in one group that starts within CO_ONSET_DAYS of an overlapping signal with a
-higher relative risk in the other group is folded into it (e.g. ORS rises in fever outbreaks).
+A day alarms when p_pooled < 1 / RECURRENCE_DAYS and the cluster's relative risk >= MIN_RR.
+Alarms are merged into signals (same group, overlapping facilities, gap <= 7 days). Syndrome
+attribution: a group-g signal is dropped when the other outbreak group is at least as elevated
+(O/E, same facilities, same 7-day window) and >= MIN_RR (e.g. ORS rising inside a fever outbreak).
 
 CUSUM / EWMA (per facility x group) on standardised residuals z = (x - B) / sqrt(phi B):
     (thresholds: see calibrate_h; the Gaussian formulas below are the starting point of the search)
@@ -78,7 +79,6 @@ RECURRENCE_DAYS = 365.0  # one false alarm per group-year when the null holds (a
 MERGE_GAP_DAYS = 7
 POOL_DAYS = 15  # null maxima pooled over +-15 days for the alarm p-value
 MIN_RR = 1.5  # high-rate clusters must have relative risk >= 1.5 (as SaTScan's RR restriction)
-CO_ONSET_DAYS = 3
 MATCH_GRACE_DAYS = 5
 CUSUM_K = 0.5
 EWMA_LAMBDA = 0.2
@@ -372,24 +372,6 @@ def scan_signals(res: ScanResult, group: str, start: date, p_alarm: float) -> li
     return out
 
 
-def fold_co_onset(signals: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Fold a signal into an overlapping signal of another group that starts within CO_ONSET_DAYS and
-    has the higher relative risk at onset (one alarm per event; the other group is listed)."""
-    def rr(s: dict[str, Any]) -> float:
-        return float(s["first"].get("relative_risk") or 0.0)
-
-    drop: set[int] = set()
-    for i, a in enumerate(signals):
-        for j, b in enumerate(signals):
-            if i >= j or a["group"] == b["group"] or i in drop or j in drop:
-                continue
-            if abs((a["date"] - b["date"]).days) <= CO_ONSET_DAYS and set(a["facility_ids"]) & set(b["facility_ids"]):
-                keep, lose = (a, j) if rr(a) >= rr(b) else (b, i)
-                keep.setdefault("co_elevated_groups", []).append(signals[lose]["group"])
-                drop.add(lose)
-    return [s for k, s in enumerate(signals) if k not in drop]
-
-
 def attribute_groups(signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray, keys: list[tuple[int, str]],
                      start: date) -> list[dict[str, Any]]:
     """Syndrome attribution: drop a group-g signal when the OTHER outbreak group is at least as
@@ -440,16 +422,16 @@ def cusum_h(arl0: float, k: float = CUSUM_K) -> float:
     return (lo + hi) / 2
 
 
-def ewma_arl(h: float, lam: float = EWMA_LAMBDA, m: int = 120) -> float:
+def ewma_arl(h: float, lam: float = EWMA_LAMBDA, m: int = 80) -> float:
     """In-control ARL of the one-sided EWMA max(0, (1-lam)E + lam z) > h with z ~ N(0, 1)
     (Brook-Evans Markov chain: an atom at 0 plus m cells on (0, h])."""
-    from scipy.stats import norm
+    from scipy.special import ndtr
 
     width = h / m
     centres = np.concatenate([[0.0], (np.arange(m) + 0.5) * width])
     edges = np.arange(m + 1) * width
     mean = (1.0 - lam) * centres[:, None]
-    cdf = norm.cdf((edges[None, :] - mean) / lam)  # P(E' <= edge)
+    cdf = ndtr((edges[None, :] - mean) / lam)  # P(E' <= edge)
     Q = np.zeros((m + 1, m + 1))
     Q[:, 0] = cdf[:, 0]
     Q[:, 1:] = np.diff(cdf, axis=1)
@@ -460,7 +442,7 @@ def ewma_arl(h: float, lam: float = EWMA_LAMBDA, m: int = 120) -> float:
 @lru_cache(maxsize=64)
 def ewma_h(arl0: float, lam: float = EWMA_LAMBDA) -> float:
     lo, hi = 0.01, 5.0
-    for _ in range(40):
+    for _ in range(30):
         mid = (lo + hi) / 2
         if ewma_arl(mid, lam) < arl0:
             lo = mid

@@ -180,7 +180,8 @@ def _scan_row(sig: dict[str, Any], n_rep: int, p_alarm: float) -> dict[str, Any]
             "llr": round(first["llr"], 3), "p_value": float(f"{first['p_value']:.3g}"),
             "p_value_mc": round(first["p_value_mc"], 4), "n_replications": n_rep, "p_alarm": round(p_alarm, 5),
             "alarm_days": sig["alarm_days"], "last_alarm": sig["last_date"].isoformat(),
-            "peak": {k: (round(v, 4) if isinstance(v, float) else v) for k, v in peak.items()},
+            "p_value_gumbel": float(f"{first['p_value_gumbel']:.3g}"),
+            "peak": {k: (float(f"{v:.4g}") if isinstance(v, float) else v) for k, v in peak.items()},
             "co_elevated_groups": sig.get("co_elevated_groups", []),
         },
     }

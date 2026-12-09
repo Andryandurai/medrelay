@@ -25,7 +25,6 @@ from datetime import date, timedelta
 from typing import Any
 
 import numpy as np
-import pandas as pd
 from sqlalchemy import func, insert, or_, select
 from sqlalchemy.orm import Session
 
@@ -106,6 +105,21 @@ def robust_z(x: np.ndarray) -> tuple[np.ndarray, float, float]:
     return 0.6745 * (x - med) / max(mad, 1e-9), med, mad
 
 
+def _group_starts(keys: np.ndarray) -> np.ndarray:
+    """Start index of each run of equal keys in a sorted key array."""
+    return np.flatnonzero(np.concatenate([[True], keys[1:] != keys[:-1]])) if keys.size else np.zeros(0, int)
+
+
+def _grouped_cumsum(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
+    cs = np.cumsum(values)
+    offset = np.zeros_like(cs)
+    if starts.size:
+        base = np.concatenate([[0], cs[starts[1:] - 1]])
+        lengths = np.diff(np.concatenate([starts, [values.size]]))
+        offset = np.repeat(base, lengths)
+    return cs - offset
+
+
 def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
     rows = session.execute(select(StockLedger.id, StockLedger.sim_date, StockLedger.facility_id,
                                   StockLedger.medicine_id, StockLedger.batch_id, StockLedger.txn_type,
@@ -113,48 +127,66 @@ def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
     if not rows:
         return out
-    df = pd.DataFrame(rows, columns=["id", "d", "f", "m", "b", "txn", "qty"]).sort_values(["d", "id"], kind="stable")
-    # running balance per facility x medicine
-    df["fm_bal"] = df.groupby(["f", "m"])["qty"].cumsum()
-    neg = df[df["fm_bal"] < 0]
-    for (f, m), g in neg.groupby(["f", "m"]):
-        out.append(_issue("NEGATIVE_BALANCE", "HIGH", f, m, g["d"].iloc[0], min_balance=int(g["fm_bal"].min()),
-                          days_negative=int(g["d"].nunique())))
-    # issues larger than the batch balance just before them
-    bd = df[df["b"].notna()].copy()
-    if not bd.empty:
-        bd["bal"] = bd.groupby("b")["qty"].cumsum()
-        bd["before"] = bd["bal"] - bd["qty"]
-        over = bd[(bd["txn"] == "ISSUE") & (-bd["qty"] > bd["before"])]
-        for b, g in over.groupby("b"):
-            r = g.iloc[0]
-            out.append(_issue("ISSUE_EXCEEDS_STOCK", "HIGH", r["f"], r["m"], r["d"], batch_id=int(b),
-                              issued=int(-r["qty"]), balance_before=int(r["before"]), occurrences=int(len(g))))
-        # ledger invariant: sum of a batch's rows == batches.qty_on_hand
-        sums = bd.groupby("b")["qty"].sum()
+    ids = np.array([r[0] for r in rows], dtype=np.int64)
+    dates = [r[1] for r in rows]
+    dord = np.array([d.toordinal() for d in dates], dtype=np.int64)
+    fac = np.array([r[2] for r in rows], dtype=np.int64)
+    med = np.array([r[3] for r in rows], dtype=np.int64)
+    bat = np.array([-1 if r[4] is None else r[4] for r in rows], dtype=np.int64)
+    issue = np.array([r[5] == "ISSUE" for r in rows])
+    adjm = np.array([r[5] == "ADJUSTMENT" for r in rows])
+    qty = np.array([r[6] for r in rows], dtype=np.int64)
+    # running balance per facility x medicine, in date order
+    fm = fac * 1_000_000 + med
+    o = np.lexsort((ids, dord, fm))
+    starts = _group_starts(fm[o])
+    bal = _grouped_cumsum(qty[o], starts)
+    neg = np.flatnonzero(bal < 0)
+    if neg.size:
+        grp = np.searchsorted(starts, neg, side="right") - 1
+        for g in np.unique(grp):
+            idx = o[neg[grp == g]]
+            out.append(_issue("NEGATIVE_BALANCE", "HIGH", fac[idx[0]], med[idx[0]], dates[idx[0]],
+                              min_balance=int(bal[neg[grp == g]].min()), days_negative=int(np.unique(dord[idx]).size)))
+    # per batch: issues larger than the balance just before them, and the ledger invariant
+    sel = np.flatnonzero(bat >= 0)
+    if sel.size:
+        ob = sel[np.lexsort((ids[sel], dord[sel], bat[sel]))]
+        bstarts = _group_starts(bat[ob])
+        bbal = _grouped_cumsum(qty[ob], bstarts)
+        before = bbal - qty[ob]
+        over = np.flatnonzero(issue[ob] & (-qty[ob] > before))
+        if over.size:
+            grp = np.searchsorted(bstarts, over, side="right") - 1
+            for g in np.unique(grp):
+                k = over[grp == g]
+                r = ob[k[0]]
+                out.append(_issue("ISSUE_EXCEEDS_STOCK", "HIGH", fac[r], med[r], dates[r], batch_id=int(bat[r]),
+                                  issued=int(-qty[r]), balance_before=int(before[k[0]]), occurrences=int(k.size)))
+        ends = np.concatenate([bstarts[1:], [ob.size]]) - 1
         onhand = dict(session.execute(select(Batch.id, Batch.qty_on_hand)).all())
-        for b, total in sums.items():
-            oh = onhand.get(int(b))
-            if oh is not None and int(total) != int(oh):
-                r = bd[bd["b"] == b].iloc[-1]
-                out.append(_issue("BALANCE_MISMATCH", "HIGH", r["f"], r["m"], r["d"], batch_id=int(b),
-                                  ledger_sum=int(total), qty_on_hand=int(oh)))
+        for e in ends:
+            b = int(bat[ob[e]])
+            oh = onhand.get(b)
+            if oh is not None and int(bbal[e]) != int(oh):
+                r = ob[e]
+                out.append(_issue("BALANCE_MISMATCH", "HIGH", fac[r], med[r], dates[r], batch_id=b,
+                                  ledger_sum=int(bbal[e]), qty_on_hand=int(oh)))
     # unusually large adjustments, relative to the series' mean daily demand
-    adj = df[df["txn"] == "ADJUSTMENT"]
-    if len(adj) >= 5:
+    adj = np.flatnonzero(adjm)
+    if adj.size >= 5:
         lo = sim_date - timedelta(days=OUTLIER_DAYS)
         mean_d = {(int(f), int(m)): float(v or 0.0) for f, m, v in session.execute(
             select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, func.avg(ConsumptionDaily.demand))
             .where(ConsumptionDaily.date > lo, ConsumptionDaily.date <= sim_date)
             .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)).all()}
-        rel = np.array([abs(q) / max(mean_d.get((int(f), int(m)), 0.0), 1.0)
-                        for f, m, q in zip(adj["f"], adj["m"], adj["qty"], strict=True)])
-        z, med, mad = robust_z(np.log1p(rel))
-        for (_, r), zi, ri in zip(adj.iterrows(), z, rel, strict=True):
+        rel = np.array([abs(int(qty[a])) / max(mean_d.get((int(fac[a]), int(med[a])), 0.0), 1.0) for a in adj])
+        z, _med, _mad = robust_z(np.log1p(rel))
+        for a, zi, ri in zip(adj, z, rel, strict=True):
             if zi > ADJ_Z_MEDIUM:
-                out.append(_issue("LARGE_ADJUSTMENT", "HIGH" if zi > ADJ_Z_HIGH else "MEDIUM", r["f"], r["m"], r["d"],
-                                  qty=int(r["qty"]), days_of_demand=round(float(ri), 1), robust_z=round(float(zi), 2),
-                                  ledger_id=int(r["id"])))
+                out.append(_issue("LARGE_ADJUSTMENT", "HIGH" if zi > ADJ_Z_HIGH else "MEDIUM", fac[a], med[a],
+                                  dates[a], qty=int(qty[a]), days_of_demand=round(float(ri), 1),
+                                  robust_z=round(float(zi), 2), ledger_id=int(ids[a])))
     return out
 
 
@@ -166,19 +198,21 @@ def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]
     out: list[dict[str, Any]] = []
     if not rows:
         return out
-    df = pd.DataFrame(rows, columns=["f", "m", "d", "q", "u"])
-    for r in df[(df["q"] < 0) | (df["u"] < 0)].itertuples():
-        out.append(_issue("CONSUMPTION_OUTLIER", "HIGH", r.f, r.m, r.d, qty_issued=int(r.q), unmet_qty=int(r.u),
-                          reason="negative quantity"))
-    g = df.groupby(["f", "m"])["q"]
-    med = g.transform("median")
-    mad = (df["q"] - med).abs().groupby([df["f"], df["m"]]).transform("median")
-    scale = np.maximum(1.4826 * mad, np.sqrt(np.maximum(med, 1.0)))
-    df["z"] = (df["q"] - med) / scale
-    df["med"] = med
-    for r in df[df["z"] > OUTLIER_Z_LOW].itertuples():
-        out.append(_issue("CONSUMPTION_OUTLIER", "MEDIUM" if r.z > OUTLIER_Z_MEDIUM else "LOW", r.f, r.m, r.d,
-                          qty_issued=int(r.q), series_median=float(r.med), robust_z=round(float(r.z), 2)))
+    by: dict[tuple[int, int], list[tuple[date, int, int]]] = {}
+    for f, m, d, q, u in rows:
+        by.setdefault((int(f), int(m)), []).append((d, int(q), int(u)))
+    for (f, m), items in by.items():
+        q = np.array([x[1] for x in items], dtype=float)
+        for d, qi, ui in items:
+            if qi < 0 or ui < 0:
+                out.append(_issue("CONSUMPTION_OUTLIER", "HIGH", f, m, d, qty_issued=qi, unmet_qty=ui,
+                                  reason="negative quantity"))
+        medn = float(np.median(q))
+        scale = max(1.4826 * float(np.median(np.abs(q - medn))), float(np.sqrt(max(medn, 1.0))))
+        z = (q - medn) / scale
+        for k in np.flatnonzero(z > OUTLIER_Z_LOW):
+            out.append(_issue("CONSUMPTION_OUTLIER", "MEDIUM" if z[k] > OUTLIER_Z_MEDIUM else "LOW", f, m,
+                              items[k][0], qty_issued=int(q[k]), series_median=medn, robust_z=round(float(z[k]), 2)))
     return out
 
 
