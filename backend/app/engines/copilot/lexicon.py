@@ -35,6 +35,7 @@ INTENT_CUES: dict[str, list[tuple[re.Pattern[str], float]]] = {
         (_rx(r"\b(can|could)\b[^?]{0,30}\b(give|send|share|spare)\b"), 1.5),
         (_rx(r"\b(get|find|source|obtain)\b"), 0.8),
         (_rx(r"கிடைக்கும்|கிடைக்க|எங்கே|எங்கு|அருகில்|உபரி|யாரிடம்"), 2.5),
+        (_rx(r"(அனுப்ப|தர|கொடுக்க|பகிர)\s*முடியுமா"), 3.0),
     ],
     "risk": [
         (_rx(r"\b(stock[- ]?outs?|stocking out|run(ning)? out|runs out|run dry|shortages?|short of|"
@@ -131,7 +132,7 @@ TIME_CUES: list[tuple[re.Pattern[str], str | int]] = [
     (_rx(r"\b(this|current|next|coming) month\b|\bwithin (a|one) month\b|இந்த மாத|அடுத்த மாத|ஒரு மாத"), 30),
     (_rx(r"\b(this|next|coming) quarter\b|\bthree months\b"), 90),
     (_rx(r"\btomorrow\b|நாளை"), 2),
-    (_rx(r"\b(today|tonight)\b|இன்று"), 1),
+    (_rx(r"\b(today|tonight)\b|இன்று|இன்றைய"), 1),
     (_rx(_NUM + r"\s*நாட்கள|" + _NUM + r"\s*நாளில்|" + _NUM + r"\s*நாள்"), "N"),
 ]
 
@@ -140,7 +141,7 @@ BUDGET_RE = _rx(
     r"(?:₹|\brs\.?|\binr\b|\brupees?\b|\bbudget(?:\s+(?:of|is|=|:))?|ரூ\.?|ரூபாய்|பட்ஜெட்)\s*"
     r"([0-9][0-9,]*(?:\.[0-9]+)?(?:\s*(?:lakhs?|lacs?|crores?|thousand|k|லட்சம்|கோடி|ஆயிரம்))?)"
     r"|([0-9][0-9,]*(?:\.[0-9]+)?(?:\s*(?:lakhs?|lacs?|crores?|thousand|k|லட்சம்|கோடி|ஆயிரம்))?)\s*"
-    r"(?:rupees|rs\b|inr\b|₹|ரூபாய்)")
+    r"(?:rupees|rs\b|inr\b|₹|ரூபாய்|budget|பட்ஜெட்)")
 
 ID_CUES: list[tuple[re.Pattern[str], str]] = [
     (_rx(r"\b(?:proposal|transfer)\s*(?:#|no\.?|number|id)?\s*(\d{1,7})\b|முன்மொழிவு\s*(\d{1,7})"), "proposal"),
@@ -234,4 +235,8 @@ medicines drug drugs facility facilities centre center hospital clinic proposal 
 transfers pending approved expiry expiring expire expired budget order orders purchase procurement
 available availability nearest near nearby why explain summary briefing district units unit run out
 running short shortage about status level levels only also just than then so if else but into onto
-""".split())
+""".split()) | {
+    # Tamil function/common words (stock, medicine, risk, facility, centre, is, which, ...)
+    "இருப்பு", "கையிருப்பு", "மருந்து", "மருந்துகள்", "மருந்துகளை", "அபாயம்", "அபாயத்தில்", "வசதி", "மையம்",
+    "மையத்தில்", "உள்ளது", "உள்ளன", "எந்த", "என்ன", "எங்கே", "இல்", "க்கு", "இந்த", "அடுத்த", "நாட்களில்",
+}

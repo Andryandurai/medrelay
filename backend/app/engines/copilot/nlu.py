@@ -286,8 +286,9 @@ def _tok_sim(q: str, a: str, a_key: str, memo: dict[tuple[str, str], float]) -> 
     v = 0.0
     if q == a:
         v = 1.0
-    elif is_tamil(a):
-        stem = a.rstrip("\u0bcd")  # the pulli (virama) drops when a vowel suffix is glued on
+    elif is_tamil(a) and q not in L.STOPWORDS:
+        # the pulli (virama) or a final -u sign drops when a vowel suffix is glued on (கிடங்கு -> கிடங்கில்)
+        stem = a[:-1] if a[-1:] in ("\u0bcd", "\u0bc1") else a
         if len(stem) >= 3 and (q.startswith(a) or q.startswith(stem)):
             v = 0.95  # agglutinated case suffix: மெட்ஃபார்மினுக்கு -> மெட்ஃபார்மின்
         elif is_tamil(q):
@@ -322,8 +323,8 @@ def _alias_candidates(toks: list[Token], cat: Catalogue) -> list[Mention]:
                 score = 1.0
             elif not al.exact_only:
                 sims = [_tok_sim(w, a, k, memo) for w, a, k in zip(window, al.tokens, al.keys, strict=True)]
-                if all(s > 0 for s in sims):
-                    score = 0.97 * sum(sims) / n
+                if all(s > 0 for s in sims):  # every token within its edit budget
+                    score = 0.97 - 0.5 * (1.0 - sum(sims) / n)  # soft penalty: acceptance is the edit budget
             if score > 0:
                 out.append(Mention(al.kind, al.ids, i, i + n, score * al.weight, " ".join(window)))
         # joined forms: "CHC 01" == chc01, "para cetamol" ~ paracetamol, "co-trimoxazole" == cotrimoxazole
@@ -341,7 +342,7 @@ def _alias_candidates(toks: list[Token], cat: Catalogue) -> list[Mention]:
                     m = max_edits(len(ka))
                     if abs(len(kj) - len(ka)) <= m and (d := osa_distance(kj, ka)) <= m:
                         out.append(Mention(al.kind, al.ids, i, i + size,
-                                           0.95 * (1.0 - d / max(len(kj), len(ka))) * al.weight, " ".join(window)))
+                                           (0.95 - 0.5 * d / max(len(kj), len(ka))) * al.weight, " ".join(window)))
     return out
 
 

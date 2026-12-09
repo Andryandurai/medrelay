@@ -176,6 +176,7 @@ def get_risk(ctx: ToolContext, facility_id: int | None = None, medicine_id: int 
             "unit_word": ctx.units(r.medicine_id, r.on_hand),
         })
     return {"items": items, "total": len(rows), "counts": counts, "window_days": window,
+            "query": {"facility": ctx.fac(fid), "medicine": ctx.med(medicine_id)},
             "levels": levels, "sim_date": ctx.sim_date.isoformat(), "windows": [7, 14, 30], "threshold": "50%"}
 
 
@@ -222,7 +223,9 @@ def list_proposals(ctx: ToolContext, status: list[str] | str | None = None, medi
         "solver": p.solver, "shortfall_covered_units": int(p.shortfall_covered_units or 0),
         "waste_avoided_inr": fmt_inr(p.waste_avoided_inr or 0),
     } for p in rows[:limit]]
-    return {"items": items, "total": len(rows), "statuses": statuses}
+    return {"items": items, "total": len(rows), "statuses": statuses,
+            "query": {"medicine": ctx.med(medicine_id),
+                      "facilities": [ctx.fac(x) for x in (facility_id, from_facility_id, to_facility_id) if x]}}
 
 
 def nearest_availability(ctx: ToolContext, medicine_id: int, near_facility_id: int | None = None,
@@ -291,6 +294,7 @@ def expiry_at_risk(ctx: ToolContext, facility_id: int | None = None, horizon_day
               "units_at_risk": int(r.units_at_risk), "unit_word": ctx.units(r.medicine_id, r.units_at_risk),
               "value_at_risk": fmt_inr(r.value_at_risk_inr), "action": r.action} for r in rows[:limit]]
     return {"items": items, "total": len(rows), "horizon_days": horizon,
+            "query": {"facility": ctx.fac(fid), "medicine": ctx.med(medicine_id)},
             "units_at_risk": int(sum(r.units_at_risk for r in rows)),
             "value_at_risk": fmt_inr(sum(float(r.value_at_risk_inr) for r in rows))}
 
@@ -329,6 +333,7 @@ def procurement_summary(ctx: ToolContext, budget_inr: float | None = None, facil
     return {"items": items, "total": len(open_pairs), "budget": fmt_inr(res["budget_inr"]),
             "total_required": fmt_inr(res["total_required_inr"]), "funded": fmt_inr(res["funded_inr"]),
             "unfunded": fmt_inr(res["unfunded_inr"]), "n_unfunded": len(unfunded),
+            "query": {"facility": ctx.fac(fid)},
             "n_funded": len(open_pairs) - len(unfunded)}
 
 
