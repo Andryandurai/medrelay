@@ -256,18 +256,24 @@ Synthetic checks (tests): i.i.d. N(50, 8^2), 60 series: P10/P50/P90 coverage aft
 Noise that grows over time (sd 2 -> 14), 80 series: the empirical bands alone under-cover (P10 0.174, P90 0.822);
 after the conformal offsets 0.105 / 0.892.
 
-Speed: `fit_and_forecast` on 260 series x 180 days about 0.2-0.4 s on the dev laptop; the forecast step on the
-seed about 0.6 s including writing 248 `forecast_eval` rows (was 0.39 s). Seed build 6.1-6.8 s (was 5.9 s).
-Scenario 0 unchanged: A x X and B x Y CRITICAL (p7 0.869 / 0.937); proposals B->A X 16, A->B Y 37, C->B Z 19.
+Speed (same process, same data, alternating runs): `fit_and_forecast` on the seed's 248 series takes 0.17-0.27 s
+(previous engine 0.02-0.07 s; profile: 38 % empirical quantiles over the 22 origins, 20 % conformal offsets, 13 %
+scoring); building the 248 `forecast_eval` rows 0.06 s. Whole seed: 6.75 s vs 5.95 s for the base commit when the
+laptop was quiet; later, with five other agents running test suites on the same machine, base 15.1 / 20.0 s and
+this branch 16.5 / 18.5 / 13.3 s, i.e. machine load dominates and the package adds about 0.3 s of CPU. No scipy
+import in the forecast step (the DM p-value uses a pure-numpy t approximation).
+Scenario 0 unchanged: A x X and B x Y CRITICAL (p7 0.869 / 0.937); proposals B->A X 16, A->B Y 37, C->B Z 19
+(network-wide: 8 CRITICAL as before; 34 proposals instead of 35 because forecasts of some non-Scenario-0 series
+changed with the selected model).
 
-## 7. Tests (`backend/app/tests/depth_forecast`, 27 tests)
+## 7. Tests (`backend/app/tests/depth_forecast`, 29 tests)
 * `test_evaluation.py`: pinball loss vs hand-computed values; CRPS = |y - x| for point forecasts and within
   (1.0, 1.15) of the closed-form Gaussian CRPS; quantile interpolation; coverage and mid coverage with ties;
-  conformal order statistics; FVA; Diebold-Mariano power and size (MA(13) Monte Carlo).
+  conformal order statistics; FVA; Diebold-Mariano power and size (MA(13) Monte Carlo); t approximation vs scipy.
 * `test_selection_calibration.py`: Croston/TSB selected on synthetic intermittent series and ETS on smooth
   weekly-seasonal series (ETS beats SES and MA there); calibrated coverage within 0.07 of nominal on a known
   distribution; calibration fixes under-covering bands under growing noise; no leakage; nested policies and FVA;
-  speed (260 series < 5 s).
+  every backtest setting the settings page allows (folds 1..8, horizon 7..28 days); speed (260 series < 5 s).
 * `test_api_models.py`: one row per series per run; `/models/metrics` additive keys and spike_eval
   pass-through; `/models/backtest` shape (4 ordered non-overlapping folds, P10 <= P50 <= P90); `/models/eval`
   filters and limit; pharmacist scope (403 / own rows only) and 401; behaviour before the first run.
