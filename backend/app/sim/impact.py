@@ -56,7 +56,7 @@ from sqlalchemy.orm import Session
 from app.db.models import Batch, ConsumptionDaily, Facility, IncomingShipment, LeadTime, Medicine
 from app.engines import redistribute as rd
 from app.engines.common import get_sim_state, rng_for
-from app.engines.params import EngineParams, load_params
+from app.engines.params import EngineParams, load_params, params_dict
 from app.engines.procurement import policy as maxmin_policy
 from app.engines.surplus import shareable_split
 from app.sim import demand, history
@@ -990,15 +990,26 @@ _LOCK = threading.Lock()
 
 
 def state_fingerprint(session: Session) -> tuple[Any, ...]:
-    """Cheap fingerprint of the state the replay starts from (cache key part)."""
+    """Cheap fingerprint of every input the replay reads (cache key part).
+
+    Besides the stock and shipments it covers the inputs an admin can change WITHOUT a new engine run:
+    the engine params (PUT /settings: lead time, service level, max transfer km, ...), the medicines' VED
+    class / unit cost / pack size (PATCH /medicines) and the facilities' cold-chain state. Without them a
+    cached replay computed under the old settings was served after a settings change (review finding).
+    """
     st = get_sim_state(session)
     b = session.execute(select(func.count(), func.coalesce(func.sum(Batch.qty_on_hand), 0),
                                func.coalesce(func.max(Batch.id), 0)).where(Batch.qty_on_hand > 0)).one()
     s = session.execute(select(func.count(), func.coalesce(func.sum(IncomingShipment.qty), 0),
                                func.coalesce(func.max(IncomingShipment.id), 0))
                         .where(IncomingShipment.status == "PENDING")).one()
+    params = tuple(sorted(params_dict(load_params(session)).items()))
+    meds = tuple(tuple(r) for r in session.execute(
+        select(Medicine.id, Medicine.ved_class, Medicine.unit_cost_inr, Medicine.pack_size).order_by(Medicine.id)))
+    facs = tuple(tuple(r) for r in session.execute(
+        select(Facility.id, Facility.has_cold_chain, Facility.fridge_online).order_by(Facility.id)))
     return (st.latest_run_id, st.current_sim_date.isoformat(), int(st.seed), tuple(int(x) for x in b),
-            tuple(int(x) for x in s))
+            tuple(int(x) for x in s), params, meds, facs)
 
 
 def cached_simulate(session: Session, days: int = DEFAULT_DAYS, replications: int = 1,
