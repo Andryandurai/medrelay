@@ -7,8 +7,11 @@ selection, calibration) and by the tests. Notation: y = actual demand, q = predi
   CRPS (approximation)      CRPS(F, y) = 2 * integral_0^1 QS_tau(y, F^-1(tau)) dtau  (Laio & Tamea 2007)
                             ~= (2 / K) * sum_k QS_tau_k(y, q(tau_k)),  tau_k = 0.1, 0.2, ..., 0.9 (K = 9),
                             q(tau) piecewise-linear through (0.1, P10), (0.5, P50), (0.9, P90).
-                            Exact for a point forecast (P10 = P50 = P90 = x gives |y - x|); the tails
-                            beyond P10 / P90 are not represented, so it is a lower-tail-truncated estimate.
+                            i.e. twice the mean quantile score over tau in [0.1, 0.9]. Exact for a point
+                            forecast (P10 = P50 = P90 = x gives |y - x|, the MAE). The tails beyond P10 / P90
+                            are not represented; because tail quantile scores are smaller than central ones,
+                            the rule over-estimates a Gaussian forecast's CRPS by about 10 % (measured:
+                            4.95 vs exact 4.51 for N(50, 8^2), 200 000 draws; test_evaluation.py).
   coverage                  share of actuals <= q (ideal: tau)
   mid coverage              share of actuals < q plus half the share equal to q: the expected
                             randomised-PIT coverage for count data with ties (Czado, Gneiting & Held 2009)

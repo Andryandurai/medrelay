@@ -560,6 +560,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
         "after": after, "before": before, "fva": fva, "naive_pinball": naive_pin,
         "scaled_pinball": after["pinball_mean"] / scale_bt, "nested": nested,
         "actual": AF, "lo": lo_s, "mid": mid_s, "hi": hi_s, "naive_point": MID[naive_i],
+        "fold_origins": fold_origins, "cand_lo": LO, "cand_mid": MID, "cand_hi": HI,  # (M, S, F, h), in memory only
         "offsets": {"base_p10": BT[0][sel, ar], "base_p90": BT[1][sel, ar],
                     "conformal_p10": DT[0][sel, ar], "conformal_p90": DT[1][sel, ar]},
         "offset_table": offset_table,
