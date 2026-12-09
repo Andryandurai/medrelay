@@ -3,3 +3,8 @@ hypothesis
 ruff
 mypy
 pypdf
+
+bandit
+pip-audit
+coverage
+pytest-cov
