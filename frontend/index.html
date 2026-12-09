@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="MedRelay: medicine-supply intelligence on simulated data." />
+    <meta name="theme-color" content="#0F766E" />
+    <title>MedRelay · Simulated data</title>
+    <script>
+      // Apply the saved theme and language before first paint (no flash).
+      try {
+        var ui = JSON.parse(localStorage.getItem('medrelay-ui') || '{}')
+        var theme = (ui.state && ui.state.theme) || (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+        if (theme === 'dark') document.documentElement.classList.add('dark')
+        var lang = localStorage.getItem('medrelay-lang')
+        if (lang) document.documentElement.lang = lang
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

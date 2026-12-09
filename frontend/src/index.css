@@ -1,0 +1,313 @@
+@import "tailwindcss";
+
+/* Dark mode is a class on <html> (set by the theme store, and before first paint by index.html). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ------------------------------------------------------------------ */
+/* Design tokens: "calm control room" (plan Section 8.2)               */
+/* Risk colours are used ONLY where risk exists. *-fg variants are the */
+/* AA-contrast text colours on *-soft backgrounds.                     */
+/* ------------------------------------------------------------------ */
+:root {
+  --mr-brand: #0f766e;
+  --mr-brand-hover: #0d655e;
+  --mr-brand-fg: #ffffff;
+  --mr-brand-soft: #e3f3f1;
+  --mr-brand-ink: #0b5c56;
+
+  --mr-canvas: #f6f8fa;
+  --mr-surface: #ffffff;
+  --mr-surface-2: #f1f5f9;
+  --mr-ink: #0f172a;
+  --mr-muted: #475569;
+  --mr-subtle: #64748b;
+  --mr-border: #e2e8f0;
+  --mr-border-strong: #cbd5e1;
+  --mr-ring: #0f766e;
+  --mr-overlay: rgb(15 23 42 / 0.45);
+
+  --mr-ribbon-bg: #0f172a;
+  --mr-ribbon-fg: #f8fafc;
+
+  --mr-critical: #c81e3a;
+  --mr-critical-fg: #a3172f;
+  --mr-critical-soft: #fce8eb;
+  --mr-high: #e2582b;
+  --mr-high-fg: #a8401c;
+  --mr-high-soft: #fdede6;
+  --mr-medium: #c98a06;
+  --mr-medium-fg: #855b00;
+  --mr-medium-soft: #fbf3dc;
+  --mr-low: #25875a;
+  --mr-low-fg: #1c6b47;
+  --mr-low-soft: #e3f3ea;
+
+  --mr-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
+  --mr-shadow-lg: 0 10px 30px rgb(15 23 42 / 0.12), 0 2px 6px rgb(15 23 42 / 0.06);
+  --mr-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mr-ribbon-h: 1.75rem;
+  color-scheme: light;
+}
+
+.dark {
+  --mr-brand: #2dd4bf;
+  --mr-brand-hover: #5eead4;
+  --mr-brand-fg: #042f2b;
+  --mr-brand-soft: rgb(45 212 191 / 0.13);
+  --mr-brand-ink: #5eead4;
+
+  --mr-canvas: #0b1220;
+  --mr-surface: #111a2b;
+  --mr-surface-2: #182338;
+  --mr-ink: #e2e8f0;
+  --mr-muted: #a3b1c6;
+  --mr-subtle: #8a9ab0;
+  --mr-border: #1f2a3d;
+  --mr-border-strong: #2e3b52;
+  --mr-ring: #2dd4bf;
+  --mr-overlay: rgb(2 6 15 / 0.65);
+
+  --mr-ribbon-bg: #1e293b;
+  --mr-ribbon-fg: #e2e8f0;
+
+  --mr-critical: #f0526d;
+  --mr-critical-fg: #ff8a9c;
+  --mr-critical-soft: rgb(240 82 109 / 0.16);
+  --mr-high: #f47c4c;
+  --mr-high-fg: #ffa27a;
+  --mr-high-soft: rgb(244 124 76 / 0.16);
+  --mr-medium: #e0a82e;
+  --mr-medium-fg: #f2c35b;
+  --mr-medium-soft: rgb(224 168 46 / 0.16);
+  --mr-low: #3fbf85;
+  --mr-low-fg: #6edba6;
+  --mr-low-soft: rgb(63 191 133 / 0.16);
+
+  --mr-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
+  --mr-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-brand: var(--mr-brand);
+  --color-brand-hover: var(--mr-brand-hover);
+  --color-brand-fg: var(--mr-brand-fg);
+  --color-brand-soft: var(--mr-brand-soft);
+  --color-brand-ink: var(--mr-brand-ink);
+  --color-canvas: var(--mr-canvas);
+  --color-surface: var(--mr-surface);
+  --color-surface-2: var(--mr-surface-2);
+  --color-ink: var(--mr-ink);
+  --color-muted: var(--mr-muted);
+  --color-subtle: var(--mr-subtle);
+  --color-line: var(--mr-border);
+  --color-line-strong: var(--mr-border-strong);
+  --color-ring: var(--mr-ring);
+  --color-overlay: var(--mr-overlay);
+  --color-critical: var(--mr-critical);
+  --color-critical-fg: var(--mr-critical-fg);
+  --color-critical-soft: var(--mr-critical-soft);
+  --color-high: var(--mr-high);
+  --color-high-fg: var(--mr-high-fg);
+  --color-high-soft: var(--mr-high-soft);
+  --color-medium: var(--mr-medium);
+  --color-medium-fg: var(--mr-medium-fg);
+  --color-medium-soft: var(--mr-medium-soft);
+  --color-low: var(--mr-low);
+  --color-low-fg: var(--mr-low-fg);
+  --color-low-soft: var(--mr-low-soft);
+  --shadow-card: var(--mr-shadow-sm);
+  --shadow-pop: var(--mr-shadow-lg);
+}
+
+@theme {
+  --font-sans: "Inter", "Noto Sans Tamil", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+  /* Type scale 12 / 14 / 16 / 20 / 28 / 36 (text-xs, sm, base, xl, 2xl, 4xl) */
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.125rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-fade-in: mr-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-in-left: mr-slide-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-in-right: mr-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-slide-up: mr-slide-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-pop: mr-pop 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes mr-fade-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mr-slide-in-left {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}
+@keyframes mr-slide-in-right {
+  from { transform: translateX(100%); }
+  to { transform: none; }
+}
+@keyframes mr-slide-up {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mr-pop {
+  0% { opacity: 0; transform: scale(0.6); }
+  60% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}
+/* Network Pulse: soft 2 s halo around CRITICAL facilities */
+@keyframes mr-pulse {
+  0% { stroke-width: 0; stroke-opacity: 0.55; }
+  70% { stroke-opacity: 0; }
+  100% { stroke-width: 26; stroke-opacity: 0; }
+}
+/* Transfer arcs: dashes flowing donor -> receiver */
+@keyframes mr-dash {
+  to { stroke-dashoffset: -28; }
+}
+
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--mr-border);
+  }
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    background: var(--mr-canvas);
+    color: var(--mr-ink);
+    font-family: var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  html[lang="ta"] body {
+    line-height: 1.6;
+  }
+  :focus-visible {
+    outline: 2px solid var(--mr-ring);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--mr-brand) 25%, transparent);
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+/* Skip link: visible only when focused */
+.mr-skip-link {
+  position: absolute;
+  left: 0.75rem;
+  top: -4rem;
+  z-index: 100;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.5rem;
+  background: var(--mr-brand);
+  color: var(--mr-brand-fg);
+  font-weight: 600;
+}
+.mr-skip-link:focus {
+  top: calc(var(--mr-ribbon-h) + 0.5rem);
+}
+
+/* SIMULATED DATA ribbon: quiet diagonal hatching, not a risk colour */
+.mr-ribbon {
+  background-color: var(--mr-ribbon-bg);
+  color: var(--mr-ribbon-fg);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    color-mix(in srgb, var(--mr-brand) 22%, transparent) 0 8px,
+    transparent 8px 16px
+  );
+}
+
+/* ---------------------------- Leaflet ---------------------------- */
+.leaflet-container {
+  font: inherit;
+  background: var(--mr-surface-2);
+}
+.leaflet-container a {
+  color: var(--mr-brand-ink);
+}
+.leaflet-tooltip.mr-map-tooltip {
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  border: 1px solid var(--mr-border-strong);
+  border-radius: 0.5rem;
+  box-shadow: var(--mr-shadow-lg);
+  padding: 0.375rem 0.625rem;
+  font-size: 0.75rem;
+}
+.leaflet-tooltip.mr-map-tooltip::before {
+  display: none;
+}
+.dark .leaflet-control-attribution {
+  background: rgb(17 26 43 / 0.8);
+  color: var(--mr-muted);
+}
+.dark .leaflet-bar a {
+  background: var(--mr-surface);
+  color: var(--mr-ink);
+  border-color: var(--mr-border);
+}
+.mr-marker {
+  stroke: var(--mr-surface);
+  stroke-width: 2;
+  fill-opacity: 0.95;
+  transition: fill-opacity 150ms var(--mr-ease), stroke-width 150ms var(--mr-ease);
+}
+.mr-marker:hover {
+  fill-opacity: 1;
+  stroke-width: 3;
+}
+.mr-marker--CRITICAL { fill: var(--mr-critical); }
+.mr-marker--HIGH { fill: var(--mr-high); }
+.mr-marker--MEDIUM { fill: var(--mr-medium); }
+.mr-marker--LOW { fill: var(--mr-low); }
+.mr-marker--NONE { fill: var(--mr-subtle); }
+.mr-marker--selected {
+  stroke: var(--mr-ink);
+  stroke-width: 3;
+}
+.mr-pulse {
+  fill: none;
+  stroke: var(--mr-critical);
+  pointer-events: none;
+  animation: mr-pulse 2s var(--mr-ease) infinite;
+}
+.mr-arc {
+  fill: none;
+  stroke: var(--mr-brand);
+  stroke-linecap: round;
+}
+.mr-arc--PROPOSED {
+  stroke: var(--mr-subtle);
+  stroke-opacity: 0.8;
+}
+.mr-arc--animated {
+  animation: mr-dash 1.2s linear infinite;
+}
+.mr-arc--done {
+  stroke: var(--mr-low);
+  stroke-opacity: 0.7;
+}
+
+/* Respect reduced motion everywhere (pulse fades out, arcs stop flowing). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

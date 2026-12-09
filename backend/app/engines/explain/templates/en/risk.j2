@@ -1,0 +1,35 @@
+{# Stock-out risk (facility x medicine). c = render.template_context(facts, "en"). #}
+{% macro headline(c) -%}
+{{ c.med.display_name }} at {{ c.fac.display_name }}: {{ c.level }} stock-out risk
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{{ c.fac.display_name }} has {{ t.on_hand }} {{ unit_word(c.med.unit, 'en', v.on_hand) }} of {{ c.med.display_name }} on hand{% if t.days_of_cover %}, enough for about {{ t.days_of_cover }} days at the expected use of {{ t.daily_p50 }} per day{% endif %}.
+{% if c.flags.stockout_expected %}
+Without action, stock is most likely to run out in {{ t.days_p50 }} days{% if t.days_p10 and t.days_p90 %} (likely range {{ t.days_p10 }} to {{ t.days_p90 }} days){% elif t.days_p10 %} (possibly as early as {{ t.days_p10 }} days){% endif %}.
+{% else %}
+No stock-out is expected within the {{ t.forecast_horizon }}-day forecast.
+{% endif %}
+The chance of running out is {{ t.p_stockout_7d }} within {{ t.horizon_7d }} days and {{ t.p_stockout_14d }} within {{ t.horizon_14d }} days.
+Replenishment takes about {{ t.lead_time }} days{% if v.incoming %}, and {{ t.incoming }} {{ c.units }} are already on the way{% endif %}.
+{% if c.flags.outbreak %}
+An outbreak signal is active for {{ group_word(c.med.therapeutic_group, 'en') }} medicines nearby, so demand may rise further.
+{% elif c.flags.spike %}
+Recent demand is above the forecast range (a demand spike){% if t.trend_pct %}, trend {{ t.trend_pct }}{% endif %}.
+{% elif c.flags.trend_up %}
+Demand is up {{ t.trend_abs_pct }} compared with earlier weeks.
+{% elif c.flags.trend_down %}
+Demand is down {{ t.trend_abs_pct }} compared with earlier weeks.
+{% endif %}
+{% if f.transfer %}
+A transfer of {{ f.transfer.qty.text }} {{ c.units }} from {{ f.transfer.donor.display_name }}{% if f.transfer.travel_minutes %} (about {{ f.transfer.travel_minutes.text }} minutes away){% endif %} is proposed and waits for approval.
+{% elif f.donors %}
+{{ f.donors[0].facility.display_name }} has {{ f.donors[0].shareable.text }} shareable {{ c.units }}{% if f.donors[0].travel_minutes %} about {{ f.donors[0].travel_minutes.text }} minutes away{% endif %}.
+{% endif %}
+{% if f.suggestion %}
+A purchase of {{ f.suggestion.qty.text }} {{ c.units }} is suggested for the next order.
+{% endif %}
+{% if c.flags.vital %}This is a vital (V) medicine, so it gets higher priority.{% endif %}
+{% if c.flags.low_confidence %}Data for this item is incomplete, so treat the numbers with care.{% endif %}
+{%- endmacro %}

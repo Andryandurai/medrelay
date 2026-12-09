@@ -1,0 +1,23 @@
+{# Transfer proposal. #}
+{% macro headline(c) -%}
+Transfer {{ c.t.qty }} {{ c.units }} of {{ c.med.display_name }}: {{ c.f.donor.display_name }} to {{ c.f.receiver.display_name }}
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+{% if f.receiver_level %}
+{{ f.receiver.display_name }} is at {{ level_word(f.receiver_level, 'en') }} risk of running out of {{ c.med.name }}{% if t.receiver_days_of_cover %}, with about {{ t.receiver_days_of_cover }} days of cover{% endif %}{% if t.receiver_p_stockout_7d %} and a {{ t.receiver_p_stockout_7d }} chance of a stock-out within {{ t.horizon_7d }} days{% endif %}.
+{% else %}
+{{ f.receiver.display_name }} needs more {{ c.med.name }}.
+{% endif %}
+{{ f.donor.display_name }} can share {{ t.qty }} {{ c.units }}{% if f.batch %} from batch {{ f.batch.lot_no }}, which expires in {{ t.batch_days_to_expiry }} days{% endif %}.
+{% if t.distance_km %}The trip is {{ t.distance_km }} km, about {{ t.travel_minutes }} minutes{% if c.flags.cold_chain %}, by cold chain{% endif %}.{% endif %}
+{% if v.shortfall_covered %}
+It covers {{ t.shortfall_covered }} {{ c.units }} of the expected shortfall{% if v.waste_avoided_inr %} and avoids about {{ t.waste_avoided_inr }} of expiry waste{% endif %}.
+{% elif v.waste_avoided_inr %}
+It avoids about {{ t.waste_avoided_inr }} of expiry waste.
+{% endif %}
+The stock moved is worth {{ t.value_inr }}{% if c.flags.requires_admin %}, above the officer limit of {{ t.approval_threshold_inr }}, so an administrator must approve it{% endif %}.
+{% if v.checks_total %}{{ t.checks_passed }} of {{ t.checks_total }} safety checks pass{% if f.failed_checks %}; failing: {{ f.failed_checks | join(', ') }}{% endif %}.{% endif %}
+{% if f.status == 'PROPOSED' %}It waits for approval by an authorised officer.{% else %}Current status: {{ f.status | lower | replace('_', ' ') }}.{% endif %}
+{%- endmacro %}

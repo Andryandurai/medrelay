@@ -1,0 +1,8 @@
+{# Fallback when facts are missing or a template fails. #}
+{% macro headline(c) -%}
+{% if c.f.medicine and c.f.facility %}{{ c.f.medicine.display_name }} at {{ c.f.facility.display_name }}{% else %}No details yet{% endif %}
+{%- endmacro %}
+
+{% macro body(c) -%}
+There is not enough data to explain this item yet. Explanations are refreshed after each engine run.
+{%- endmacro %}

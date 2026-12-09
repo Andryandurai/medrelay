@@ -1,0 +1,20 @@
+{# Expiry risk of one batch. #}
+{% macro headline(c) -%}
+{{ c.med.display_name }} at {{ c.fac.display_name }}: batch {{ c.f.batch.lot_no }} expires in {{ c.t.days_to_expiry }} days
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}{% set f = c.f %}
+Batch {{ f.batch.lot_no }} at {{ c.fac.display_name }} has {{ t.qty_on_hand }} {{ c.units }} and expires on {{ f.batch.expiry_date }}, in {{ t.days_to_expiry }} days.
+{% if v.units_at_risk %}
+At the expected use, about {{ t.expected_use }} {{ c.units }} will be used before then, so {{ t.units_at_risk }} {{ c.units }} worth {{ t.value_at_risk }} may expire unused.
+{% else %}
+At the expected use, all of it should be used before it expires.
+{% endif %}
+{% if f.best_receiver and f.best_receiver.proposal_id is not none %}
+A transfer of {{ f.best_receiver.qty.text }} {{ c.units }} to {{ f.best_receiver.facility.display_name }} is already proposed.
+{% elif f.best_receiver %}
+{{ f.best_receiver.facility.display_name }} needs this medicine ({{ level_word(f.best_receiver.level, 'en') }} risk){% if f.best_receiver.travel_minutes %} and is about {{ f.best_receiver.travel_minutes.text }} minutes away{% endif %}.
+{% endif %}
+Suggested action: {{ f.action_text }}.
+{%- endmacro %}

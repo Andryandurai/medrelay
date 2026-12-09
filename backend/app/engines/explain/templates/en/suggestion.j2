@@ -1,0 +1,13 @@
+{# Purchase suggestion (max-min with safety stock). #}
+{% macro headline(c) -%}
+Purchase suggestion: {{ c.t.qty }} {{ c.units }} of {{ c.med.display_name }} for {{ c.fac.display_name }}
+{%- endmacro %}
+
+{% macro body(c) -%}
+{% set t = c.t %}{% set v = c.v %}
+The projected stock position at {{ c.fac.display_name }} is {{ t.position }} {{ c.units }}, {% if c.flags.below_min %}below{% else %}at or above{% endif %} the reorder level (Min) of {{ t.reorder_point }} {{ c.units }}.
+Min covers the expected use of {{ t.mean_daily }} per day over the {{ t.lead_time }}-day lead time plus a safety stock of {{ t.safety_stock }} {{ c.units }}; Max is {{ t.max_level }} {{ c.units }}.
+Ordering {{ t.qty }} {{ c.units }} ({{ t.packs }} packs, {{ t.value_inr }}) brings the stock back towards Max.
+{% if v.transfer_covered %}Transfers already cover {{ t.transfer_covered }} {{ c.units }} of the need.{% endif %}
+{% if c.flags.budget_ok %}It fits within the current budget (priority {{ t.priority }}).{% else %}It is not funded within the current budget (priority {{ t.priority }}).{% endif %}
+{%- endmacro %}
