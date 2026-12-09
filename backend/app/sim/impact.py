@@ -585,7 +585,43 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
             _maxmin_order(base, w, t, key, float(mean[i]), float(sd[i]))
 
 
-_POLICY_FN = {"REACTIVE": _reactive, "STATIC_MAXMIN": _static_maxmin, "MEDRELAY": _medrelay}
+def _medrelay_no_transfers(base: _Base, w: _World, t: int) -> None:
+    """Ablation: MedRelay's weekly forecast + max-min procurement WITHOUT the redistribution step (attribution
+    of MedRelay's gain over static max-min to forecasting vs transfers; not shown as a policy)."""
+    if t % CYCLE_DAYS != 0:
+        return
+    mean, sd = _forecast(base, t)
+    for i, key in enumerate(base.keys):
+        if mean[i] > 0:
+            _maxmin_order(base, w, t, key, float(mean[i]), float(sd[i]))
+
+
+ABLATION_KEY = "MEDRELAY_NO_TRANSFERS"
+_POLICY_FN = {"REACTIVE": _reactive, "STATIC_MAXMIN": _static_maxmin, "MEDRELAY": _medrelay,
+              ABLATION_KEY: _medrelay_no_transfers}
+ATTRIBUTION_KPIS = ("stockout_days", "unmet_units", "units_expired", "value_wasted_inr")
+
+
+def _attribution(values: dict[str, dict[str, list[float]]], abl: dict[str, list[float]]) -> dict[str, Any]:
+    """Split MedRelay's paired gain over static max-min into forecasting (static -> MedRelay without transfers)
+    and transfers (MedRelay without transfers -> MedRelay), on the same replications."""
+    out: dict[str, Any] = {
+        "method": "ablation on the same demand replications: STATIC_MAXMIN -> +forecasting (MedRelay's weekly "
+                  "forecast + max-min, no transfers) -> +transfers (full MedRelay); effects are paired "
+                  "differences (negative = fewer / less); shares are of the total mean change",
+        "ablation_policy": {"key": ABLATION_KEY, "name": "MedRelay without transfers (forecast + max-min only)",
+                            "uncertainty": {k: summarize(abl[k]) for k in KPI_KEYS}},
+    }
+    for k in ATTRIBUTION_KPIS:
+        st, nt, mr = values["STATIC_MAXMIN"][k], abl[k], values["MEDRELAY"][k]
+        total = paired_diff(mr, st, KPI_BETTER[k])
+        fc = paired_diff(nt, st, KPI_BETTER[k])
+        tr = paired_diff(mr, nt, KPI_BETTER[k])
+        tot = float(np.mean(mr) - np.mean(st))
+        out[k] = {"total": total, "forecasting": fc, "transfers": tr,
+                  "share_forecasting": _r4((float(np.mean(nt)) - float(np.mean(st))) / tot) if tot else None,
+                  "share_transfers": _r4((float(np.mean(mr)) - float(np.mean(nt))) / tot) if tot else None}
+    return out
 
 
 def _run_policy(base: _Base, key: str, *, with_series: bool = True) -> dict[str, Any]:
@@ -894,13 +930,15 @@ def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = 
     base = _load_base(session, days)
     reps = [base] + [_with_demand(base, _demand_paths(base, r)) for r in range(1, n_rep)]
     keys = [k for k, _ in POLICIES]
-    jobs: list[Job] = [(reps[r], k, with_series and r == 0) for r in range(n_rep) for k in keys]
+    run_keys = [*keys, ABLATION_KEY]
+    jobs: list[Job] = [(reps[r], k, with_series and r == 0 and k != ABLATION_KEY)
+                       for r in range(n_rep) for k in run_keys]
     results = _run_jobs(jobs)
-    by_rep = [results[r * len(keys):(r + 1) * len(keys)] for r in range(n_rep)]
+    by_rep = [results[r * len(run_keys):(r + 1) * len(run_keys)] for r in range(n_rep)]
     t_main = time.perf_counter() - t0
 
     policies = []
-    for (key, name), r in zip(POLICIES, by_rep[0], strict=True):
+    for (key, name), r in zip(POLICIES, by_rep[0][:len(keys)], strict=True):
         r = dict(r)
         extra, series = r.pop("_extra"), r.pop("_series")
         item: dict[str, Any] = {"key": key, "name": name, "kpis": r, "details": extra}
@@ -917,6 +955,7 @@ def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = 
     rng = rng_for("impact-bootstrap", base.seed, days, n_rep)
     ce = {f"MEDRELAY_vs_{ref}": cost_effectiveness(values["MEDRELAY"], values[ref], rng)
           for ref in ("REACTIVE", "STATIC_MAXMIN")}
+    abl = {k: [by_rep[r][len(keys)][k] for r in range(n_rep)] for k in KPI_KEYS}
     out: dict[str, Any] = {
         "days": days,
         "seed": base.seed,
@@ -935,6 +974,7 @@ def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = 
         "uncertainty": uncertainty,
         "paired": paired,
         "cost_effectiveness": ce,
+        "attribution": _attribution(values, abl),
     }
     if timing is not None:
         timing.update(main_s=round(t_main, 3), workers=_workers(len(jobs)))

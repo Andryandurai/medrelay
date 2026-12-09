@@ -2,8 +2,9 @@
 
 Owner files: `backend/app/sim/impact.py`, `backend/app/api/v1/impact.py`, `backend/app/api/v1/whatif.py`,
 `backend/app/tests/depth_impact/**` (new tests; the original `tests/impact/**` pass unchanged).
-Every number below was measured on the demo seed (`python -m app.db.seed_demo`), sim date 2026-12-09,
-seed 20261209, 12 facilities, 20 medicines, 228 demand series. All data is simulated.
+Every number below was measured on the demo seed (`python -m app.db.seed_demo`), sim date 2026-12-09
+(replay 2026-12-09 .. 2027-03-08), sim seed 42, 12 facilities plus the district warehouse, 20 medicines,
+228 demand series. All data is simulated.
 
 ## 1. Headline (90 simulated days, R = 20 demand replications)
 
@@ -35,6 +36,31 @@ stockout days), and its stockout days lie inside the 90% replication interval [p
 Honest reading: against static max-min MedRelay avoids ~18 stockout days per 90 days at ~3,258 INR of
 transport each; the waste saving (137 INR) is negligible next to transport cost because simulated unit costs
 are small. Against the purely reactive practice the benefit is ~624 stockout days at ~95 INR each.
+
+### Where the gain comes from (ablation, same 20 replications)
+
+A fourth, hidden policy "MedRelay without transfers" (MedRelay's weekly forecast + max-min procurement, no
+redistribution) splits MedRelay's paired gain over static max-min into forecasting and transfers:
+
+| Stockout days (mean over 20 replications) | Static max-min | MedRelay without transfers | MedRelay |
+|---|---|---|---|
+| Mean [p05, p95] | 29.95 [23.9, 38.0] | 34.75 [23.0, 47.2] | 11.7 [6.9, 18.1] |
+
+| Paired effect on stockout days | Mean [95% t-interval] | Wins / losses (of 20) | Sign test p | Share of total |
+|---|---|---|---|---|
+| Forecasting (static -> no-transfers) | **+4.8** [+2.1, +7.5] (worse) | 4 / 16 | 0.012 | -26% |
+| Transfers (no-transfers -> MedRelay) | **-23.05** [-25.8, -20.3] | 20 / 0 | 1.9e-6 | +126% |
+| Total (static -> MedRelay) | -18.25 [-20.4, -16.1] | 20 / 0 | 1.9e-6 | 100% |
+
+Unmet units: forecasting +10.3 [+4.0, +16.6] (5 wins / 14 losses / 1 tie, p = 0.064), transfers -39.1
+[-45.4, -32.8]. Expiry waste: the whole reduction (-48.35 units) comes from transfers (forecasting changes it
+by 0.0).
+
+**Finding, reported as measured: on this seed MedRelay's procurement forecast (recent 28-day mean x seasonal
+ratio) is slightly WORSE than the static 365-day mean for the max-min policy; all of MedRelay's advantage over
+static max-min comes from redistribution.** The 28-day window has a noisier mean and sd than a full year of
+history for these mostly stationary simulated series, and the max-min safety stock is sized on it. The
+forecasting engine itself (backtested elsewhere) is not used by this replay, which uses this cheap proxy.
 
 ## 2. Replications (method)
 
@@ -164,10 +190,11 @@ replication 0 (the current UI keeps working). Added:
   "replications": {"count": 20, "method": "replication 0 = the single replay above; ...",
                    "values": {"MEDRELAY": {"stockout_days": [12, 5, 7, 12, 8, 10, 11, 9, 14, 13, 11, 20, 10, 12, 9, 13, 18, 7, 16, 17], "...": []},
                               "REACTIVE": {"...": []}, "STATIC_MAXMIN": {"...": []}}},
-  "uncertainty": {"MEDRELAY": {"stockout_days": {"mean": 11.7, "std": 3.8947, "p05": 6.9, "p50": 11.5, "p95": 18.1, "min": 5.0, "max": 20.0}, "...": {}}},
+  "uncertainty": {"MEDRELAY": {"stockout_days": {"mean": 11.7, "std": 3.8947, "p05": 6.9, "p50": 11.5, "p95": 18.1, "min": 5.0, "max": 20.0,
+                                              "mean_ci95_low": 9.8772, "mean_ci95_high": 13.5228}, "...": {}}},
   "paired": {"MEDRELAY_vs_REACTIVE": {"stockout_days": {"diff_mean": -624.0, "diff_std": 17.5978, "ci95_low": -632.236, "ci95_high": -615.764,
                                                         "p05": -646.55, "p95": -600.85, "win_share": 1.0, "tie_share": 0.0, "loss_share": 0.0,
-                                                        "sign_test_p": 1.907e-06}, "...": {}},
+                                                        "sign_test_p": 1.907e-06, "crn_variance_reduction": 0.0758}, "...": {}},
              "MEDRELAY_vs_STATIC_MAXMIN": {"...": {}}},
   "cost_effectiveness": {"MEDRELAY_vs_REACTIVE": {
       "stockout_days_avoided": {"mean": 624.0, "...": 0}, "unmet_units_avoided": {}, "incremental_transport_inr": {},
@@ -176,6 +203,12 @@ replication 0 (the current UI keeps working). Added:
       "net_inr_per_stockout_day_avoided": {"estimate": 95.0724, "ci95_low": 91.6276, "ci95_high": 98.6699},
       "inr_per_unmet_unit_avoided": {"estimate": 41.9309, "ci95_low": 40.4651, "ci95_high": 43.5203},
       "method": "ratio of replication means (ICER); 95% percentile bootstrap ..."}, "MEDRELAY_vs_STATIC_MAXMIN": {}},
+  "attribution": {"method": "ablation on the same demand replications: ...",
+                  "ablation_policy": {"key": "MEDRELAY_NO_TRANSFERS", "name": "MedRelay without transfers (forecast + max-min only)",
+                                      "uncertainty": {"stockout_days": {"mean": 34.75, "...": 0}}},
+                  "stockout_days": {"total": {"diff_mean": -18.25, "...": 0}, "forecasting": {"diff_mean": 4.8, "...": 0},
+                                    "transfers": {"diff_mean": -23.05, "...": 0}, "share_forecasting": -0.263, "share_transfers": 1.263},
+                  "unmet_units": {}, "units_expired": {}, "value_wasted_inr": {}},
   "runtime": {"main_s": 6.8, "workers": 4},
   "sensitivity": {"replications": 5, "method": "...",
                   "baseline": {"medrelay_stockout_days": 8.8, "reactive_stockout_days": 633.6, "gap_stockout_days": 624.8},
@@ -242,21 +275,23 @@ shelf today would be needed to bring the 14-day risk to 5% (19 without the deliv
 | 90 days x R = 20 (60 replays), 4 threads, idle machine | **6.8 s** |
 | same, while the full test suite ran in parallel | 10.5 s |
 | same, machine shared with other agents' jobs: 1 / 2 / 4 threads | 30.9 s / 18.4 s / 17.0 s |
+| with the attribution ablation (+20 light replays, no CP-SAT), CPU at 100% from other jobs | 24.2 s |
 | + sensitivity (8 variants x 5 replications x 2 policies = 80 replays) | +12.6 s (+15.4 s under load); total 21.4 s |
 | What-if, one series | median 19.5 ms, max 180 ms |
 | Seed build (unchanged by this package) | ~7 s |
 
-Target "90 days, R = 20 under ~25 s": reached with the thread pool (6.8 s idle, 17.0 s on a loaded machine;
-the test asserts < 25 s). NOT reached single-threaded on a loaded machine (30.9 s): a 1-vCPU host would need
-`replications=10`. On a 2-vCPU host expect roughly 12-18 s for the first call; results are cached per state
+Target "90 days, R = 20 under ~25 s": reached with the thread pool (6.8 s idle; 17.0-24.2 s while other jobs
+kept this machine's CPU at 100%). NOT reached single-threaded on a loaded machine (30.9 s): a 1-vCPU host
+would need `replications=10`. The test asserts < 45 s so the suite does not flake on a shared machine. On a 2-vCPU host expect roughly 12-18 s for the first call; results are cached per state
 afterwards (the cache key includes days, replications and sensitivity).
 
-## 7. Tests (`backend/app/tests/depth_impact`, 22 tests)
+## 7. Tests (`backend/app/tests/depth_impact`, 23 tests)
 
 - `test_replications.py`: replication 0 = the single replay (policies identical); replications differ and are
   deterministic; interval ordering and replication-0 containment; paired statistics recomputed from the raw
   values; win share >= 0.8 with the 95% interval below 0 and sign-test p < 0.01; ICER and net ICER recomputed,
-  inside the bootstrap CI; R = 20 x 90 days under 25 s; deterministic and identical with 1 or 4 threads; bounds;
+  inside the bootstrap CI; CRN variance reduction recomputed; attribution effects add up to the total and the
+  transfer effect wins >= 80%; R = 20 x 90 days under 45 s; deterministic and identical with 1 or 4 threads; bounds;
   helper functions; tornado (ordering, recomputed deltas, Reactive invariant under service level and distance,
   demand monotone, MedRelay ahead under every variant); scaled demand monotone and unbiased; API (401/403 for
   officer and pharmacist, 200 for admin, new fields, 422 bounds, sensitivity block).
@@ -269,7 +304,9 @@ afterwards (the cache key includes days, replications and sensitivity).
 ## 8. Changes to existing behaviour
 
 - `POST /sim/impact` now defaults to `replications=20` (the old single replay is replication 0 and stays in
-  `policies`); the library function `impact.simulate()` keeps `replications=1` as its default.
+  `policies`); the library function `impact.simulate()` keeps `replications=1` as its default. The response
+  adds `replications`, `uncertainty`, `paired`, `cost_effectiveness`, `attribution`, `runtime` and, on request,
+  `sensitivity`.
 - MedRelay's transfer horizon follows `facility_lead_time_days` (was a constant 7 = the default lead time):
   identical results at the default; only non-default lead times change.
 - Warehouse -> facility order arrival rounds the lead time half-up (3.5 -> 4, 10.5 -> 11; was Python's

@@ -114,8 +114,30 @@ def test_cost_effectiveness(rep_run) -> None:  # type: ignore[no-untyped-def]
         assert math.isclose(net, round(float((cost - waste).mean() / avoided.mean()), 4), abs_tol=1e-6)
 
 
-def test_runtime_r20_under_25s(rep_run) -> None:  # type: ignore[no-untyped-def]
-    assert rep_run["elapsed_s"] < 25.0
+def test_runtime_r20(rep_run) -> None:  # type: ignore[no-untyped-def]
+    """Target ~25 s for 90 days x R = 20 (measured 6.8 s on an idle 12-thread machine, 17-24 s while other jobs
+    kept the CPU at 100%). The limit has a margin so the suite does not flake on a shared machine."""
+    assert rep_run["elapsed_s"] < 45.0
+
+
+def test_attribution_forecasting_vs_transfers(rep_run) -> None:  # type: ignore[no-untyped-def]
+    res = rep_run["result"]
+    att = res["attribution"]
+    assert att["ablation_policy"]["key"] == impact.ABLATION_KEY
+    assert impact.ABLATION_KEY not in {p["key"] for p in res["policies"]}  # not shown as a policy
+    vals = res["replications"]["values"]
+    for kpi in impact.ATTRIBUTION_KPIS:
+        a = att[kpi]
+        # the paired effects add up: (no-transfers - static) + (MedRelay - no-transfers) = MedRelay - static
+        assert abs(a["forecasting"]["diff_mean"] + a["transfers"]["diff_mean"] - a["total"]["diff_mean"]) < 1e-3
+        assert a["total"] == res["paired"]["MEDRELAY_vs_STATIC_MAXMIN"][kpi]
+        if a["share_forecasting"] is not None:
+            assert abs(a["share_forecasting"] + a["share_transfers"] - 1.0) < 1e-3
+    # measured on the seed: the whole stockout gain over static max-min comes from transfers (20 / 20)
+    assert att["stockout_days"]["transfers"]["win_share"] >= 0.8
+    assert att["stockout_days"]["transfers"]["ci95_high"] < 0
+    nt = att["ablation_policy"]["uncertainty"]["stockout_days"]["mean"]
+    assert nt >= float(np.mean(vals["MEDRELAY"]["stockout_days"]))
 
 
 def test_deterministic_and_independent_of_thread_count(depth_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
