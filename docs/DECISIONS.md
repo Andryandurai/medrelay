@@ -53,3 +53,9 @@
 | D31 | "Reset demo" restores the seed in place with SQLite's online backup API (falls back to replacing the file), because Windows refuses to delete a DB file another request still has open (WinError 32). |
 | D32 | The time machine applies only the network's routine monthly replenishment; MedRelay proposals and POs need human approval. Advancing without approving therefore shows new risks accumulating (seed: 8 CRITICAL → 20 after 7 idle days, 17 stock-out facility-days); approving the demo transfers removes A×X from CRITICAL. This is intended (human in the loop). |
 | D33 | `PUT /settings` validates every value against a RANGES table (422, nothing saved on error). |
+
+## Depth wave decisions (20:45)
+| # | Decision |
+|---|---|
+| D34 | Depth packages run in isolated git worktrees (`medrelay-depth/<pkg>`, branches `depth/<pkg>`) so they cannot disturb the concurrent UI wave and its browser tests; merged into `main` after independent review. |
+| D35 | Depth data lives in NEW tables only (no new columns on existing tables), so existing SQLite files keep working: startup `create_all` adds missing tables. |

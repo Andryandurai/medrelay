@@ -3,6 +3,20 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 20:47 — Depth wave started (user: "ultracode, Opus 5.5 max, a lot of depth")
+- Foundation commit `b01b6c5`: new tables `forecast_eval`, `data_quality_issues`, `proposal_alternatives`,
+  `audit_chain`, `upload_batches`, `copilot_log` (new tables only, so existing DB files keep working); pruning of
+  run-tagged tables; router names routing/whatif/trace/methodology/signals/quality registered.
+- Six isolated git worktrees `C:\Users\Andry\Projects\medrelay-depth\<pkg>` (branches `depth/<pkg>`), each built by
+  one agent then reviewed adversarially by another (workflow `medrelay-depth-wave`):
+  - **forecast**: pinball loss, CRPS, calibration (conformal adjustment), automatic model selection, FVA, backtest viewer API.
+  - **signals**: Kulldorff space-time scan statistic + CUSUM/EWMA, precision/recall/detection delay vs ground truth, data-quality issues + trust score.
+  - **optim**: "alternatives considered" with binding reasons, solver transparency, multi-stop pickup-and-delivery VRP route bundling (OR-Tools) with savings vs direct trips.
+  - **copilot**: natural-language Q&A over read-only tools, deterministic NLU (EN + Tamil) with optional guarded Gemini, labelled eval set.
+  - **impact**: replications with 90 % intervals and paired win share, tornado sensitivity, cost-effectiveness, what-if risk API.
+  - **trust**: tamper-evident audit hash chain + verify, CSV uploads with validation report, provenance trace API, live methodology API.
+- Branches are merged into `main` after review; the frontend surfaces them in a following wave.
+
 ## 20:37 — UI implementation resumed (user request)
 - Resumed `medrelay-ui-implement` (run `wf_3267f505-a55`): PKG-A reused from cache; PKG-B/C/D continue from their
   partial changes (66 files in the working tree), then the verifier runs tests, E2E and retakes screenshots.

@@ -16,6 +16,8 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | S5 UI demo surface | 14:15–15:30 | ✅ all pages built 13:50 (build OK, 57 tests); real-browser run in integration |
 | Integration: impact simulator, scenario fixes, browser E2E + screenshots | 13:56–15:00 | ✅ done 19:10 (276 backend, 59 frontend, 9 E2E tests) |
 | UI/UX polish ("captivating") | 9 Dec evening | ✅ spec `docs/UI-POLISH.md` (32 items) · 🔄 implementation resumed 20:37 (PKG-A done; B/C/D continuing) |
+| Depth wave (6 backend packages in worktrees + review) | 9 Dec 20:47–22:45 | 🔄 running |
+| Depth surfaced in the UI, final review, merge | 9 Dec night / 10 Dec morning | ⬜ |
 | — FEATURE FREEZE | 15:30 | |
 | S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ⬜ host TBD |
 | S7 rehearsal + screenshots | 16:05–16:20 | ⬜ |
