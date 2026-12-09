@@ -8,8 +8,11 @@ the modified inputs. Both runs use the SAME demand paths (the risk step's RNG ke
 rng_for(sim_date, "risk", facility, medicine), so the baseline reproduces the risk engine): the scenario
 differs only by its inputs (common random numbers), which makes the deltas exact paired differences and
 the response monotone by construction:
-- demand_mult m scales every simulated demand path, D' = floor(m * D + 0.5) (nondecreasing in m on every
-  path, so more demand never lowers P(stockout));
+- demand_mult m scales every simulated demand path with unbiased stochastic rounding D' = floor(m * D + U),
+  U ~ U(0, 1) drawn once per path and day (after the risk step's draws) and shared by every multiplier:
+  E[D'] = m * D, and D' is nondecreasing in m on every path, so more demand never lowers P(stockout). (Round
+  half-up, floor(m * D + 0.5), was biased for the small daily counts of most series: x1.2 was realised as
+  x0.94 of the request on the median series and as x1.0, i.e. no change, on some; review finding.);
 - on_hand_delta > 0 adds a lot that does not expire within the horizon; < 0 removes units FEFO;
 - incoming_delta > 0 adds one delivery arriving after the (scenario) lead time; < 0 removes pending units,
   latest arrivals first;
@@ -53,7 +56,8 @@ TARGET_DAYS = 14
 MAX_DELTA = 1_000_000
 METHOD = ("Risk-engine Monte Carlo re-run for one series: baseline and scenario share the same demand paths "
           "(common random numbers, the risk step's RNG key), so every delta is a paired difference; "
-          "demand_mult scales each path, stock changes are applied FEFO / as a non-expiring lot.")
+          "demand_mult scales each path with unbiased stochastic rounding floor(m x D + U) (U shared by every "
+          "multiplier), stock changes are applied FEFO / as a non-expiring lot.")
 
 
 @dataclass
@@ -105,11 +109,14 @@ def apply_incoming_delta(incoming: np.ndarray, delta: float, arrival_day: int) -
     return inc
 
 
-def scale_paths(paths: np.ndarray, mult: float) -> np.ndarray:
-    """Demand paths x mult, rounded half-up (nondecreasing in mult on every path; mult = 1 is the identity)."""
+def scale_paths(paths: np.ndarray, mult: float, u: np.ndarray | float = 0.5) -> np.ndarray:
+    """Demand paths x mult, rounded floor(mult x D + u) (nondecreasing in mult on every path for a fixed u;
+    mult = 1 is the identity for integer paths). The endpoint passes u ~ U(0, 1), one per path and day, shared
+    by every multiplier: unbiased stochastic rounding, E = mult x D. u = 0.5 is round half-up (biased for the
+    small daily counts of most series)."""
     if mult == 1.0:
         return paths
-    return np.floor(np.asarray(paths, dtype=float) * float(mult) + 0.5)
+    return np.floor(np.asarray(paths, dtype=float) * float(mult) + u)
 
 
 def evaluate(paths: np.ndarray, mean: np.ndarray, batches: list[tuple[int, float]], incoming: np.ndarray,
@@ -192,12 +199,15 @@ def compute_whatif(inp: SeriesInputs, sim_date: date, rng: np.random.Generator, 
     H = len(inp.dates)
     mean, var = risk.demand_moments(inp.p10, inp.p50, inp.p90)
     base_paths = risk.sample_demand(rng, mean, var, paths)
+    # rounding uniforms for demand_mult, drawn AFTER the risk step's draws (the baseline paths stay the engine's)
+    # and independent of the scenario inputs, so every multiplier of a series shares them (monotone in m)
+    u = rng.random(base_paths.shape)
     lt_s = float(lead_time_days) if lead_time_days is not None else inp.lead_time
     arrival = min(max(1, int(math.ceil(lt_s))), max(0, H - 1))
     b_batches, b_inc = inp.batches, inp.incoming
     s_batches = apply_on_hand_delta(inp.batches, on_hand_delta, H)
     s_inc = apply_incoming_delta(inp.incoming, incoming_delta, arrival)
-    s_paths = scale_paths(base_paths, demand_mult)
+    s_paths = scale_paths(base_paths, demand_mult, u)
     base = evaluate(base_paths, mean, b_batches, b_inc, inp.lead_time)
     scen = evaluate(s_paths, mean * float(demand_mult), s_batches, s_inc, lt_s)
     b_row, s_row = _row(base, sim_date, inp.dates, ved), _row(scen, sim_date, inp.dates, ved)

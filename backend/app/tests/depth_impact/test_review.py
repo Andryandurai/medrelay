@@ -163,6 +163,31 @@ def test_whatif_at_multiplier_one_is_the_risk_engine(depth_session) -> None:  # 
         assert (b["days_p10"], b["days_p50"], b["days_p90"]) == (ref["days_p10"], ref["days_p50"], ref["days_p90"])
 
 
+def test_whatif_demand_multiplier_is_unbiased(depth_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Review finding (fixed): round-half-up scaling floor(m x D + 0.5) of the small daily counts of most series
+    realised demand x0.5 as x0.66 (median series) and x1.2 as x1.13 (x1.0 on some series), while the scenario's
+    daily rate and CRITICAL rule used exactly m x mean. The scenario paths must carry m x the baseline demand."""
+    seen: list[float] = []
+    real_evaluate = whatif.evaluate
+
+    def spy(paths, *a, **k):  # type: ignore[no-untyped-def]
+        seen.append(float(np.asarray(paths).sum()))
+        return real_evaluate(paths, *a, **k)
+
+    monkeypatch.setattr(whatif, "evaluate", spy)
+    low = [r for r in _rows(depth_session) if 0.2 < r.daily_p50 < 3][::6]
+    assert len(low) >= 10
+    for m in (0.5, 0.8, 1.2, 1.5):
+        ratios = []
+        for r in low:
+            seen.clear()
+            _wi(depth_session, r, demand_mult=m)
+            base_sum, scen_sum = seen[0], seen[1]  # evaluate(baseline paths), then evaluate(scenario paths)
+            ratios.append(scen_sum / (m * base_sum))
+        assert 0.98 <= float(np.median(ratios)) <= 1.02, (m, ratios)
+        assert all(0.93 <= x <= 1.07 for x in ratios), (m, ratios)
+
+
 def _inf(x: float | None) -> float:
     return math.inf if x is None else float(x)
 
