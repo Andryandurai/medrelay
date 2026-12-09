@@ -19,6 +19,9 @@ numbers). API contract: `docs/API.md`. Progress: `docs/PROGRESS.md`. Decisions: 
 7. Windows-first (PowerShell, pathlib), pinned versions (`backend/requirements*.txt`), seeded sim.
 8. Tests with every step; do not move on with failing tests; report skipped tests honestly.
 9. Commit locally per step; push only after the user's one-time "go-ahead to publish".
+10. Record EVERY change in `docs/CHANGELOG.md` (newest first, IST time, what changed and where);
+    keep `docs/PROGRESS.md` (status) and `docs/DECISIONS.md` (why) current. The project lives
+    only in `C:\Users\Andry\Projects\medrelay` (F:\MedRelay is an empty pointer folder).
 
 ## Layout and commands
 - Backend: `backend/` (FastAPI, SQLAlchemy 2, SQLite). Python: `backend\.venv\Scripts\python.exe`.
