@@ -392,6 +392,11 @@ Measurements (seed of 9 Dec; "original" = builder's commit `9af084f`, "fixed" = 
 | Odd inputs | | 501 chars -> 422; blank, zero-width, emoji, `<script>`, "a", "?????" -> `help`; a 500-character string of fuzzy near-names answered with the guard passing in < 3 s | `test_odd_and_huge_inputs` |
 | Random fuzz | | 600 random questions (1-12 tokens drawn from alias tokens and cue words, EN/TA, all 6 demo users): 0 exceptions, 0 guard failures, worst 99 ms; the test keeps a seeded 240-question version | `test_random_vocabulary_questions_never_crash_or_fail_the_guard` |
 
+Full backend suite after the review (commit `91f5194`, code identical to `e6636ce`): **350 passed**, 0 failed,
+0 skipped in 127.6 s (`python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`); before the review: 319.
+The copilot is not on the seed path; the seed still gives A x X and B x Y CRITICAL and proposals B->A (X),
+A->B (Y), C->B (Z) (checked by SQL on a fresh seed, 11.6 s while other agents' suites shared the machine).
+
 REVIEW misses after the fixes (13, left unfixed so the number stays blind): no cue for "what's behind"
 (explain), "vital medicine" (search), "what does the district look like" (briefing), "to share"
 (availability; only "shareable" is a cue), "vitamin B12" (not in the catalogue: the answer asks which
