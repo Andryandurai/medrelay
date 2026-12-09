@@ -79,7 +79,7 @@ def signal_eval(user: User = Depends(get_current_user), db: Session = Depends(ge
     metrics computed on simulated ground truth, so they are visible to every role)."""
     run_id = latest_run_id(db)
     run = db.get(EngineRun, run_id) if run_id else None
-    empty: dict[str, Any] = {"run_id": run_id, "methods": [], "selected": None, "n_events": 0,
+    empty: dict[str, Any] = {"run_id": run_id, "methods": [], "selected": None, "stored": {}, "n_events": 0,
                              "eval_start": None, "eval_end": None, "events": {}, "parameters": {}}
     if run is None:
         return empty
@@ -93,6 +93,9 @@ def signal_eval(user: User = Depends(get_current_user), db: Session = Depends(ge
                                            "false_alarms_per_30d", "false_alarms", "n_signals", "n_events")}
                     for m in summ["methods"]],
         "selected": summ.get("method"),
+        # what is actually stored as OUTBREAK rows: the selected detector plus the D20 rule's
+        # non-duplicate rows, scored the same way
+        "stored": {"methods": summ.get("stored_methods", [summ.get("method")]), **(summ.get("stored_eval") or {})},
         "n_events": int(summ.get("n_events") or 0),
         "eval_start": summ.get("outbreak_eval_start"),
         "eval_end": (run.sim_date - timedelta(days=1)).isoformat(),

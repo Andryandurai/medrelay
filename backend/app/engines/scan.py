@@ -14,7 +14,12 @@ never contaminates its own expectation):
     phi(t)  overdispersion = median over DISP_DAYS of the Pearson residuals (x_u - B_u)^2 / B_u,
             divided by 0.4549 (median of chi2_1), clipped to [1, 100]. The median keeps past
             outbreaks from inflating phi; using our own one-step residuals makes phi include the
-            baseline's estimation error and seasonal drift, not just sampling noise.
+            baseline's estimation error and seasonal drift, not just sampling noise. A cell is valid
+            only once phi has >= PHI_MIN_RESIDUALS past residuals (no later estimate is back-filled
+            into earlier days), so detection starts WARMUP_DAYS + GUARD_DAYS + 14 = 84 days in.
+    gaps    with an `observed` mask, unreported days (internal reporting gaps) are missing, not zero:
+            left out of the weekday means, level and trend, never tested; a cell needs >= 14 reported
+            days in its level window. With every day reported this is exactly the plain computation.
 
 Space-time scan (Kulldorff 2001 prospective scan with expected counts, i.e. the expectation-based
 Poisson form of Neill et al. 2005), per group and day t:
@@ -29,7 +34,9 @@ The null replicates also re-estimate the baseline from the simulated counts (sam
 the baseline's own, day-to-day correlated estimation error is part of the null.
 p_mc = (1 + #{lambda_r >= lambda}) / (R + 1) (resolution 1/200); p_gumbel fits a Gumbel law to the
 R null maxima (reported; it was anti-conservative on null data, ~0.15 at alpha 0.05);
-p_pooled pools the null maxima of the days within +-POOL_DAYS (31 x 199 draws, resolution ~1/6000).
+p_pooled pools the null maxima of the trailing days [t - POOL_DAYS, t] (31 x 199 draws, resolution
+~1/6000). Only past and current days are pooled: a later day's null depends on data after t, so a
+centred pool would leak the future into the historical evaluation (and differ from the live run).
 A day alarms when p_pooled < 1 / RECURRENCE_DAYS and the cluster's relative risk >= MIN_RR.
 Alarms are merged into signals (same group, overlapping facilities, gap <= 7 days). Syndrome
 attribution: a group-g signal is dropped when the other outbreak group is at least as elevated
@@ -77,7 +84,8 @@ N_REPLICATIONS = 199
 ALPHA = 0.05
 RECURRENCE_DAYS = 365.0  # one false alarm per group-year when the null holds (a-priori choice)
 MERGE_GAP_DAYS = 7
-POOL_DAYS = 15  # null maxima pooled over +-15 days for the alarm p-value
+POOL_DAYS = 30  # alarm p-value pools the null maxima of the trailing days [t-30, t] (prospective)
+PHI_MIN_RESIDUALS = 14  # phi needs >= 14 past one-step residuals before a cell is tested
 MIN_RR = 1.5  # high-rate clusters must have relative risk >= 1.5 (as SaTScan's RR restriction)
 MATCH_GRACE_DAYS = 5
 CUSUM_K = 0.5
@@ -102,56 +110,86 @@ class Baseline:
     expected: np.ndarray  # (N, T) B
     phi: np.ndarray  # (N, T) overdispersion
     valid: np.ndarray  # (N, T) bool: enough history for a prospective baseline
+    observed: np.ndarray | None = None  # (N, T) bool: reported days (None = every day), as used for B
 
 
 def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, phi_from: int = 0,
-             pools: list[list[int]] | None = None, with_phi: bool = True) -> Baseline:
+             pools: list[list[int]] | None = None, with_phi: bool = True,
+             observed: np.ndarray | None = None) -> Baseline:
     """Prospective baseline for every row of X (N, T); see the module docstring. phi is estimated for
-    columns >= phi_from only (earlier columns reuse the first estimate) to save time."""
+    columns >= phi_from only (earlier columns reuse the first estimate) to save time.
+
+    observed (N, T) bool marks reported days. An unreported day inside a series (an internal reporting
+    gap) is missing, not zero demand: it is left out of the weekday means, the level and the trend, it is
+    never tested, and a cell needs >= LEVEL_DAYS / 2 reported days in its level window (and in the
+    previous window for the trend). Days before a row's first_obs keep the old treatment. When every day
+    is reported the computation is exactly the observed=None one."""
     X = np.asarray(X, dtype=float)
     N, T = X.shape
     B = np.zeros((N, T))
     phi = np.ones((N, T))
     valid = np.zeros((N, T), dtype=bool)
+    rep = None if observed is None else np.asarray(observed, dtype=bool)
+    if rep is not None and first_obs is not None:
+        rep = rep | (np.arange(T)[None, :] < np.asarray(first_obs)[:, None])
+    if rep is not None and rep.all():
+        rep = None
     if N == 0 or T <= WARMUP_DAYS:
-        return Baseline(B, phi, valid)
+        return Baseline(B, phi, valid, rep)
     dow = (np.arange(T) + start.weekday()) % 7
     M = np.stack([(dow == d).astype(float) for d in range(7)])  # (7, T)
     zero = np.zeros((N, 1))
-    cs = np.stack([np.concatenate([zero, np.cumsum(X * M[d], axis=1)], axis=1) for d in range(7)])  # (7, N, T+1)
-    cn = np.stack([np.concatenate([[0.0], np.cumsum(M[d])]) for d in range(7)])  # (7, T+1)
+    Xo = X if rep is None else np.where(rep, X, 0.0)
+    cs = np.stack([np.concatenate([zero, np.cumsum(Xo * M[d], axis=1)], axis=1) for d in range(7)])  # (7, N, T+1)
+    if rep is None:
+        cn = np.stack([np.concatenate([[0.0], np.cumsum(M[d])]) for d in range(7)])[:, None, :]  # (7, 1, T+1)
+    else:  # per-row counts of reported days
+        cn = np.stack([np.concatenate([zero, np.cumsum(rep * M[d], axis=1)], axis=1) for d in range(7)])
     t = np.arange(WARMUP_DAYS, T)
     e = t - GUARD_DAYS  # history used: columns [0, e)
-    wk_mean = cs[:, :, e] / np.maximum(cn[:, e], 1.0)[:, None, :]  # (7, N, Tv)
+    wk_mean = cs[:, :, e] / np.maximum(cn[:, :, e], 1.0)  # (7, N, Tv)
     avg = wk_mean.mean(axis=0)  # (N, Tv)
     w = np.where(avg > 0, wk_mean / np.where(avg > 0, avg, 1.0), 1.0)  # (7, N, Tv)
     w = np.maximum(w, 0.05)
     win = cs[:, :, e] - cs[:, :, e - LEVEL_DAYS]  # per-weekday sums in the level window (7, N, Tv)
-    level = (win / w).sum(axis=0) / LEVEL_DAYS  # (N, Tv)
+    prev_win = cs[:, :, e - LEVEL_DAYS] - cs[:, :, e - 2 * LEVEL_DAYS]
+    if rep is None:
+        n_lv = n_pv = np.full((N, t.size), float(LEVEL_DAYS))
+    else:
+        n_lv = (cn[:, :, e] - cn[:, :, e - LEVEL_DAYS]).sum(axis=0)
+        n_pv = (cn[:, :, e - LEVEL_DAYS] - cn[:, :, e - 2 * LEVEL_DAYS]).sum(axis=0)
+    level = (win / w).sum(axis=0) / (LEVEL_DAYS if rep is None else np.maximum(n_lv, 1.0))  # (N, Tv)
     w_today = w[dow[t], :, np.arange(t.size)].T  # (N, Tv)
     # pooled seasonal trend: median over the pool's rows of ln(level / level of the 28 days before),
     # projected from the level window's centre to t (TREND_SPAN days), clipped to [0.7, 1.5]
-    prev = ((cs[:, :, e - LEVEL_DAYS] - cs[:, :, e - 2 * LEVEL_DAYS]) / w).sum(axis=0) / LEVEL_DAYS
+    prev = (prev_win / w).sum(axis=0) / (LEVEL_DAYS if rep is None else np.maximum(n_pv, 1.0))
     lr = np.log((level + 0.5) / (prev + 0.5))
+    if rep is not None:
+        lr = np.where((n_lv >= LEVEL_DAYS / 2) & (n_pv >= LEVEL_DAYS / 2), lr, np.nan)
     trend = np.ones_like(level)
     for rows in (pools if pools is not None else [list(range(N))]):
         if rows:
-            g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
+            if rep is None:
+                g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
+            else:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    g = np.nan_to_num(np.nanmedian(lr[rows], axis=0), nan=0.0) * (TREND_SPAN / LEVEL_DAYS)
             trend[rows] = np.exp(np.clip(g, math.log(0.7), math.log(1.5)))[None, :]
     B[:, t] = level * w_today * trend
-    valid[:, t] = True
+    valid[:, t] = True if rep is None else (rep[:, t] & (n_lv >= LEVEL_DAYS / 2))
     if first_obs is not None:
         valid &= (np.arange(T)[None, :] - WARMUP_DAYS) >= np.asarray(first_obs)[:, None]
     B = np.where(valid, B, 0.0)
     if not with_phi:
-        return Baseline(B, phi, valid)
+        return Baseline(B, phi, valid, rep)
     # overdispersion from our own one-step Pearson residuals (median, robust to past outbreaks):
     # phi(t) uses the residuals of days [t - GUARD - DISP, t - GUARD)
     pr = np.where(valid, (X - B) ** 2 / np.maximum(B, 0.5), np.nan)
     cols = np.arange(max(WARMUP_DAYS, phi_from), T)
     P = np.concatenate([np.full((N, DISP_DAYS), np.nan), pr], axis=1)
     win = np.lib.stride_tricks.sliding_window_view(P, DISP_DAYS, axis=1)[:, cols - GUARD_DAYS]  # (N, C, DISP)
-    enough = (~np.isnan(win)).sum(axis=-1) >= 14
+    enough = (~np.isnan(win)).sum(axis=-1) >= PHI_MIN_RESIDUALS
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
         med = np.nanmedian(np.where(enough[..., None], win, np.nan), axis=-1)
@@ -160,13 +198,17 @@ def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, ph
         ok = np.flatnonzero(~np.isnan(est[i]))
         if ok.size:
             row = est[i].copy()
-            row[: ok[0]] = row[ok[0]]  # before 14 residuals exist: the first estimate
+            row[: ok[0]] = row[ok[0]]  # placeholder only: these cells are made invalid below
             for j in range(ok[0] + 1, row.size):  # carry forward over gaps
                 if np.isnan(row[j]):
                     row[j] = row[j - 1]
             phi[i, cols] = row
             phi[i, : cols[0]] = row[0]
-    return Baseline(B, phi, valid)
+            valid[i, cols[: ok[0]]] = False  # no past phi estimate yet: a later one would leak the future
+        else:
+            valid[i, cols] = False
+    B = np.where(valid, B, 0.0)
+    return Baseline(B, phi, valid, rep)
 
 
 # ------------------------------------------------------------------ space-time scan
@@ -249,19 +291,32 @@ def null_replicates(rng: np.random.Generator, B: np.ndarray, phi: np.ndarray, R:
     return rng.poisson(np.maximum(lam, 0.0)).astype(float)
 
 
-def null_world(rng: np.random.Generator, X: np.ndarray, base: Baseline, R: int, start: date | None = None
-               ) -> tuple[np.ndarray, np.ndarray]:
+def null_world(rng: np.random.Generator, X: np.ndarray, base: Baseline, R: int, start: date | None = None,
+               pools: list[list[int]] | None = None) -> tuple[np.ndarray, np.ndarray]:
     """R null histories Y ~ NegBin(B, phi) AND their re-estimated baselines (same estimator as the
-    data), so the null includes the baseline's own estimation error (auto-correlated over days).
+    data, including the same trend pools: rows of X, default all rows), so the null includes the
+    baseline's own estimation error (auto-correlated over days).
     Returns (Y (R, N, T), B_Y (R, N, T)), both 0 where the data baseline is not valid."""
     N, T = X.shape
     Y = null_replicates(rng, base.expected, base.phi, R)
     Y = np.where(base.valid[None], Y, np.asarray(X, dtype=float)[None])  # warm-up days: the real data
     flat = Y.reshape(R * N, T)
-    pools = [list(range(r * N, (r + 1) * N)) for r in range(R)]
-    by = baseline(flat, start or date(2000, 1, 3), pools=pools, with_phi=False).expected.reshape(R, N, T)
+    groups = pools if pools is not None else [list(range(N))]
+    rpools = [[r * N + i for i in rows] for r in range(R) for rows in groups if rows]
+    obs = None if base.observed is None else np.tile(base.observed, (R, 1))
+    by = baseline(flat, start or date(2000, 1, 3), pools=rpools, with_phi=False, observed=obs).expected.reshape(R, N, T)
     by = np.where(base.valid[None], by, 0.0)
     return np.where(base.valid[None], Y, 0.0), by
+
+
+def pooled_p_values(lam: np.ndarray, null_max: np.ndarray, days: int = POOL_DAYS) -> np.ndarray:
+    """Prospective pooled Monte Carlo p-value: lam[j] (T,) against the null maxima (R, T) of the
+    trailing days [j - days, j] only; later days are never pooled (their null depends on data after j)."""
+    out = np.ones(lam.shape)
+    for j in range(lam.size):
+        pool = null_max[:, max(0, j - days): j + 1]
+        out[j] = (1.0 + float((pool >= lam[j] - 1e-12).sum())) / (pool.size + 1.0)
+    return out
 
 
 def gumbel_p(lam: np.ndarray, null_max: np.ndarray) -> np.ndarray:
@@ -316,13 +371,9 @@ def space_time_scan(X: np.ndarray, base: Baseline, fac_ids: list[int], coords: d
     lam_e, lam_re = lam[sl], lam_r[:, sl]
     p_mc = (1.0 + (lam_re >= lam_e[None, :] - 1e-12).sum(axis=0)) / (R + 1.0)
     p_g = np.minimum(gumbel_p(lam_e, lam_re), 1.0)
-    # pooled Monte Carlo p-value: null maxima of the days within +-POOL_DAYS (R x 31 draws) give a
+    # pooled Monte Carlo p-value: null maxima of the trailing POOL_DAYS + 1 days (R x 31 draws) give a
     # resolution of ~1 / 6000 without a parametric tail assumption; this is the p-value we alarm on
-    p_pool = np.ones_like(p_mc)
-    for j in range(lam_e.size):
-        a, b = max(0, j - POOL_DAYS), min(lam_e.size, j + POOL_DAYS + 1)
-        pool = lam_re[:, a:b]
-        p_pool[j] = (1.0 + float((pool >= lam_e[j] - 1e-12).sum())) / (pool.size + 1.0)
+    p_pool = pooled_p_values(lam_e, lam_re, POOL_DAYS)
     out_l, out_pm, out_pg, out_pp = zeros.copy(), np.ones(T), np.ones(T), np.ones(T)
     out_l[t0:], out_pm[t0:], out_pg[t0:], out_pp[t0:] = lam_e, p_mc, p_g, p_pool
     zone = np.zeros(T, int)
@@ -342,7 +393,8 @@ def space_time_scan(X: np.ndarray, base: Baseline, fac_ids: list[int], coords: d
 
 
 def scan_signals(res: ScanResult, group: str, start: date, p_alarm: float) -> list[dict[str, Any]]:
-    """Merge alarm days (p_gumbel < p_alarm) into signals (same group, overlapping facilities, gap <= 7)."""
+    """Merge alarm days (p_pooled < p_alarm and RR >= MIN_RR) into signals (same group, overlapping
+    facilities, gap <= 7)."""
     out: list[dict[str, Any]] = []
     rr_ok = res.observed >= MIN_RR * np.maximum(res.expected, 1e-9)
     for t in np.flatnonzero(res.evaluated & (res.p_pooled < p_alarm) & rr_ok):
@@ -376,18 +428,21 @@ def attribute_groups(signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray
                      start: date) -> list[dict[str, Any]]:
     """Syndrome attribution: drop a group-g signal when the OTHER outbreak group is at least as
     elevated (observed / expected) at the same facilities over the same onset window, e.g. ORS
-    (diarrhoea group) rising inside a fever outbreak. The kept signal lists co-elevated groups."""
+    (diarrhoea group) rising inside a fever outbreak. The kept signal lists co-elevated groups. Only
+    what is known on the first alarm day is used: the onset cluster's facilities (not the union with
+    facilities from later merged alarm days)."""
     row = {k: r for r, k in enumerate(keys)}
     out: list[dict[str, Any]] = []
     for s in signals:
         t = (s["date"] - start).days
         a = max(0, t - WINDOWS[-1] + 1)
-        own = [row[(f, s["group"])] for f in s["facility_ids"] if (f, s["group"]) in row]
+        facs = (s.get("first") or {}).get("facility_ids") or s["facility_ids"]
+        own = [row[(f, s["group"])] for f in facs if (f, s["group"]) in row]
         e_own = float(B[own, a:t + 1].sum()) if own else 0.0
         rr_own = float(X[own, a:t + 1].sum()) / e_own if e_own > 0 else float(s.get("first", {}).get("relative_risk") or 0.0)
         explained = None
         for other in {g for _f, g in keys} - {s["group"]}:
-            rows = [row[(f, other)] for f in s["facility_ids"] if (f, other) in row]
+            rows = [row[(f, other)] for f in facs if (f, other) in row]
             if not rows:
                 continue
             e = float(B[rows, a:t + 1].sum())
@@ -452,14 +507,16 @@ def ewma_h(arl0: float, lam: float = EWMA_LAMBDA) -> float:
 
 
 def calibrate_h(kind: str, X: np.ndarray, base: Baseline, rng: np.random.Generator, fa_per_30d: float,
-                reps: int = 6, lam: float = EWMA_LAMBDA, k: float = CUSUM_K, start: date | None = None) -> float:
+                reps: int = 6, lam: float = EWMA_LAMBDA, k: float = CUSUM_K, start: date | None = None,
+                pools: list[list[int]] | None = None) -> float:
     """Smallest threshold h whose network-wide false-alarm rate, measured by parametric bootstrap
-    under the fitted negative-binomial null (B, phi), is <= fa_per_30d alarms per 30 days."""
+    under the fitted negative-binomial null (B, phi), is <= fa_per_30d alarms per 30 days. pools: the
+    trend pools the data baseline used (passed on to the null's baseline re-estimation)."""
     N, T = base.expected.shape
     days = base.valid.sum()
     if N == 0 or days == 0:
         return cusum_h(1440.0) if kind == "cusum" else ewma_h(1440.0)
-    Y, BY = null_world(rng, X, base, reps, start)  # (R, N, T); warm-up days keep the real data
+    Y, BY = null_world(rng, X, base, reps, start, pools)  # (R, N, T); warm-up days keep the real data
     zr = np.where(base.valid[None], (Y - BY) / np.sqrt(np.maximum(base.phi[None] * BY, 0.25)), 0.0)
     zr = zr.reshape(reps * N, T)
     ref = cusum_h(30.0 * N / fa_per_30d) if kind == "cusum" else ewma_h(30.0 * N / fa_per_30d)

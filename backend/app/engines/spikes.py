@@ -267,11 +267,13 @@ def run_step(ctx: Any) -> dict[str, Any]:
     G = np.vstack([D[agg_rows[k]].sum(axis=0) for k in agg_keys]) if agg_keys else np.zeros((0, D.shape[1]))
     g_spike, _gz, g_first = detect_spikes(G, eval_days=hist.n_days)
     g_first_obs = np.array([min(int(first_obs[r]) for r in agg_rows[k]) for k in agg_keys], dtype=int)
+    # a facility x group day is reported when any of the group's medicines has a consumption row
+    g_obs = np.vstack([obs[agg_rows[k]].any(axis=0) for k in agg_keys]) if agg_keys else None
     g_spike = mask_warmup(g_spike, g_first, g_first_obs)
     rule_outbreaks = find_outbreaks(g_spike, agg_keys, facilities, g_first, hist)
     # ---- depth: scan statistic and CUSUM / EWMA on the same prospective baseline
     pools = [[r for r, k in enumerate(agg_keys) if k[1] == g] for g in OUTBREAK_GROUPS]
-    base = scan.baseline(G, hist.start, g_first_obs if agg_keys else None, pools=pools)
+    base = scan.baseline(G, hist.start, g_first_obs if agg_keys else None, pools=pools, observed=g_obs)
     coords = {f.id: (f.lat, f.lon) for f in facilities.values()}
     p_alarm = 1.0 / scan.RECURRENCE_DAYS
     scan_raw: list[dict[str, Any]] = []
@@ -279,7 +281,8 @@ def run_step(ctx: Any) -> dict[str, Any]:
         rows = [r for r, k in enumerate(agg_keys) if k[1] == group]
         if not rows:
             continue
-        sub = scan.Baseline(base.expected[rows], base.phi[rows], base.valid[rows])
+        sub = scan.Baseline(base.expected[rows], base.phi[rows], base.valid[rows],
+                            None if base.observed is None else base.observed[rows])
         res = scan.space_time_scan(G[rows], sub, [agg_keys[r][0] for r in rows], coords,
                                    rng_for("scan", group, ctx.sim_date), start=hist.start)
         scan_raw += scan.scan_signals(res, group, hist.start, p_alarm)
@@ -287,8 +290,10 @@ def run_step(ctx: Any) -> dict[str, Any]:
                                       agg_keys, hist.start)
     arl0 = 30.0 * max(len(agg_keys), 1) / scan.TARGET_FA_PER_30D
     zg = scan.standardised_residuals(G, base)
-    h_c = scan.calibrate_h("cusum", G, base, rng_for("cusum-h", ctx.sim_date), scan.TARGET_FA_PER_30D, start=hist.start)
-    h_e = scan.calibrate_h("ewma", G, base, rng_for("ewma-h", ctx.sim_date), scan.TARGET_FA_PER_30D, start=hist.start)
+    h_c = scan.calibrate_h("cusum", G, base, rng_for("cusum-h", ctx.sim_date), scan.TARGET_FA_PER_30D,
+                           start=hist.start, pools=pools)
+    h_e = scan.calibrate_h("ewma", G, base, rng_for("ewma-h", ctx.sim_date), scan.TARGET_FA_PER_30D,
+                           start=hist.start, pools=pools)
     a_c, s_c = scan.cusum(zg, h_c)
     a_e, s_e = scan.ewma(zg, h_e)
     cusum_sigs = scan.attribute_groups(scan.series_signals(a_c, s_c, agg_keys, hist.start, scan.WARMUP_DAYS, "cusum",
@@ -297,23 +302,42 @@ def run_step(ctx: Any) -> dict[str, Any]:
                                                           G, base.expected), G, base.expected, agg_keys, hist.start)
     rule_sigs = [_rule_signal(o) for o in rule_outbreaks]
     events = list(s.scalars(select(OutbreakEvent)))
-    ev_start = hist.date_at(min(scan.WARMUP_DAYS, max(hist.n_days - 1, 0)))
+    # every method is scored from the first day a detector can fire (baseline AND phi estimable)
+    has_eval = bool(base.valid.any())
+    ev_from = int(np.flatnonzero(base.valid.any(axis=0))[0]) if has_eval else min(scan.WARMUP_DAYS, max(hist.n_days - 1, 0))
+    ev_start = hist.date_at(ev_from)
     ev_end = hist.end
     by_method = {"scan": scan_sigs, "cusum": cusum_sigs, "ewma": ewma_sigs, "rule": rule_sigs}
     evals = {m: scan.evaluate_signals(v, events, ev_start, ev_end) for m, v in by_method.items()}
     table = [_metrics_row(m, evals[m]) for m in ("scan", "cusum", "ewma", "rule")]
-    selected = scan.select_method(table) if hist.n_days > scan.WARMUP_DAYS else "rule"
+    selected = scan.select_method(table) if has_eval else "rule"
     if selected == "scan":
         rows_out = [_scan_row(x, scan.N_REPLICATIONS, p_alarm) for x in scan_sigs]
     elif selected in ("cusum", "ewma"):
         rows_out = [_series_row(x, h_c if selected == "cusum" else h_e) for x in by_method[selected]]
     else:
         rows_out = [o for o in rule_outbreaks]
+    # The D20 rule's rows are stored next to the selected detector's: it is the shipped behaviour and the
+    # fastest trigger when it fires (day 2 of the demo fever scenario, where EWMA needs ~7 days and the
+    # scan's p-value is borderline), unless the selected detector already has a signal for the same
+    # group, a shared facility and a date within MERGE_GAP_DAYS. The stored union is evaluated too.
+    stored_sigs = list(by_method[selected])
+    stored_methods = [selected]
+    if selected != "rule":
+        def covered(o: dict[str, Any]) -> bool:
+            return any(x["group"] == o["group"] and set(x["facility_ids"]) & set(o["facility_ids"])
+                       and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS for x in by_method[selected])
+
+        extra = [r for r in rule_sigs if not covered(r)]
+        stored_sigs += extra
+        rows_out += [{**r["_row"], "details": {**r["_row"]["details"], "method": "RULE"}} for r in extra]
+        stored_methods.append("rule")
+    stored_eval = scan.evaluate_signals(stored_sigs, events, ev_start, ev_end)
     eval_start = hist.date_at(first) if spike.shape[1] else ctx.sim_date
     signals += [o for o in rows_out if o["date"] >= eval_start]
     if signals:
         s.execute(insert(Signal), [{"run_id": ctx.run_id, **sig} for sig in signals])
-    sel = evals[selected] if hist.n_days > scan.WARMUP_DAYS else evaluate(
+    sel = evals[selected] if has_eval else evaluate(
         rule_outbreaks, events, hist.date_at(g_first) if g_spike.shape[1] else ctx.sim_date, hist.end)
     ctx.cache["signals"] = signals
     ctx.cache["signal_eval"] = {"methods": table, "selected": selected}
@@ -331,6 +355,9 @@ def run_step(ctx: Any) -> dict[str, Any]:
         "detection_lag_days": sel.get("detection_lag_days"),
         "false_alarms_per_30d": sel.get("false_alarms_per_30d"),
         "method": selected,
+        "stored_methods": stored_methods,
+        "stored_eval": {k: stored_eval[k] for k in ("precision", "recall", "f1", "detection_lag_days",
+                                                    "false_alarms_per_30d", "false_alarms", "n_signals", "n_events")},
         "methods": [{k: v for k, v in m.items() if k != "events"} for m in table],
         "method_events": {m["method"]: m["events"] for m in table},
         "spike_detectors": {"rule": n_rule_spikes, "cusum_confirmed": cusum_confirmed,

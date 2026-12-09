@@ -7,7 +7,8 @@ weekday pattern and facility sizes 0.6-1.4 x 15 units/day, 200 days. An outbreak
 a facility and its 2 nearest neighbours for 10 days from day 170 (multiplier 1.0 = no outbreak). Every
 detector uses the thresholds fixed a priori in app.engines.scan (none were tuned on these worlds).
 Reports, per multiplier and method: recall (share of worlds where the outbreak is detected), median
-detection lag, and false alarms per 30 days (signals not matching the outbreak, over ~137 days).
+detection lag, and false alarms per 30 days (signals not matching the outbreak, over the 116 days from the
+first testable day, day 84, to day 199).
 """
 
 from __future__ import annotations
@@ -63,9 +64,9 @@ def run(n_worlds: int = 12, R: int = 99) -> list[dict[str, object]]:
                 h = scan.calibrate_h(kind, X, base, np.random.default_rng(w + 7), scan.TARGET_FA_PER_30D, start=START)
                 alarm, stat = scan.cusum(z, h) if kind == "cusum" else scan.ewma(z, h)
                 sigs[kind] = scan.series_signals(alarm, stat, keys, START, scan.WARMUP_DAYS, kind, X, base.expected)
+            first = int(np.flatnonzero(base.valid.any(axis=0))[0])  # first day any detector can fire
             for m, ss in sigs.items():
-                out = scan.evaluate_signals(ss, events, START + timedelta(days=scan.WARMUP_DAYS),
-                                            START + timedelta(days=T - 1))
+                out = scan.evaluate_signals(ss, events, START + timedelta(days=first), START + timedelta(days=T - 1))
                 if events:
                     stats[m]["hit"].append(1.0 if out["recall"] else 0.0)
                     if out["detection_lag_days"] is not None:
