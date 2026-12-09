@@ -711,8 +711,14 @@ def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None
                  "receiver_has_cold_chain": receiver.has_cold_chain, "receiver_fridge_online": receiver.fridge_online})
     transit = route.transit_days
     min_shelf = int(med.min_remaining_shelf_days)
-    if receiver.need <= 0 and not any(b.evacuate for b in batches):
-        return None  # receiver without a need of its own (evacuation target): nothing to price here
+    if receiver.need <= 0:  # as in _pairs: only evacuated cold-chain stock may go to a receiver without a need
+        batches = [b for b in batches if b.evacuate]
+        if not batches:
+            return ("NO_SURPLUS",
+                    "The receiver has no need of its own; only cold-chain stock evacuated from a failed fridge "
+                    "may be sent there, and this facility has none.",
+                    {"receiver_need": int(receiver.need), "evacuated_units": 0,
+                     "capacity_above_safety_stock": capacity})
     best_usable: tuple[int, int, DonorBatch] | None = None
     shelf_ok = False
     for b in sorted(batches, key=lambda x: (-x.days_to_expiry, x.batch_id)):
@@ -1283,7 +1289,11 @@ def _price_alternative(mi: MedInfo, res: SolveResult, ev_opt: Mapping[str, float
             if given > 0:
                 text += f" (its stock already covers {given} units for other receivers)"
             text += "."
-        else:
+        elif delta < 0 and res.status != "OPTIMAL":
+            # the main solve stopped at its time limit (FEASIBLE): forcing this trip found a better plan
+            text = (f"Feasible, and forcing it found a plan {-delta:g} objective points better: the solve stopped at "
+                    f"its time limit (status {res.status}), so the chosen donor is not proven best.")
+        else:  # equal, or lower only through the stockout-level tie-break that evaluate() does not score
             text = ("Feasible and equally good on the objective; the solver's tie-break chose the other donor "
                     f"(trip cost {alt_cost - chosen_cost:+.0f} INR).")
     else:

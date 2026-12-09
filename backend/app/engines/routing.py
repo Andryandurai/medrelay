@@ -23,8 +23,9 @@ routing problem (VRP-PD) solved with OR-Tools routing:
                optimum (deterministic: it stops by itself; time_limit_s <= 5 s is only a safety cap). Measured
                on the seed (35 transfers, 72 nodes): guided local search for the full 5 s found no cheaper plan
                than greedy descent's local optimum (0.6 s), so the deterministic option is the default.
-  fallback     pure-Python cheapest-insertion construction + relocate local search. It always runs as a
-               comparator; the better plan (more transfers served, then lower cost) is returned.
+  fallback     pure-Python cheapest-insertion construction + relocate local search. Up to
+               HEURISTIC_COMPARATOR_MAX_JOBS transfers it also runs as a comparator (the better plan: more
+               transfers served, then lower cost, is returned); above that only when OR-Tools fails (~n^4 cost).
   certificate  up to EXACT_MAX_JOBS transfers the exact optimum is also enumerated (exhaustive_plan()), so
                small plans (the usual approved-today case) are PROVEN optimal (solver.proved_optimal).
   baseline     one dedicated round trip per served transfer: base -> pickup -> delivery -> base with the
@@ -51,6 +52,9 @@ TIME_LIMIT_S = 5.0  # wall-clock cap of the OR-Tools search
 SOLUTION_LIMIT = 100_000  # bound on solutions (only matters for metaheuristics that do not stop by themselves)
 DROP_PENALTY = 10**10  # paise: dropping a transfer costs more than any route could
 EXACT_MAX_JOBS = 4  # up to this many transfers plan_routes also enumerates the exact optimum (<= ~0.3 s, 4 vans)
+# Above this many transfers the pure-Python heuristic runs only as the fallback (OR-Tools failed), not as a
+# comparator: its cost grows ~n^4 (measured on the seed fleet: 35 transfers 1.8-2.0 s, 70 transfers 9.5 s).
+HEURISTIC_COMPARATOR_MAX_JOBS = 40
 REASONS = {
     "NO_COLD_CHAIN_VAN": "Cold-chain medicine but no cold-chain vehicle in the fleet.",
     "OVER_CAPACITY": "The quantity exceeds the capacity of every compatible vehicle.",
@@ -581,8 +585,9 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
         else:
             unassigned.append((job.transfer_id, why))
 
+    comparator = method == "heuristic" or (method == "auto" and len(idx) <= HEURISTIC_COMPARATOR_MAX_JOBS)
     t0 = time.perf_counter()
-    heur = solve_heuristic(jobs, idx, vans, legs, cost, rp) if (idx and method in ("auto", "heuristic")) else None
+    heur = solve_heuristic(jobs, idx, vans, legs, cost, rp) if (idx and comparator) else None
     heur_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     ort: tuple[dict[int, list[Visit]], list[int], dict[str, Any]] | None = None
     ort_error = None
@@ -597,8 +602,10 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
             log.error("OR-Tools returned a route that fails re-simulation; using the heuristic")
             ort_error = "route failed re-simulation"
             ort = None
-        if ort is None and heur is None:
+        if ort is None and heur is None:  # fallback (also above the comparator cap)
+            t0 = time.perf_counter()
             heur = solve_heuristic(jobs, idx, vans, legs, cost, rp)
+            heur_ms = round((time.perf_counter() - t0) * 1000.0, 1)
     exact: tuple[int, float, dict[int, list[Visit]]] | None = None
     exact_ms = 0.0
     if idx and method == "auto" and len(idx) <= EXACT_MAX_JOBS:
@@ -642,6 +649,8 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
         if heur is not None:
             solver["heuristic_cost_inr"] = round(score(heur[0], heur[1])[1], 2)
             solver["heuristic_dropped"] = len(heur[1])
+        elif method == "auto":
+            solver["heuristic_skipped"] = True  # more than HEURISTIC_COMPARATOR_MAX_JOBS transfers: fallback only
         if exact is not None:
             chosen = score(chosen_routes, dropped)
             solver.update(exact_cost_inr=exact[1], exact_served=exact[0], exact_ms=exact_ms,
