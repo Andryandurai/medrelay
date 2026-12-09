@@ -37,6 +37,24 @@ Honest reading: against static max-min MedRelay avoids ~18 stockout days per 90 
 transport each; the waste saving (137 INR) is negligible next to transport cost because simulated unit costs
 are small. Against the purely reactive practice the benefit is ~624 stockout days at ~95 INR each.
 
+### The advantage over static max-min does not grow with the horizon (review measurement)
+
+Same seed, R = 20, paired MedRelay minus static max-min stockout days (re-measured by the reviewer; the UI
+offers 30 / 60 / 90 days, the API allows up to 180):
+
+| Horizon | Reactive | Static max-min | MedRelay | MedRelay - static [95% t-interval] | Wins / losses (of 20) | Sign test p |
+|---|---|---|---|---|---|---|
+| 30 days | 144.05 | 22.45 | 9.0 | -13.45 [-15.24, -11.66] | 20 / 0 | 1.9e-6 |
+| 60 days | 258.85 | 25.05 | 9.8 | -15.25 [-17.16, -13.34] | 20 / 0 | 1.9e-6 |
+| 90 days | 635.7 | 29.95 | 11.7 | -18.25 [-20.36, -16.14] | 20 / 0 | 1.9e-6 |
+| 180 days | 1,885.2 | 70.25 | 59.45 | -10.8 [-14.52, -7.08] | 19 / 1 | 4.0e-5 |
+
+Between day 91 and day 180 MedRelay accumulates more stockout days (+47.75) than static max-min (+40.3), so
+the 180-day gap is smaller than the 90-day gap and MedRelay loses one replication (replication 0: 64 vs 66).
+The 90-day headline is therefore not the most favourable horizon by accident of choice, but it is also not
+evidence that the gap keeps widening; the cause of the late-horizon stockouts was not investigated in this
+time box. MedRelay beats Reactive in 20 / 20 replications at every horizon.
+
 ### Where the gain comes from (ablation, same 20 replications)
 
 A fourth, hidden policy "MedRelay without transfers" (MedRelay's weekly forecast + max-min procurement, no
@@ -78,7 +96,18 @@ mu [228 x days] are computed once; a replication only draws `days` NB vectors (s
 thread pool of
 min(4, cpu_count) threads (CP-SAT releases the GIL; measured: 4 MedRelay replays 3.14 s serial vs 1.12 s on
 4 threads). Each job owns its world and RNG streams and CP-SAT runs with one worker and a fixed seed, so the
-result does not depend on the thread count (tested with 1 vs 4 threads).
+result does not depend on the thread count (tested with 1 vs 4 threads). Caveat (review): CP-SAT's limit is
+wall-clock time (2 s in the replay), so determinism holds only while every solve finishes with status OPTIMAL;
+a time-limited (FEASIBLE) solve could make results depend on machine load. Measured across all review runs
+(30-180 days, R = 20, 1-4 threads, machine at full load): 15,092 solves, all OPTIMAL; median 24 ms, p99
+337 ms, slowest call 3.9 s wall including Python model building under GIL contention (the search itself is
+capped at 2 s). The response does not report a time-limited-solve count.
+
+Replication 0 was also checked against the ORIGINAL replay code (commit b01b6c5) on the same seed: the
+`policies` blocks (KPIs, details and series) are identical for 14, 90 and 180 days, and a test pins the
+replication-0 demand to the original generator `demand.sample_day(rng_for("impact", seed, date))`. The noise
+of different replications is uncorrelated (|corr| < 0.05 over 20,520 series-days, tested), so replications
+are independent draws rather than shifted copies of one stream.
 
 Per policy and KPI: mean, sample sd (ddof = 1), p05 / p50 / p95 (numpy linear interpolation), min, max, and
 the 95% Student-t interval of the mean (`mean_ci95_low/high` = mean +/- t(0.975, R-1) x sd / sqrt(R)). The two
@@ -160,8 +189,15 @@ own RNG key `rng_for(sim_date, "risk", facility, medicine)` and `params.mc_paths
   otherwise (the forecasts table stores P10/P50/P90 rounded to 3 decimals; the risk step used the unrounded
   values);
 - every delta is a paired difference and the response is monotone by construction:
-  - demand_mult m scales each path, D' = floor(m x D + 0.5) (nondecreasing in m on every path); the expected
-    rate used for days of cover and the CRITICAL rule is m x mean;
+  - demand_mult m scales each path with unbiased stochastic rounding D' = floor(m x D + U), U ~ U(0, 1) drawn
+    once per path and day (after the risk step's draws, so the baseline paths stay the engine's) and shared by
+    every multiplier, so D' is nondecreasing in m on every path and E[D'] = m x D; the expected rate used for
+    days of cover and the CRITICAL rule is m x mean. (Review fix: the first version rounded half-up,
+    floor(m x D + 0.5). Most series have small daily counts (201 of 248 have a mean below 3 per day), so the
+    realised multiplier was far from the request: x0.5 gave 1.32 x the requested demand on the median series
+    (up to 1.98 x), x1.2 gave 0.94 x (0.83 x, i.e. no change at all, on some series), while days of cover and
+    the CRITICAL rule used exactly m x mean. With stochastic rounding the realised / requested ratio is
+    0.97-1.01 on all 248 series; a test checks 0.93-1.07 per series and 0.98-1.02 at the median.)
   - on_hand_delta > 0 adds a lot that does not expire within the horizon, < 0 removes units FEFO (nested
     stock sets);
   - incoming_delta > 0 adds one delivery arriving after the scenario lead time (ceil, at least day 1), < 0
@@ -170,20 +206,31 @@ own RNG key `rng_for(sim_date, "risk", facility, medicine)` and `params.mc_paths
     expected lead-time demand). This one is deliberately not claimed monotone (a longer lead time also counts
     more incoming shipments).
   Measured: 600 monotonicity checks (demand x {0.5..3}, stock -1000..+1000, every 5th of the 248 series = 50
-  series), 0 violations; the tests repeat this on 21 series for demand, stock and incoming.
+  series), 0 violations (re-measured after the rounding fix, now on the level rank, the three probabilities
+  and the units needed); the tests repeat this on 21 series for demand, stock and incoming, and on 21 more
+  series for every output (level, probabilities, sort score, units needed, stockout-day quantiles).
+- At demand_mult = 1.0 with the other inputs at their baseline values the response equals `risk.assess` on
+  the same inputs exactly (tested on 25 series); differences from the STORED rows come only from the rounded
+  stored forecasts and from inputs that changed after the run (see Limitations).
 - `units_for_target`: the smallest extra non-expiring stock that brings P(stockout within 14 days) to <= 5%,
   by bisection over the same paths (valid because P is nonincreasing in extra stock); tested minimal (x
   reaches the target, x - 1 does not).
 
 Runtime: median 19.5 ms per series in-process (load + Monte Carlo + 2 bisections), max 180 ms (first, cold
-call) over all 248 series; the API test asserts a median < 300 ms end to end.
+call) over all 248 series; re-measured by the reviewer after the rounding fix on a fully loaded machine:
+median 24.7 ms, max 139 ms. The API test asserts a median < 300 ms end to end.
 
 ## 5. Endpoints
 
 ### POST /api/v1/sim/impact?days=90&replications=20&sensitivity=false (permission `impact:run`: ADMIN)
 
 `days` 7..180 (default 90); `replications` 1..50 (default **20**; 422 outside); `sensitivity` (default
-false). Cached in-process by (latest run id, state fingerprint, days, replications, sensitivity). Unchanged
+false). Cached in-process by (latest run id, state fingerprint, days, replications, sensitivity). The state
+fingerprint covers the stock and pending shipments and, since the review, every input an admin can change
+without a new engine run: the engine params (PUT /settings), the medicines' VED class, unit cost and pack size
+(PATCH /medicines) and the facilities' cold-chain / fridge state. Before the fix a replay computed under the
+old settings was served after a settings change (reproduced: max_transfer_km 60 -> 10 still returned the old
+MedRelay result with 23 transfers over 14 days; a fresh replay differs; tested). Unchanged
 fields: `days, seed, label, start_date, end_date, notes, policies[] {key, name, kpis, details, series}` =
 replication 0 (the current UI keeps working). Added:
 
@@ -252,10 +299,11 @@ Example (Facility A x Medicine X, a Scenario 0 CRITICAL series):
                "projected_stock": [{"date": "2026-12-09", "p10": 2.0, "p50": 4.0, "p90": 5.0},
                                    {"date": "2026-12-10", "p10": 1.0, "p50": 3.0, "p90": 4.0}, "... 60 days"]},
   "scenario": {"on_hand": 5, "incoming_qty": 260, "daily_p50": 1.4534, "days_of_cover": 3.44,
-               "p_stockout_7d": 0.874, "p_stockout_14d": 0.874, "p_stockout_30d": 0.874,
-               "days_p10": 2.0, "days_p50": 4.0, "days_p90": null, "level": "CRITICAL", "...": ""},
-  "delta": {"p_stockout_7d": 0.01, "p_stockout_14d": -0.125, "p_stockout_30d": -0.126, "days_p50": 0.0,
-            "days_p90": null, "daily_p50": 0.2423, "incoming_qty": 200.0, "sort_score": -0.241,
+               "p_stockout_7d": 0.917, "p_stockout_14d": 0.917, "p_stockout_30d": 0.917,
+               "days_p10": 2.0, "days_p50": 3.0, "days_p90": 6.0, "level": "CRITICAL", "sort_score": 11.751,
+               "...": ""},
+  "delta": {"p_stockout_7d": 0.053, "p_stockout_14d": -0.082, "p_stockout_30d": -0.083, "days_p50": -1.0,
+            "days_p90": -1.0, "daily_p50": 0.2423, "incoming_qty": 200.0, "sort_score": -0.112,
             "level_from": "CRITICAL", "level_to": "CRITICAL", "level_rank_change": 0, "...": 0},
   "units_for_target": {"target": "P(stockout within 14 days) <= 0.05", "baseline_extra_units": 19,
                        "scenario_extra_units": 11},
@@ -265,16 +313,21 @@ Example (Facility A x Medicine X, a Scenario 0 CRITICAL series):
 }
 ```
 
-Reading: with 20% more demand, a 200-unit delivery that lands on day 7 still leaves 87% of paths stocking out
-before it arrives (on-hand 5 units, ~4 days of cover), so the series stays CRITICAL; 11 extra units on the
-shelf today would be needed to bring the 14-day risk to 5% (19 without the delivery).
+Reading: with 20% more demand, a 200-unit delivery that lands on day 7 still leaves 92% of paths stocking out
+before it arrives (on-hand 5 units, ~3.4 days of cover at the higher rate), so the series stays CRITICAL; 11
+extra units on the shelf today would be needed to bring the 14-day risk to 5% (19 at today's demand and
+without the delivery). (Numbers re-measured after the rounding fix; with the old round-half-up scaling the
+same request showed 87%, because x1.2 was realised as only about x1.1 on this low-count series.)
 
 ## 6. Runtimes (this machine: 12 logical CPUs, 4 worker threads)
 
 | Run | Wall time |
 |---|---|
 | Single replay, 90 days (R = 1; MedRelay ~1.1 s of it, CP-SAT dominated) | ~1.2 s |
-| 90 days x R = 20 (60 replays), 4 threads, idle machine | **6.8 s** |
+| 90 days x R = 20, 3 policies only (60 replays, measured BEFORE the ablation was added), 4 threads, idle machine | **6.8 s** |
+| Current code: 90 days x R = 20 = 80 replays (3 policies + ablation), 4 threads, re-measured by the reviewer while two other test processes and other agents' jobs ran | 45.0 s |
+| same, 2 threads (same load period) | 31.7 s |
+| Current code, R = 20, 4 threads, same load: 30 / 60 / 180 days | 12.8 s / 33.6 s / 111.3 s |
 | same, while the full test suite ran in parallel | 10.5 s |
 | same, machine shared with other agents' jobs: 1 / 2 / 4 threads | 30.9 s / 18.4 s / 17.0 s |
 | with the attribution ablation (+20 light replays, no CP-SAT), CPU at 100% from other jobs | 24.2 s |
@@ -282,12 +335,21 @@ shelf today would be needed to bring the 14-day risk to 5% (19 without the deliv
 | What-if, one series | median 19.5 ms, max 180 ms |
 | Seed build (unchanged by this package) | ~7 s |
 
-Target "90 days, R = 20 under ~25 s": reached with the thread pool (6.8 s idle; 17.0-24.2 s while other jobs
-kept this machine's CPU at 100%). NOT reached single-threaded on a loaded machine (30.9 s): a 1-vCPU host
-would need `replications=10`. The test asserts < 45 s so the suite does not flake on a shared machine. On a 2-vCPU host expect roughly 12-18 s for the first call; results are cached per state
+Target "90 days, R = 20 under ~25 s": reached on an idle machine (6.8 s for the 60 replays without the
+ablation; the 80-replay idle time of the current code was not re-measured because the machine was never idle
+during the review); 17.0-24.2 s while other jobs kept this machine's CPU at 100%; NOT reached under heavier
+load (45.0 s re-measured with 4 threads, 31.7 s with 2) or single-threaded on a loaded machine (30.9 s). A
+1-vCPU host would need `replications=10`. The runtime test asserts < 45 s, which the heaviest-load
+measurement above reached, so that test can fail on a saturated shared machine. On a 2-vCPU host expect
+roughly 12-18 s idle for the first call (builder's estimate, not measured); results are cached per state
 afterwards (the cache key includes days, replications and sensitivity).
 
-## 7. Tests (`backend/app/tests/depth_impact`, 23 tests)
+Consequence for the CURRENT UI (main tree): the Impact page auto-runs `POST /sim/impact?days=90` without a
+`replications` parameter, so it now gets the R = 20 default and waits for it on the first call per state
+(previously one replay, ~1.2-1.4 s). The response shape it reads is unchanged. Either the UI passes
+`replications` explicitly or the server warms the cache after each engine run; neither is done here.
+
+## 7. Tests (`backend/app/tests/depth_impact`, 33 tests: 23 by the builder, 10 by the reviewer)
 
 - `test_replications.py`: replication 0 = the single replay (policies identical); replications differ and are
   deterministic; interval ordering and replication-0 containment; paired statistics recomputed from the raw
@@ -301,6 +363,15 @@ afterwards (the cache key includes days, replications and sensitivity).
   levels on the seed (probabilities within 0.01); identity scenario has zero deltas; monotone in demand, stock and
   incoming; `units_for_target` minimal; FEFO / latest-first delta helpers; API scope (pharmacist own 200, other
   facility 403, officer 200), validation (422, 404), determinism and median latency < 300 ms.
+- `test_review.py` (adversarial review): replication-0 demand equals the original `demand.sample_day`
+  generator; replications are uncorrelated draws; the policies of a replication share its demand; every
+  interval recomputed from the raw values (mean t-interval, paired t-interval of the differences, narrower than
+  the unpaired Welch interval whenever pairing removes variance, percentiles, exact sign test); the cache
+  follows settings changes through the API (failed before the fix); the fingerprint covers medicine and
+  facility edits (failed before the fix); what-if at multiplier 1.0 equals `risk.assess` exactly; the what-if
+  multiplier is unbiased (failed before the fix: at x0.5 the realised demand was e.g. 1.17-1.67 x the
+  requested on the checked low-count series); what-if monotone on every
+  output; RBAC for warehouse, auditor and a second pharmacist.
 - The original `tests/impact` (11 tests) pass unchanged.
 
 ## 8. Changes to existing behaviour
@@ -313,6 +384,10 @@ afterwards (the cache key includes days, replications and sensitivity).
   identical results at the default; only non-default lead times change.
 - Warehouse -> facility order arrival rounds the lead time half-up (3.5 -> 4, 10.5 -> 11; was Python's
   banker's rounding: 10.5 -> 10). Identical for integral lead times (default 7).
+- Review: the impact cache key also covers the engine params, the medicines' VED class / unit cost / pack size
+  and the facilities' cold-chain state (a settings change now recomputes instead of serving a stale replay).
+- Review: what-if `demand_mult` uses unbiased stochastic rounding (scenario numbers for m != 1 changed; the
+  baseline and m = 1 are unchanged).
 
 ## 9. Limitations
 
@@ -331,4 +406,34 @@ afterwards (the cache key includes days, replications and sensitivity).
 - What-if keeps the forecast quantiles of the latest run (no re-forecast) and scales demand paths rather than
   re-fitting a distribution; its lead time only enters the CRITICAL rule (as in the engine). Stored forecasts
   are rounded to 3 decimals, hence the <= 0.003 differences from the stored risk rows.
+- What-if uses the CURRENT stock and the CURRENT engine params (`mc_paths`, lead time), not those of the run:
+  engine runs do not store their params. After PUT /settings or a stock change without a new run, the
+  baseline can differ from the `stored` row (both are returned so the difference is visible).
+- The attribution is a sequential decomposition (static -> +forecasting -> +transfers). The other order
+  (transfers without the forecast first) was not computed, so any interaction between the two is booked
+  under transfers; the "100% from transfers" reading holds for this order only.
+- The ICER bootstrap drops resamples whose mean denominator is not positive (and reports no interval when
+  more than half are dropped). On the seed no resample was dropped (20 / 20 wins), but with weak effects the
+  interval would be conditional on a positive effect.
+- Determinism relies on every CP-SAT solve ending OPTIMAL within its 2 s wall-clock limit (all 15,092
+  measured solves did); the response does not flag a time-limited solve.
 - Everything is simulated; nothing here is clinical advice.
+
+## 10. Adversarial review (after the build)
+
+Checked by re-running the code and new tests, not by reading only:
+
+| Attack | Result |
+|---|---|
+| Replications not independent (same or shifted demand) | Not found: noise of different replications uncorrelated (abs(corr) < 0.05); replication 0 is the original generator; tested |
+| Policies of a replication on different demand | Not found: identical demand units for all four replays; tested |
+| Intervals mislabelled / paired computed unpaired | Not found: every interval recomputed from the raw values; the paired interval is the t-interval of the differences; doc labels match (p05-p95 = spread, CI = mean) |
+| Headline numbers | Reproduced exactly on a fresh seed (all KPIs, intervals, ICERs, attribution) |
+| Cached results served for different parameters | **Defect, fixed**: settings / medicine / fridge edits were not in the cache key |
+| What-if vs risk engine at multiplier 1.0 | Exact match with `risk.assess`; 248 / 248 levels match the stored rows |
+| What-if demand multiplier | **Defect, fixed**: round half-up was biased for low counts (x1.2 realised as x1.0, i.e. no change, on some series; x0.5 as x0.66 on the median series) |
+| Monotonicity | 0 violations in 600 checks after the fix; tested on every output |
+| Runtime claims | 6.8 s idle was for 60 replays before the ablation; current code 45.0 s under heavy load (doc corrected) |
+| Horizon | Advantage over static max-min shrinks at 180 days (19 / 20 wins); added to section 1 |
+| Backward compatibility of /sim/impact | Shape unchanged (replication 0 identical to the original code for 14 / 90 / 180 days); latency of the current UI's auto-run grows (R = 20 default) |
+| RBAC | 401 / 403 as documented for every role; pharmacist scope on what-if; tested |
