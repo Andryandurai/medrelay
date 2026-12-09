@@ -18,6 +18,9 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | UI/UX polish ("captivating") | 9 Dec evening | ✅ done 21:45 (32/32 items; Vitest 88, E2E 9) |
 | Depth wave (6 backend packages in worktrees + review) | 9 Dec 20:47–22:45 | 🔄 running |
 | Depth surfaced in the UI + final 3-lens review + fixes | 9 Dec 22:04–~01:40 | 🔄 running |
+| Judging parameters — backend (security, quality+efficiency, testing, problem statement) | 9 Dec 22:34–~00:50 | 🔄 running (worktrees + reviewers) |
+| Judging parameters — frontend (accessibility, lint, coverage, bundle, CSP) | after UI wave | ⬜ |
+| Multi-agent judge panel (6 parameters) → fixes → README + fact-check | night / morning | ⬜ |
 | — FEATURE FREEZE | 15:30 | |
 | S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ⬜ host TBD |
 | S7 rehearsal + screenshots | 16:05–16:20 | ⬜ |

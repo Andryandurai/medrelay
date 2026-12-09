@@ -3,6 +3,22 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 22:34 — Judging parameters: plan and backend wave (user: code quality, security, efficiency, testing, accessibility, problem statement)
+- Tools pinned in `backend/requirements-dev.*`: bandit 1.9.4, pip-audit 2.10.1, coverage 7.18.0, pytest-cov 7.1.0 (commit `574c525`).
+- Workflow `medrelay-params-backend` (run `wf_9840ff13-e98`) in worktrees `C:\Users\Andry\Projects\medrelay-params\<pkg>`
+  (branches `params/<pkg>`), each built then adversarially reviewed:
+  - **security**: JWT secret policy + iss/aud, login rate limiting, CSP and security headers verified against the real SPA,
+    request limits, safe 500s, gzip + immutable asset caching, non-root container (uid 1000), bandit / pip-audit / npm audit /
+    git-history secrets scans, threat model `docs/params/security.md`.
+  - **quality**: mypy + extended ruff + bandit fixes, complexity refactors, API benchmark `scripts/bench_api.py` with
+    before/after (`docs/params/code-quality.md`, `docs/params/efficiency.md`).
+  - **testing**: RBAC matrix over every route x role, plan Section 13 named tests, branch coverage, GitHub Actions CI
+    (`docs/params/testing.md`).
+  - **problem**: executable traceability matrix `docs/PROBLEM-STATEMENT-COVERAGE.md` + tests + `scripts/verify_problem_statement.py`.
+- Next (after the UI surfacing wave): frontend parameters (axe accessibility scans per page and role, jsx-a11y + ESLint,
+  Vitest coverage, bundle efficiency, CSP check), then a **multi-agent judge panel** (one judge per parameter), fixes,
+  and the README written + fact-checked before publishing.
+
 ## 22:04 — Depth surfacing + final review started (workflow `medrelay-depth-surface`, run `wf_58acb2b8-fd1`)
 - Shared step (types/hooks for every depth endpoint, `/methodology` and `/data` routes, Trace drawer, copilot
   launcher, 2 new judge-tour steps) → five page agents in parallel: **learn** (Models calibration + backtest viewer +
