@@ -1,0 +1,292 @@
+# Depth package "impact": honest uncertainty, sensitivity and what-if
+
+Owner files: `backend/app/sim/impact.py`, `backend/app/api/v1/impact.py`, `backend/app/api/v1/whatif.py`,
+`backend/app/tests/depth_impact/**` (new tests; the original `tests/impact/**` pass unchanged).
+Every number below was measured on the demo seed (`python -m app.db.seed_demo`), sim date 2026-12-09,
+seed 20261209, 12 facilities, 20 medicines, 228 demand series. All data is simulated.
+
+## 1. Headline (90 simulated days, R = 20 demand replications)
+
+| KPI (mean over 20 replications, [p05, p95]) | Reactive | Static max-min | MedRelay |
+|---|---|---|---|
+| Stockout days (facility x medicine days with unmet demand) | 635.7 [612.0, 657.1] | 29.95 [23.9, 38.0] | **11.7** [6.9, 18.1] |
+| Unmet units | 1,436.4 [1,349, 1,533] | 47.1 [32.0, 59.1] | **18.3** [7.9, 28.1] |
+| Units expired | 295.6 [253.6, 337.1] | 295.6 [253.6, 337.1] | **247.3** [214.6, 286.4] |
+| Service level (1 - unmet / demand) | 0.9511 | 0.9984 | **0.9994** |
+| Transport cost (INR) | 0 | 0 | 59,462 [53,248, 67,739] |
+
+Paired (same demand) differences, MedRelay minus baseline, over the 20 replications:
+
+| | vs Reactive | vs Static max-min |
+|---|---|---|
+| Stockout days, mean difference [95% t-interval] | -624.0 [-632.2, -615.8] | -18.25 [-20.4, -16.1] |
+| Replications where MedRelay has fewer stockout days (win share) | **20 / 20 = 1.00** | **20 / 20 = 1.00** |
+| Exact two-sided sign test p | 1.9e-6 | 1.9e-6 |
+| Units expired, mean difference | -48.35 [-54.2, -42.5] (20/20 wins) | -48.35 (20/20 wins) |
+| Transport INR per stockout day avoided (ICER, [95% bootstrap CI]) | **95.3** [91.9, 98.9] | **3,258** [2,973, 3,645] |
+| Net INR per stockout day avoided (transport - waste avoided) | 95.1 [91.6, 98.7] | 3,251 [2,968, 3,619] |
+| Transport INR per unmet unit avoided | 41.9 [40.5, 43.5] | 2,065 [1,874, 2,321] |
+| Expiry waste avoided (INR, mean [p05, p95]) | 137.0 [87.0, 171.3] | 137.0 [87.0, 171.3] |
+
+Target "MedRelay win share on stockout days vs Reactive >= 0.8": **reached, measured 1.00** (also 1.00 vs
+static max-min). Replication 0 is exactly the original single replay (MedRelay 12 / static 30 / Reactive 635
+stockout days), and its stockout days lie inside the 90% replication interval [p05, p95] of every policy.
+
+Honest reading: against static max-min MedRelay avoids ~18 stockout days per 90 days at ~3,258 INR of
+transport each; the waste saving (137 INR) is negligible next to transport cost because simulated unit costs
+are small. Against the purely reactive practice the benefit is ~624 stockout days at ~95 INR each.
+
+## 2. Replications (method)
+
+The replay (plan 6.9) starts from the current DB state and runs in memory. Demand of series i on day t of
+replication r is drawn from the simulator's own demand model (negative binomial with mean
+mu_i(t) = base_i x weekday x season, Scenario 0 series low-noise):
+
+- r = 0: `rng_for("impact", seed, date)` - bit-for-bit the original single run (tested);
+- r >= 1: `rng_for("impact", seed, date, "rep", r)`.
+
+Inside a replication the three policies face the same demand (common random numbers), so the comparison is
+paired. Shared precomputation: the DB load, routes, medicine info and the expected-mean matrix
+mu [228 x days] are computed once; a replication only draws `days` NB vectors (same RNG consumption order as
+`demand.sample_day`). The 3 x R replays are independent jobs run in a thread pool of
+min(4, cpu_count) threads (CP-SAT releases the GIL; measured: 4 MedRelay replays 3.14 s serial vs 1.12 s on
+4 threads). Each job owns its world and RNG streams and CP-SAT runs with one worker and a fixed seed, so the
+result does not depend on the thread count (tested with 1 vs 4 threads).
+
+Per policy and KPI: mean, sample sd (ddof = 1), p05 / p50 / p95 (numpy linear interpolation), min, max, and
+the 95% Student-t interval of the mean (`mean_ci95_low/high` = mean +/- t(0.975, R-1) x sd / sqrt(R)). The two
+answer different questions: p05-p95 is the spread of 90-day outcomes one could see; the mean interval is how
+precisely R = 20 replications pin down the expected outcome (MedRelay stockout days: mean 11.7, 95% CI
+[9.88, 13.52], i.e. +/-15.6%; Reactive 635.7 [627.3, 644.1], +/-1.3%).
+
+Paired differences d_r = MedRelay_r - baseline_r:
+- diff_mean, diff_std, 95% Student-t interval diff_mean +/- t(0.975, R-1) x sd / sqrt(R);
+- p05 / p95 of the d_r;
+- win / tie / loss shares by the KPI's direction (lower is better except service level; transfers have no
+  direction);
+- exact two-sided binomial sign test on the non-tied replications (no normality assumption);
+- `crn_variance_reduction` = 1 - Var(d) / (Var(MedRelay) + Var(baseline)): how much variance pairing on common
+  random numbers removes compared with independent runs. Measured (R = 20): vs static max-min 0.45 on stockout
+  days, 0.53 on unmet units, 0.51 on service level, 0.88 on units expired; vs Reactive only 0.08 on stockout
+  days (Reactive's own noise dominates and is weakly correlated with MedRelay's), 0.88 on units expired.
+
+Cost-effectiveness (per baseline): ICER = mean(transport_MR - transport_base) / mean(stockout days avoided),
+the same per unmet unit avoided, and net = (transport - waste avoided) / stockout days avoided. 95% percentile
+bootstrap over replications (2,000 resamples, pairs kept, RNG `rng_for("impact-bootstrap", seed, days, R)`);
+no interval is reported when the bootstrap denominator is not positive in at least half of the resamples.
+
+## 3. Sensitivity (tornado)
+
+One parameter at a time; every variant replays replications 0-4 (SENSITIVITY_REPLICATIONS = 5) with the same
+demand paths as the baseline, so the deltas are paired. Policies: Reactive and MedRelay.
+
+| Parameter | Baseline | Low | High |
+|---|---|---|---|
+| Facility lead time (warehouse -> facility) | 7 days | 3.5 (orders arrive after 4) | 10.5 (11) |
+| Demand level (shift the policies did not see in history) | x1.0 | x0.8 | x1.2 |
+| Target service level (safety-stock z = Phi^-1(SL)) | 0.95 | 0.90 | 0.99 |
+| Max transfer distance | 60 km | 30 km | 90 km |
+
+Demand x m uses unbiased stochastic rounding floor(D x m + U), U ~ U(0, 1) shared by both multipliers of a
+replication, so the x1.2 path is >= the x0.8 path in every cell.
+
+Measured (mean of replications 0-4; baseline MedRelay 8.8, Reactive 633.6, gap 624.8 stockout days):
+
+| Rank | Parameter | MedRelay stockout days low / high | delta vs baseline | Reactive low / high | Gap (avoided) low / high | Swing MedRelay | Swing gap |
+|---|---|---|---|---|---|---|---|
+| 1 | Facility lead time | 41.0 / 13.6 | +32.2 / +4.8 | 423.8 / 878.6 | 382.8 / 865.0 | 27.4 | 482.2 |
+| 2 | Demand level | 6.6 / 20.0 | -2.2 / +11.2 | 321.2 / 893.2 | 314.6 / 873.2 | 13.4 | 558.6 |
+| 3 | Service level | 13.0 / 7.6 | +4.2 / -1.2 | 633.6 / 633.6 | 620.6 / 626.0 | 5.4 | 5.4 |
+| 4 | Max transfer distance | 11.4 / 8.8 | +2.6 / 0.0 | 633.6 / 633.6 | 622.2 / 624.8 | 2.6 | 2.6 |
+
+MedRelay transport cost moves with the variants: lead 3.5 / 10.5 days -> 90,774 / 53,987 INR; demand x0.8 /
+x1.2 -> 37,176 / 93,477 INR; SL 0.90 / 0.99 -> 52,458 / 69,133 INR; 30 / 90 km -> 41,366 / 59,605 INR.
+
+Findings (honest):
+- MedRelay beats Reactive under every one-at-a-time variant (gap >= 314.6 stockout days).
+- The gap is driven by demand level and lead time (Reactive is very sensitive to both); service level and
+  distance only move MedRelay (Reactive ignores safety stock and transfers: its numbers are exactly
+  unchanged, which is a tested invariant).
+- **Counter-intuitive result, not hidden: a SHORTER lead time (3.5 days) gives MedRelay MORE stockout days
+  (41.0 vs 8.8).** Cause: the donor rule keeps only P90 cover for (lead time + review period) days, so a
+  shorter lead time releases more "excess" stock to transfers (units transferred roughly doubled) and leaves
+  donors thinner against demand noise before their own replenishment arrives. Before this package the
+  transfer horizon was a constant 7 days, which made it worse (61.2 stockout days, transport 151,647 INR,
+  4,444 units transferred); the horizon now follows the lead-time parameter (identical at the default 7
+  days, so the default results are unchanged). A minimum donor cover independent of the lead time would be
+  the next fix; not done in this time box.
+- Widening the transfer radius beyond 60 km changes nothing on this seed (all useful donors are within 60
+  km); tightening to 30 km costs +2.6 stockout days.
+
+## 4. What-if risk for one series
+
+`GET /api/v1/whatif/risk` re-runs the risk engine's Monte Carlo (`app.engines.risk`: `demand_moments`,
+`sample_demand`, `simulate_stock`, `risk_level`, `sort_score`) for one facility x medicine with the latest
+run's stored forecast quantiles and the current stock (`risk.load_stock`, so approved-not-dispatched transfers
+are already netted out). The baseline and the scenario use the same demand paths, drawn with the risk step's
+own RNG key `rng_for(sim_date, "risk", facility, medicine)` and `params.mc_paths` (1,000) paths, so
+
+- the baseline reproduces the engine: on the seed, the recomputed level equals the stored level for
+  **248 / 248** series; P(stockout 7/14/30 d) is identical for 222 / 248 and differs by at most **0.003**
+  otherwise (the forecasts table stores P10/P50/P90 rounded to 3 decimals; the risk step used the unrounded
+  values);
+- every delta is a paired difference and the response is monotone by construction:
+  - demand_mult m scales each path, D' = floor(m x D + 0.5) (nondecreasing in m on every path); the expected
+    rate used for days of cover and the CRITICAL rule is m x mean;
+  - on_hand_delta > 0 adds a lot that does not expire within the horizon, < 0 removes units FEFO (nested
+    stock sets);
+  - incoming_delta > 0 adds one delivery arriving after the scenario lead time (ceil, at least day 1), < 0
+    removes pending units, latest arrivals first;
+  - lead_time_days replaces the lead time in the CRITICAL rule (stock + incoming within the lead time vs the
+    expected lead-time demand). This one is deliberately not claimed monotone (a longer lead time also counts
+    more incoming shipments).
+  Measured: 600 monotonicity checks (demand x {0.5..3}, stock -1000..+1000, every 5th of the 248 series = 50
+  series), 0 violations; the
+  tests repeat this on 21 series for demand, stock and incoming.
+- `units_for_target`: the smallest extra non-expiring stock that brings P(stockout within 14 days) to <= 5%,
+  by bisection over the same paths (valid because P is nonincreasing in extra stock); tested minimal (x
+  reaches the target, x - 1 does not).
+
+Runtime: median 19.5 ms per series in-process (load + Monte Carlo + 2 bisections), max 180 ms (first, cold
+call) over all 248 series; the API test asserts a median < 300 ms end to end.
+
+## 5. Endpoints
+
+### POST /api/v1/sim/impact?days=90&replications=20&sensitivity=false (permission `impact:run`: ADMIN)
+
+`days` 7..180 (default 90); `replications` 1..50 (default **20**; 422 outside); `sensitivity` (default
+false). Cached in-process by (latest run id, state fingerprint, days, replications, sensitivity). Unchanged
+fields: `days, seed, label, start_date, end_date, notes, policies[] {key, name, kpis, details, series}` =
+replication 0 (the current UI keeps working). Added:
+
+```json
+{
+  "replications": {"count": 20, "method": "replication 0 = the single replay above; ...",
+                   "values": {"MEDRELAY": {"stockout_days": [12, 5, 7, 12, 8, 10, 11, 9, 14, 13, 11, 20, 10, 12, 9, 13, 18, 7, 16, 17], "...": []},
+                              "REACTIVE": {"...": []}, "STATIC_MAXMIN": {"...": []}}},
+  "uncertainty": {"MEDRELAY": {"stockout_days": {"mean": 11.7, "std": 3.8947, "p05": 6.9, "p50": 11.5, "p95": 18.1, "min": 5.0, "max": 20.0}, "...": {}}},
+  "paired": {"MEDRELAY_vs_REACTIVE": {"stockout_days": {"diff_mean": -624.0, "diff_std": 17.5978, "ci95_low": -632.236, "ci95_high": -615.764,
+                                                        "p05": -646.55, "p95": -600.85, "win_share": 1.0, "tie_share": 0.0, "loss_share": 0.0,
+                                                        "sign_test_p": 1.907e-06}, "...": {}},
+             "MEDRELAY_vs_STATIC_MAXMIN": {"...": {}}},
+  "cost_effectiveness": {"MEDRELAY_vs_REACTIVE": {
+      "stockout_days_avoided": {"mean": 624.0, "...": 0}, "unmet_units_avoided": {}, "incremental_transport_inr": {},
+      "waste_inr_avoided": {"mean": 136.99, "...": 0}, "net_cost_inr": {},
+      "inr_per_stockout_day_avoided": {"estimate": 95.2919, "ci95_low": 91.9016, "ci95_high": 98.8924},
+      "net_inr_per_stockout_day_avoided": {"estimate": 95.0724, "ci95_low": 91.6276, "ci95_high": 98.6699},
+      "inr_per_unmet_unit_avoided": {"estimate": 41.9309, "ci95_low": 40.4651, "ci95_high": 43.5203},
+      "method": "ratio of replication means (ICER); 95% percentile bootstrap ..."}, "MEDRELAY_vs_STATIC_MAXMIN": {}},
+  "runtime": {"main_s": 6.8, "workers": 4},
+  "sensitivity": {"replications": 5, "method": "...",
+                  "baseline": {"medrelay_stockout_days": 8.8, "reactive_stockout_days": 633.6, "gap_stockout_days": 624.8},
+                  "rows": [{"parameter": "facility_lead_time_days", "label": "Facility lead time", "unit": "days", "baseline_value": 7.0,
+                            "low": {"value": 3.5, "medrelay_stockout_days": 41.0, "reactive_stockout_days": 423.8, "gap_stockout_days": 382.8,
+                                    "delta_medrelay_stockout_days": 32.2, "delta_gap_stockout_days": -242.0,
+                                    "medrelay_service_level": 0.9979, "medrelay_transport_cost_inr": 90774.2},
+                            "high": {"value": 10.5, "...": 0},
+                            "swing_medrelay_stockout_days": 27.4, "swing_gap_stockout_days": 482.2}, "..."],
+                  "ranking_medrelay": ["facility_lead_time_days", "demand_multiplier", "service_level", "max_transfer_km"],
+                  "ranking_gap": ["demand_multiplier", "facility_lead_time_days", "service_level", "max_transfer_km"]}
+}
+```
+
+`sensitivity` (and `runtime.sensitivity_s`) only when `sensitivity=true`. `runtime` is the wall time of the
+computation that filled the cache. Roles: 401 without a token, 403 for every role without `impact:run`
+(officer, pharmacist, warehouse, auditor).
+
+### GET /api/v1/whatif/risk (any logged-in user; pharmacists only their own facility)
+
+Query: `facility_id`, `medicine_id` (required); `demand_mult` 0..5 (default 1.0); `lead_time_days` (0, 180]
+(default: the engine's lead time for the series); `on_hand_delta`, `incoming_delta` integers in
+[-1,000,000, 1,000,000] (default 0). Errors: 401, 403 (pharmacist, other facility), 404 (unknown facility /
+medicine, or no forecast for the series in the latest run), 409 (no engine run), 422 (bounds).
+
+Example (Facility A x Medicine X, a Scenario 0 CRITICAL series):
+`GET /api/v1/whatif/risk?facility_id=2&medicine_id=3&demand_mult=1.2&incoming_delta=200`
+
+```json
+{
+  "label": "What-if on simulated data (stock planning support, not a prediction and not clinical advice)",
+  "run_id": "...", "sim_date": "2026-12-09", "facility": {"id": 2, "...": ""}, "medicine": {"id": 3, "...": ""},
+  "inputs": {"demand_mult": 1.2, "lead_time_days": 7.0, "baseline_lead_time_days": 7.0, "on_hand_delta": 0,
+             "incoming_delta": 200, "incoming_delta_date": "2026-12-16", "paths": 1000, "horizon_days": 60},
+  "baseline": {"on_hand": 5, "incoming_qty": 60, "daily_p50": 1.2111, "days_of_cover": 4.13, "lead_time_days": 7.0,
+               "p_stockout_7d": 0.864, "p_stockout_14d": 0.999, "p_stockout_30d": 1.0,
+               "days_p10": 2.0, "days_p50": 4.0, "days_p90": 7.0, "stockout_date_p50": "2026-12-13",
+               "level": "CRITICAL", "sort_score": 11.863,
+               "projected_stock": [{"date": "2026-12-09", "p10": 2.0, "p50": 4.0, "p90": 5.0},
+                                   {"date": "2026-12-10", "p10": 1.0, "p50": 3.0, "p90": 4.0}, "... 60 days"]},
+  "scenario": {"on_hand": 5, "incoming_qty": 260, "daily_p50": 1.4534, "days_of_cover": 3.44,
+               "p_stockout_7d": 0.874, "p_stockout_14d": 0.874, "p_stockout_30d": 0.874,
+               "days_p10": 2.0, "days_p50": 4.0, "days_p90": null, "level": "CRITICAL", "...": ""},
+  "delta": {"p_stockout_7d": 0.01, "p_stockout_14d": -0.125, "p_stockout_30d": -0.126, "days_p50": 0.0,
+            "days_p90": null, "daily_p50": 0.2423, "incoming_qty": 200.0, "sort_score": -0.241,
+            "level_from": "CRITICAL", "level_to": "CRITICAL", "level_rank_change": 0, "...": 0},
+  "units_for_target": {"target": "P(stockout within 14 days) <= 0.05", "baseline_extra_units": 19,
+                       "scenario_extra_units": 11},
+  "stored": {"level": "CRITICAL", "p_stockout_7d": 0.864, "p_stockout_14d": 0.999, "p_stockout_30d": 1.0,
+             "days_p50": 4.0, "on_hand": 5},
+  "method": "Risk-engine Monte Carlo re-run for one series: ..."
+}
+```
+
+Reading: with 20% more demand, a 200-unit delivery that lands on day 7 still leaves 87% of paths stocking out
+before it arrives (on-hand 5 units, ~4 days of cover), so the series stays CRITICAL; 11 extra units on the
+shelf today would be needed to bring the 14-day risk to 5% (19 without the delivery).
+
+## 6. Runtimes (this machine: 12 logical CPUs, 4 worker threads)
+
+| Run | Wall time |
+|---|---|
+| Single replay, 90 days (R = 1; MedRelay ~1.1 s of it, CP-SAT dominated) | ~1.2 s |
+| 90 days x R = 20 (60 replays), 4 threads, idle machine | **6.8 s** |
+| same, while the full test suite ran in parallel | 10.5 s |
+| same, machine shared with other agents' jobs: 1 / 2 / 4 threads | 30.9 s / 18.4 s / 17.0 s |
+| + sensitivity (8 variants x 5 replications x 2 policies = 80 replays) | +12.6 s (+15.4 s under load); total 21.4 s |
+| What-if, one series | median 19.5 ms, max 180 ms |
+| Seed build (unchanged by this package) | ~7 s |
+
+Target "90 days, R = 20 under ~25 s": reached with the thread pool (6.8 s idle, 17.0 s on a loaded machine;
+the test asserts < 25 s). NOT reached single-threaded on a loaded machine (30.9 s): a 1-vCPU host would need
+`replications=10`. On a 2-vCPU host expect roughly 12-18 s for the first call; results are cached per state
+afterwards (the cache key includes days, replications and sensitivity).
+
+## 7. Tests (`backend/app/tests/depth_impact`, 22 tests)
+
+- `test_replications.py`: replication 0 = the single replay (policies identical); replications differ and are
+  deterministic; interval ordering and replication-0 containment; paired statistics recomputed from the raw
+  values; win share >= 0.8 with the 95% interval below 0 and sign-test p < 0.01; ICER and net ICER recomputed,
+  inside the bootstrap CI; R = 20 x 90 days under 25 s; deterministic and identical with 1 or 4 threads; bounds;
+  helper functions; tornado (ordering, recomputed deltas, Reactive invariant under service level and distance,
+  demand monotone, MedRelay ahead under every variant); scaled demand monotone and unbiased; API (401/403 for
+  officer and pharmacist, 200 for admin, new fields, 422 bounds, sensitivity block).
+- `test_whatif.py`: `evaluate` equals `risk.assess` on the same random numbers; baseline reproduces all stored
+  levels on the seed (probabilities within 0.01); identity scenario has zero deltas; monotone in demand, stock and
+  incoming; `units_for_target` minimal; FEFO / latest-first delta helpers; API scope (pharmacist own 200, other
+  facility 403, officer 200), validation (422, 404), determinism and median latency < 300 ms.
+- The original `tests/impact` (11 tests) pass unchanged.
+
+## 8. Changes to existing behaviour
+
+- `POST /sim/impact` now defaults to `replications=20` (the old single replay is replication 0 and stays in
+  `policies`); the library function `impact.simulate()` keeps `replications=1` as its default.
+- MedRelay's transfer horizon follows `facility_lead_time_days` (was a constant 7 = the default lead time):
+  identical results at the default; only non-default lead times change.
+- Warehouse -> facility order arrival rounds the lead time half-up (3.5 -> 4, 10.5 -> 11; was Python's
+  banker's rounding: 10.5 -> 10). Identical for integral lead times (default 7).
+
+## 9. Limitations
+
+- Replications vary demand only. The initial stock, pending shipments, supplier lead times and the CP-SAT
+  solution for a given state are fixed, so the intervals are demand-uncertainty intervals, not full model
+  uncertainty (no parameter or structural uncertainty except through the tornado).
+- R = 20 gives a coarse tail: p05 / p95 interpolate between the 1st/2nd and 19th/20th order statistics. The
+  t-interval assumes roughly normal paired differences; the sign test does not.
+- The tornado uses 5 replications per variant and changes one parameter at a time (no interactions). The
+  lead-time finding above shows MedRelay's donor rule is not robust to short lead times.
+- Transport cost is per vehicle trip from the route table; waste is valued at simulated unit cost, which is
+  small, so "waste INR avoided" is minor next to transport cost.
+- What-if keeps the forecast quantiles of the latest run (no re-forecast) and scales demand paths rather than
+  re-fitting a distribution; its lead time only enters the CRITICAL rule (as in the engine). Stored forecasts
+  are rounded to 3 decimals, hence the <= 0.003 differences from the stored risk rows.
+- Everything is simulated; nothing here is clinical advice.

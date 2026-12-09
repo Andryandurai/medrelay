@@ -666,10 +666,17 @@ def _r4(x: float | None) -> float | None:
 
 
 def summarize(values: list[float] | np.ndarray) -> dict[str, float | None]:
-    """Replication distribution of one KPI: mean, sample sd, 5/50/95th percentiles (linear), min, max."""
+    """Replication distribution of one KPI: mean, sample sd, 5/50/95th percentiles (linear), min, max, and the
+    95% Student-t interval of the MEAN (precision of the estimate; p05/p95 describe the spread of outcomes)."""
     a = np.asarray(values, dtype=float)
-    return {"mean": _r4(a.mean()), "std": _r4(a.std(ddof=1)) if a.size > 1 else 0.0, "p05": _r4(_q(a, 5)),
-            "p50": _r4(_q(a, 50)), "p95": _r4(_q(a, 95)), "min": _r4(a.min()), "max": _r4(a.max())}
+    n = int(a.size)
+    lo = hi = None
+    if n > 1:
+        half = float(stats.t.ppf(0.975, n - 1)) * float(a.std(ddof=1)) / math.sqrt(n)
+        lo, hi = _r4(a.mean() - half), _r4(a.mean() + half)
+    return {"mean": _r4(a.mean()), "std": _r4(a.std(ddof=1)) if n > 1 else 0.0, "p05": _r4(_q(a, 5)),
+            "p50": _r4(_q(a, 50)), "p95": _r4(_q(a, 95)), "min": _r4(a.min()), "max": _r4(a.max()),
+            "mean_ci95_low": lo, "mean_ci95_high": hi}
 
 
 def paired_diff(treat: list[float] | np.ndarray, ref: list[float] | np.ndarray, better: int) -> dict[str, Any]:
@@ -678,17 +685,24 @@ def paired_diff(treat: list[float] | np.ndarray, ref: list[float] | np.ndarray, 
     diff_mean with a 95% Student-t interval, 5/95th percentiles of the per-replication differences,
     win / tie / loss shares (a win = treat is better in that replication, by the KPI's direction) and the
     exact two-sided sign test p-value on the non-tied replications (no distributional assumption).
+    crn_variance_reduction = 1 - Var(treat - ref) / (Var(treat) + Var(ref)): the share of the variance of the
+    difference removed by pairing on common random numbers (0 = no gain over independent runs).
     """
-    d = np.asarray(treat, dtype=float) - np.asarray(ref, dtype=float)
+    a, b = np.asarray(treat, dtype=float), np.asarray(ref, dtype=float)
+    d = a - b
     n = int(d.size)
     out: dict[str, Any] = {"diff_mean": _r4(d.mean()) if n else None,
                            "diff_std": _r4(d.std(ddof=1)) if n > 1 else 0.0,
                            "ci95_low": None, "ci95_high": None,
                            "p05": _r4(_q(d, 5)), "p95": _r4(_q(d, 95)),
-                           "win_share": None, "tie_share": None, "loss_share": None, "sign_test_p": None}
+                           "win_share": None, "tie_share": None, "loss_share": None, "sign_test_p": None,
+                           "crn_variance_reduction": None}
     if n > 1:
         half = float(stats.t.ppf(0.975, n - 1)) * float(d.std(ddof=1)) / math.sqrt(n)
         out["ci95_low"], out["ci95_high"] = _r4(d.mean() - half), _r4(d.mean() + half)
+        indep = float(a.var(ddof=1) + b.var(ddof=1))
+        if indep > 0:
+            out["crn_variance_reduction"] = _r4(1.0 - float(d.var(ddof=1)) / indep)
     if better and n:
         signed = d * better  # > 0 means treat is better
         wins, ties = int((signed > 0).sum()), int((signed == 0).sum())

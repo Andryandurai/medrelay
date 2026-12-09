@@ -51,6 +51,9 @@ def test_uncertainty_intervals(rep_run) -> None:  # type: ignore[no-untyped-def]
             assert u["min"] <= x[0] <= u["max"]  # the replication-0 value lies in the replication range
             assert math.isclose(u["mean"], round(float(x.mean()), 4), abs_tol=1e-9)
             assert math.isclose(u["p95"], round(float(np.percentile(x, 95)), 4), abs_tol=1e-9)
+            assert u["mean_ci95_low"] <= u["mean"] <= u["mean_ci95_high"]
+            # the interval of the mean is narrower than the spread of outcomes (sqrt(20) ~ 4.5x)
+            assert u["mean_ci95_high"] - u["mean_ci95_low"] <= u["max"] - u["min"] + 1e-9
     # the headline numbers: replication 0 inside the 90% replication interval (measured on the seed)
     for key in POL:
         u = res["uncertainty"][key]["stockout_days"]
@@ -72,6 +75,12 @@ def test_paired_differences(rep_run) -> None:  # type: ignore[no-untyped-def]
                 assert math.isclose(p["win_share"] + p["tie_share"] + p["loss_share"], 1.0, abs_tol=1e-3)
             else:
                 assert p["win_share"] is None
+            a, b = np.asarray(vals["MEDRELAY"][kpi], float), np.asarray(vals[ref][kpi], float)
+            indep = a.var(ddof=1) + b.var(ddof=1)
+            if indep > 0:
+                assert math.isclose(p["crn_variance_reduction"], round(1 - d.var(ddof=1) / indep, 4), abs_tol=1e-9)
+    # common random numbers pay off against static max-min (measured: 45% less variance on stockout days)
+    assert res["paired"]["MEDRELAY_vs_STATIC_MAXMIN"]["stockout_days"]["crn_variance_reduction"] > 0.2
 
 
 def test_medrelay_wins_on_stockout_days(rep_run) -> None:  # type: ignore[no-untyped-def]
