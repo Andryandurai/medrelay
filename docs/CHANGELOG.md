@@ -3,6 +3,10 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 20:37 — UI implementation resumed (user request)
+- Resumed `medrelay-ui-implement` (run `wf_3267f505-a55`): PKG-A reused from cache; PKG-B/C/D continue from their
+  partial changes (66 files in the working tree), then the verifier runs tests, E2E and retakes screenshots.
+
 ## 19:56 — UI implementation paused (user request)
 - Stopped workflow `medrelay-ui-implement` (run `wf_3267f505-a55`). PKG-A (shell, tokens, shared components,
   judge tour, Ctrl+K) had finished; PKG-B/C/D were mid-way. Their partial, uncommitted frontend changes are kept
