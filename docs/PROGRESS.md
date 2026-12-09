@@ -22,6 +22,9 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ⬜ host TBD |
 | S7 rehearsal + screenshots | 16:05–16:20 | ⬜ |
 
+## Tonight
+- After the final wave is committed and saved, the laptop shuts down (user-approved; 5-minute warning). Publishing waits for the user's go-ahead tomorrow.
+
 ## Incidents
 - 10:20 the Claude Code session ended and stopped the first build agents (≈2.5 h lost);
   restarted on C: at 12:55. Keep the VS Code session open while agents run.
