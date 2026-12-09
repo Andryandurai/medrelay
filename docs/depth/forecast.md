@@ -313,6 +313,8 @@ Speed (same process, same data, alternating runs): `fit_and_forecast` on the see
 offsets, 13 % scoring); building the 248 `forecast_eval` rows 0.06 s. Whole seed: 6.75 s vs 5.95 s for the base
 commit when the laptop was quiet; later, with five other agents running test suites on the same machine, base
 15.1 / 20.0 s and this branch 13.3-18.5 s, i.e. machine load dominates and the package adds about 0.3 s of CPU.
+Review re-check on the final commit (the selection fix does not change the computation): seed 7.7 / 8.5 s
+(other agents still active), `fit_and_forecast` 0.31-0.33 s for the 248 series, about 1.07 MB of eval JSON.
 No scipy import in the forecast step (the DM p-value uses a pure-numpy t approximation).
 Scenario 0 unchanged (re-checked after the review fix): A x X and B x Y CRITICAL (p7 0.864 / 0.937); proposals
 B->A X 16, A->B Y 37, C->B Z 18 (network-wide: 8 CRITICAL as before; 33 proposals after the fix, 36 before it,
