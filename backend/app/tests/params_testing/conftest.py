@@ -29,6 +29,8 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import BACKEND_DIR, get_settings
 from app.db import session as dbs
 from app.db.demo_accounts import DEMO_PASSWORD
+from app.db.models import Alert, Facility, Medicine, StockoutRisk, TransferProposal, User
+from app.engines.pipeline import latest_run_id
 
 API = "/api/v1"
 
@@ -151,19 +153,15 @@ class SeedIds:
 
 @pytest.fixture(scope="session")
 def seed_ids(params_seed: Path) -> SeedIds:
-    from app.db.models import Alert, Facility, Medicine, StockoutRisk, TransferProposal, User
-    from app.engines.pipeline import latest_run_id
-
     eng = dbs.make_engine("sqlite:///" + params_seed.as_posix())
     try:
         with sessionmaker(bind=eng, future=True)() as s:
-            return _lookup_ids(s, Alert, Facility, Medicine, StockoutRisk, TransferProposal, User, latest_run_id)
+            return _lookup_ids(s)
     finally:
         eng.dispose()
 
 
-def _lookup_ids(s: Session, Alert, Facility, Medicine, StockoutRisk, TransferProposal, User,  # type: ignore[no-untyped-def]  # noqa: N803
-                latest_run_id) -> SeedIds:
+def _lookup_ids(s: Session) -> SeedIds:
     fac = {f.scenario_label: f.id for f in s.scalars(select(Facility)) if f.scenario_label}
     fac["WH"] = s.scalars(select(Facility.id).where(Facility.type == "WAREHOUSE")).one()
     med = {m.scenario_label: m.id for m in s.scalars(select(Medicine)) if m.scenario_label}
