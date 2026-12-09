@@ -8,6 +8,11 @@ numbers). API contract: `docs/API.md`. Progress: `docs/PROGRESS.md`. Decisions: 
 Needs: a public GitHub repo, a deployed link (Cloud Run preferred; no GCP billing, so Hugging Face Spaces planned — confirm with organisers), a LinkedIn post.
 A working deployed demo beats an unfinished feature.
 
+**New session? Get context first:** read `.claude-history/SESSION-NOTES.md` (local only, git-ignored: the
+user's preferences, timeline, current state, how to resume), then `docs/PROGRESS.md` and `docs/CHANGELOG.md`.
+The full chat is in `.claude-history/CHAT-HISTORY.md`; refresh it with
+`python -I .claude-history/tools/export_history.py`. Never commit or publish `.claude-history/`.
+
 ## Hard rules (plan Section 12)
 1. Simulated data only; fictional people/facility names; "SIMULATED DATA" ribbon on every page.
 2. Every UI number is computed by the backend; no hard-coded KPIs; impact page says "simulation".

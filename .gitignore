@@ -26,3 +26,6 @@ e2e/playwright-report/
 # misc
 *.log
 tmp/
+
+# local-only Claude chat history and session notes (never publish)
+.claude-history/

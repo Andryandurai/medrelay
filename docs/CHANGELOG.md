@@ -3,6 +3,14 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 20:58 — Chat history and session briefing saved locally (user request)
+- New local-only folder `.claude-history/` (ignored by git, Docker and gcloud uploads; never published because it
+  contains personal details): `SESSION-NOTES.md` (briefing: preferences, timeline, state, how to resume),
+  `CHAT-HISTORY.md` (readable chat, IST times, secrets/emails masked), `raw/` (exact transcript, all workflow
+  scripts and agent reports), `memory/` (copy of Claude's memory), `tools/export_history.py` (regenerates it).
+- `CLAUDE.md`: new sessions are told to read `.claude-history/SESSION-NOTES.md` first.
+- Claude's memory mirrored for sessions opened directly in the C: folder.
+
 ## 20:47 — Depth wave started (user: "ultracode, Opus 5.5 max, a lot of depth")
 - Foundation commit `b01b6c5`: new tables `forecast_eval`, `data_quality_issues`, `proposal_alternatives`,
   `audit_chain`, `upload_batches`, `copilot_log` (new tables only, so existing DB files keep working); pruning of

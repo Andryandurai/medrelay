@@ -20,3 +20,6 @@ e2e/
 docs/
 scripts/
 *.log
+
+# local-only Claude chat history and session notes (never publish)
+.claude-history/
