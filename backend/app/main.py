@@ -30,6 +30,7 @@ ROUTER_MODULES = [
     "proposals", "transfers", "procurement",  # engines II slice
     "explanations", "briefing", "alerts", "dashboard", "audit",  # insights slice
     "impact", "uploads", "copilot",  # later / optional
+    "routing", "whatif", "trace", "methodology", "signals", "quality",  # depth wave
 ]
 
 LOADED: list[str] = []

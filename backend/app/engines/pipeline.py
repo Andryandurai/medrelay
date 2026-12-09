@@ -26,9 +26,11 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db.models import (
+    DataQualityIssue,
     EngineRun,
     ExpiryRisk,
     Forecast,
+    ForecastEval,
     ForecastMetric,
     Signal,
     StockoutRisk,
@@ -54,7 +56,7 @@ STEPS: list[tuple[str, str]] = [
 ]
 
 # Output tables pruned to the most recent KEEP_RUNS runs.
-PRUNED_TABLES = (Forecast, ForecastMetric, StockoutRisk, ExpiryRisk, Surplus, Signal)
+PRUNED_TABLES = (Forecast, ForecastMetric, ForecastEval, StockoutRisk, ExpiryRisk, Surplus, Signal, DataQualityIssue)
 KEEP_RUNS = 3
 
 

@@ -461,3 +461,97 @@ class AppSetting(Base):
     __tablename__ = "app_settings"
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[Any] = mapped_column(JSON)
+
+
+# ---------------------------------------------------------------- depth wave (new tables only; 9 Dec 20:45)
+# New tables (not new columns) so existing SQLite files keep working: create_all adds missing tables.
+
+
+class ForecastEval(Base):
+    """Probabilistic forecast evaluation per series (pinball loss, calibration, model selection)."""
+
+    __tablename__ = "forecast_eval"
+    run_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    facility_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    medicine_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    selected_model: Mapped[str] = mapped_column(String(24))
+    pinball_p10: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pinball_p50: Mapped[float | None] = mapped_column(Float, nullable=True)
+    pinball_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
+    crps: Mapped[float | None] = mapped_column(Float, nullable=True)
+    coverage_p10: Mapped[float | None] = mapped_column(Float, nullable=True)  # share of actuals <= P10 (ideal 0.10)
+    coverage_p50: Mapped[float | None] = mapped_column(Float, nullable=True)
+    coverage_p90: Mapped[float | None] = mapped_column(Float, nullable=True)
+    fva_pct: Mapped[float | None] = mapped_column(Float, nullable=True)  # forecast value added vs seasonal-naive, %
+    candidates: Mapped[list[Any]] = mapped_column(JSON, default=list)  # [{model, pinball_mean, mase}]
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class DataQualityIssue(Base):
+    """Ledger / consumption anomalies found by the validate step."""
+
+    __tablename__ = "data_quality_issues"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[str] = mapped_column(String(40), index=True)
+    facility_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    medicine_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    severity: Mapped[str] = mapped_column(String(10))  # HIGH / MEDIUM / LOW
+    date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class ProposalAlternative(Base):
+    """Other donors the optimiser considered for a proposal, and why they were not chosen."""
+
+    __tablename__ = "proposal_alternatives"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    proposal_id: Mapped[int] = mapped_column(Integer, index=True)
+    run_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    facility_id: Mapped[int] = mapped_column(Integer)
+    batch_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    available_units: Mapped[int] = mapped_column(Integer, default=0)
+    distance_km: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reason_key: Mapped[str] = mapped_column(String(40))  # e.g. SAFETY_STOCK / DISTANCE / COLD_CHAIN / SHELF_LIFE / HIGHER_COST / ROUTE_CLOSED / OWN_RISK
+    reason: Mapped[str] = mapped_column(Text)
+    details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class AuditChain(Base):
+    """Tamper-evident hash chain over audit_log rows (one row per audit entry)."""
+
+    __tablename__ = "audit_chain"
+    audit_id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    prev_hash: Mapped[str] = mapped_column(String(64))
+    hash: Mapped[str] = mapped_column(String(64))
+
+
+class UploadBatch(Base):
+    """A CSV/Excel upload: dry-run validation report and (optionally) its application."""
+
+    __tablename__ = "upload_batches"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    kind: Mapped[str] = mapped_column(String(24))  # stock_count / consumption / batches
+    filename: Mapped[str] = mapped_column(String(200))
+    uploaded_by: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    status: Mapped[str] = mapped_column(String(12))  # VALIDATED / REJECTED / APPLIED
+    rows_total: Mapped[int] = mapped_column(Integer, default=0)
+    rows_ok: Mapped[int] = mapped_column(Integer, default=0)
+    rows_error: Mapped[int] = mapped_column(Integer, default=0)
+    report: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class CopilotLog(Base):
+    """Questions asked to the copilot and the tools it used (read-only), for audit and evaluation."""
+
+    __tablename__ = "copilot_log"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    question: Mapped[str] = mapped_column(Text)
+    lang: Mapped[str] = mapped_column(String(4), default="en")
+    intent: Mapped[str] = mapped_column(String(40))
+    method: Mapped[str] = mapped_column(String(10))  # RULES / LLM
+    tools: Mapped[list[Any]] = mapped_column(JSON, default=list)
+    answer: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
