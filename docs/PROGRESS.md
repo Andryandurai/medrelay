@@ -14,7 +14,8 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | S3 CP-SAT redistribution, workflow, procurement | 12:45–13:45 | ✅ done 13:15 (41 tests) |
 | S4 explanations + briefing | 13:45–14:15 | ✅ done 13:10 (93 tests) |
 | S5 UI demo surface | 14:15–15:30 | ✅ all pages built 13:50 (build OK, 57 tests); real-browser run in integration |
-| Integration: impact simulator, scenario fixes, browser E2E + screenshots | 13:56–15:00 | 🔄 interrupted 14:02; relaunched 18:31, due ~19:40 |
+| Integration: impact simulator, scenario fixes, browser E2E + screenshots | 13:56–15:00 | ✅ done 19:10 (276 backend, 59 frontend, 9 E2E tests) |
+| UI/UX polish ("captivating") | 9 Dec evening | 🔄 design review → `docs/UI-POLISH.md`, then implementation wave |
 | — FEATURE FREEZE | 15:30 | |
 | S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ⬜ host TBD |
 | S7 rehearsal + screenshots | 16:05–16:20 | ⬜ |

@@ -3,6 +3,23 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 19:10 — Integration wave complete (commits `3c3dbec`, next)
+- **Impact simulator** `POST /api/v1/sim/impact` (`backend/app/sim/impact.py`, `api/v1/impact.py`, 11 tests): on the seed,
+  90 simulated days: Reactive 635 stock-out days / Static max–min 30 / **MedRelay 12**; units expired 246 / 246 / 206;
+  ~1.4 s first run, cached after.
+- **Scenario fixes** (`engines/common.py`, `surplus.py`, `redistribute.py`, `api/v1/settings.py`, 34 tests): supplier delay
+  raises facility lead time and risk; cold-chain failure produces evacuation transfers (insulin, oxytocin from CHC-02);
+  `PUT /settings` range checks.
+- **Browser E2E** (`e2e/`, Playwright on installed Edge, headless): demo-flow (plan 9.1 steps 1–8), RBAC, all-pages sweep
+  → **9/9 passing**. Frontend fixes: OpenStreetMap tiles (no API key) with a calm CSS filter, Leaflet animation race
+  fix, pharmacist subtitle, Cancel transfer on the Transfers board, impact chart labels, a11y label; screenshots
+  `docs/screenshots/01–08` retaken at 18:42.
+- **Reset demo on Windows** (`backend/app/db/session.py`): restores the seed in place with SQLite's backup API instead of
+  deleting the open file (fixes intermittent WinError 32 / HTTP 500); regression test added.
+- Investigated "8 → 20 CRITICAL after +7 idle days": expected (DECISIONS D32).
+- Quality gate: backend **276 tests**, ruff clean; frontend build OK, **59 Vitest tests**; E2E **9 tests**.
+- Docs: DECISIONS D28–D33, API.md as-built notes (impact extras, settings 422, COLD_CHAIN).
+
 ## 18:58 — UI/UX polish started (user request: "captivating")
 - Read-only design review launched (workflow `medrelay-ui-design-review`): three critics (hero moments & motion,
   visual system, judge demo storytelling) → merged spec `docs/UI-POLISH.md` with four file-owned work packages.

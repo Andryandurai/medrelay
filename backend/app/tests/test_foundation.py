@@ -39,3 +39,44 @@ def test_pipeline_runs_with_missing_steps(db_session: Session) -> None:
     run = run_pipeline(db_session, trigger="test")
     assert run.status in {"OK", "PARTIAL"}
     assert {s["name"] for s in run.steps} >= {"forecast", "risk"}
+
+
+def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+    """Regression: on Windows, deleting the working DB failed (WinError 32) when a concurrent
+    request still had it open. Reset now restores the seed in place with SQLite's backup API."""
+    import shutil
+    import sqlite3
+
+    from sqlalchemy import text
+
+    from app.core.config import get_settings
+    from app.db import session as sess
+    from app.db.models import Base
+
+    seed, work = tmp_path / "seed.db", tmp_path / "work.db"
+    eng = sess.make_engine("sqlite:///" + seed.as_posix())
+    Base.metadata.create_all(eng)
+    with eng.begin() as c:
+        c.execute(text("INSERT INTO suppliers (id, name, reliability) VALUES (1, 'Seed supplier', 0.9)"))
+    eng.dispose()
+    shutil.copyfile(seed, work)
+
+    st = get_settings()
+    monkeypatch.setattr(st, "database_url", "sqlite:///" + work.as_posix())
+    monkeypatch.setattr(st, "seed_db_path", str(seed))
+    monkeypatch.setattr(sess, "_engine", None)
+    monkeypatch.setattr(sess, "_factory", None)
+    with sess.session_scope() as s:
+        s.execute(text("INSERT INTO suppliers (id, name, reliability) VALUES (2, 'Demo change', 0.5)"))
+
+    holder = sqlite3.connect(str(work))  # e.g. a concurrent polling request
+    holder.execute("SELECT count(*) FROM suppliers").fetchone()
+    try:
+        assert sess.reset_database() is True
+        with sess.session_scope() as s:
+            names = [r[0] for r in s.execute(text("SELECT name FROM suppliers ORDER BY id"))]
+        assert names == ["Seed supplier"]
+    finally:
+        holder.close()
+        if sess._engine is not None:
+            sess._engine.dispose()

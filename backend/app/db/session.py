@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import logging
 import shutil
+import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -106,8 +108,33 @@ def reset_database() -> bool:
         _engine.dispose()
     _engine = None
     _factory = None
-    _remove_sqlite_files(work)
-    shutil.copyfile(seed, work)
+    if work.exists():
+        try:
+            _restore_in_place(seed, work)
+        except sqlite3.Error as exc:
+            # Fall back to replacing the file (works when nothing else holds it open).
+            logging.getLogger("medrelay.db").warning("in-place reset failed (%s); replacing the file", exc)
+            _remove_sqlite_files(work)
+            shutil.copyfile(seed, work)
+    else:
+        work.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(seed, work)
     get_engine()
     create_all()
     return True
+
+
+def _restore_in_place(seed: Path, work: Path) -> None:
+    """Overwrite the working DB with the seed using SQLite's online backup API.
+
+    Unlike deleting and re-copying the file, this works while other connections (e.g. concurrent
+    polling requests) still have the file open, which Windows otherwise refuses (WinError 32).
+    """
+    src = sqlite3.connect(f"file:{seed.as_posix()}?mode=ro", uri=True)
+    dst = sqlite3.connect(str(work), timeout=30)
+    try:
+        src.backup(dst)
+        dst.commit()
+    finally:
+        src.close()
+        dst.close()

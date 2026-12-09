@@ -43,3 +43,13 @@
 | D25 | Alert severities: expiry HIGH ≤ 7 days else MEDIUM; outbreak HIGH; spike and stale data MEDIUM. Caps: 60 stock-out and 30 expiry alerts per run. Read alerts are kept and marked `cleared`. |
 | D26 | KPI "critical medicines" counts CRITICAL facility × medicine rows. |
 | D27 | Frontend: page strings live in per-area i18n bundles merged at runtime; charts use one unit per chart (no dual axes); query cache cleared on user switch; crash screens keep the SIMULATED DATA ribbon. |
+
+## Integration decisions (18:31–19:10)
+| # | Decision |
+|---|---|
+| D28 | Impact simulator replays N days (default 90) in memory from the current DB state with identical seeded demand for all three policies; MedRelay transfer horizon = 7 days (the facility lead time), measured on the seed: 12 stock-out days / 84 trips vs 28 / 219 at 14 days. Cached by run id + state fingerprint + days. |
+| D29 | Supplier delay: a facility's lead time = `facility_lead_time_days` + the medicine supplier's `delay_days`, so the scenario raises facility risk and changes procurement. |
+| D30 | Cold-chain failure: cold-chain stock at a facility whose fridge is offline is fully shareable (surplus reason `COLD_CHAIN`) and weighted 10× an unmet unit in the optimiser; evacuation still respects "receiver not flooded", so stock no receiver can use stays and counts as waste. |
+| D31 | "Reset demo" restores the seed in place with SQLite's online backup API (falls back to replacing the file), because Windows refuses to delete a DB file another request still has open (WinError 32). |
+| D32 | The time machine applies only the network's routine monthly replenishment; MedRelay proposals and POs need human approval. Advancing without approving therefore shows new risks accumulating (seed: 8 CRITICAL → 20 after 7 idle days, 17 stock-out facility-days); approving the demo transfers removes A×X from CRITICAL. This is intended (human in the loop). |
+| D33 | `PUT /settings` validates every value against a RANGES table (422, nothing saved on error). |

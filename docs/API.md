@@ -188,3 +188,8 @@ type AuditOut = { id; ts; sim_date; user_id; user_name: string|null; action; ent
 - Briefing actions: OPEN_PROPOSAL / OPEN_RISK / OPEN_EXPIRY / OPEN_PROCUREMENT (id may be null). Explanation
   `recommended_actions` may also contain FIND_STOCK (target = medicine id) and OPEN_FORECAST.
 - Scope: pharmacists get 403 for an explicit other `facility_id`, and 404 for out-of-scope proposals/explanations/PO PDFs.
+- `POST /sim/impact?days=` (7..180, `impact:run`): also returns optional `start_date`, `end_date`, `notes`, and per policy
+  `details {demand_units, units_transferred, trips, solvers}` and `series [{date, stockout_series_count, stock_value_inr}]`.
+- `PUT /settings`: 422 with `detail: "Invalid settings: <key> must be between A and B (got X); ..."` for unknown keys,
+  non-numbers or out-of-range values (ranges in `backend/app/api/v1/settings.py` RANGES); nothing is saved on error.
+- `surplus.reason` may be `COLD_CHAIN` (fridge offline).
