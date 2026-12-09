@@ -58,7 +58,7 @@ STALE_COUNT_DAYS = 30  # older counts: warning (many movements since)
 FIT_WINDOW_DAYS = 180  # forecast fitting window (app.engines.forecast.FIT_DAYS)
 VARIANCE_REL = 0.25  # LARGE_VARIANCE: |v| > max(25 % of book qty, 7 days of demand, 1 pack)
 VARIANCE_DAYS = 7.0
-OUTLIER_Z = 5.0  # consumption robust z-score threshold (median / MAD over the last 90 days)
+OUTLIER_Z = 3.5  # robust (modified) z cut-off, Iglewicz & Hoaglin; chosen by the sweep in evaluate_validator
 OUTLIER_WINDOW_DAYS = 90
 
 ERROR_CODES = {
@@ -759,3 +759,159 @@ def uploads_history(session: Session, limit: int = 50, kind: str | None = None) 
     names = dict(session.execute(select(User.id, User.name).where(User.id.in_(ids))).all()) if ids else {}
     return [upload_out(u, names) for u in items]
 
+
+
+# ------------------------------------------------------------------ validator evaluation (error injection)
+
+EVAL_STOCK_RULES = ("UNKNOWN_FACILITY", "UNKNOWN_MEDICINE", "NEGATIVE_QTY", "NOT_INTEGER", "BAD_DATE", "FUTURE_DATE",
+                    "EXPIRED_AT_COUNT", "LOT_NOT_FOUND", "LARGE_VARIANCE", "DUPLICATE_ROW", "DUPLICATE_KEY")
+EVAL_SPIKE_MULTIPLIERS = (2.0, 3.0, 5.0, 10.0)
+EVAL_RECENT_DAYS = 30
+
+
+def _eval_lots(session: Session, today: date) -> list[dict[str, Any]]:
+    """Distinct (facility, medicine, lot, expiry) groups with stock at non-warehouse facilities."""
+    rows = session.execute(
+        select(Facility.code, Medicine.code, Batch.lot_no, Batch.expiry_date, func.group_concat(Batch.id))
+        .join(Facility, Facility.id == Batch.facility_id).join(Medicine, Medicine.id == Batch.medicine_id)
+        .where(Batch.qty_on_hand > 0, Batch.expiry_date > today + timedelta(days=30), Facility.type != "WAREHOUSE")
+        .group_by(Facility.code, Medicine.code, Batch.lot_no, Batch.expiry_date)
+        .order_by(Facility.code, Medicine.code, Batch.lot_no)).all()
+    out = []
+    for fc, mc, lot, exp, ids in rows:
+        id_list = [int(x) for x in str(ids).split(",")]
+        out.append({"facility_code": fc, "medicine_code": mc, "lot_no": lot, "expiry_date": exp.isoformat(),
+                    "counted_qty": str(_book_qty_at(session, id_list, today)), "count_date": today.isoformat()})
+    return out
+
+
+def _inject(rule: str, raw: dict[str, str], today: date, k: int) -> list[dict[str, str]]:
+    """Rows to append for one injected defect (the last row is the one that must be flagged)."""
+    r = dict(raw)
+    if rule == "UNKNOWN_FACILITY":
+        r["facility_code"] = f"ZZ-{k:03d}"
+    elif rule == "UNKNOWN_MEDICINE":
+        r["medicine_code"] = f"NOMED{k}"
+    elif rule == "NEGATIVE_QTY":
+        r["counted_qty"] = str(-(k + 1))
+    elif rule == "NOT_INTEGER":
+        r["counted_qty"] = f"{int(raw['counted_qty'])}.5"
+    elif rule == "BAD_DATE":
+        r["count_date"] = f"{today.year}-13-{(k % 28) + 1:02d}"
+    elif rule == "FUTURE_DATE":
+        r["count_date"] = (today + timedelta(days=1 + k % 10)).isoformat()
+    elif rule == "EXPIRED_AT_COUNT":
+        r["expiry_date"] = (today - timedelta(days=1 + k % 20)).isoformat()
+    elif rule == "LOT_NOT_FOUND":
+        r["lot_no"] = f"EVAL-NEW-{k:04d}"
+    elif rule == "LARGE_VARIANCE":
+        r["counted_qty"] = str(int(raw["counted_qty"]) * 3 + 1000)
+    elif rule == "DUPLICATE_ROW":
+        return [dict(raw), dict(raw)]
+    elif rule == "DUPLICATE_KEY":
+        r2 = dict(raw)
+        r2["counted_qty"] = str(int(raw["counted_qty"]) + 1)
+        return [dict(raw), r2]
+    return [r]
+
+
+def evaluate_validator(session: Session, *, per_rule: int = 20, clean_rows: int = 200) -> dict[str, Any]:
+    """Measure the validator on the current data (deterministic per sim date).
+
+    Stock counts: a clean file (count = book) gives the false-alarm rates; each rule gets `per_rule` injected
+    defects on lots disjoint from the clean sample; recall = flagged with the expected code / injected.
+    Consumption outlier rule: on the last 30 closed days of real demand (each day scored against the 90 days
+    before it) the flag rate is the false-alarm proxy; spikes of k x the 90-day mean give detection rates.
+    """
+    import numpy as np
+
+    from app.engines.common import rng_for
+
+    today = get_sim_date(session)
+    rng = rng_for(today, "upload-eval")
+    lots = _eval_lots(session, today)
+    order = list(rng.permutation(len(lots)))
+    n_clean = min(clean_rows, max(0, len(order) - per_rule))
+    clean = [lots[i] for i in order[:n_clean]]
+    pool = [lots[i] for i in order[n_clean:]] or clean
+    res_clean = validate_rows(session, "stock_count", [(i + 2, r) for i, r in enumerate(clean)], None)
+    clean_err = sum(1 for r in res_clean["rows"] if r["status"] == "ERROR")
+    clean_warn = sum(1 for r in res_clean["rows"] if r["status"] == "WARNING")
+    rules: list[dict[str, Any]] = []
+    for rule in EVAL_STOCK_RULES:
+        detected = collateral = 0
+        for k in range(per_rule):
+            base = pool[int(rng.integers(len(pool)))]
+            rows = _inject(rule, base, today, k)
+            res = validate_rows(session, "stock_count", [(i + 2, r) for i, r in enumerate(rows)], None)
+            target = res["rows"][-1]
+            codes = {x["code"] for x in target["errors"] + target["warnings"]}
+            detected += int(rule in codes)
+            collateral += int(bool(codes - {rule}))
+        rules.append({"code": rule, "severity": "error" if rule in ERROR_CODES else "warning", "injected": per_rule,
+                      "detected": detected, "recall": round(detected / per_rule, 4) if per_rule else None,
+                      "rows_with_other_codes": collateral})
+    # consumption outlier rule on real history
+    start = today - timedelta(days=EVAL_RECENT_DAYS + OUTLIER_WINDOW_DAYS)
+    series: dict[tuple[int, int], dict[date, int]] = {}
+    for fid, mid, d, dem in session.execute(select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id,
+                                                   ConsumptionDaily.date, ConsumptionDaily.demand).where(
+            ConsumptionDaily.date >= start, ConsumptionDaily.date < today)):
+        series.setdefault((fid, mid), {})[d] = int(dem)
+    real_z: list[float] = []
+    spike_z: dict[float, list[tuple[float, bool]]] = {kx: [] for kx in EVAL_SPIKE_MULTIPLIERS}
+    for vals in series.values():
+        for back in range(1, EVAL_RECENT_DAYS + 1):
+            d = today - timedelta(days=back)
+            if d not in vals:
+                continue
+            hist = [v for dd, v in vals.items() if d - timedelta(days=OUTLIER_WINDOW_DAYS) <= dd < d]
+            if len(hist) < 28:
+                continue
+            z, _, _ = robust_z(float(vals[d]), hist)
+            real_z.append(float(z if z is not None else 0.0))
+            if back == 1:  # one injected spike per series and multiplier, on the most recent closed day
+                mean90 = float(np.mean(hist))
+                if mean90 <= 0:
+                    continue
+                for kx in EVAL_SPIKE_MULTIPLIERS:
+                    zk, _, _ = robust_z(kx * mean90, hist)
+                    spike_z[kx].append((float(zk if zk is not None else 0.0), mean90 >= 1.0))
+    rz = np.asarray(real_z)
+
+    def _rate(vals: list[tuple[float, bool]], thr: float, busy: bool | None = None) -> float | None:
+        sel = [z for z, b in vals if busy is None or b == busy]
+        return round(sum(1 for z in sel if z > thr) / len(sel), 4) if sel else None
+
+    sweep = [{"threshold": thr, "flag_rate_on_real_days": round(float((rz > thr).mean()), 4) if rz.size else None,
+              "detection": {f"{kx:g}x_mean": _rate(spike_z[kx], thr) for kx in EVAL_SPIKE_MULTIPLIERS}}
+             for thr in (2.5, 3.0, 3.5, 4.0, 5.0)]
+    spike_n = len(spike_z[EVAL_SPIKE_MULTIPLIERS[0]])
+    return {
+        "sim_date": today.isoformat(), "rng_stream": "upload-eval",
+        "stock_count": {
+            "clean_rows": n_clean, "clean_rows_with_error": clean_err, "clean_rows_with_warning": clean_warn,
+            "false_error_rate": round(clean_err / n_clean, 4) if n_clean else None,
+            "false_warning_rate": round(clean_warn / n_clean, 4) if n_clean else None,
+            "rules": rules,
+            "macro_recall": round(float(np.mean([r["recall"] for r in rules])), 4) if rules else None,
+        },
+        "consumption_outlier": {
+            "rule": f"robust z = (x - median_90d) / max(1.4826 * MAD, sqrt(mean + 1)) > {OUTLIER_Z:g}",
+            "threshold": OUTLIER_Z, "real_days_scored": int(rz.size),
+            "real_days_flagged": int((rz > OUTLIER_Z).sum()),
+            "flag_rate_on_real_days": round(float((rz > OUTLIER_Z).mean()), 4) if rz.size else None,
+            "note": "real days include the simulator's genuine outbreak spikes, so the flag rate is an upper bound "
+                    "on false alarms; spikes on series averaging < 1 unit/day stay small in absolute terms",
+            "injected_spikes": {
+                "series": spike_n,
+                "detection_rate": {f"{kx:g}x_mean": _rate(spike_z[kx], OUTLIER_Z) for kx in EVAL_SPIKE_MULTIPLIERS},
+                "detection_rate_mean_ge_1": {f"{kx:g}x_mean": _rate(spike_z[kx], OUTLIER_Z, True)
+                                             for kx in EVAL_SPIKE_MULTIPLIERS},
+                "detection_rate_mean_lt_1": {f"{kx:g}x_mean": _rate(spike_z[kx], OUTLIER_Z, False)
+                                             for kx in EVAL_SPIKE_MULTIPLIERS},
+                "series_mean_ge_1": sum(1 for _, b in spike_z[EVAL_SPIKE_MULTIPLIERS[0]] if b),
+            },
+            "threshold_sweep": sweep,
+        },
+    }

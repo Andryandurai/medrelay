@@ -5,6 +5,7 @@ POST /uploads/{kind}                  multipart `file` -> validation report (not
 POST /uploads/{upload_id}/apply       apply a VALIDATED upload with zero errors; upload:manage
 GET  /uploads                         history (newest first); upload:manage or audit:read
 GET  /uploads/{upload_id}             full report incl. per-row errors / warnings; upload:manage or audit:read
+GET  /uploads/evaluation              error-injection evaluation of the validator; upload:manage or audit:read
 """
 
 from __future__ import annotations
@@ -50,6 +51,13 @@ def template(kind: str, user: User = Depends(get_current_user), db: Session = De
 def history(limit: int = Query(50, ge=1, le=500), kind: str | None = Query(None, pattern=KIND_PATTERN),
             _user: User = Depends(_reader), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
     return svc.uploads_history(db, limit=limit, kind=kind)
+
+
+@router.get("/evaluation")
+def evaluation(per_rule: int = Query(20, ge=1, le=100), clean_rows: int = Query(200, ge=10, le=1000),
+               _user: User = Depends(_reader), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Error-injection evaluation of the validator on the current data (read-only, deterministic)."""
+    return svc.evaluate_validator(db, per_rule=per_rule, clean_rows=clean_rows)
 
 
 @router.get("/{upload_id}")

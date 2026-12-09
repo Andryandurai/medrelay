@@ -287,3 +287,24 @@ def test_robust_z() -> None:
     assert robust_z(5.0, [])[0] is None
     zi, _, sc = robust_z(4.0, [0] * 60 + [3, 2])  # intermittent series: MAD = 0 -> Poisson-style floor
     assert sc >= 1.0 and zi is not None and zi < 5
+
+
+def test_validator_evaluation_endpoint(tclient: TestClient) -> None:
+    ha = login(tclient, "auditor@medrelay.demo")
+    r = tclient.get("/api/v1/uploads/evaluation?per_rule=3&clean_rows=30", headers=ha)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    sc = body["stock_count"]
+    assert sc["clean_rows"] == 30 and sc["false_error_rate"] == 0.0 and sc["false_warning_rate"] == 0.0
+    assert {x["code"] for x in sc["rules"]} >= {"UNKNOWN_FACILITY", "LARGE_VARIANCE", "DUPLICATE_KEY"}
+    assert sc["macro_recall"] == 1.0
+    co = body["consumption_outlier"]
+    assert co["real_days_scored"] > 1000 and 0.0 <= co["flag_rate_on_real_days"] < 0.02
+    rates = co["injected_spikes"]["detection_rate"]
+    assert rates["10x_mean"] >= rates["5x_mean"] >= rates["2x_mean"]  # monotone in spike size
+    sweep = co["threshold_sweep"]
+    assert [s["flag_rate_on_real_days"] for s in sweep] == sorted((s["flag_rate_on_real_days"] for s in sweep),
+                                                                  reverse=True)
+    assert tclient.get("/api/v1/uploads/evaluation", headers=login(tclient, "officer@medrelay.demo")).status_code == 403
+    again = tclient.get("/api/v1/uploads/evaluation?per_rule=3&clean_rows=30", headers=ha).json()
+    assert again == body  # deterministic per sim date
