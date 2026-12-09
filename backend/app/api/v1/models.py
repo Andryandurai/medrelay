@@ -14,7 +14,7 @@ from datetime import date, timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
@@ -262,7 +262,9 @@ def eval_rows(
         q = q.where(ForecastEval.facility_id == fid)
     if medicine_id is not None:
         q = q.where(ForecastEval.medicine_id == medicine_id)
-    rows = list(db.scalars(q.order_by(ForecastEval.facility_id, ForecastEval.medicine_id)))
+    # Count in SQL and load only the returned page: every loaded row decodes its large `details` JSON.
+    total = int(db.scalar(select(func.count()).select_from(q.subquery())) or 0)
+    rows = list(db.scalars(q.order_by(ForecastEval.facility_id, ForecastEval.medicine_id).limit(limit)))
     facs, meds = load_refs(db)
-    return {"run_id": run_id, "total": len(rows),
-            "items": [_row_out(e, facs.get(e.facility_id), meds.get(e.medicine_id)) for e in rows[:limit]]}
+    return {"run_id": run_id, "total": total,
+            "items": [_row_out(e, facs.get(e.facility_id), meds.get(e.medicine_id)) for e in rows]}

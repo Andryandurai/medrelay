@@ -69,3 +69,22 @@ class _Params:
 
 def test_dates_are_plain_dates() -> None:  # guard for the bench / docs examples (simulated clock)
     assert date(2026, 12, 9).isoformat() == "2026-12-09"
+
+
+def test_models_eval_pages_in_sql_with_the_same_total_and_order(db_session: Session) -> None:
+    from app.api.v1.models import eval_rows
+    from app.db.models import SimState, User
+
+    db_session.add(SimState(id=1, current_sim_date=date(2026, 12, 9), seed=42, active_scenarios=[],
+                            latest_run_id="R1"))
+    for fid, mid, model in ((2, 1, "c"), (1, 2, "b"), (1, 1, "a")):
+        db_session.add(ForecastEval(run_id="R1", facility_id=fid, medicine_id=mid, selected_model=model,
+                                    details={"demand_class": "SMOOTH"}))
+    db_session.add(ForecastEval(run_id="R0", facility_id=1, medicine_id=1, selected_model="ets"))  # older run
+    db_session.commit()
+    admin = User(id=1, email="a@x", name="A", role="ADMIN", password_hash="-")
+    out = eval_rows(facility_id=None, medicine_id=None, limit=2, user=admin, db=db_session)
+    assert out["total"] == 3  # all rows of the latest run, not just the page
+    assert [i["selected_model"] for i in out["items"]] == ["a", "b"]  # (facility, medicine) order, first page
+    one = eval_rows(facility_id=1, medicine_id=2, limit=100, user=admin, db=db_session)
+    assert one["total"] == 1 and [i["selected_model"] for i in one["items"]] == ["b"]

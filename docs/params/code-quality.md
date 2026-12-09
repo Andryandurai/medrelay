@@ -138,16 +138,16 @@ threshold 10.
 | Test | Guards |
 |---|---|
 | `test_clock_refactor.py` | golden digest of 4 simulated days == pre-refactor code; `simulate_day` stays small |
-| `test_efficiency_contracts.py` | `projected_stock` is deferred but lazily readable; `ix_ledger_ref` / `ix_audit_entity` exist and the planner uses `ix_ledger_ref`; methodology reads only scalar `forecast_eval` columns |
-| `test_static_gates.py` | `ruff check app` is clean; the three refactored functions stay <= 15 (C901) |
+| `test_efficiency_contracts.py` | `projected_stock` is deferred but lazily readable; `ix_ledger_ref` / `ix_audit_entity` exist and the planner uses `ix_ledger_ref`; methodology reads only scalar `forecast_eval` columns; `GET /models/eval` paging keeps `total` and order |
+| `test_static_gates.py` | ruff is clean on the application code this package owns (core/, main.py, auth.py and the shared tests belong to other packages: run `ruff check app` after merging); the three refactored functions stay <= 15 (C901) |
 
-Full suite on the final code: **555 passed, 0 failed, 0 skipped** (547 before + 8 new).
+Full suite on the final code: **556 passed, 0 failed, 0 skipped** in 10 min 53 s (547 before + 9 new).
 
 ## 6. How to run
 
 ```powershell
 cd backend
-.venv\Scripts\python.exe -m pytest app/tests -q -p no:cacheprovider -o addopts=""   # full suite (11-16 min here)
+.venv\Scripts\python.exe -m pytest app/tests -q -p no:cacheprovider -o addopts=""   # full suite (~11 min here)
 .venv\Scripts\python.exe -m pytest app/tests/params_quality -q                      # this package (~35 s)
 .venv\Scripts\python.exe -m ruff check app; .venv\Scripts\python.exe -m mypy app
 .venv\Scripts\python.exe -m bandit -r app -x app/tests -q

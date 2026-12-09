@@ -44,7 +44,7 @@ Before = an export of `574c525` (`git archive`), after = this branch; same scrip
 | copilot ask ("Which medicines are critical at Facility A?") | 9 / 9 | 26 / 6 | 75 KB / 0.2 KB |
 | forecast A x X (reads the stock paths) | 12 / **13** | 6 / 6 | 26 KB / 26 KB |
 | models metrics | 8 / 8 | 638 / 638 | 1,011 KB / 1,011 KB (unchanged, see 5) |
-| models eval | 5 / 5 | 500 / 500 | 978 KB / 978 KB (unchanged, see 5) |
+| models eval (default page of 100 series) | 5 / 6 | 500 / 204 | **978 KB / 399 KB** |
 | the other 14 endpoints | identical | identical | identical |
 
 No endpoint has an N+1 pattern (statement counts are constant in the number of rows; list endpoints
@@ -61,6 +61,7 @@ request never used.
 | facilities | 24.4 / 22.4 | 14.2 / 18.1 | -31 % |
 | methodology | 148.2 / 147.8 | 157.2 / 83.0 | -19 % (noisy) |
 | copilot ask | 51.6 / 53.1 | 47.0 / 47.8 | -9 % |
+| models eval (separate A/B pair, later) | 63.3 / 86.8 | 38.8 / 18.3 | -62 % |
 | explanation of a risk | 36.3 / 46.5 | 49.8 / 49.0 | +19 % (noise: its work is unchanged, 2.1) |
 | models metrics (control: code unchanged) | 137.8 / 168.8 | 268.7 / 149.4 | +36 % (noise) |
 
@@ -88,8 +89,9 @@ methodology 249 -> 60 ms.
 | sim advance 1 day | 22,385 | 19,730 | | impact R=20, cold (n=1) | 49,646 | 45,497 |
 | engine recompute | 19,910 | 21,152 | | impact R=1, cached | 20.9 | 43.9 |
 
-The pipeline-bound calls (advance, recompute, impact) are within run-to-run noise: this package did not
-change their numeric cores (see 4). p95 / max values and response sizes are in the JSON outputs.
+This full run predates the `GET /models/eval` paging change (its A/B is in 2.2). The pipeline-bound calls
+(advance, recompute, impact) are within run-to-run noise: this package did not change their numeric cores
+(see 4). p95 / max values and response sizes are in the JSON outputs.
 
 ### 2.4 Seed build and pipeline profile
 
@@ -100,6 +102,9 @@ change their numeric cores (see 4). p95 / max values and response sizes are in t
 | bulk insert (~150k rows) | 5.86 | 3.80 |
 | engine pipeline | 23.92 | 17.29 |
 | total | 31.0 | 21.9 |
+
+(One seed build per side, minutes apart on the shared machine: the gap is mostly load, not a claimed
+speed-up; only the explain / notify / optimise steps do less JSON work now.)
 
 Pipeline steps (ms, seed build before -> after; median of 3 recomputes before -> after): validate 1,416 ->
 860 (1,673 -> 1,527); forecast 2,412 -> 1,481 (2,855 -> 2,560); risk 6,736 -> 4,962 (5,835 -> 5,581);
@@ -121,6 +126,7 @@ server pays this once at start-up.
 |---|---|---|
 | `StockoutRisk.projected_stock` is a **deferred** column (lazy-loaded on access) | `db/models.py` | 248 x 60-day JSON stock paths (~0.9 MB) were decoded by every code path that loads a run's risk rows although only `GET /forecasts` (one row) reads them; that endpoint now issues 1 extra small SELECT. Paths that benefit: `GET /risks`, facility detail / inventory (`sim/views.py`), explanations and briefing (`explain/facts.py`), copilot tools, proposal check / edit / approve (`redistribute.load_series_stats`, hence approve 148 -> 81 ms), and the optimise, procure, explain and notify pipeline steps |
 | methodology selects 8 scalar `forecast_eval` columns instead of whole rows | `api/v1/methodology.py` | whole rows decoded each series' `details` (backtest folds) and `candidates` JSON (~1 MB) to compute 8 means |
+| `GET /models/eval` counts in SQL and loads only the returned page (`LIMIT`) | `api/v1/models.py` | it loaded all 248 rows (each with its backtest-folds JSON) to return the first 100 and `len()` |
 | index `ix_ledger_ref (ref_type, ref_id)` on `stock_ledger` | `db/models.py` | dispatch / receive look up a transfer's ledger rows: full scan of 51k rows **10.5 ms -> 0.08 ms** (SQLite, seed DB, `EXPLAIN QUERY PLAN` now `SEARCH ... USING INDEX ix_ledger_ref`) |
 | index `ix_audit_entity (entity, entity_id)` on `audit_log` | `db/models.py` | `GET /audit?entity=&entity_id=` and `GET /trace`; the audit log only grows |
 | considered and **rejected**: index on `consumption_daily(date)` | measured only | 28/56-day windows got 21-22 ms faster, but SQLite then also uses it for the 365-day impact load, which got slower (37 -> 69 ms) |
@@ -129,14 +135,15 @@ New indexes are created by `create_all` for new databases (the seed is rebuilt a
 SQLite file keeps working without them (no migration needed, nothing reads them by name).
 
 Evidence that outputs are unchanged:
-- all 24 read responses are byte-identical before/after on the same seed (`--dump` + `diff -r`), except
-  the wall-clock `ms` fields inside the copilot answer;
+- all 24 read responses are byte-identical before/after on the same seed (`--dump` + `diff -r`, re-checked
+  for `models eval` / `models metrics` after the paging change), except the wall-clock `ms` fields inside
+  the copilot answer;
 - `simulate_day` refactor: identical SHA-256 over 4 simulated days of events, consumption, ledger, shipments
   and batches (golden test `params_quality/test_clock_refactor.py`, digest computed with the old code);
 - optimiser refactor: identical SHA-256 over a full recompute's 33 proposals, 165 alternatives and the step
   summary (minus timings) on the seed, all 16 CP-SAT solves OPTIMAL in both;
-- the full backend suite passes on the final code: **555 passed, 0 failed, 0 skipped** in 16 min 12 s on
-  the loaded machine (`574c525`: 547 passed in 11 min 0 s; +8 tests in `app/tests/params_quality`).
+- the full backend suite passes on the final code: **556 passed, 0 failed, 0 skipped** in 10 min 53 s
+  (`574c525`: 547 passed in 11 min 0 s; +9 tests in `app/tests/params_quality`).
 
 ## 4. Complexity of the main algorithms (seed sizes)
 
@@ -154,10 +161,11 @@ Evidence that outputs are unchanged:
 - **Single-process SQLite.** One writer at a time (WAL lets readers proceed); the pipeline runs inside the
   request that triggers it (advance, recompute: 10-25 s under load). Fine for a single-district demo; a
   multi-user deployment would move the pipeline to a background worker and use PostgreSQL.
-- **Remaining top read offenders:** `GET /models/metrics` (~120-150 ms) and `GET /models/eval` (~70-95 ms)
-  decode ~1 MB of `forecast_eval.details` (backtest folds) per request, which they need. Suggested next
-  step (not done, it changes the stored format): compute the coverage-by-lead aggregate in the forecast step
-  and keep the folds in their own table, read only by `GET /models/backtest/...`.
+- **Remaining top read offender:** `GET /models/metrics` (~55-150 ms depending on load) decodes ~1 MB of
+  `forecast_eval.details` (backtest folds) per request, which its calibration-by-lead aggregate needs
+  (`GET /models/eval` now decodes 399 KB for its default page). Suggested next step (not done, it changes
+  the stored format): compute the coverage-by-lead aggregate in the forecast step and keep the folds in
+  their own table, read only by `GET /models/backtest/...`.
 - **Pipeline numeric cores not optimised.** The scan and risk steps dominate (about 6 of ~9 s); faster code
   (e.g. one vectorised `searchsorted` over all days) would change floating-point evaluation order and
   therefore needs a separate equivalence study; this package required bit-identical outputs.
