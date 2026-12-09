@@ -10,7 +10,7 @@ people decide (plan 12.1 #3). No clinical advice is given and no medicine is sub
 | Route bundling | `app/engines/routing.py`, `app/api/v1/routing.py` | Approved transfers become vehicle routes: an OR-Tools **pickup-and-delivery VRP** with capacities, cold chain, a cold-box time limit, an 8 h shift and closed roads. A heuristic is the fallback, and the plan is compared with one trip per transfer. |
 | API | `app/api/v1/proposals.py`, `app/api/v1/routing.py` | `GET /proposals/solver-stats`, `GET /proposals/{id}/alternatives`, `alternatives` added to `GET /proposals/{id}`, and `GET /routing/plan` |
 | Exactness check | `routing.exhaustive_plan()` | Exact enumeration of small instances. It proves the plan optimal for up to 4 transfers, and was used to measure how close OR-Tools and the heuristic get to the optimum. |
-| Tests | `app/tests/depth_optim/` (30 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, exactness, determinism, fallback, an end-to-end test on the seed, and RBAC |
+| Tests | `app/tests/depth_optim/` (41 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, exactness, determinism, fallback, an end-to-end test on the seed, RBAC, and an independent adversarial review (`test_review.py`, section 6) |
 
 ---
 
@@ -40,6 +40,11 @@ receiver `j` that has a need of its own (`need_j > 0`):
    | 8 | `USABLE_BEFORE_EXPIRY` | for every batch, `min(avail, dailyP50_j * (dte - transit - min_shelf), need_j + buffer_j) < min_qty` | `max_usable_units, min_qty, usable_days` |
    | 9 | `HIGHER_COST` | the pair is **feasible**: the solver chose not to use it | see below |
 
+   A receiver without a need of its own (a pure evacuation target) may only receive cold-chain stock evacuated
+   from a failed fridge, exactly as in `_pairs`; a candidate without such stock gets `NO_SURPLUS` with
+   `details.receiver_need`. (The pipeline never asks for these receivers, see below; the review found that
+   `binding_reason()` wrongly returned "feasible" for them and fixed it.)
+
 3. **Pricing a feasible candidate (marginal objective).** This uses the same CP-SAT model plus one constraint:
 
    ```
@@ -48,22 +53,34 @@ receiver `j` that has a need of its own (`need_j > 0`):
    ```
 
    Both optima are scored with the same `evaluate()` (`alpha * VED * unmet + beta * waste + gamma * trip_cost
-   + delta * trips`). `details` keeps `objective_chosen`, `objective_if_forced`, `delta_objective`,
+   + delta * trips`). The `>= 0` is exact for the solver's own objective when both solves are OPTIMAL.
+   `evaluate()` leaves out the solver's stockout-level tie-break (at most 0.3 points per unmet unit), so a
+   stored delta could in theory be slightly negative; the text then says "equally good". If the main solve
+   stopped at its time limit (status FEASIBLE) and forcing the trip finds a better plan, the text says so
+   instead (tested). On the seed every delta is positive (min 25).
+   `details` keeps `objective_chosen`, `objective_if_forced`, `delta_objective`,
    `delta_unmet_units`, `delta_waste_units`, `delta_trips`, the trip costs of the candidate and the chosen donor,
    and `units_given_to_other_receivers`. So "a nearer donor was not used" is explained by numbers. For example,
    its stock already covers another receiver, so forcing it would leave 12 more units unmet.
    Prices are cached per `(candidate, receiver)`. The run allows at most `MAX_ALT_RESOLVES = 60` forced solves
-   (2 s each at most). After that, or when the medicine was solved by the greedy fallback, the price falls back
-   to an estimate: the trip-cost difference only, `details.method = "estimate ..."`.
+   (2 s each at most, so the worst case is 120 s per run; a count cap was kept instead of a wall-clock budget
+   so that the output stays deterministic. On the seed: 46 re-solves, about 0.6 s in total). After that, or
+   when the medicine was solved by the greedy fallback, the price falls back to an estimate: the trip-cost
+   difference only, `details.method = "estimate ..."`.
 
 The rows are written to `proposal_alternatives` with these fields: `proposal_id, run_id, facility_id, batch_id,
 available_units, distance_km, reason_key, reason, details`. When several proposals go to the same receiver
 for the same medicine, each of them gets the same candidate rows.
 
 **Consistency guarantee (tested).** For any donor, receiver and route, `binding_reason(...) is None` holds
-**exactly when** the optimiser's `_pairs()` has a feasible pair. A hypothesis property test checks this on
-150 random cases (`test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair`). So the
-reason shown is never a guess that disagrees with the solver.
+**exactly when** the optimiser's `_pairs()` has a feasible pair. Hypothesis property tests check this on
+150 random cases (`test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair`) and on 200
+wider ones (receivers without a need, evacuated cold-chain stock, donor risk levels through run_step's donor
+filter; `test_review.py`). On the **real seed**, the review re-ran the optimise step, captured the exact
+solver inputs and checked all 175 stored rows: every `HIGHER_COST` row is a feasible pair whose forced
+re-solve really uses the trip, every other reason has no feasible pair, no chosen donor is listed, and the
+rows are identical to the ones the seed build wrote in another process. So the reason shown is never a
+guess that disagrees with the solver.
 
 ### RBAC
 
@@ -137,14 +154,22 @@ older `greedy_baseline` block is unchanged.
   `SHIFT_TOO_SHORT` or `UNREACHABLE` when even a dedicated trip is impossible, otherwise `FLEET_FULL` (no
   vehicle time or capacity left in today's shifts).
 * **Search:** the first solution is `PARALLEL_CHEAPEST_INSERTION`, then `GREEDY_DESCENT` local search runs to a
-  local optimum. It stops by itself, so the result is **deterministic**. `time_limit_s = min(5,
-  opt_time_limit_s)` is only a safety cap. Measured on the seed's 35-transfer instance (72 nodes): guided local
+  local optimum. It stops by itself, so the result is **deterministic as long as it finishes before the cap**
+  (`solver.status = SUCCESS`). `time_limit_s = min(5, opt_time_limit_s)` is a safety cap. Measured by the
+  review on the seed fleet with the seed's 35 transfers repeated: 70 transfers finish in 3.3 to 4.8 s
+  (SUCCESS), but at 105 the cap binds (`PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED`, 5.0 s). Two runs still
+  gave the same plan, but above about 100 transfers the plan can depend on machine speed. Measured on the
+  seed's 35-transfer instance (72 nodes): guided local
   search for the full 5 s found **no cheaper plan** than greedy descent (both ₹11,537.14). Guided search is
   therefore not the default, because it runs until the clock stops and its result depends on timing.
 * **Fallback and comparator:** a pure-Python cheapest-insertion heuristic. It inserts the most expensive
   dedicated trip first, at the best (vehicle, pickup position, delivery position), then applies relocate moves
-  until nothing improves. It always runs. The returned plan is the better one by (fewer dropped transfers, then
-  lower cost). If OR-Tools raises an error, the heuristic plan is returned and the error is shown in
+  until nothing improves. Up to `HEURISTIC_COMPARATOR_MAX_JOBS = 40` transfers it runs as a comparator, and
+  the returned plan is the better one by (fewer dropped transfers, then lower cost). Its cost grows about as
+  n^4: the review measured 1.8 to 2.0 s for the seed's 35 transfers and **9.5 s for 70** (where it served only
+  56 of 70, against OR-Tools' 70). So above 40 transfers it runs only as the fallback when OR-Tools fails
+  (`solver.heuristic_skipped = true`). This took the 70-transfer plan from about 14 s (4.8 s OR-Tools +
+  9.5 s heuristic, measured separately) to 3.4 to 4.0 s. If OR-Tools raises an error, the heuristic plan is returned and the error is shown in
   `solver.ortools_error`.
 * **Exactness check (proof of optimality):** up to `EXACT_MAX_JOBS = 4` transfers, `exhaustive_plan()` also
   enumerates every assignment of transfers to vans (or dropped) and every visit order with pickup before
@@ -171,8 +196,10 @@ cold-box limit. Adding a transfer at the end of an existing route then adds `d(l
 - d(last, base) <= d(base, P) + d(P, D) + d(D, base)` km. That is at most the dedicated trip's km, without the
 fixed cost. Cheapest insertion therefore never costs more than the dedicated trips, relocate moves only
 improve, and the planner keeps the cheaper of the two plans. So `plan_cost <= baseline_cost`. A hypothesis
-property test checks this on 15 random instances. With several depots and a tight shift the bound is not a
-theorem: the savings are still reported honestly and could in principle be negative. On the seed they are
+property test checks this on 15 random instances. The argument needs the heuristic among the candidates,
+so it holds up to `HEURISTIC_COMPARATOR_MAX_JOBS = 40` transfers; above that the OR-Tools plan's savings
+are measured, not guaranteed. With several depots and a tight shift the bound is not a theorem either: the
+savings are still reported honestly and could in principle be negative. On the seed they are
 large and positive (below).
 
 ## 4. Endpoints
@@ -340,7 +367,7 @@ import.
 | Instance | Plan | Baseline (dedicated trips) | Savings | Solver |
 |---|---|---|---|---|
 | 3 approved Scenario-0 transfers | 1 van (VAN-02), 65.2 km, 190.5 min, ₹1,473.60, **proven optimal** (enumeration 7 to 11 ms) | 3 trips, 138.8 km, 367.7 min, ₹3,398.44 | **73.6 km (53.0%), 177 min, ₹1,924.84 (56.6%)** | OR-Tools 3 to 7 ms (heuristic gives the same cost) |
-| Planning mode: all 35 proposals | 4 vans, **all 35 served** within 8 h shifts, 574.3 km, 1,493.9 van-min, ₹11,537.14 | 35 trips, 2,826.8 km, 6,703.7 min, ₹61,381.86 | **2,252.5 km (79.7%), 5,210 min, ₹49,844.72 (81.2%)** | OR-Tools 195 to 274 ms; the heuristic serves only 28 (7 FLEET_FULL) for ₹13,914.83 |
+| Planning mode: all 35 proposals | 4 vans, **all 35 served** within 8 h shifts, 574.3 km, 1,493.9 van-min, ₹11,537.14 | 35 trips, 2,826.8 km, 6,703.7 min, ₹61,381.86 | **2,252.5 km (79.7%), 5,210 min, ₹49,844.72 (81.2%)** | OR-Tools 195 to 762 ms (loaded machine); the heuristic serves only 28 (7 FLEET_FULL) for ₹13,914.83 |
 
 * Same answer on repeated calls (deterministic): tested on the seed and on built instances.
 * **How close to optimal (exact enumeration as ground truth).** Random instances: 6 facilities in a 40 × 40 km
@@ -368,8 +395,9 @@ import.
   property test now uses random closed roads and checks all three methods against the enumeration.
 * Guided local search for the full 5 s on the 35-transfer instance found no cheaper plan than greedy descent.
 * The end-to-end request (`plan_for_db`, including DB reads) takes about 0.1 s for the approved-only plan once
-  warm (about 0.6 s on the first call, which includes the OR-Tools import). Planning mode takes 1.1 to 1.4 s,
-  mostly the heuristic comparator (0.84 to 1.13 s).
+  warm (about 0.6 s on the first call, which includes the OR-Tools import). Planning mode takes 1.1 to 2.8 s,
+  mostly the heuristic comparator (0.84 to 2.0 s); the higher figures are the review's re-measurement on a
+  loaded machine, which reproduced every cost, km and savings figure above exactly.
 * The 35-transfer baseline assumes 35 separate trips (about 14 van-shifts of driving). The real fleet of 4 vans
   could not do that in one day, so in planning mode bundling also makes a one-day plan possible at all.
 
@@ -381,7 +409,7 @@ step-level measurement above puts the added cost at about 0.6 s. Both runs give 
 Scenario-0 outcomes are unchanged (the scenario tests also pass). The "under 15 s" target could not be checked
 on this loaded machine, even for the base commit. The earlier 5 to 8 s figure was measured on an idle machine.
 
-## 6. Tests (`app/tests/depth_optim`, 30 tests)
+## 6. Tests (`app/tests/depth_optim`, 41 tests)
 
 * `test_alternatives.py` (9 tests). Every reason key, with its numbers and precedence, on built inputs. The
   hypothesis consistency property (binding reason is None exactly when `_pairs` is feasible, 150 cases). A
@@ -401,6 +429,13 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
   optimum, and `auto` exactly optimal for ≤ 3 transfers. The savings property from section 3 (15 instances).
   Unload before load within a stop (it turns a capacity-infeasible order into a feasible one). A normal van is
   preferred over a cold-chain van at equal cost.
+* `test_review.py` (11 tests, independent adversarial review). On the real seed: re-run the optimise step
+  and check every stored reason against `_pairs` and a forced re-solve, plus identical rows across
+  processes. The wider `binding_reason` property (200 cases). A receiver without a need. The HIGHER_COST
+  wording when forcing finds a better plan. Five kinds of buggy solver output (delivery before pickup, cold
+  chain on an ordinary van, over capacity, pickup and delivery on different vans, a closed road) are all
+  rejected by re-simulation. The cold box inside a bundle for every method. The comparator cap and the
+  fallback above it.
 * `test_seeded.py` (3 tests). Full seed: an empty plan before approval; approve the three Scenario-0 proposals,
   then 1 plan serves all 3 with savings ≥ 0 and consistent totals; planning mode; determinism; RBAC (admin,
   officer and warehouse get 200, the 2 pharmacists and the auditor get 403, no token gets 401); solver stats
@@ -411,8 +446,9 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
 * **One shift, one route per van.** A van does one base-to-base tour per day. Transfers that do not fit are
   `FLEET_FULL` and should go into the next shift. Multi-trip days, driver breaks and time windows at
   facilities are not modelled.
-* **Savings guarantee.** It is proven (and property-tested) only for one depot with metric roads and no binding
-  limits. With several depots or tight shifts the savings are measured, not guaranteed.
+* **Savings guarantee.** It is proven (and property-tested) only for one depot with metric roads, no binding
+  limits and at most 40 transfers (the heuristic comparator must run). With several depots, tight shifts or
+  more transfers the savings are measured, not guaranteed.
 * **Optimality** is proven only for up to 4 transfers (enumeration). Above that, OR-Tools greedy descent gives
   a local optimum with no bound. On random small instances it was optimal 115 to 119 times in 120 (section 5).
 * **Cold-chain vans are kept free only on ties.** When a cold-chain van gives a strictly cheaper plan, it carries
@@ -423,6 +459,9 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
   (pure cold-chain evacuation targets) get none. The warehouse is never listed (DECISIONS D5). When the
   re-solve budget runs out, prices are estimated (marked as estimates in `details.method`). That did not
   happen on the seed (46 of 60).
+* **Scale.** Above about 100 transfers the 5 s OR-Tools cap binds, so the plan is a local optimum that can
+  depend on machine speed, and above 40 transfers there is no heuristic comparator. The worst case of the
+  alternatives pricing is 60 forced re-solves × 2 s per run (seed: 46 re-solves, about 0.6 s).
 * **Timing numbers** were taken on a loaded machine and are indicative. The determinism tests do not depend on
   them.
 
@@ -435,6 +474,8 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
 > `GET /proposals/{id}/alternatives` (plus `alternatives` on `GET /proposals/{id}`), and `GET /routing/plan`
 > (OR-Tools pickup-and-delivery VRP with capacities, cold chain, cold box, 8 h shift and closed roads; a
 > heuristic fallback; exact enumeration proves plans of up to 4 transfers optimal; savings against dedicated
-> trips). Files: `backend/app/engines/redistribute.py`,
+> trips). Review fixes (same day, about 21:45): `binding_reason` mirrors `_pairs` for receivers without a
+> need, honest HIGHER_COST text when forcing finds a better plan, routing comparator heuristic capped at 40
+> transfers (70 transfers: about 14 s to 4 s); 11 adversarial tests. Files: `backend/app/engines/redistribute.py`,
 > `backend/app/engines/routing.py` (new), `backend/app/api/v1/proposals.py`, `backend/app/api/v1/routing.py`
 > (new), `backend/app/tests/depth_optim/` (new), `docs/depth/optim.md` (new).
