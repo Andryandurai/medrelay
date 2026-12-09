@@ -36,6 +36,7 @@ from app.engines.explain.numeric_guard import extract_numbers
 TOKEN_RE = re.compile(r"[0-9a-z஀-௿]+")
 _TAMIL_RE = re.compile(r"[஀-௿]")
 MIN_SCORE = 0.75
+SHORT_ALIAS = 5  # single-word aliases up to this many letters (phonetic key) get no edit-distance matching
 
 
 # ------------------------------------------------------------------ text utilities
@@ -306,7 +307,9 @@ def _tok_sim(q: str, a: str, a_key: str, memo: dict[tuple[str, str], float]) -> 
             v = 0.96
         else:
             m = max_edits(len(a_key))
-            if m and abs(len(qk) - len(a_key)) <= m:
+            # edit-distance matches keep the first letter: real typos rarely change it, while common words one
+            # edit away from a name usually do ("think"/"link" vs zinc)
+            if m and (q[:1] == a[:1] or qk[:1] == a_key[:1]) and abs(len(qk) - len(a_key)) <= m:
                 d = osa_distance(qk, a_key)
                 if d <= m:
                     v = 1.0 - d / max(len(qk), len(a_key))
@@ -328,7 +331,10 @@ def _alias_candidates(toks: list[Token], cat: Catalogue) -> list[Mention]:
                 score = 1.0
             elif not al.exact_only:
                 sims = [_tok_sim(w, a, k, memo) for w, a, k in zip(window, al.tokens, al.keys, strict=True)]
-                if all(s > 0 for s in sims):  # every token within its edit budget
+                # a SHORT single-word alias (key <= SHORT_ALIAS letters) matches only exactly or phonetically: short
+                # words have many real-word neighbours one edit away (lots ~ lotus, hero ~ heron, icon ~ iron)
+                short = n == 1 and len(al.keys[0]) <= SHORT_ALIAS and not is_tamil(al.tokens[0])
+                if all(s > 0 for s in sims) and not (short and sims[0] < 0.96):  # every token within its budget
                     score = 0.97 - 0.5 * (1.0 - sum(sims) / n)  # soft penalty: acceptance is the edit budget
             if score > 0:
                 out.append(Mention(al.kind, al.ids, i, i + n, score * al.weight, " ".join(window)))
@@ -345,7 +351,8 @@ def _alias_candidates(toks: list[Token], cat: Catalogue) -> list[Mention]:
                       and not any(w in L.STOPWORDS or w.isdigit() for w in window)):
                     kj, ka = phonetic(wj), phonetic(al.joined)
                     m = max_edits(len(ka))
-                    if abs(len(kj) - len(ka)) <= m and (d := osa_distance(kj, ka)) <= m:
+                    if (wj[:1] == al.joined[:1] or kj[:1] == ka[:1]) and abs(len(kj) - len(ka)) <= m and \
+                            (d := osa_distance(kj, ka)) <= m:
                         out.append(Mention(al.kind, al.ids, i, i + size,
                                            (0.95 - 0.5 * d / max(len(kj), len(ka))) * al.weight, " ".join(window)))
     return out
@@ -374,11 +381,17 @@ def _label_candidates(question: str, norm: str, toks: list[Token], cat: Catalogu
             add("medicine", med_by_label.get(m.group(1).lower()), m.start(), m.end(), 1.05)
     # bare upper-case labels in the original text (offsets equal when normalisation kept the length)
     if len(normalise(question)) == len(question.strip()) and question == question.strip():
+        def designator(pos: int) -> bool:  # "vitamin C", "hepatitis B", "class X": a letter naming something else
+            prev = re.search(r"([A-Za-z]+)[^A-Za-z0-9]*$", question[:pos])
+            return bool(prev) and prev.group(1).lower() in L.LETTER_NOUNS
+
         for m in L.BARE_MED_LABEL_RE.finditer(question):
-            add("medicine", med_by_label.get(m.group(1).lower()), m.start(1), m.end(1), 1.02)
+            if not designator(m.start(1)):
+                add("medicine", med_by_label.get(m.group(1).lower()), m.start(1), m.end(1), 1.02)
         for m in L.BARE_FAC_LABEL_RE.finditer(question):
             g = 1 if m.group(1) else 2
-            add("facility", fac_by_label.get(m.group(g).lower()), m.start(g), m.end(g), 1.02)
+            if not designator(m.start(g)):
+                add("facility", fac_by_label.get(m.group(g).lower()), m.start(g), m.end(g), 1.02)
     return out
 
 
@@ -479,6 +492,10 @@ def extract_budget(norm: str) -> float | None:
             v = max(nums)
             if v > Decimal(0):
                 return float(v)
+    for m in L.SCALE_MONEY_RE.finditer(norm):  # "with 3 lakh", "a budget of two lakh", "2 லட்சம் ரூபாயில்"
+        nums = extract_numbers(m.group(0))
+        if nums and max(nums) > Decimal(0):
+            return float(max(nums))
     return None
 
 

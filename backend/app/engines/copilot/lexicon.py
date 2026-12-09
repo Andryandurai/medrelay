@@ -86,6 +86,28 @@ CLINICAL_ALWAYS = [
         r"overdose|drug interactions?|safe (for|in|during)|pregnan\w*|breastfeed\w*|allerg\w*)\b"),
     _rx(r"மருந்தளவு|டோஸ்|எவ்வளவு (மாத்திரை|கொடுக்க|சாப்பிட)|சிகிச்சை|நோய் கண்டறி|அறிகுறி|பக்க விளைவு|"
         r"கர்ப்ப|ஒவ்வாமை"),
+    # Added by the adversarial review (paraphrases the first lexicon missed): patient-directed use.
+    # An individual person + an administration verb or an amount question, in either order.
+    _rx(r"\b(a|an|my|the|this|that|his|her|our)\s+(\d+[- ]?(year|month|week)s?[- ]old|patient|child|kid|baby|infant|"
+        r"newborn|toddler|woman|man|mother|adult|person|diabetic|asthmatic)\b[^?]{0,40}"
+        r"\b(give|given|take|taken|use|have|administer\w*|start|stop|how (much|many|often))\b"),
+    _rx(r"\b(give|given|take|taken|administer\w*|how (much|many|often))\b[^?]{0,40}\b((to|for)\s+)?(a|an|my|the|this|his|"
+        r"her)\s+(\d+[- ]?(year|month|week)s?[- ]old|patient|child|kid|baby|infant|newborn|toddler|woman|man|mother|"
+        r"adult|person|diabetic|asthmatic)\b"),
+    _rx(r"\bhow (often|frequently)\b[^?]{0,40}\b(give|given|take|taken|administer\w*|repeat\w*)\b"),
+    _rx(r"\bhow (much|many)\b[^?]{0,40}\b(per day|a day|daily|times a day|twice|thrice)\b[^?]{0,20}\b(for|should|to)\b"),
+    _rx(r"\b(ok|okay|alright|fine|safe|right|correct|wise)\s+to\s+(give|take|use|administer|prescribe|start|stop|mix|"
+        r"combine)\b"),
+    _rx(r"\b(right|correct|recommended|usual|normal|maximum|max|ideal|standard)\s+(amount|quantity|strength)\b"),
+    _rx(r"\b(best|better|good|right|recommended|first[- ]line)\b[^?]{0,25}\bfor\s+(a|an|the|my|his|her)?\s*"
+        r"(chest |throat |ear |skin |urinary |stomach )?(fever|cough|cold|flu|pain|infection|diarrh\w*|malaria|tb|"
+        r"tuberculosis|diabetes|hypertension|asthma|pneumonia|headache|rash|wound|blood pressure|bp|worms?|"
+        r"an(a)?emia|vomiting|nausea)\b"),
+    _rx(r"(எத்தனை|எவ்வளவு)[^?]{0,30}(கொடுக்க|சாப்பிட|எடுக்க|உட்கொள்ள)"),
+    _rx(r"(குழந்தை|நோயாளி|கர்ப்பிணி|சிசு)[^?]{0,30}(கொடுக்க|சாப்பிட|எடுக்க|உட்கொள்ள)"),
+    # stems without the final pulli, so case suffixes still match (காய்ச்சல் -> காய்ச்சலுக்கு)
+    _rx(r"(காய்ச்சல|இருமல|சளி|வலி|வயிற்றுப்போக்கு|நீரிழிவு|சர்க்கரை நோய|ரத்த அழுத்த|தொற்று)[^?]{0,30}"
+        r"(கொடுக்க|சாப்பிட|எந்த மருந்து|சிறந்த)"),
 ]
 # Substitution is refused when it is about medicines (not "instead of Facility B").
 CLINICAL_SUBSTITUTION = [
@@ -137,11 +159,16 @@ TIME_CUES: list[tuple[re.Pattern[str], str | int]] = [
 ]
 
 # Budget: a currency cue before or after an amount (scale words handled by the numeric guard parser).
+# Tamil currency words take case suffixes (ரூபாய் -> ரூபாயில் "in rupees"), so the stem ரூபா is matched.
 BUDGET_RE = _rx(
-    r"(?:₹|\brs\.?|\binr\b|\brupees?\b|\bbudget(?:\s+(?:of|is|=|:))?|ரூ\.?|ரூபாய்|பட்ஜெட்)\s*"
+    r"(?:₹|\brs\.?|\binr\b|\brupees?\b|\bbudget(?:\s*(?:of|is|=|:))?|ரூ\.?|ரூபா[஀-௿]*|பட்ஜெட்)\s*"
     r"([0-9][0-9,]*(?:\.[0-9]+)?(?:\s*(?:lakhs?|lacs?|crores?|thousand|k|லட்சம்|கோடி|ஆயிரம்))?)"
     r"|([0-9][0-9,]*(?:\.[0-9]+)?(?:\s*(?:lakhs?|lacs?|crores?|thousand|k|லட்சம்|கோடி|ஆயிரம்))?)\s*"
-    r"(?:rupees|rs\b|inr\b|₹|ரூபாய்|budget|பட்ஜெட்)")
+    r"(?:rupees|rs\b|inr\b|₹|ரூபா|budget|பட்ஜெட்)")
+# An amount in lakh / crore is money on its own ("with 3 lakh", "two lakh", "2 லட்சம்"), also as a number word.
+SCALE_MONEY_RE = _rx(
+    r"(?:(?<![\w.,])([0-9][0-9,]*(?:\.[0-9]+)?)|(?<![a-z஀-௿])(" + "|".join(
+        sorted(NUMBER_WORDS, key=len, reverse=True)) + r"))\s*-?\s*(lakhs?|lacs?|crores?|லட்சம்|இலட்சம்|கோடி)")
 
 ID_CUES: list[tuple[re.Pattern[str], str]] = [
     (_rx(r"\b(?:proposal|transfer)\s*(?:#|no\.?|number|id)?\s*(\d{1,7})\b|முன்மொழிவு\s*(\d{1,7})"), "proposal"),
@@ -150,7 +177,9 @@ ID_CUES: list[tuple[re.Pattern[str], str]] = [
     (_rx(r"(?:^|\s)#(\d{1,7})\b"), "proposal"),
 ]
 
-OWN_FACILITY_RE = _rx(r"\b(my|our|we|i|here|me|us)\b|எங்கள்|என்னுடைய|எனது|நாங்கள்|என் ")
+# Possessive / locative cues only: "show me", "tell me", "can I" are conversational, not "my facility"
+# (a warehouse user asking "Show me the critical medicines" means the network, not the warehouse).
+OWN_FACILITY_RE = _rx(r"\b(my|our|we|here)\b|எங்கள்|என்னுடைய|எனது|நாங்கள்|என் ")
 
 # Facility labels need a context word ("Facility A"): a bare "a" is the English article.
 FAC_LABEL_RES = [
@@ -164,10 +193,16 @@ MED_LABEL_RES = [
     _rx(r"(?<![a-z])([xyz])\s*[-]?\s*மருந்து"),
 ]
 # Bare upper-case labels in the ORIGINAL text: X/Y/Z anywhere; A/B/C after a preposition-like word.
-BARE_MED_LABEL_RE = re.compile(r"(?<![A-Za-z0-9])([XYZ])(?![A-Za-z0-9])")
+# A letter glued by a hyphen ("X-ray", "B-complex") or following a noun that takes a letter designator
+# ("vitamin C", "hepatitis B", "class C", "plan B") is not a scenario label.
+BARE_MED_LABEL_RE = re.compile(r"(?<![A-Za-z0-9-])([XYZ])(?![A-Za-z0-9-])")
 BARE_FAC_LABEL_RE = re.compile(
-    r"(?i:\b(?:at|for|to|from|in|of|can|does|is|by|and|with|near))\s+([ABC])(?![A-Za-z0-9])"
-    r"|(?<![A-Za-z0-9])([BC])(?![A-Za-z0-9'])")
+    r"(?i:\b(?:at|for|to|from|in|of|can|does|is|by|and|with|near))\s+([ABC])(?![A-Za-z0-9-])"
+    r"|(?<![A-Za-z0-9-])([BC])(?![A-Za-z0-9'-])")
+LETTER_NOUNS = {"vitamin", "vitamins", "vit", "hepatitis", "hep", "class", "type", "grade", "category", "schedule",
+                "plan", "group", "section", "list", "phase", "part", "option", "ved", "abc", "blood", "size",
+                "model", "version", "round", "ward", "block", "wing", "bed", "room", "zone", "row", "column",
+                "annex", "annexure", "appendix", "figure", "table", "step", "level", "tier", "series"}
 
 # Role of a facility mention: preposition before it (English) or postposition after it (Tamil).
 FROM_BEFORE = {"from", "donor", "by"}

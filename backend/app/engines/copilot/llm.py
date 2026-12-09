@@ -22,7 +22,7 @@ from typing import Any, Protocol
 
 from app.core.config import get_settings
 from app.engines.copilot import tools as T
-from app.engines.copilot.nlu import Catalogue, Parse
+from app.engines.copilot.nlu import Catalogue, Parse, parse
 from app.engines.explain import numeric_guard
 
 log = logging.getLogger("medrelay.copilot.llm")
@@ -185,6 +185,12 @@ def guarded_answer(ctx: T.ToolContext, p: Parse, cat: Catalogue, question: str, 
         return None, info
     if not text:
         info["error"] = "empty"
+        return None, info
+    # output-side clinical check: the input check only sees the question, and a paraphrase it misses (or an
+    # injected instruction) could make the model write dosing / treatment advice whose numbers pass the guard
+    if parse(text, cat, lang).clinical:
+        info["error"] = "clinical"
+        log.info("copilot LLM text looked clinical; using rules answer")
         return None, info
     verdict = numeric_guard.check(text, guard_facts(ctx))
     info["guard"] = {"ok": verdict.ok, "unknown": verdict.unknown}
