@@ -39,7 +39,7 @@ from app.db.models import (
     User,
 )
 from app.db.session import get_db
-from app.engines.common import get_sim_state
+from app.engines.common import get_sim_state, on_hand
 from app.engines.params import params_dict
 
 router = APIRouter(prefix="/trace", tags=["trust"])
@@ -181,7 +181,8 @@ def _batches(db: Session, run_id: str | None, fid: int, mid: int) -> dict[str, A
                     "units_at_risk": e.units_at_risk, "action": e.action} for e in snap],
         "current": [{"batch_id": b.id, "lot_no": b.lot_no, "expiry_date": b.expiry_date.isoformat(),
                      "qty_on_hand": b.qty_on_hand} for b in cur],
-        "note": "at_run = the expiry step's FEFO snapshot of this run; current = batches now (may have moved since)",
+        "note": "at_run = the expiry step's FEFO snapshot of this run (batches expiring within its 365-day "
+                "projection); current = batches now (may have moved since the run)",
     }
 
 
@@ -192,6 +193,16 @@ def _incoming(db: Session, fid: int, mid: int, sim_date: date, horizon: int) -> 
         IncomingShipment.expected_date < sim_date + timedelta(days=horizon)).order_by(IncomingShipment.expected_date))
     return [{"id": s.id, "qty": s.qty, "expected_date": s.expected_date.isoformat(), "source": s.source,
              "ref_id": s.ref_id} for s in rows]
+
+
+def _stock_check(db: Session, run_id: str | None, fid: int, mid: int, today: date) -> dict[str, Any]:
+    """Has the stock moved since the run? (run value is net of APPROVED, not-dispatched transfers, D19)."""
+    r = db.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id, StockoutRisk.facility_id == fid,
+                                              StockoutRisk.medicine_id == mid)).first() if run_id else None
+    now = on_hand(db, fid, mid, as_of=today)
+    at_run = r.on_hand if r is not None else None
+    return {"on_hand_at_run": at_run, "incoming_at_run": r.incoming_qty if r is not None else None,
+            "usable_on_hand_now": now, "changed_since_run": None if at_run is None else at_run != now}
 
 
 def _subject_summary(subject_type: str, row: Any) -> dict[str, Any]:
@@ -266,6 +277,7 @@ def trace(subject_type: str, subject_id: str, user: User = Depends(get_current_u
             "incoming_shipments": _incoming(db, fid, mid, sim_date, horizon),
             "last_data_update": _iso(facs[fid].last_data_update) if fid in facs else None,
             "rng_stream": f"sha256(SIM_SEED|{sim_date.isoformat()}|risk|{fid}|{mid})" if subject_type == "risk" else None,
+            "stock_check": _stock_check(db, metric_run, fid, mid, state.current_sim_date),
         })
     steps = {s.get("name"): s for s in (run.steps if run is not None else [])}
     lineage = []

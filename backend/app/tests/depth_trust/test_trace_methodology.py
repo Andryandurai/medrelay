@@ -60,6 +60,8 @@ def test_trace_every_subject_type(tclient: TestClient, tdb: Session) -> None:
         if st == "risk":
             assert body["inputs"]["params"]["mc_paths"] == 1000 and body["inputs"]["risk_horizons_days"] == [7, 14, 30]
             assert series[0]["rng_stream"].startswith("sha256(SIM_SEED|")
+            sc = series[0]["stock_check"]
+            assert sc["on_hand_at_run"] == body["subject"]["values"]["on_hand"] and sc["changed_since_run"] is False
             assert body["explanation_method"]["method"] == "TEMPLATE"
 
 
