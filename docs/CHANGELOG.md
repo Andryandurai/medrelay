@@ -3,6 +3,13 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 18:31 — Integration wave relaunched (workflow `medrelay-wave2b`, due ~19:40)
+- The 13:56 integration agents were stopped at ~14:02 when the Claude Code session ended; nothing ran
+  until 18:28. Their partial, uncommitted work is kept and continued: `backend/app/sim/impact.py`,
+  `backend/app/api/v1/impact.py`, `backend/app/tests/impact/`, edits to `engines/{common,surplus,redistribute}.py`,
+  frontend fixes (NetworkMap, Transfers/TransferCard, CommandCentre, hooks, ConstraintChecklist, i18n) and `e2e/`.
+- Note: the plan's 17:00 IST submission deadline passed during the outage.
+
 ## 13:56 — Integration wave started (3 agents, due ~15:00)
 - `impact`: impact simulator `POST /api/v1/sim/impact` (90-day replay: Reactive vs static max–min vs MedRelay).
 - `scenario-fixes`: supplier delay raises facility lead time/risk; cold-chain failure moves cold-chain
