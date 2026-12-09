@@ -294,6 +294,48 @@ was not tuned per event, but it is not held-out evidence either.
 | + baseline re-estimated inside the null, RR >= 1.5, syndrome attribution | 0.78 / 1.00 | 2 false alarms (ORS rising in a fever outbreak) |
 | + pooled Monte Carlo p-value instead of Gumbel | 1.00 / 1.00 | lag 4 days |
 
+### 5.3b Out-of-sample power study (synthetic worlds, thresholds fixed beforehand)
+
+This answers the "in-sample" objection. Run with `python -m app.tests.depth_signals.power_study 20 199`
+(134 s).
+
+- **World:** 12 facilities on a 3 x 4 grid about 10 km apart, NB(k = 6) demand with a weekday
+  pattern, 200 days.
+- **Outbreak:** a facility and its 2 nearest neighbours for 10 days from day 170, with multiplier m.
+- **Replicates:** 20 independent worlds per m.
+- **Detectors:** run exactly as in the pipeline, with R = 199. No parameter was tuned on these worlds.
+
+recall (median lag in days):
+
+| multiplier | scan | CUSUM | EWMA |
+|---|---|---|---|
+| 1.5 | 0.30 (7.5) | 0.65 (6.0) | **0.75** (6.0) |
+| 2.0 | 0.95 (**2.0**) | 0.95 (3.0) | 0.95 (3.0) |
+| 2.5 (the simulator's outbreaks) | 1.00 (**1.0**) | 1.00 (2.5) | 1.00 (1.0) |
+| 3.0 | 1.00 (**1.0**) | 1.00 (2.0) | 1.00 (1.0) |
+
+False alarms per 30 days (one group, 12 facilities):
+
+| multiplier | scan | CUSUM | EWMA |
+|---|---|---|---|
+| 1.0 (no outbreak) | 0.142 | 0.186 | 0.230 |
+| 1.5 | 0.120 | 0.099 | 0.208 |
+| 2.0 | 0.120 | 0.066 | 0.110 |
+| 2.5 | 0.120 | 0.044 | 0.099 |
+| 3.0 | 0.088 | 0.033 | 0.033 |
+
+What this shows:
+
+1. For outbreaks of at least +100 %, the scan detects as often as CUSUM and EWMA and at least as fast:
+   1-2 days against 2.5-3 for CUSUM.
+2. For small outbreaks (+50 %), the per-series EWMA and CUSUM are clearly more sensitive. Two reasons:
+   - the scan's relative-risk floor `MIN_RR = 1.5` discards clusters whose observed RR is just under
+     1.5, which is about half of them at m = 1.5;
+   - its multiple-testing penalty over about 60 zones x 6 windows costs power.
+3. The scan's null false-alarm rate is 0.142 per 30 days per group, against a design rate of 30/365 =
+   0.082. That is about 1.7x nominal, consistent with section 5.4. CUSUM and EWMA stay well under their
+   budget of 0.5 per 30 days for the network.
+
 ### 5.4 Null calibration of the scan
 
 Three synthetic worlds: 9 facilities on a 5.5 km grid, NB(k = 8) counts with a weekday pattern, 200 days,
@@ -349,8 +391,11 @@ suggests about 9-10 s on such a machine, but that was not measured. See section 
 
 - **One seed, 5 events, in-sample.** The design iterations (section 5.3) were judged on this seed.
   Precision 1.0 and recall 1.0 come from small numbers: one false alarm would move precision to 0.86.
-  A held-out evaluation needs more seeds, or injected outbreaks of varied size and shape. Not done for
-  lack of time.
+  The synthetic power study (5.3b) is the out-of-sample check. It confirms the result for outbreaks
+  of at least +100 %, and shows the scan is **weaker than EWMA and CUSUM for +50 % outbreaks**
+  (recall 0.30 against 0.75 and 0.65). A pipeline that must catch small outbreaks should not rely on
+  the scan's selection alone. The F1 selection on a seed whose outbreaks are all +150 % favours the
+  scan. Outbreak shapes other than a 10-day step (ramps, single facilities) were not tested.
 - **The scan null is about 1.5x anti-conservative** at alpha 0.05 on synthetic NB worlds (5.4). phi and
   the weekday factors are not re-estimated inside the null.
 - **The seasonal trend is estimated, not known.** The pooled 28-day trend lags a fast seasonal
