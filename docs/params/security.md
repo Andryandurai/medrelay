@@ -87,7 +87,7 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
 
   | Login attempt | before | after |
   |---|---|---|
-  | wrong password for an existing account | ≈ 518 ms | 518 ms |
+  | wrong password for an existing account | ≈ 518 ms (same code path, not re-measured) | 518 ms |
   | unknown email | **9 ms** (50× faster: enumerable) | 628 ms (same order) |
 
 - Login input is bounded (`email` ≤ 254, `password` ≤ 1024 characters → 422) before any hashing.
