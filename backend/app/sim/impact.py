@@ -805,10 +805,6 @@ class _Variant:
     apply: Callable[[_Base, int, float], _Base]
 
 
-def _set_params(**kw: float) -> Callable[[EngineParams], EngineParams]:
-    return lambda p: replace(p, **kw)
-
-
 def _variants(base: _Base) -> list[_Variant]:
     p = base.params
     lt = float(p.facility_lead_time_days)
