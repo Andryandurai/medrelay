@@ -218,3 +218,23 @@ def test_no_false_refusals_on_any_labelled_supply_question(cp_session) -> None: 
     wrong = [c["q"] for c in DEV + HELDOUT + REVIEW
              if c["intent"] != "clinical" and parse(c["q"], cat, c.get("lang", "en")).clinical]
     assert wrong == []
+
+
+def test_random_vocabulary_questions_never_crash_or_fail_the_guard(cp_session) -> None:  # type: ignore[no-untyped-def]
+    """Seeded fuzz: 240 random questions built from alias tokens and cue words, every role, EN and TA."""
+    import random
+
+    from app.db.models import User
+
+    cat = Catalogue.from_session(cp_session)
+    vocab = sorted({t for al in cat.aliases for t in al.tokens}) + (
+        "where can get why explain proposal transfer pending approved expire budget lakh crore 2 30 7 days week "
+        "critical high risk stock buy order focus today facility medicine A B C X Y Z #3 proposal 999999 risk 5 "
+        "expiry 2 instead of from to at for my our here எங்கே கிடைக்கும் ஏன் இடமாற்ற காலாவதி லட்சம் ரூபாயில் வசதி "
+        "மருந்து க்கு இலிருந்து இன்று").split()
+    rng = random.Random(7)
+    users = list(cp_session.scalars(select(User).order_by(User.id)))
+    for i in range(240):
+        q = " ".join(rng.choice(vocab) for _ in range(rng.randint(1, 12)))
+        out = copilot.ask(cp_session, users[i % len(users)], q, lang=rng.choice(["en", "ta"]), log_question=False)
+        assert out["guard"]["ok"] and out["text"], q
