@@ -3,6 +3,11 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 22:45 — LinkedIn post draft (user request)
+- Draft v1 saved to `submission/LINKEDIN-POST.md` (local only: `submission/` is ignored by git, Docker and gcloud).
+  It covers the problem, the features and all six judging parameters; bracketed numbers are filled from verified
+  results after the judge panel, and a fact-checker agent verifies every claim before the user posts.
+
 ## 22:34 — Judging parameters: plan and backend wave (user: code quality, security, efficiency, testing, accessibility, problem statement)
 - Tools pinned in `backend/requirements-dev.*`: bandit 1.9.4, pip-audit 2.10.1, coverage 7.18.0, pytest-cov 7.1.0 (commit `574c525`).
 - Workflow `medrelay-params-backend` (run `wf_9840ff13-e98`) in worktrees `C:\Users\Andry\Projects\medrelay-params\<pkg>`

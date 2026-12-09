@@ -23,3 +23,6 @@ scripts/
 
 # local-only Claude chat history and session notes (never publish)
 .claude-history/
+
+# local-only submission kit (LinkedIn post, form checklist)
+submission/
