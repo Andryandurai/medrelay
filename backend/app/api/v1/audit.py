@@ -1,7 +1,8 @@
 """Audit log (perm audit:read).
 
 GET /audit?entity=&entity_id=&user_id=&limit=200   rows, newest first
-GET /audit/verify                                    recompute the tamper-evident hash chain
+GET /audit/verify?head_id=&head_hash=&mac=           recompute the tamper-evident hash chain (optionally
+                                                     against a checkpoint receipt kept outside the system)
 GET /audit/chain/{audit_id}                          one entry with its canonical payload (verify by hand)
 POST /audit/checkpoint                               sign the current chain head (HMAC, auditor action)
 """
@@ -12,6 +13,7 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
 from app.core.rbac import require_permission
@@ -52,12 +54,27 @@ def list_audit(entity: str | None = None, entity_id: str | None = None, user_id:
 
 
 @router.get("/verify")
-def verify(_user: User = Depends(require_permission("audit:read")), db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Backfill entries for rows newer than the chain head (idempotent), then recompute every hash."""
-    backfilled = ensure_chain(db)
-    if backfilled:
-        db.commit()
-    out = verify_chain(db)
+def verify(head_id: int | None = Query(None, ge=0, le=2**63 - 1),
+           head_hash: str | None = Query(None, pattern="^[0-9a-f]{64}$"),
+           mac: str | None = Query(None, pattern="^[0-9a-f]{64}$"),
+           _user: User = Depends(require_permission("audit:read")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Backfill entries for rows newer than the chain head (idempotent), then recompute every hash.
+
+    head_id + head_hash + mac: a receipt from POST /audit/checkpoint kept outside the system. Unlike the
+    checkpoint rows in the DB, an attacker with DB access cannot delete or re-sign it.
+    """
+    given = [head_id is not None, head_hash is not None, mac is not None]
+    if any(given) and not all(given):
+        raise HTTPException(422, "A receipt needs head_id, head_hash and mac together")
+    try:
+        backfilled = ensure_chain(db)
+        if backfilled:
+            db.commit()
+    except (IntegrityError, OperationalError):  # a concurrent verify backfilled the same rows first
+        db.rollback()
+        backfilled = 0
+    receipt = {"head_id": head_id, "head_hash": head_hash, "mac": mac} if all(given) else None
+    out = verify_chain(db, receipt=receipt)
     out["backfilled"] = backfilled
     return out
 

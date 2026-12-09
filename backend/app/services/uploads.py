@@ -5,9 +5,11 @@ Flow: GET template -> POST file (parsed + validated, NOTHING applied, report sto
 
 stock_count  facility_code, medicine_code, lot_no, expiry_date, counted_qty, count_date
     A count dated c is compared with the book quantity of that lot at the close of day c
-    (system_c = sum of its ledger rows with sim_date <= c). The variance v = counted - system_c is posted
-    TODAY as one ADJUSTMENT ledger row (movements after the count stay valid), so per batch
-    sum(ledger.qty) == qty_on_hand keeps holding. Unknown lot -> new batch (warning).
+    (system_c = sum of its ledger rows with sim_date <= c, plus count adjustments posted later for counts
+    dated <= c, so the same count applied twice posts nothing the second time). The variance
+    v = counted - system_c is posted TODAY as ADJUSTMENT ledger rows (movements after the count stay valid),
+    so per batch sum(ledger.qty) == qty_on_hand keeps holding. Unknown lot -> new batch (warning). A count
+    older than a count already applied for the same lot is refused (SUPERSEDED).
 consumption  facility_code, medicine_code, date, qty_issued, unmet_qty
     Upserts consumption_daily (demand = issued + unmet), the forecasting input. It does not move stock:
     stock is reconciled by counts. Only closed days (date < current sim date) are accepted.
@@ -26,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
 from app.db.models import (
@@ -60,6 +62,9 @@ VARIANCE_REL = 0.25  # LARGE_VARIANCE: |v| > max(25 % of book qty, 7 days of dem
 VARIANCE_DAYS = 7.0
 OUTLIER_Z = 3.5  # robust (modified) z cut-off, Iglewicz & Hoaglin; chosen by the sweep in evaluate_validator
 OUTLIER_WINDOW_DAYS = 90
+LOT_MAX_LEN = 32  # batches.lot_no is String(32)
+FORMULA_PREFIXES = ("=", "+", "-", "@")  # spreadsheet formula triggers (CSV injection)
+COUNT_NOTE_RE = re.compile(r"^Stock count (\d{4}-\d{2}-\d{2})")  # count date of an UPLOAD adjustment
 
 ERROR_CODES = {
     "MISSING_FIELD": "required value is empty",
@@ -76,6 +81,8 @@ ERROR_CODES = {
     "EXPIRED_SINCE_COUNT": "batch has expired since the count",
     "NEGATIVE_RESULT": "stock issued since the count exceeds the counted quantity",
     "DUPLICATE_KEY": "same key appears earlier in the file with different values",
+    "BAD_LOT": f"lot number must be at most {LOT_MAX_LEN} characters and must not start with = + - @",
+    "SUPERSEDED": "a later count of this lot has already been applied",
 }
 WARNING_CODES = {
     "LOT_NOT_FOUND": "lot not in the system: a new batch will be created",
@@ -147,6 +154,11 @@ def parse_date(raw: str) -> tuple[date | None, str | None, bool]:
 
 
 def decode(content: bytes) -> str:
+    if content[:2] in (b"\xff\xfe", b"\xfe\xff"):  # Excel "Unicode Text" export: UTF-16 with a BOM
+        try:
+            return content.decode("utf-16")
+        except UnicodeDecodeError:
+            pass
     try:
         return content.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -161,7 +173,7 @@ def sniff_delimiter(first_line: str) -> str:
 
 def parse_csv(kind: str, content: bytes) -> tuple[list[tuple[int, dict[str, str]]], dict[str, Any], list[dict[str, str]]]:
     """-> (rows [(line_no, {column: raw})], file_info, file_errors)."""
-    text = decode(content)
+    text = decode(content).replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")  # CR-only (old Mac) files
     first = text.splitlines()[0] if text.strip() else ""
     delim = sniff_delimiter(first)
     reader = csv.reader(io.StringIO(text), delimiter=delim)
@@ -171,6 +183,8 @@ def parse_csv(kind: str, content: bytes) -> tuple[list[tuple[int, dict[str, str]
         header = next(reader)
     except StopIteration:
         return [], info, [{"code": "EMPTY", "message": "the file is empty"}]
+    except csv.Error as exc:
+        return [], info, [{"code": "UNREADABLE", "message": f"not a readable CSV file: {exc}"}]
     cols = [norm_header(h) for h in header]
     info["columns"] = cols
     required = [c for c in COLUMNS[kind] if c not in OPTIONAL[kind]]
@@ -182,13 +196,17 @@ def parse_csv(kind: str, content: bytes) -> tuple[list[tuple[int, dict[str, str]
         return [], info, errors
     idx = {c: cols.index(c) for c in COLUMNS[kind] if c in cols}
     rows: list[tuple[int, dict[str, str]]] = []
-    for rec in reader:
-        if not any((v or "").strip() for v in rec):
-            continue
-        if len(rows) >= MAX_ROWS:
-            errors.append({"code": "TOO_MANY_ROWS", "message": f"more than {MAX_ROWS} data rows: split the file"})
-            return [], info, errors
-        rows.append((reader.line_num, {c: (rec[i].strip() if i < len(rec) else "") for c, i in idx.items()}))
+    try:
+        for rec in reader:
+            if not any((v or "").strip() for v in rec):
+                continue
+            if len(rows) >= MAX_ROWS:
+                errors.append({"code": "TOO_MANY_ROWS", "message": f"more than {MAX_ROWS} data rows: split the file"})
+                return [], info, errors
+            rows.append((reader.line_num, {c: (rec[i].strip() if i < len(rec) else "") for c, i in idx.items()}))
+    except csv.Error as exc:
+        errors.append({"code": "UNREADABLE", "message": f"not a readable CSV file near line {reader.line_num}: {exc}"})
+        return [], info, errors
     if not rows:
         errors.append({"code": "EMPTY", "message": "no data rows under the header"})
     return rows, info, errors
@@ -275,6 +293,27 @@ def _book_qty_at(session: Session, batch_ids: list[int], day: date) -> int:
         StockLedger.batch_id.in_(batch_ids), StockLedger.sim_date <= day)) or 0)
 
 
+def _count_adjustments_after(session: Session, batch_ids: list[int], day: date) -> tuple[int, date | None]:
+    """Count adjustments (UPLOAD) posted AFTER `day` for these batches -> (sum of those whose count date is
+    <= day, latest count date > day). A count corrects the book AS OF its count date, so a count dated c
+    must see every earlier-or-same-day count already applied, even though its ADJUSTMENT row is dated the
+    day it was posted. Without this the same back-dated count applied twice was posted twice."""
+    as_of = 0
+    later: date | None = None
+    for qty, note in session.execute(select(StockLedger.qty, StockLedger.note).where(
+            StockLedger.batch_id.in_(batch_ids), StockLedger.sim_date > day, StockLedger.ref_type == "UPLOAD",
+            StockLedger.txn_type == "ADJUSTMENT")):
+        m = COUNT_NOTE_RE.match(note or "")
+        if m is None:
+            continue
+        cd = date.fromisoformat(m.group(1))
+        if cd <= day:
+            as_of += int(qty)
+        elif later is None or cd > later:
+            later = cd
+    return as_of, later
+
+
 def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], seen: dict[tuple, tuple[int, tuple]],
                         line: int) -> dict[str, Any]:
     errs: list[dict[str, Any]] = []
@@ -283,6 +322,8 @@ def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], see
     lot = raw.get("lot_no", "")
     if not lot:
         errs.append(_issue("MISSING_FIELD", "lot_no"))
+    elif len(lot) > LOT_MAX_LEN or lot.startswith(FORMULA_PREFIXES):
+        errs.append(_issue("BAD_LOT", "lot_no", f"lot_no: {ERROR_CODES['BAD_LOT']} (got '{lot[:40]}')"))
     expiry = _date(raw, "expiry_date", errs, warns)
     counted = _qty(raw, "counted_qty", errs)
     cdate = _date(raw, "count_date", errs, warns)
@@ -346,7 +387,11 @@ def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], see
                                 f"lot {lot} has {len({b.expiry_date for b in cands})} expiry dates; "
                                 f"using the batches expiring {exp_kept}"))
     ids = [b.id for b in group]
-    book = _book_qty_at(session, ids, cdate)
+    prior, superseded_by = _count_adjustments_after(session, ids, cdate)
+    if superseded_by is not None:
+        errs.append(_issue("SUPERSEDED", "count_date", f"a count of lot {lot} dated {superseded_by} has already "
+                           f"been applied; this count ({cdate}) is older", later_count_date=superseded_by.isoformat()))
+    book = _book_qty_at(session, ids, cdate) + prior
     current = sum(int(b.qty_on_hand) for b in group)
     variance = counted - book
     new_qty = current + variance
@@ -363,7 +408,8 @@ def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], see
                             variance=variance, threshold=round(threshold, 2),
                             days_of_demand=round(abs(variance) / mean_d, 2) if mean_d > 0 else None))
     effect = {"action": "ADJUST" if variance != 0 else "NO_CHANGE", "batch_ids": ids, "allocation": alloc,
-              "system_qty_at_count": book, "current_qty": current, "variance": variance, "new_qty": new_qty,
+              "system_qty_at_count": book, "earlier_counts_posted_since": prior, "current_qty": current,
+              "variance": variance, "new_qty": new_qty,
               "value_inr": round(variance * med.unit_cost_inr, 2)}
     return {"errors": errs, "warnings": warns, "effect": effect, "facility_id": fac.id, "medicine_id": med.id}
 
@@ -599,6 +645,14 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
         raise UploadError(409, f"Upload {upload_id} is {ub.status}: only VALIDATED uploads can be applied")
     if ub.rows_error:
         raise UploadError(409, f"Upload {upload_id} has {ub.rows_error} row(s) with errors: fix the file and upload again")
+    # Claim the upload atomically: of two concurrent applies (a double click) only one sees VALIDATED here.
+    claimed = session.execute(update(UploadBatch).where(
+        UploadBatch.id == upload_id, UploadBatch.status == "VALIDATED", UploadBatch.rows_error == 0)
+        .values(status="APPLYING").execution_options(synchronize_session=False)).rowcount
+    if claimed != 1:
+        session.rollback()
+        raise UploadError(409, f"Upload {upload_id} is already applied or being applied")
+    session.refresh(ub)
     rep = dict(ub.report or {})
     rows = [(r["row"], r["raw"]) for r in rep.get("rows", [])]
     fresh = validate_rows(session, ub.kind, rows, scope)  # the DB may have changed since validation
@@ -606,6 +660,7 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
         rep.update(fresh)
         rep["revalidated_at"] = utcnow().isoformat()
         ub.report = rep
+        ub.status = "VALIDATED"  # release the claim
         ub.rows_error = fresh["summary"]["rows_error"]
         ub.rows_ok = fresh["summary"]["rows_ok"]
         session.commit()

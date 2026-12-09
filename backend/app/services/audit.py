@@ -11,10 +11,14 @@ the JSON column stores them, so the hash computed at write time equals the one r
 Changing any audited field, deleting a row, or deleting / re-ordering a chain entry breaks the chain at
 that id (verify_chain).
 
-Checkpoints close the "rewrite everything" gap: an auditor action stores (head_id, head_hash) signed with
+Checkpoints narrow the "rewrite everything" gap: an auditor action stores (head_id, head_hash) signed with
 HMAC-SHA256 under a key derived from JWT_SECRET (an environment secret, never in the DB). Someone with DB
-access who rewrites a row AND recomputes every later hash still cannot produce a valid MAC for the new head,
-so verify reports CHECKPOINT_MISMATCH (or CHECKPOINT_FORGED if the checkpoint row itself was edited).
+access who rewrites a row AND recomputes every later hash cannot produce a valid MAC for the new head, so
+verify reports CHECKPOINT_MISMATCH (or CHECKPOINT_FORGED if the checkpoint row itself was edited) - but only
+while the checkpoint row is still there: the same attacker can delete the checkpoint rows (or truncate the
+tail) and re-hash, and the in-DB check then passes. The checkpoint response is therefore a RECEIPT to keep
+outside the system; verify_chain(receipt=...) checks it (RECEIPT_MISMATCH / RECEIPT_FORGED), which no
+DB-only rewrite, deletion or truncation can pass.
 """
 
 from __future__ import annotations
@@ -174,13 +178,35 @@ def _check_checkpoints(rows: dict[int, AuditLog], stored: dict[int, str]) -> tup
 # ------------------------------------------------------------------ verification
 
 
-def verify_chain(session: Session, *, max_problems: int = 50) -> dict[str, Any]:
+def check_receipt(stored: dict[int, str], receipt: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """An externally kept checkpoint {head_id, head_hash, mac}: genuine (MAC) and still matching the chain?"""
+    try:
+        hid, hh, mac = int(receipt["head_id"]), str(receipt["head_hash"]), str(receipt["mac"])
+    except (KeyError, TypeError, ValueError):
+        return ([{"audit_id": 0, "kind": "RECEIPT_FORGED", "detail": "receipt needs head_id, head_hash and mac"}],
+                {"head_id": None, "signature_valid": False, "matches_chain": False})
+    sig_ok = hmac.compare_digest(mac, checkpoint_mac(hid, hh))
+    matches = sig_ok and (stored.get(hid) == hh or (hid == 0 and hh == GENESIS))  # 0: taken on an empty chain
+    problems: list[dict[str, Any]] = []
+    if not sig_ok:
+        problems.append({"audit_id": hid, "kind": "RECEIPT_FORGED",
+                         "detail": "the receipt's signature is invalid (it was not issued by this server)"})
+    elif not matches:
+        problems.append({"audit_id": hid, "kind": "RECEIPT_MISMATCH",
+                         "detail": f"the chain up to id {hid} is no longer the one signed in the receipt: history "
+                                   "at or before that id was rewritten, deleted or truncated",
+                         "range": [1, hid]})
+    return problems, {"head_id": hid, "signature_valid": sig_ok, "matches_chain": matches}
+
+
+def verify_chain(session: Session, *, max_problems: int = 50, receipt: dict[str, Any] | None = None) -> dict[str, Any]:
     """Recompute the whole chain. ok=False at the first id whose row, link or entry does not match.
 
     Problem kinds: ROW_ALTERED (stored hash != recomputed), LINK_BROKEN (prev_hash != previous hash:
     an entry was deleted, inserted or re-ordered), ROW_DELETED (chain entry without its audit row),
     UNCHAINED_ROW (audit row older than the head without a chain entry), CHECKPOINT_MISMATCH (a signed
-    checkpoint no longer matches the chain: history was rewritten and re-hashed), CHECKPOINT_FORGED.
+    checkpoint no longer matches the chain: history was rewritten and re-hashed), CHECKPOINT_FORGED,
+    and with an external `receipt` RECEIPT_MISMATCH / RECEIPT_FORGED.
     """
     t0 = time.perf_counter()
     verified_at = utcnow()
@@ -213,8 +239,13 @@ def verify_chain(session: Session, *, max_problems: int = 50) -> dict[str, Any]:
                              "detail": "audit row older than the chain head has no chain entry"})
         else:
             unchained_tail += 1
-    cp_problems, cp_info = _check_checkpoints(rows, {a: h for a, _p, h in chain})
+    stored = {a: h for a, _p, h in chain}
+    cp_problems, cp_info = _check_checkpoints(rows, stored)
     problems.extend(cp_problems)
+    receipt_info: dict[str, Any] | None = None
+    if receipt is not None:
+        rc_problems, receipt_info = check_receipt(stored, receipt)
+        problems.extend(rc_problems)
     problems.sort(key=lambda p: (p["audit_id"], p["kind"]))
     return {
         "ok": not problems,
@@ -231,6 +262,7 @@ def verify_chain(session: Session, *, max_problems: int = 50) -> dict[str, Any]:
         "genesis": GENESIS,
         "checkpoints": cp_info,
         "checkpoint_algorithm": MAC_ALGORITHM,
+        "receipt": receipt_info,
         "verified_at": verified_at.isoformat() + "Z",
         "duration_ms": round((time.perf_counter() - t0) * 1000, 2),
     }

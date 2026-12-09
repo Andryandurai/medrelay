@@ -1,7 +1,9 @@
 """Provenance: GET /trace/{subject_type}/{subject_id} — which run, inputs, parameters and steps produced a number.
 
 subject_type: risk | proposal | expiry | suggestion (ids from their lists) | forecast (subject_id "facility_id:medicine_id").
-Scope: like the subject itself (pharmacists: own facility only, otherwise 404).
+Scope: like the subject itself (pharmacists: own facility only, otherwise 404). For a proposal a pharmacist
+sees only their own side's inputs: the other facility's batches, history, forecast and stock are redacted,
+as /inventory and /models refuse them.
 
 Parameters: runs do not snapshot EngineParams, so the params in force at the run are reconstructed from the
 audit log: if a SETTINGS_UPDATE was written after the run started, the `before` image of the first such
@@ -266,11 +268,15 @@ def trace(subject_type: str, subject_id: str, user: User = Depends(get_current_u
     facs = {f.id: f for f in db.scalars(select(Facility).where(Facility.id.in_(fac_ids)))}
     med = db.get(Medicine, series[0][1])
     horizon = int(params.get("forecast_horizon_days", 60))
-    inputs_series = []
+    inputs_series: list[dict[str, Any]] = []
     for fid, mid in series:
+        role = ("receiver" if fid == series[0][0] else "donor") if subject_type == "proposal" else "subject"
+        if scope is not None and fid != scope:  # the other party of a proposal: no cross-facility inventory
+            inputs_series.append({"facility": facility_ref(facs.get(fid)), "role": role, "redacted": True,
+                                  "note": "another facility's stock and history are visible to network roles only"})
+            continue
         inputs_series.append({
-            "facility": facility_ref(facs.get(fid)), "role": ("receiver" if fid == series[0][0] else "donor")
-            if subject_type == "proposal" else "subject",
+            "facility": facility_ref(facs.get(fid)), "role": role, "redacted": False,
             "forecast": _metric(db, metric_run, fid, mid),
             "history": _history(db, fid, mid, sim_date),
             "batches": _batches(db, metric_run, fid, mid),
@@ -299,9 +305,13 @@ def trace(subject_type: str, subject_id: str, user: User = Depends(get_current_u
     if subject_type == "proposal":
         alts = db.scalars(select(ProposalAlternative).where(ProposalAlternative.proposal_id == row.id)
                           .order_by(ProposalAlternative.id)).all()
-        extra["alternatives_considered"] = [{"facility_id": a.facility_id, "available_units": a.available_units,
-                                             "distance_km": a.distance_km, "reason_key": a.reason_key,
-                                             "reason": a.reason} for a in alts]
+        extra["alternatives_considered"] = [
+            {"facility_id": a.facility_id, "available_units": a.available_units, "distance_km": a.distance_km,
+             "reason_key": a.reason_key, "reason": a.reason}
+            if scope is None or a.facility_id == scope else
+            {"facility_id": None, "available_units": None, "distance_km": a.distance_km, "reason_key": a.reason_key,
+             "reason": None, "redacted": True}
+            for a in alts]
         extra["constraint_checks"] = row.constraint_checks or []
     return {
         "subject": {"type": subject_type, "id": subject_id, "facilities": [facility_ref(facs.get(f)) for f in fac_ids],

@@ -4,8 +4,8 @@ Branch `depth/trust` (from `b01b6c5`). Written 9 Dec 2026, 21:10-22:00 IST. Simu
 
 | Item | What it does | Headline measured result (seed, 9 Dec 2026 sim date) |
 |---|---|---|
-| Tamper-evident audit log | SHA-256 hash chain over every `audit_log` row, `GET /audit/verify`, HMAC-signed checkpoints | Any edited field, deleted row or deleted chain entry is caught at that id. A FULL rewrite-and-rehash of the chain is caught by a signed checkpoint (20 tamper tests). 10,000 chained rows verified in 546 ms. Writing costs 1.26 ms per row. |
-| CSV uploads | Templates, dry-run validation report, apply as ledger `ADJUSTMENT`s | Error injection: 11 rules × 20 defects, recall 1.00 for every rule. 0 / 200 false errors and 0 / 200 false warnings on clean counts. 5,000-row file: validation 0.56 s, apply 4.7 s, 0 ledger mismatches across all batches. |
+| Tamper-evident audit log | SHA-256 hash chain over every `audit_log` row, `GET /audit/verify`, HMAC-signed checkpoints and receipts | Any edited field, deleted row or deleted chain entry is caught at that id. A FULL rewrite-and-rehash of the chain, a deletion of the checkpoint rows, or a truncation of the tail is caught by a signed checkpoint **receipt kept outside the database** (`GET /audit/verify?head_id&head_hash&mac`). A checkpoint row left inside the database only catches a rewrite that leaves that row in place (review finding, section 7). 10,000 chained rows verified in 546 ms. Writing costs 1.26 ms per row. |
+| CSV uploads | Templates, dry-run validation report, apply as ledger `ADJUSTMENT`s | Error injection: 11 rules × 20 defects, recall 1.00 for every rule. 0 / 200 false errors and 0 / 200 false warnings on clean counts. 5,000-row file: validation 0.56 s, apply 4.7 s, 0 ledger mismatches across all batches. The same count uploaded twice is posted once, and a double-clicked apply runs once (review fixes, section 7). |
 | Consumption outlier rule | Robust z-score warning on uploaded consumption | Threshold 3.5 picked from a measured sweep. It flags 0.58 % of 6,840 real days. It catches 82 % of 5× spikes and 100 % of 10× spikes on series that average 1 unit/day or more. On low-volume series it catches 0 % at 5× and 59 % at 10× (see limits). |
 | Provenance `/trace` | Run, inputs, parameters as they were at that run, lineage and explanation method behind any number | Median latency 24 ms (20 risk traces). Parameters changed after the run are rebuilt from the audit log (tested). |
 | Live methodology `/methodology` | "How it works" for 9 engines, with numbers from the latest run | Median latency 83 ms. Every number is read from the run's step summaries or output tables (consistency test). |
@@ -39,13 +39,15 @@ hash_i    = SHA-256( prev_hash_i || payload_i )        prev_hash_1 = "000…0" (
 | `UNCHAINED_ROW` | an audit row older than the head has no chain entry |
 | `CHECKPOINT_MISMATCH` | a validly signed checkpoint no longer matches the stored chain at its `head_id` (history rewritten and re-hashed); `range` bounds where |
 | `CHECKPOINT_FORGED` | a checkpoint's HMAC does not verify (the checkpoint row itself was edited) |
+| `RECEIPT_MISMATCH` | a receipt passed to `verify` is genuine, but the chain no longer has its `head_hash` at its `head_id` (history at or before that id was rewritten, deleted or truncated) |
+| `RECEIPT_FORGED` | a receipt passed to `verify` has an invalid HMAC (not issued by this server) |
 
 `first_bad_id` is the smallest id with a problem.
 
-* **Concurrency (SQLite WAL):** pysqlite opens the write transaction at the first INSERT. A second writer waits on the lock and only then reads the head, so the chain cannot fork silently. A stale snapshot fails with `SQLITE_BUSY` rather than writing a wrong `prev_hash`.
+* **Concurrency (SQLite WAL):** in `write_audit` the audit-row INSERT opens the write transaction before the head is read, so a second writer waits on the lock and only then reads the head; the chain cannot fork silently. `GET /audit/verify` is different: its backfill reads the head before its first write, so two verifies backfilling the same unchained rows collided on the `audit_chain` primary key and one returned 500 (review finding, reproduced by a test). The loser now rolls back and simply verifies.
 
 ### Endpoints (perm `audit:read`: ADMIN, AUDITOR)
-`GET /api/v1/audit/verify` first backfills rows newer than the head (an idempotent write, reported as `backfilled`), then verifies.
+`GET /api/v1/audit/verify[?head_id=&head_hash=&mac=]` first backfills rows newer than the head (an idempotent write, reported as `backfilled`), then verifies. The optional three parameters are a checkpoint receipt (see below); the response then also has `receipt: {head_id, signature_valid, matches_chain}`, otherwise `receipt: null`.
 ```json
 {"ok": true, "checked": 3, "audit_rows": 3, "unchained_tail": 0, "first_bad_id": null, "first_bad_kind": null,
  "problems": [], "problems_total": 0, "head_id": 3,
@@ -72,6 +74,13 @@ It stores `{head_id, head_hash, mac}` as an `audit.checkpoint` audit row, which 
 
 Response: `{"checkpoint_id": 6, "head_id": 5, "head_hash": "…", "mac": "…", "algorithm": "HMAC-SHA256(…)"}`. `verify` adds `"checkpoints": {"count": 1, "valid": 1, "last_verified_head_id": 5}`.
 
+**Keep the response as a receipt, outside the system.** The checkpoint row lives in the same database an attacker would rewrite, so they can delete it too and re-hash; the in-database check then passes. The receipt cannot be deleted or re-signed by them:
+```
+GET /api/v1/audit/verify?head_id=5&head_hash=<64 hex>&mac=<64 hex>
+→ {..., "receipt": {"head_id": 5, "signature_valid": true, "matches_chain": true}}
+```
+After a rewrite that also deleted the checkpoint rows: `{"ok": false, "first_bad_kind": "RECEIPT_MISMATCH", "receipt": {"signature_valid": true, "matches_chain": false}}`. A receipt edited to point at the rewritten head gives `RECEIPT_FORGED`. Passing only some of the three parameters is a 422.
+
 `GET /audit` is unchanged.
 
 ### Measured
@@ -85,10 +94,11 @@ Response: `{"checkpoint_id": 6, "head_id": 5, "head_hash": "…", "mac": "…", 
   * appending keeps the chain `ok`, and 3 bulk-inserted rows are reported as `unchained_tail` and then backfilled;
   * RBAC: auditor and admin get 200; officer, pharmacist and warehouse get 403; no token gets 401;
   * `PUT /settings` writes are chained;
-  * the strongest database-only attacker edits row 2, then recomputes EVERY chain entry so all links are consistent. That rewrite passes the plain chain check but fails on the signed checkpoint (`CHECKPOINT_MISMATCH`, range `[1, 5]`). Editing the checkpoint row as well gives `CHECKPOINT_FORGED`.
+  * a database-only attacker edits row 2, then recomputes EVERY chain entry so all links are consistent. That rewrite passes the plain chain check but fails on the signed checkpoint (`CHECKPOINT_MISMATCH`, range `[1, 5]`) while the checkpoint row is still there. Editing the checkpoint row as well gives `CHECKPOINT_FORGED`.
+* Review tests in `test_adversarial_review.py` (section 7): the same attacker who also **deletes the checkpoint row** and re-hashes passes the in-database check (`ok: true`, `checkpoints.count: 0`; this is asserted, as a documented limit). The receipt catches it (`RECEIPT_MISMATCH`). A tail truncation that removes the receipt's head row is caught the same way. A receipt pointed at the rewritten head is `RECEIPT_FORGED`.
 
 ### Limitations
-* A plain hash chain proves integrity only relative to a head hash kept somewhere else: someone with database write access could rewrite a row *and* recompute every later hash. Signed checkpoints close that gap **only while `JWT_SECRET` stays secret**. It lives in environment variables, never in the database; an attacker with both the database and the server environment can forge everything. Rows written after the last checkpoint are protected by the chain only, so checkpoints should be taken regularly. Today they are taken on demand, not on a schedule. The demo's default secret is public, so on the demo the protection is illustrative until `JWT_SECRET` is set.
+* A plain hash chain proves integrity only relative to a head hash kept somewhere else: someone with database write access could rewrite a row *and* recompute every later hash, or delete rows from the end. Checkpoint rows stored in the database do **not** close that gap on their own, because the same attacker can delete them and re-hash. A checkpoint **receipt** (the `POST /audit/checkpoint` response) kept outside the system does close it for every row up to its `head_id`, **only while `JWT_SECRET` stays secret**. That secret lives in environment variables, never in the database; an attacker with both the database and the server environment can forge everything. Rows written after the last receipt are protected by the chain only, so receipts should be taken regularly and stored elsewhere (for example e-mailed to the auditor). Today that is manual: there is no schedule and no export. The demo's default secret is public, so on the demo the protection is illustrative until `JWT_SECRET` is set.
 * Appending forged rows at the tail with raw SQL looks the same as a legitimate bulk insert. `ensure_chain` will chain them.
 
 ---
@@ -109,18 +119,21 @@ Every step writes an audit row (`upload.validate`, `upload.apply`) to the hash c
 | `stock_count` | `facility_code, medicine_code, lot_no, expiry_date, counted_qty, count_date` |
 | `consumption` | `facility_code, medicine_code, date, qty_issued, unmet_qty` (`unmet_qty` optional, default 0) |
 
-**Parsing.** The file is read as UTF-8 with or without a BOM, falling back to cp1252. The delimiter is sniffed from `,` `;` and tab, so Excel files from comma-decimal locales work (tested with BOM plus `;`). Headers are normalised (case, spaces). Empty lines are skipped, and row numbers follow spreadsheet numbering (header = row 1). Dates are ISO `YYYY-MM-DD`; `DD/MM/YYYY` is also accepted with a `DATE_FORMAT` warning. Quantities must be whole numbers, and `1,200`-style thousands separators are accepted. Limits: **2 MB** (larger files get 413) and **5,000 data rows** (`TOO_MANY_ROWS` rejects the file). A missing column, or an empty file or body, also gives status `REJECTED`. Uploading the same bytes again is flagged with `same_file_as` (SHA-256 of the content).
+**Parsing.** The file is read as UTF-8 with or without a BOM, as UTF-16 when it starts with a UTF-16 BOM (Excel's "Unicode Text" export, tab-delimited; it used to crash with a 500, review fix), and otherwise falls back to cp1252. CR-only line endings (old Mac exports) are normalised, and a file the `csv` module cannot read is `REJECTED` with `UNREADABLE` instead of a 500. The delimiter is sniffed from `,` `;` and tab, so Excel files from comma-decimal locales work (tested with BOM plus `;`, and with UTF-16 plus tab). Headers are normalised (case, spaces). Empty lines are skipped, and row numbers follow spreadsheet numbering (header = row 1). Dates are ISO `YYYY-MM-DD`; `DD/MM/YYYY` is also accepted with a `DATE_FORMAT` warning. Quantities must be whole numbers, and `1,200`-style thousands separators are accepted. Limits: **2 MB** (larger files get 413) and **5,000 data rows** (`TOO_MANY_ROWS` rejects the file). A missing column, or an empty file or body, also gives status `REJECTED`. Uploading the same bytes again is flagged with `same_file_as` (SHA-256 of the content).
 
 ### Stock count semantics (the non-trivial part)
 A count dated *c* is compared with the **book quantity at the close of day *c***, not with today's quantity:
 
 ```
 book_c   = Σ ledger.qty over the lot's batch rows with sim_date ≤ c
+         + Σ UPLOAD count adjustments posted after c for counts dated ≤ c     (review fix)
 variance = counted − book_c                 (unrecorded loss or gain up to c)
 new_qty  = current_on_hand + variance       (recorded movements after c stay valid)
 ```
 
-The variance is posted **today**, as `ADJUSTMENT` ledger rows (`ref_type = "UPLOAD"`, `ref_id = upload id`, with a note giving the count date, counted and book values). So `Σ ledger.qty == qty_on_hand` per batch keeps holding. After the flush the service checks this invariant for every touched batch and rolls back on any mismatch.
+The variance is posted **today**, as `ADJUSTMENT` ledger rows (`ref_type = "UPLOAD"`, `ref_id = upload id`, with a note that starts `Stock count <count date>:` and gives the counted and book values). So `Σ ledger.qty == qty_on_hand` per batch keeps holding. After the flush the service checks this invariant for every touched batch and rolls back on any mismatch.
+
+A count corrects the book **as of its count date**, even though its row is dated the day it was posted. The second term makes that explicit. Without it (the first version), the same back-dated count uploaded twice, or a re-sent file, posted the same variance twice: on the seed, a lot holding 68 units with a count 7 above its book went to 75, and the same file uploaded again validated as another applicable +7 (new quantity 82) (review test). Now the second upload shows `NO_CHANGE`, and a recount for the same day posts only the difference. A count dated **earlier** than a count already applied for the same lot is refused (`SUPERSEDED`): the later count already reset the book, and it cannot be known whether the older discrepancy is included in it.
 
 A lot can span several `batches` rows: the simulator opens a new row when a fully issued lot is received again with the same lot number and expiry. The lot is therefore counted as a whole (book and on-hand are summed). The variance is then split by `allocate()`: a gain goes to the newest row (stock on hand first), and a loss is taken from the largest holdings first, never below zero. The first version compared against one row only. The template round trip on the seed exposed that bug, and it was fixed before commit.
 
@@ -140,6 +153,8 @@ Errors block the apply step; warnings do not.
 | `EXPIRED_SINCE_COUNT` | error | the lot expired between the count and today |
 | `NEGATIVE_RESULT` | error | stock issued since the count is more than was counted (`new_qty < 0`); recount |
 | `DUPLICATE_KEY` | error | same key earlier in the file (stock: facility+medicine+lot; consumption: facility+medicine+date) with different values. Only rows that are otherwise valid take a key. |
+| `BAD_LOT` | error | lot number longer than 32 characters (`batches.lot_no` is `String(32)`: it used to be truncated on apply, so a re-sent file created a second batch) or starting with `=` `+` `-` `@` (a spreadsheet formula: such a lot used to be stored as a batch, and the CSV template takes its example rows from the batches table, so it could be served back to the next user: CSV injection). Review fix. |
+| `SUPERSEDED` | error | a count of this lot dated later than this one has already been applied. Review fix. |
 | `DUPLICATE_ROW` | warning | exact duplicate of an earlier row; it is ignored when applying |
 | `LOT_NOT_FOUND` | warning | lot not in the system; applying creates a new batch (`received_on` = count date) |
 | `EXPIRY_MISMATCH` / `AMBIGUOUS_LOT` | warning | expiry differs from the system's (the system expiry is kept), or the lot has several expiries |
@@ -234,13 +249,14 @@ Apply result (a file containing only row 2):
 * Each stock row sums its ledger rows with one query (5,000 rows validate in about 0.5 s), and apply adds rows one at a time with the ORM. That is fine at district scale; a bulk path would be needed for state-wide files.
 * Consumption uploads do not move stock, by design (see above). A facility that reports consumption but never counts stock keeps the simulator's book.
 * Only CSV. An Excel `.xlsx` upload would need `openpyxl`, which was not added (no new packages rule).
-* Validation is not transactional with apply. Apply re-validates, which closes the gap, but two admins applying overlapping files at the same moment rely on SQLite's single writer.
+* Validation is not transactional with apply; apply re-validates. Apply first claims the upload with an atomic `UPDATE … SET status = 'APPLYING' WHERE status = 'VALIDATED'`, so of two concurrent applies of the same upload (a double click) only one runs; the other gets 409 (review fix: before it, both read `VALIDATED` and both applied, and the audit log showed two `upload.apply` rows). The claim is a write, so on SQLite it also takes the single write lock *before* re-validation: two different files counting the same lot are applied one after the other, and the second re-validates against the first (this follows from SQLite's locking; it was not load-tested). On a multi-writer database this would need row locks.
+* The count date of a posted adjustment is read back from the ledger note (`Stock count <date>:`), because `stock_ledger` has no count-date column and `models.py` was not to be edited. Only this service writes `UPLOAD` adjustments, so the format is under its control; a dedicated column would be cleaner.
 
 ---
 
 ## 3. Provenance: `GET /trace/{subject_type}/{subject_id}`
 
-**File:** `backend/app/api/v1/trace.py`. Any logged-in user, scoped like the subject: a pharmacist gets 404 outside their own facility, and for proposals they must be donor or receiver.
+**File:** `backend/app/api/v1/trace.py`. Any logged-in user, scoped like the subject: a pharmacist gets 404 outside their own facility, and for proposals they must be donor or receiver. For a proposal a pharmacist sees only their own side's inputs: the other facility's series comes back as `{"facility", "role", "redacted": true, "note"}`, and other facilities' `available_units` and `reason` in `alternatives_considered` are blanked. The first version returned the other facility's batches with lot numbers, 180-day history, forecast, incoming shipments and stock, which `/inventory` and `/models` refuse to a pharmacist (review fix).
 
 `subject_type` is one of `risk | proposal | expiry | suggestion` (ids from their lists) or `forecast` (`subject_id = facility_id:medicine_id`, latest run).
 
@@ -310,7 +326,7 @@ Live numbers on the seed (latest run `seed`):
 | forecasting | 248 series. SMOOTH 84 → Holt-Winters; INTERMITTENT 159 → Croston-SBA 97 / TSB 62; ERRATIC 3 → Holt-Winters; LUMPY 2 → SBA 1 / TSB 1. Median MASE 0.888 vs seasonal-naive 1.085; 87.1 % of series beat naive; mean P90 coverage 0.865 (target 0.90); median WAPE 0.807 |
 | risk | 1,000 paths × 60 days; horizons 7/14/30; CRITICAL 8, HIGH 10, MEDIUM 17, LOW 213 |
 | expiry | 63 batches projected; 7 TRANSFER; 291 units / ₹410 at risk |
-| optimisation | 14 medicines solved by CP-SAT, 35 proposals, 544 units. Against the greedy baseline on the same data: objective 116,432 vs 135,186 (**13.9 % lower**), 31 vs 45 trips |
+| optimisation | 14 medicines solved by CP-SAT, 35 proposals, 544 units. Against the greedy baseline on the same data: objective 116,432 vs 135,186 (**13.9 % lower**), 31 vs 45 trips, unmet need 365 vs 382 units; CP-SAT wastes slightly more (10 vs 5 units), which the weighted objective accepts (re-checked against the run's step summary in review) |
 | procurement | 32 suggestions, ₹6,358.5 required and funded (budget ₹300,000); 544 units covered by transfers instead |
 | signals | 134 spikes, 2 outbreak signals; precision 0.667, recall 0.60 against 5 ground-truth events |
 | explanations | 60 stored, all TEMPLATE (no API key) |
@@ -339,7 +355,33 @@ Live numbers on the seed (latest run `seed`):
 * Benchmark: `python -m app.tests.depth_trust.bench_trust --db <copy of seed.db>` (not collected by pytest).
 
 ## 6. Not done
-* Checkpoints are taken on demand (`POST /audit/checkpoint`), not on a schedule, and the head is not anchored outside the server (see section 1).
+* Checkpoints are taken on demand (`POST /audit/checkpoint`), not on a schedule. The receipt must be kept outside the server by the auditor; the server does not export or publish it anywhere (see section 1).
 * No `.xlsx` uploads and no `batches` upload kind (the `UploadBatch.kind` comment mentions it).
 * No exact replay check of a risk number. The RNG stream key is exposed, but replaying needs the run's unrounded forecast arrays, and `forecasts` stores them rounded to 3 decimals.
 * Frontend screens for these endpoints (see the hand-off list).
+
+## 7. Adversarial review (9 Dec 2026, 21:25-22:00 IST)
+
+A second agent reviewed this package by trying to break it. Each finding below was first reproduced by a failing test in `backend/app/tests/depth_trust/test_adversarial_review.py` (17 tests, including one for a receipt taken on an empty chain), then fixed at the root. No existing test was changed or removed.
+
+| # | Finding | Reproduced as | Fix |
+|---|---|---|---|
+| 1 | **Double counting.** A back-dated stock count was compared with the book at its count date, but its own adjustment is dated the posting day. The same count uploaded again (or a re-sent file) posted the variance a second time, and so did a new-lot count. | lot at 68 counted +7: the first apply gives 75; the second upload validated as another applicable +7 (82). The new lot also validated as `ADJUST` on its second upload. | The book at *c* includes count adjustments posted later for counts dated ≤ *c*. A recount of the same day posts only the difference, and an older count after a newer one is refused (`SUPERSEDED`). |
+| 2 | **Double apply under concurrency.** Two apply requests (a double click) both read `VALIDATED` before either committed and both applied. | a second session holding the upload as `VALIDATED` applied it again after the first apply: 2 `upload.apply` audit rows. | Atomic claim `UPDATE … WHERE status = 'VALIDATED'` before re-validation; the loser gets 409. On SQLite this also serialises re-validation of different files. |
+| 3 | **CSV formula injection and truncation.** Lot numbers starting with `= + - @` were accepted and stored as new batches; the CSV template takes its example rows from the batches table, so they could be served back to the next user. Lots over 32 characters were truncated on apply, so the same file applied again created another batch. | 5 parametrised lots (`=HYPERLINK(…)`, `+1+cmd\|…`, `@SUM(…)`, `-2+3`, 33 × `L`) were all applicable. | `BAD_LOT` error. |
+| 4 | **Excel UTF-16 export crashed the upload (500).** cp1252 fallback plus a stray CR made `csv` raise. | Template saved as UTF-16 + tab: `_csv.Error`. | UTF-16 BOM detection, CR normalisation, `csv.Error` → `REJECTED` / `UNREADABLE`. |
+| 5 | **Cross-facility leak in `/trace`.** A pharmacist on either side of a proposal saw the other facility's batches and lot numbers, 180-day history, forecast, shipments and stock. `/inventory` and `/models` refuse a pharmacist all of these. | pharmacist A tracing a proposal with B: B's series was complete. | Out-of-scope series are returned as `redacted: true`, and other facilities' alternative details are blanked. Network roles see everything as before. |
+| 6 | **Overstated claim: "a full rewrite is caught by a signed checkpoint".** The checkpoint row sits in the database the attacker rewrites. Deleting it (or truncating the tail) and re-hashing passes `verify`. | asserted: `ok: true, checkpoints.count: 0` after rewrite + checkpoint deletion + re-hash. | `GET /audit/verify?head_id&head_hash&mac` checks a receipt kept outside the system (`RECEIPT_MISMATCH` / `RECEIPT_FORGED`). The doc and `/methodology` text are corrected. The in-database limit is kept as a test, so it stays documented. |
+| 7 | **Backfill race in `GET /audit/verify` (500).** The head was read before the first write, so two verifies backfilling the same rows hit the `audit_chain` primary key. | the other request's backfill was committed first: `IntegrityError`. | The loser rolls back and verifies; `backfilled: 0`. |
+
+**Checked and found sound:**
+* The hash covers all 10 columns of `audit_log`.
+* `ts` keeps its microseconds through SQLite, and the JSON normalisation is stable.
+* `params_at_run` is correct because `SETTINGS_UPDATE` stores the full parameter set as `before`, and both timestamps are naive UTC.
+* Uploads have RBAC; reads are limited to 2 MB + 1 byte.
+* The `/methodology` CP-SAT vs greedy figure: (135,186 − 116,432) / 135,186 = 13.9 %.
+* The outlier split is consistent: (110 × 0.818 + 118 × 0) / 228 = 39.5 % at 5×, and (110 × 1.0 + 118 × 0.593) / 228 = 79.0 % at 10×.
+
+**Still open:**
+* Starlette spools a multipart body to disk before the 2 MB check, so a huge body is still received; a reverse-proxy limit would stop it earlier.
+* Rows appended at the tail with raw SQL after the last receipt look like legitimate rows (section 1).
