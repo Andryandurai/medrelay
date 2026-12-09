@@ -1,6 +1,6 @@
 # Progress (IST, 9 Dec 2026)
 
-**Deadline extended to 10 Dec 2026 (time TBC).**
+**Deadline extended to 10 Dec 2026, 18:00 IST** — target: deployed + public repo by 16:00, submit by 17:30. Hosting: Hugging Face Spaces (planned).
 
 Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 

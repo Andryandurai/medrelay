@@ -4,8 +4,8 @@
 human approval, plan procurement, explain why). Spec: `docs/MedRelay-Plan.pdf` (refer to its section
 numbers). API contract: `docs/API.md`. Progress: `docs/PROGRESS.md`. Decisions: `docs/DECISIONS.md`.
 
-**Deadline:** EXTENDED to 10 Dec 2026 (exact time TBC with the organisers; original was 9 Dec 17:00 IST).
-Needs: a public GitHub repo, a deployed link (Cloud Run preferred; no GCP billing so far), a LinkedIn post.
+**Deadline:** EXTENDED to **10 Dec 2026, 18:00 IST** (original was 9 Dec 17:00). Target: deployed + public repo by 16:00, submitted by 17:30.
+Needs: a public GitHub repo, a deployed link (Cloud Run preferred; no GCP billing, so Hugging Face Spaces planned — confirm with organisers), a LinkedIn post.
 A working deployed demo beats an unfinished feature.
 
 ## Hard rules (plan Section 12)

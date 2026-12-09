@@ -3,6 +3,9 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 18:45 — Deadline time and hosting plan
+- New deadline: 10 Dec 2026, 18:00 IST. Hosting plan: Hugging Face Spaces (Docker, free, no card); the user creates the account/token and gives the publish go-ahead, everything else is automated.
+
 ## 18:40 — Deadline extended
 - The organisers extended the submission deadline to 10 Dec 2026 (exact time to be confirmed). `CLAUDE.md` and `PROGRESS.md` updated.
 
