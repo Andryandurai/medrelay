@@ -219,6 +219,24 @@ def simulate(van: Van, visits: Sequence[Visit], jobs: Sequence[Job], legs: Mappi
     return ev
 
 
+def unload_first(visits: Sequence[Visit], jobs: Sequence[Job]) -> list[Visit]:
+    """Within each run of consecutive actions at one facility, deliveries before pickups (unload, then load).
+    Always feasible and never worse: a transfer's pickup and delivery are at different facilities, arrival times
+    are unchanged and the peak load can only fall."""
+    out: list[Visit] = []
+    block: list[Visit] = []
+    def fac_of(v: Visit) -> int:
+        return jobs[v[0]].pickup if v[1] == "P" else jobs[v[0]].delivery
+
+    for v in visits:
+        if block and fac_of(block[-1]) != fac_of(v):
+            out.extend(sorted(block, key=lambda x: 0 if x[1] == "D" else 1))  # stable: keeps order otherwise
+            block = []
+        block.append(v)
+    out.extend(sorted(block, key=lambda x: 0 if x[1] == "D" else 1))
+    return out
+
+
 def dedicated_trip(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job],
                    legs: Mapping[tuple[int, int], Leg], cost: CostModel,
                    rp: RoutingParams) -> tuple[Van, RouteEval] | None:
@@ -299,7 +317,7 @@ def _best_insertion(ji: int, routes: Mapping[int, list[Visit]], vans: Sequence[V
                     legs: Mapping[tuple[int, int], Leg], cost: CostModel,
                     rp: RoutingParams) -> tuple[float, int, list[Visit]] | None:
     best: tuple[float, int, list[Visit]] | None = None
-    for v in vans:
+    for v in sorted(vans, key=lambda x: (x.cold_chain, x.id)):  # on a tie, a normal van before a cold-chain one
         if not compatible(v, jobs[ji]):
             continue
         seq = routes[v.id]
@@ -408,6 +426,9 @@ def solve_ortools(jobs: Sequence[Job], idx: Sequence[int], vans: Sequence[Van],
     # node-indexed matrices evaluated in C++ (no Python callback per arc evaluation)
     ccb = routing.RegisterTransitMatrix(cost_m)
     routing.SetArcCostEvaluatorOfAllVehicles(ccb)
+    # Uniform fixed cost per van used. The cold-van tie-break is applied when candidate plans are compared and in
+    # the heuristic / enumeration, not here: measured on the seed's 35-transfer instance, a Rs 1 premium in the
+    # OR-Tools objective steered greedy descent to a 1.2% dearer local optimum (Rs 11,673.94 vs 11,537.14).
     routing.SetFixedCostOfAllVehicles(int(round(cost.fixed_inr * 100)))
     tcb = routing.RegisterTransitMatrix(time_m)
     shift_s = int(math.floor(rp.shift_min * 60))
@@ -515,7 +536,7 @@ def exhaustive_plan(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tupl
             memo[key] = best
         return memo[key]
 
-    best_served, best_cost = 0, 0.0
+    best_served, best_cost, best_cold = 0, 0.0, 0
     best_routes: dict[int, list[Visit]] = {v.id: [] for v in vans}
     for assign in itertools.product(range(-1, len(vans)), repeat=len(ids)):
         total = 0.0
@@ -534,8 +555,10 @@ def exhaustive_plan(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tupl
         if not feasible:
             continue
         served = sum(1 for a in assign if a >= 0)
-        if served > best_served or (served == best_served and total < best_cost - 1e-9):
-            best_served, best_cost, best_routes = served, total, routes
+        cold = sum(1 for v in vans if v.cold_chain and routes[v.id])
+        if served > best_served or (served == best_served and (
+                total < best_cost - 1e-6 or (abs(total - best_cost) <= 1e-6 and cold < best_cold))):
+            best_served, best_cost, best_routes, best_cold = served, total, routes, cold
     return best_served, round(best_cost, 2), best_routes
 
 
@@ -583,8 +606,11 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
         exact = exhaustive_plan(jobs, vans, legs, cost, rp, idx)
         exact_ms = round((time.perf_counter() - t1) * 1000.0, 1)
 
-    def score(routes: Mapping[int, list[Visit]], dropped: list[int]) -> tuple[int, float]:
-        return (len(dropped), _total(routes, vans_by, jobs, legs, cost, rp))
+    def score(routes: Mapping[int, list[Visit]], dropped: list[int]) -> tuple[int, float, int]:
+        """(dropped, cost INR, cold-chain vans used): fewer dropped, then cheaper, then cold vans kept free."""
+        total = _total(routes, vans_by, jobs, legs, cost, rp)
+        cold = sum(1 for v, seq in routes.items() if seq and vans_by[v].cold_chain)
+        return (len(dropped), round(total, 2) if math.isfinite(total) else total, cold)
 
     chosen_routes: dict[int, list[Visit]] = {v.id: [] for v in vans}
     dropped: list[int] = []
@@ -604,10 +630,13 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
             raise RuntimeError("no feasible routing plan")
         best = min(cands, key=lambda c: score(c[1], c[2]))  # first listed wins ties: OR-Tools, heuristic, exact
         chosen_routes, dropped = best[1], best[2]
+        method_ms = {"OR-Tools": ort[2]["ms"] if ort is not None else 0.0, "cheapest": heur_ms, "exact": exact_ms}
         solver = {"status": ort[2]["status"] if ort is not None else "HEURISTIC", "method": best[0],
-                  "ms": ort[2]["ms"] if ort is not None else heur_ms, "heuristic_ms": heur_ms}
+                  "ms": round(next((v for k, v in method_ms.items() if best[0].startswith(k)), 0.0), 1),
+                  "total_ms": round(sum(method_ms.values()), 1), "heuristic_ms": heur_ms}
         if ort is not None:
             solver.update({k: ort[2][k] for k in ("nodes", "vehicles", "time_limit_s", "metaheuristic")})
+            solver["ortools_ms"] = ort[2]["ms"]
             solver["ortools_cost_inr"] = round(score(ort[0], ort[1])[1], 2)
             solver["ortools_dropped"] = len(ort[1])
         if heur is not None:
@@ -624,6 +653,7 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
     for ji in dropped:
         unassigned.append((jobs[ji].transfer_id, drop_reason(jobs[ji], ji, vans, jobs, legs, cost, rp)))
 
+    chosen_routes = {v: unload_first(seq, jobs) for v, seq in chosen_routes.items()}
     routes = [VanRoute(vans_by[v], seq, simulate(vans_by[v], seq, jobs, legs, cost, rp))
               for v, seq in sorted(chosen_routes.items()) if seq]
     served = [ji for r in routes for ji, kind in r.visits if kind == "P"]

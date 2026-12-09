@@ -245,3 +245,24 @@ def test_property_bundling_never_costs_more_with_one_depot_and_ample_shift(inst)
     check_plan(plan, jobs, vans, legs, rp)
     assert not plan.unassigned
     assert plan.savings["inr"] >= -0.05
+
+
+
+def test_unload_before_load_within_a_stop() -> None:
+    jobs = [R.Job(1, 2, 3, 60), R.Job(2, 3, 4, 60)]
+    van = R.Van(9, "V", 1, False, 100)
+    load_first = [(0, "P"), (1, "P"), (0, "D"), (1, "D")]  # at facility 3: picks transfer 2 before unloading 1
+    ev_bad = R.simulate(van, load_first, jobs, LEGS, COST, R.RoutingParams())
+    assert not ev_bad.ok and ev_bad.reason == "CAPACITY"  # 60 + 60 > 100 on board
+    fixed = R.unload_first(load_first, jobs)
+    assert fixed == [(0, "P"), (0, "D"), (1, "P"), (1, "D")]
+    ev = R.simulate(van, fixed, jobs, LEGS, COST, R.RoutingParams())
+    assert ev.ok and ev.max_load == 60 and ev.arrivals[1] == ev.arrivals[2]  # same stop, same time
+
+
+def test_cold_van_kept_free_on_equal_cost() -> None:
+    vans = [R.Van(1, "VAN-CC", 1, True, 100), R.Van(2, "VAN", 1, False, 100)]  # same base, same capacity
+    plain = R.plan_routes([R.Job(1, 2, 3, 10)], vans, LEGS, COST, R.RoutingParams())
+    assert [r.van.id for r in plain.routes] == [2]
+    cold = R.plan_routes([R.Job(1, 2, 3, 10, cold_chain=True)], vans, LEGS, COST, R.RoutingParams())
+    assert [r.van.id for r in cold.routes] == [1]
