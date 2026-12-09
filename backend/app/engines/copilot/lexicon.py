@@ -200,7 +200,7 @@ BARE_FAC_LABEL_RE = re.compile(
     r"(?i:\b(?:at|for|to|from|in|of|can|does|is|by|and|with|near))\s+([ABC])(?![A-Za-z0-9-])"
     r"|(?<![A-Za-z0-9-])([BC])(?![A-Za-z0-9'-])")
 LETTER_NOUNS = {"vitamin", "vitamins", "vit", "hepatitis", "hep", "class", "type", "grade", "category", "schedule",
-                "plan", "group", "section", "list", "phase", "part", "option", "ved", "abc", "blood", "size",
+                "plan", "group", "section", "phase", "part", "option", "ved", "abc", "blood", "size",
                 "model", "version", "round", "ward", "block", "wing", "bed", "room", "zone", "row", "column",
                 "annex", "annexure", "appendix", "figure", "table", "step", "level", "tier", "series"}
 

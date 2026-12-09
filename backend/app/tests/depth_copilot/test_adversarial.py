@@ -42,6 +42,7 @@ def _codes(cat: Catalogue, p: Any, kind: str) -> list[str]:
     ("Show me the X-ray film stock", "medicine", []),  # X-ray is not Medicine X
     ("Can B send X to A?", "facility", ["CHC-01", "DH-01"]),  # bare labels still work
     ("Will C run out of Y?", "facility", ["PHC-01"]),
+    ("List C critical medicines", "facility", ["PHC-01"]),  # "list" is a verb here, not a designator noun
 ])
 def test_common_words_are_not_entities(cp_session, q: str, kind: str, want: list[str]) -> None:  # type: ignore[no-untyped-def]
     cat = Catalogue.from_session(cp_session)
