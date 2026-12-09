@@ -193,3 +193,46 @@ def test_close_calls_offer_the_other_reading_first(cp_session) -> None:  # type:
     assert out["suggestions"][0] == "What should we buy with the current budget?"
     r = evaluate(_cat(cp_session), HELDOUT)
     assert r["intent_top2_accuracy"] >= r["intent_accuracy"]
+
+
+_FAC_TEMPLATES = {"en": "Where can {fac} get {med}?", "ta": "{fac} க்கு {med} எங்கே கிடைக்கும்?"}
+
+
+def catalogue_coverage(cat: Catalogue) -> dict:
+    """Every facility in 3 name forms (full name, place name, code) and every medicine in 2 forms
+    (name with strength, code), in an EN and a TA availability template: intent and entities must be exact."""
+    from app.engines.copilot.nlu import normalise as _n
+
+    fac_forms, med_forms = [], []
+    for fid, f in cat.facilities.items():
+        place = _n(f["name"])
+        for suf in ("district hq hospital", "community health centre", "primary health centre", "district drug warehouse"):
+            if place.endswith(" " + suf):
+                place = place[: -len(suf) - 1]
+        fac_forms += [(fid, f["name"]), (fid, place.title()), (fid, f["code"])]
+    for mid, m in cat.medicines.items():
+        med_forms += [(mid, f"{m['generic_name']} {m['strength']}"), (mid, m["code"])]
+    ref_med = next(mid for mid, m in cat.medicines.items() if m["code"] == "MET500")
+    ref_fac = next(fid for fid, f in cat.facilities.items() if f["code"] == "PHC-03")
+    cases = [(fid, ref_med, name, cat.medicines[ref_med]["generic_name"]) for fid, name in fac_forms]
+    cases += [(ref_fac, mid, cat.facilities[ref_fac]["name"], name) for mid, name in med_forms]
+    ok = n = 0
+    failures = []
+    for lang, tpl in _FAC_TEMPLATES.items():
+        for fid, mid, fname, mname in cases:
+            q = tpl.format(fac=fname, med=mname)
+            p = parse(q, cat, lang)
+            got_f = [m.ids[0] for m in p.facilities]
+            got_m = [m.ids[0] for m in p.medicines]
+            good = p.intent == "availability" and got_f == [fid] and got_m == [mid] and not p.ambiguous
+            n += 1
+            ok += good
+            if not good:
+                failures.append((lang, q, p.intent, got_f, got_m, [m.surface for m in p.ambiguous]))
+    return {"summary": {"n": n, "ok": ok, "rate": round(ok / n, 3)}, "failures": failures}
+
+
+def test_every_facility_and_medicine_is_reachable_by_every_name_form(cp_session) -> None:  # type: ignore[no-untyped-def]
+    r = catalogue_coverage(_cat(cp_session))
+    assert r["summary"]["n"] >= 150
+    assert r["summary"]["rate"] == 1.0, r["failures"][:10]

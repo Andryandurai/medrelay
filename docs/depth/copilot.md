@@ -310,6 +310,7 @@ Every error, as measured:
 | Property | Result | How |
 |---|---|---|
 | Numeric guard over all answers | 180 / 180 answers pass; 950 numbers checked, 0 unknown | all 90 labelled questions as officer (600 numbers) and as pharmacist A (350); `test_every_number_in_every_answer_comes_from_tool_outputs` re-checks against the raw tool outputs |
+| Catalogue coverage | 158 / 158 = **100%**: every facility in 3 name forms (full name, place name, code) and every medicine in 2 forms (name with strength, code), each in an EN and a TA availability template, gives intent `availability` with exactly that facility and medicine (paracetamol tablet vs syrup resolved by the strength numbers) | `test_every_facility_and_medicine_is_reachable_by_every_name_form` |
 | Typo robustness, medicines | 240 / 240 = **100%** resolve to the right medicine(s) | every interior single deletion and adjacent transposition of each single-word medicine name of 6+ letters, in "stock of {typo}" |
 | Typo robustness, facilities | 88 / 89 = **98.9%** resolve to the right facility | same edits of each facility's first name word of 6+ letters, in "risk at {typo}" (before softening the fuzzy score penalty it was 44.9%: the weight was applied twice) |
 | Clinical refusal | 7 / 7 EN+TA clinical questions refused with no tool call; 8 / 8 clinical items of the labelled sets classified `clinical`; 0 false refusals on the 82 non-clinical labelled questions | `test_clinical_questions_are_refused_without_tools`, evaluation confusion matrix |
@@ -321,7 +322,7 @@ Every error, as measured:
 | Seed and Scenario 0 | copilot code is not on the seed path (no pipeline step); fresh seed still gives A x X and B x Y CRITICAL and proposals B->A (X), A->B (Y), C->B (Z) | `python -m app.db.seed_demo` + SQL check; 6.1 s at the start of the session, 14.3 s and 21.6 s later while other agents and test suites shared the machine (the copilot adds nothing to the seed path, so the variation is load) |
 | LLM path | fabricated number (987654) rejected -> RULES; tool numbers accepted -> LLM; out-of-scope tool call returns `denied` to the model; unknown tool refused; clinical never reaches the model; SDK error -> RULES; e-mail redacted | `test_llm_*` (scripted fake driver) |
 
-Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_copilot -q` (42 tests). The
+Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_copilot -q` (43 tests). The
 metrics come from `app.engines.copilot.evaluate.evaluate` / `evaluate_end_to_end` on the labelled sets.
 
 ## 6. Limitations (honest)
