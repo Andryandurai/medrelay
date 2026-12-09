@@ -4,7 +4,7 @@ Branch `depth/trust` (from `b01b6c5`). Written 9 Dec 2026, 21:10-22:00 IST. Simu
 
 | Item | What it does | Headline measured result (seed, 9 Dec 2026 sim date) |
 |---|---|---|
-| Tamper-evident audit log | SHA-256 hash chain over every `audit_log` row, `GET /audit/verify` | Any edited field, deleted row or deleted chain entry is caught at that id (17 tamper tests). 10,000 chained rows verified in 546 ms. Writing costs 1.26 ms per row. |
+| Tamper-evident audit log | SHA-256 hash chain over every `audit_log` row, `GET /audit/verify`, HMAC-signed checkpoints | Any edited field, deleted row or deleted chain entry is caught at that id. A FULL rewrite-and-rehash of the chain is caught by a signed checkpoint (20 tamper tests). 10,000 chained rows verified in 546 ms. Writing costs 1.26 ms per row. |
 | CSV uploads | Templates, dry-run validation report, apply as ledger `ADJUSTMENT`s | Error injection: 11 rules × 20 defects, recall 1.00 for every rule. 0 / 200 false errors and 0 / 200 false warnings on clean counts. 5,000-row file: validation 0.56 s, apply 4.7 s, 0 ledger mismatches across all batches. |
 | Consumption outlier rule | Robust z-score warning on uploaded consumption | Threshold 3.5 picked from a measured sweep. It flags 0.58 % of 6,840 real days. It catches 82 % of 5× spikes and 100 % of 10× spikes on series that average 1 unit/day or more. On low-volume series it catches 0 % at 5× and 59 % at 10× (see limits). |
 | Provenance `/trace` | Run, inputs, parameters as they were at that run, lineage and explanation method behind any number | Median latency 24 ms (20 risk traces). Parameters changed after the run are rebuilt from the audit log (tested). |
@@ -37,6 +37,8 @@ hash_i    = SHA-256( prev_hash_i || payload_i )        prev_hash_1 = "000…0" (
 | `LINK_BROKEN` | `prev_hash` does not equal the previous entry's hash (an entry was deleted, inserted or re-ordered) |
 | `ROW_DELETED` | a chain entry exists but its audit row is gone |
 | `UNCHAINED_ROW` | an audit row older than the head has no chain entry |
+| `CHECKPOINT_MISMATCH` | a validly signed checkpoint no longer matches the stored chain at its `head_id` (history rewritten and re-hashed); `range` bounds where |
+| `CHECKPOINT_FORGED` | a checkpoint's HMAC does not verify (the checkpoint row itself was edited) |
 
 `first_bad_id` is the smallest id with a problem.
 
@@ -60,22 +62,33 @@ After `UPDATE audit_log SET action='forged' WHERE id=4`, the response is `{"ok":
  "canonical_payload": "{\"action\":\"upload.validate\",\"after\":{…},\"before\":null,\"entity\":\"upload_batch\",\"entity_id\":\"1\",\"id\":1,\"reason\":null,\"sim_date\":\"2026-12-09\",\"ts\":\"2026-12-09T15:40:39.388435\",\"user_id\":1}",
  "recomputed_hash": "4e4d565c…2682687", "matches": true}
 ```
+`POST /api/v1/audit/checkpoint` (perm `audit:read`, an auditor action) signs the current head:
+```
+mac = HMAC-SHA256( key = SHA-256("medrelay-audit-checkpoint|" + JWT_SECRET), "head_id|head_hash" )
+```
+It stores `{head_id, head_hash, mac}` as an `audit.checkpoint` audit row, which is itself chained. `verify` then checks every checkpoint:
+* an invalid MAC is `CHECKPOINT_FORGED` (the checkpoint row was edited);
+* a valid MAC whose head hash no longer equals the stored chain hash at `head_id` is `CHECKPOINT_MISMATCH`. It is reported with the id range `[last matching checkpoint + 1, head_id]` in which history was rewritten.
+
+Response: `{"checkpoint_id": 6, "head_id": 5, "head_hash": "…", "mac": "…", "algorithm": "HMAC-SHA256(…)"}`. `verify` adds `"checkpoints": {"count": 1, "valid": 1, "last_verified_head_id": 5}`.
+
 `GET /audit` is unchanged.
 
 ### Measured
 * Writing 10,000 rows through `write_audit` (commit every 500) costs **1.26 ms per row** in total. That includes the INSERT, the flush, the head lookup and the chain INSERT.
 * `verify_chain` over 10,000 rows takes **546 ms** (`ok: true`).
-* Tests in `test_audit_chain.py` (17):
+* Tests in `test_audit_chain.py` (20):
   * altering each of the 9 audited fields (`ts`, `sim_date`, `user_id`, `action`, `entity`, `entity_id`, `before`, `after`, `reason`) fails at exactly that id with `ROW_ALTERED`;
   * a deleted row gives `ROW_DELETED`;
   * a deleted chain entry gives `UNCHAINED_ROW` at that id plus `LINK_BROKEN` at the next, and `ensure_chain` does not cover it up;
   * an attacker who re-hashes one entry breaks the next link;
   * appending keeps the chain `ok`, and 3 bulk-inserted rows are reported as `unchained_tail` and then backfilled;
   * RBAC: auditor and admin get 200; officer, pharmacist and warehouse get 403; no token gets 401;
-  * `PUT /settings` writes are chained.
+  * `PUT /settings` writes are chained;
+  * the strongest database-only attacker edits row 2, then recomputes EVERY chain entry so all links are consistent. That rewrite passes the plain chain check but fails on the signed checkpoint (`CHECKPOINT_MISMATCH`, range `[1, 5]`). Editing the checkpoint row as well gives `CHECKPOINT_FORGED`.
 
 ### Limitations
-* A hash chain proves integrity **relative to a head hash kept somewhere else**. Someone with database write access could rewrite a row *and* recompute every later hash. Only a comparison against an earlier recorded `head_hash` (printed by `/audit/verify`) would detect that. The head is not anchored externally yet; options are a daily e-mail, a PO PDF footer or a public post.
+* A plain hash chain proves integrity only relative to a head hash kept somewhere else: someone with database write access could rewrite a row *and* recompute every later hash. Signed checkpoints close that gap **only while `JWT_SECRET` stays secret**. It lives in environment variables, never in the database; an attacker with both the database and the server environment can forge everything. Rows written after the last checkpoint are protected by the chain only, so checkpoints should be taken regularly. Today they are taken on demand, not on a schedule. The demo's default secret is public, so on the demo the protection is illustrative until `JWT_SECRET` is set.
 * Appending forged rows at the tail with raw SQL looks the same as a legitimate bulk insert. `ensure_chain` will chain them.
 
 ---
@@ -314,19 +327,19 @@ Live numbers on the seed (latest run `seed`):
 
 ## 5. Tests and checks
 
-* `backend/app/tests/depth_trust/` has 33 tests in 3 files:
-  * `test_audit_chain.py` (17);
+* `backend/app/tests/depth_trust/` has 36 tests in 3 files:
+  * `test_audit_chain.py` (20);
   * `test_uploads.py` (11, on a full seed copy): template round trip, stock-count rules, back-dated `NEGATIVE_RESULT`, apply plus ledger invariant over all batches, re-validation on apply, consumption rules plus apply plus recompute, file-level checks, RBAC and scope, service-level scope rule, robust z, evaluation endpoint;
   * `test_trace_methodology.py` (5).
 * The session fixture builds the seed once, about 6-10 s.
-* Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_trust -q -p no:cacheprovider -o addopts=""`: **33 passed**.
+* Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_trust -q -p no:cacheprovider -o addopts=""`: **36 passed**.
 * Full suite in the worktree: see the final report in the commit message or hand-off. The run before the last changes passed 308 tests.
 * `ruff check` passes on every owned file.
 * Seed: `python -m app.db.seed_demo --out <tmp>/seed.db` took 9.5 s on a loaded machine (6.2 s before the change on a quieter machine). The seed writes no audit rows, so this package adds nothing to the seed path. Scenario 0 outcomes are untouched: no engine code changed, and the existing scenario and sim tests pass.
 * Benchmark: `python -m app.tests.depth_trust.bench_trust --db <copy of seed.db>` (not collected by pytest).
 
 ## 6. Not done
-* No external anchoring of the audit head hash (see the limitations in section 1).
+* Checkpoints are taken on demand (`POST /audit/checkpoint`), not on a schedule, and the head is not anchored outside the server (see section 1).
 * No `.xlsx` uploads and no `batches` upload kind (the `UploadBatch.kind` comment mentions it).
 * No exact replay check of a risk number. The RNG stream key is exposed, but replaying needs the run's unrounded forecast arrays, and `forecasts` stores them rounded to 3 decimals.
 * Frontend screens for these endpoints (see the hand-off list).
