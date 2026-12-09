@@ -3,6 +3,20 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 21:45 — UI/UX polish complete (commit `9473194`, 98 files)
+- All 32 items of `docs/UI-POLISH.md` implemented (PKG-A 13, B 9, C 5, D 5) and verified in a real browser.
+- Highlights: self-explaining **Network Pulse** map (A/B/C badges, legend with counts, proposed arcs that draw in
+  teal on approval, landing ripple, reduced-motion halo); **guided judge demo** (8 steps, never auto-starts) and
+  **Ctrl+K** search palette; KPI cards v2 (aligned, neutral, change flash + delta); Why panel fact grid + "Read in
+  Tamil"; constraint-check verdict banner; **approval moment + RelayTrack** (who acts next, one-click 'Continue as');
+  **Scenario 0 card** (the challenge's table, live); forecast story; **Impact finale** headline (98 % fewer stock-out
+  days vs reactive; bars grow); login with 'Start guided demo'; time-machine before/after digest; page transitions;
+  'Engines running' bar; AA contrast fixes (subtle text, field borders, dark borders, badge), plural units, one VED badge.
+- Verified: tsc 0 errors, build OK, **Vitest 88/88**, **Playwright 9/9**; fixed an E2E timing regression and a
+  duplicate React key; 1366/390 px, dark mode, Tamil, reduced motion checked. Screenshots 01–10 retaken (new:
+  `09-command-centre-dark.png`, `10-medicine-tamil.png`).
+- Open: Tamil wording needs a native speaker's review; Transfers-board glide animation skipped (stretch).
+
 ## 20:58 — Chat history and session briefing saved locally (user request)
 - New local-only folder `.claude-history/` (ignored by git, Docker and gcloud uploads; never published because it
   contains personal details): `SESSION-NOTES.md` (briefing: preferences, timeline, state, how to resume),

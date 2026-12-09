@@ -15,7 +15,7 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | S4 explanations + briefing | 13:45–14:15 | ✅ done 13:10 (93 tests) |
 | S5 UI demo surface | 14:15–15:30 | ✅ all pages built 13:50 (build OK, 57 tests); real-browser run in integration |
 | Integration: impact simulator, scenario fixes, browser E2E + screenshots | 13:56–15:00 | ✅ done 19:10 (276 backend, 59 frontend, 9 E2E tests) |
-| UI/UX polish ("captivating") | 9 Dec evening | ✅ spec `docs/UI-POLISH.md` (32 items) · 🔄 implementation resumed 20:37 (PKG-A done; B/C/D continuing) |
+| UI/UX polish ("captivating") | 9 Dec evening | ✅ done 21:45 (32/32 items; Vitest 88, E2E 9) |
 | Depth wave (6 backend packages in worktrees + review) | 9 Dec 20:47–22:45 | 🔄 running |
 | Depth surfaced in the UI, final review, merge | 9 Dec night / 10 Dec morning | ⬜ |
 | — FEATURE FREEZE | 15:30 | |
