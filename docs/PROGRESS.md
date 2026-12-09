@@ -17,7 +17,7 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | Integration: impact simulator, scenario fixes, browser E2E + screenshots | 13:56–15:00 | ✅ done 19:10 (276 backend, 59 frontend, 9 E2E tests) |
 | UI/UX polish ("captivating") | 9 Dec evening | ✅ done 21:45 (32/32 items; Vitest 88, E2E 9) |
 | Depth wave (6 backend packages in worktrees + review) | 9 Dec 20:47–22:45 | 🔄 running |
-| Depth surfaced in the UI, final review, merge | 9 Dec night / 10 Dec morning | ⬜ |
+| Depth surfaced in the UI + final 3-lens review + fixes | 9 Dec 22:04–~01:40 | 🔄 running |
 | — FEATURE FREEZE | 15:30 | |
 | S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ⬜ host TBD |
 | S7 rehearsal + screenshots | 16:05–16:20 | ⬜ |

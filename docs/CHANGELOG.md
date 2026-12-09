@@ -3,6 +3,16 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 22:04 — Depth surfacing + final review started (workflow `medrelay-depth-surface`, run `wf_58acb2b8-fd1`)
+- Shared step (types/hooks for every depth endpoint, `/methodology` and `/data` routes, Trace drawer, copilot
+  launcher, 2 new judge-tour steps) → five page agents in parallel: **learn** (Models calibration + backtest viewer +
+  outbreak method comparison, Methodology "How it works", honest Impact vs both baselines with intervals),
+  **act** (Studio alternatives considered + solver strip, Transfers trip plan with multi-stop routes and savings),
+  **see** (what-if panel, data trust, Trace buttons), **data** (uploads with validation report, data quality, audit
+  integrity badge + checkpoint), **copilot** (Ask MedRelay drawer with cards and "How I answered").
+- Then a real-browser verifier (new `e2e/tests/depth.spec.ts`, screenshots 11–18), three read-only reviewers
+  (honesty, robustness/security, judge experience) and one fixer. Afterwards: commit, log, save history, shut down.
+
 ## 22:03 — Depth wave merged into main (6 branches, no conflicts)
 Each package was built by one agent and attacked by an independent reviewer that re-measured every claim. Details,
 formulas, endpoints and honest results per package: `docs/depth/{forecast,signals,optim,copilot,impact,trust}.md`.
