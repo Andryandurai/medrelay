@@ -10,7 +10,7 @@ people decide (plan 12.1 #3). No clinical advice is given and no medicine is sub
 | Route bundling | `app/engines/routing.py`, `app/api/v1/routing.py` | Approved transfers become vehicle routes: an OR-Tools **pickup-and-delivery VRP** with capacities, cold chain, a cold-box time limit, an 8 h shift and closed roads. A heuristic is the fallback, and the plan is compared with one trip per transfer. |
 | API | `app/api/v1/proposals.py`, `app/api/v1/routing.py` | `GET /proposals/solver-stats`, `GET /proposals/{id}/alternatives`, `alternatives` added to `GET /proposals/{id}`, and `GET /routing/plan` |
 | Exactness check | `routing.exhaustive_plan()` | Exact enumeration of small instances. It proves the plan optimal for up to 4 transfers, and was used to measure how close OR-Tools and the heuristic get to the optimum. |
-| Tests | `app/tests/depth_optim/` (28 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, exactness, determinism, fallback, an end-to-end test on the seed, and RBAC |
+| Tests | `app/tests/depth_optim/` (30 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, exactness, determinism, fallback, an end-to-end test on the seed, and RBAC |
 
 ---
 
@@ -250,7 +250,7 @@ response after approving the three Scenario-0 proposals on the seed (trimmed):
 {
   "sim_date": "2026-12-09", "include_proposed": false, "transfers_considered": 3,
   "vehicles": [{
-    "vehicle": {"id": 2, "code": "VAN-CC-02", "cold_chain": true, "capacity_units": 2000,
+    "vehicle": {"id": 4, "code": "VAN-02", "cold_chain": false, "capacity_units": 6000,
                 "base": {"code": "DH-01", "label": "A", "lat": 11.15, "lon": 79.02, "...": "..."}},
     "stops": [
       {"seq": 1, "facility": {"id": 2, "code": "DH-01", "label": "A", "lat": 11.15, "lon": 79.02, "...": "..."}, "action": "PICKUP",
@@ -259,33 +259,48 @@ response after approving the three Scenario-0 proposals on the seed (trimmed):
       {"seq": 2, "facility": {"code": "PHC-01", "label": "C", "...": "..."}, "action": "PICKUP", "transfer_ids": [18],
        "medicines": [{"transfer_id": 18, "medicine": {"label": "Z", "name": "Amlodipine 5 mg", "...": "..."}, "qty": 21, "...": "..."}],
        "arrive_minute": 53.5, "load_after": 59},
-      {"seq": 3, "facility": {"code": "CHC-01", "label": "B", "...": "..."}, "action": "PICKUP", "transfer_ids": [3],
+      {"seq": 3, "facility": {"code": "CHC-01", "label": "B", "...": "..."}, "action": "DELIVERY", "transfer_ids": [16, 18],
+       "arrive_minute": 123.7, "load_after": 0, "...": "..."},
+      {"seq": 4, "facility": {"code": "CHC-01", "...": "..."}, "action": "PICKUP", "transfer_ids": [3],
        "medicines": [{"transfer_id": 3, "medicine": {"label": "X", "name": "Amoxicillin 500 mg", "...": "..."}, "qty": 16, "...": "..."}],
-       "arrive_minute": 123.7, "load_after": 75},
-      {"seq": 4, "facility": {"code": "CHC-01", "...": "..."}, "action": "DELIVERY", "transfer_ids": [18, 16], "arrive_minute": 123.7, "load_after": 16, "...": "..."},
+       "arrive_minute": 123.7, "load_after": 16},
       {"seq": 5, "facility": {"code": "DH-01", "...": "..."}, "action": "DELIVERY", "transfer_ids": [3], "arrive_minute": 175.5, "load_after": 0, "...": "..."}
     ],
-    "transfers": 3, "distance_km": 65.2, "duration_min": 190.5, "cost_inr": 1473.6, "max_load": 75,
-    "utilisation_pct": 3.8, "shift_used_pct": 39.7}],
-  "idle_vehicles": [{"code": "VAN-CC-01", "...": "..."}, {"code": "VAN-01", "...": "..."}, {"code": "VAN-02", "...": "..."}],
+    "transfers": 3, "distance_km": 65.2, "duration_min": 190.5, "cost_inr": 1473.6, "max_load": 59,
+    "utilisation_pct": 1.0, "shift_used_pct": 39.7}],
+  "idle_vehicles": [{"code": "VAN-CC-01", "...": "..."}, {"code": "VAN-CC-02", "...": "..."}, {"code": "VAN-01", "...": "..."}],
   "unassigned": [],
   "totals": {"vehicles_used": 1, "transfers": 3, "distance_km": 65.2, "duration_min": 190.5, "cost_inr": 1473.6},
   "baseline": {"trips": 3, "distance_km": 138.8, "duration_min": 367.7, "cost_inr": 3398.44, "served_only_by_bundling": 0,
                "method": "one dedicated round trip per served transfer: base -> pickup -> delivery -> base, cheapest compatible vehicle, same cost model"},
   "savings": {"km": 73.6, "km_pct": 53.0, "minutes": 177.2, "inr": 1924.84, "inr_pct": 56.6, "trips": 2},
-  "solver": {"status": "SUCCESS", "method": "OR-Tools routing (pickup-and-delivery VRP, cheapest insertion + local search)",
-             "ms": 6.9, "heuristic_ms": 0.8, "nodes": 8, "vehicles": 4, "time_limit_s": 5.0, "metaheuristic": "GREEDY_DESCENT",
-             "ortools_cost_inr": 1473.6, "ortools_dropped": 0, "heuristic_cost_inr": 1473.6, "heuristic_dropped": 0,
-             "exact_cost_inr": 1473.6, "exact_served": 3, "exact_ms": 6.6, "proved_optimal": true, "plan_cost_inr": 1473.6},
+  "solver": {"status": "SUCCESS", "method": "cheapest-insertion + relocate heuristic", "ms": 1.7, "total_ms": 15.7,
+             "heuristic_ms": 1.7, "nodes": 8, "vehicles": 4, "time_limit_s": 5.0, "metaheuristic": "GREEDY_DESCENT",
+             "ortools_ms": 5.5, "ortools_cost_inr": 1473.6, "ortools_dropped": 0, "heuristic_cost_inr": 1473.6,
+             "heuristic_dropped": 0, "exact_cost_inr": 1473.6, "exact_served": 3, "exact_ms": 8.5, "proved_optimal": true,
+             "plan_cost_inr": 1473.6},
   "cost_model": {"fixed_inr": 300.05, "per_km_inr": 17.9992, "r2": 1.0, "fitted_on_routes": 156, "method": "least squares: ..."},
   "params": {"service_min": 15.0, "shift_min": 480.0, "max_cold_chain_min": 240.0, "time_limit_s": 5.0, "metaheuristic": "GREEDY_DESCENT"}
 }
 ```
 
-The van leaves DH-01 (A) with Y, collects Z at PHC-01 (C), collects X and unloads Y and Z at CHC-01 (B), and
-brings X back to DH-01. That is 1 trip instead of 3. `unassigned` rows look like this: `{transfer_id,
+The van leaves DH-01 (A) with Y, collects Z at PHC-01 (C), unloads Y and Z and then loads X at CHC-01 (B),
+and brings X back to DH-01. That is 1 trip instead of 3, and it is **proven optimal**. All three solvers reach
+the same cost (₹1,473.60). The heuristic's plan is chosen because, at equal cost, it leaves both cold-chain
+vans free (the normal van VAN-02 is at the same base). `unassigned` rows look like this: `{transfer_id,
 reason_key, reason, status, qty, medicine, from_facility, to_facility}`. The plan is computed on request and
 is not stored.
+
+Two presentation rules are applied to every final route. Neither changes cost or feasibility:
+* **Unload before load** (`unload_first()`): within consecutive actions at one facility, deliveries come
+  before pickups. This is always feasible, because a transfer's two ends are at different facilities and
+  arrival times do not change. It can only lower the peak load, and it can make a capacity-infeasible order
+  feasible (tested).
+* **Cold-chain vans stay free on a tie:** the candidate plans are compared by (dropped transfers, cost in INR,
+  cold-chain vans used). The heuristic tries normal vans first and enumeration breaks exact ties the same way.
+  The tie-break is *not* put into the OR-Tools objective: on the seed's 35-transfer instance a ₹1 cold-van
+  premium steered greedy descent to a 1.2% dearer local optimum (₹11,673.94 instead of ₹11,537.14), so it was
+  measured and then rejected.
 
 ## 5. Measured results on the seed
 
@@ -324,7 +339,7 @@ import.
 
 | Instance | Plan | Baseline (dedicated trips) | Savings | Solver |
 |---|---|---|---|---|
-| 3 approved Scenario-0 transfers | 1 van, 65.2 km, 190.5 min, ₹1,473.60, **proven optimal** (enumeration 6.6 ms) | 3 trips, 138.8 km, 367.7 min, ₹3,398.44 | **73.6 km (53.0%), 177 min, ₹1,924.84 (56.6%)** | OR-Tools 3 to 7 ms (heuristic gives the same cost) |
+| 3 approved Scenario-0 transfers | 1 van (VAN-02), 65.2 km, 190.5 min, ₹1,473.60, **proven optimal** (enumeration 7 to 11 ms) | 3 trips, 138.8 km, 367.7 min, ₹3,398.44 | **73.6 km (53.0%), 177 min, ₹1,924.84 (56.6%)** | OR-Tools 3 to 7 ms (heuristic gives the same cost) |
 | Planning mode: all 35 proposals | 4 vans, **all 35 served** within 8 h shifts, 574.3 km, 1,493.9 van-min, ₹11,537.14 | 35 trips, 2,826.8 km, 6,703.7 min, ₹61,381.86 | **2,252.5 km (79.7%), 5,210 min, ₹49,844.72 (81.2%)** | OR-Tools 195 to 274 ms; the heuristic serves only 28 (7 FLEET_FULL) for ₹13,914.83 |
 
 * Same answer on repeated calls (deterministic): tested on the seed and on built instances.
@@ -365,7 +380,7 @@ step-level measurement above puts the added cost at about 0.6 s. Both runs give 
 Scenario-0 outcomes are unchanged (the scenario tests also pass). The "under 15 s" target could not be checked
 on this loaded machine, even for the base commit. The earlier 5 to 8 s figure was measured on an idle machine.
 
-## 6. Tests (`app/tests/depth_optim`, 28 tests)
+## 6. Tests (`app/tests/depth_optim`, 30 tests)
 
 * `test_alternatives.py` (9 tests). Every reason key, with its numbers and precedence, on built inputs. The
   hypothesis consistency property (binding reason is None exactly when `_pairs` is feasible, 150 cases). A
@@ -376,13 +391,15 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
 * `test_solver_stats.py` (3 tests). Per-medicine stats: the terms add up to the total, CP-SAT ≤ greedy, the
   improvement % formula. A greedy-only run is reported honestly. The endpoint, its roles, and routing next to
   `/{proposal_id}`.
-* `test_routing.py` (13 tests). Feasibility, checked independently of `simulate()`: pickup before delivery on
+* `test_routing.py` (15 tests). Feasibility, checked independently of `simulate()`: pickup before delivery on
   the same van, capacity, cold chain, cold box, shift, closed roads never driven. A closed direct road is
   bypassed inside a bundle. Savings against the dedicated-trip baseline. Determinism. Fallback when OR-Tools
   fails. A fake solver bug (delivery before pickup) is rejected. Every unassigned reason. Small plans are
   proven optimal. The visit-order count `(2k)!/2^k`. The cost-model fit. A hypothesis property on 25 random
   instances with random closed roads, for all three methods: always feasible, never better than the exact
   optimum, and `auto` exactly optimal for ≤ 3 transfers. The savings property from section 3 (15 instances).
+  Unload before load within a stop (it turns a capacity-infeasible order into a feasible one). A normal van is
+  preferred over a cold-chain van at equal cost.
 * `test_seeded.py` (3 tests). Full seed: an empty plan before approval; approve the three Scenario-0 proposals,
   then 1 plan serves all 3 with savings ≥ 0 and consistent totals; planning mode; determinism; RBAC (admin,
   officer and warehouse get 200, the 2 pharmacists and the auditor get 403, no token gets 401); solver stats
@@ -397,9 +414,8 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
   limits. With several depots or tight shifts the savings are measured, not guaranteed.
 * **Optimality** is proven only for up to 4 transfers (enumeration). Above that, OR-Tools greedy descent gives
   a local optimum with no bound. On random small instances it was optimal 115 to 119 times in 120 (section 5).
-* **Cold vans as general vans.** The cost objective does not hold cold-chain vans back for cold-chain work. On
-  the seed, the 3 Scenario-0 transfers (not cold chain) ride on a cold-chain van because it ties on cost with
-  the normal van at DH-01. A small use-cost per cold van would change this.
+* **Cold-chain vans are kept free only on ties.** When a cold-chain van gives a strictly cheaper plan, it carries
+  non-cold-chain medicines. There is no reservation of cold-chain capacity for future cold-chain needs.
 * **The plan is advisory and not stored.** `GET /routing/plan` computes a plan on request. Dispatching is still
   done per transfer by the existing workflow (each transfer is still dispatched on its own).
 * **Alternatives.** They cover facilities that hold the medicine. Receivers that have no need of their own
