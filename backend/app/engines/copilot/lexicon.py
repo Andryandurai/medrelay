@@ -62,7 +62,7 @@ INTENT_CUES: dict[str, list[tuple[re.Pattern[str], float]]] = {
         (_rx(r"\b(briefing|brief me|summary|summari[sz]e|overview|priorities|focus on|what should (i|we) "
              r"(do|focus)|top (issues|actions|risks|priorities)|today'?s (plan|actions|priorities)|situation|"
              r"how is the district|district status|what needs attention)\b"), 3.0),
-        (_rx(r"சுருக்க|முன்னுரிமை|இன்றைய நிலை|மாவட்ட நிலை|நிலவரம்|கவனிக்க வேண்டியவை"), 3.0),
+        (_rx(r"சுருக்க|முன்னுரிமை|இன்றைய நிலை|மாவட்ட நிலை|நிலவரம்|கவனிக்க வேண்டியவை|கவனம் செலுத்த"), 3.0),
     ],
     "explain": [
         (_rx(r"\b(why|explain|explanation|reasons?|how come|what caused|justify|rationale)\b"), 3.0),

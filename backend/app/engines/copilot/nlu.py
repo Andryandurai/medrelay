@@ -117,6 +117,7 @@ class Catalogue:
     facilities: dict[int, dict[str, Any]]
     medicines: dict[int, dict[str, Any]]
     aliases: list[Alias] = field(default_factory=list)
+    strength_re: re.Pattern[str] | None = None  # product strengths ("100 mcg/dose") masked before clinical checks
 
     @classmethod
     def from_session(cls, session: Session) -> Catalogue:
@@ -181,6 +182,10 @@ class Catalogue:
             add("medicine", tuple(sorted(ids)), main, 1.0)
             for ta in L.SHARED_TAMIL_NAMES.get(main, []):
                 add("medicine", tuple(sorted(ids)), ta, 1.0)
+        strengths = sorted({normalise(m["strength"]) for m in meds if len(m.get("strength") or "") >= 3},
+                           key=len, reverse=True)
+        if strengths:
+            cat.strength_re = re.compile("|".join(re.escape(x) for x in strengths))
         by_code = {m["code"]: m for m in meds}
         for m in meds:
             full = normalise(m["generic_name"])
@@ -592,6 +597,8 @@ def parse(question: str, cat: Catalogue, lang: str = "en") -> Parse:
     p.statuses = extract_statuses(norm)
     p.ids = extract_ids(norm)
     p.own_facility = bool(L.OWN_FACILITY_RE.search(norm))
-    p.clinical = is_clinical(norm, toks, mentions)
+    # a product strength such as "100 mcg/dose" is part of a name, not a dosing question
+    clin_norm = cat.strength_re.sub(lambda m: " " * len(m.group(0)), norm) if cat.strength_re else norm
+    p.clinical = is_clinical(clin_norm, toks, mentions)
     p.intent, p.scores, p.confidence = classify(norm, p)
     return p

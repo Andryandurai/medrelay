@@ -285,3 +285,28 @@ def test_llm_errors_fall_back(cp_session, monkeypatch) -> None:  # type: ignore[
 
 def test_redact() -> None:
     assert copilot_llm.redact("call +91 98765 43210 or x.y@z.org") == "call [number removed] or [email removed]"
+
+
+def test_product_strength_is_not_a_dosing_question(cp_session) -> None:  # type: ignore[no-untyped-def]
+    cat = Catalogue.from_session(cp_session)
+    assert parse("Where can I get Salbutamol 100 mcg/dose?", cat).intent == "availability"
+    assert parse("What dose of salbutamol for a child?", cat).intent == "clinical"
+
+
+def test_every_suggestion_is_understood_by_the_copilot_itself(cp_session) -> None:  # type: ignore[no-untyped-def]
+    """Round trip: each follow-up suggestion and example the copilot offers parses to a supply intent with
+    no ambiguity (found a real bug: "Salbutamol 100 mcg/dose" was refused as a dosing question)."""
+    cat = Catalogue.from_session(cp_session)
+    seen: set[tuple[str, str]] = set()
+    for role in ("officer", "pharmacist.a"):
+        u = user(cp_session, role)
+        for c in DEV + HELDOUT:
+            out = copilot.ask(cp_session, u, c["q"], lang=c.get("lang", "en"), log_question=False)
+            seen.update((s, out["lang"]) for s in out["suggestions"])
+        for lang in ("en", "ta"):
+            ex = copilot.examples(cp_session, u, lang)
+            seen.update((s, lang) for s in ex["examples"] + ex["from_your_data"] + sum(ex["by_role"].values(), []))
+    assert len(seen) >= 50
+    for s, lang in sorted(seen):
+        p = parse(s, cat, lang)
+        assert p.intent not in ("help", "clinical") and not p.ambiguous, (s, p.intent)

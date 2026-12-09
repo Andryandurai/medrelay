@@ -86,7 +86,7 @@ P: dict[str, dict[str, str]] = {
         "both_products": "\"{text}\" covers more than one product, so each is shown.",
         # suggestions
         "s_where": "Where can {fac} get {med}?", "s_where_me": "Where can I get {med}?",
-        "s_why": "Why is {med} {level} at {fac}?", "s_risk_fac": "Which medicines are critical at {fac}?",
+        "s_why": "Why is {med} at {level} risk at {fac}?", "s_risk_fac": "Which medicines are critical at {fac}?",
         "s_risk_med": "Is {med} at risk at {fac}?", "s_props": "Show pending transfers for {med}",
         "s_expiry": "What expires in the next 30 days?", "s_proc": "What should we buy with the current budget?",
         "s_brief": "What should I focus on today?", "s_crit": "Which medicines are critical this week?",
