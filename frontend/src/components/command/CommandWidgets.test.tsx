@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, Providers } from '@/app/providers'
 import type { Proposal, RiskRow } from '@/api/types'
 import { useAuth } from '@/stores/auth'
+import { diffLevels, proposedArcs } from './NetworkPulse'
 import { PendingProposals } from './PendingProposals'
 import { TopRisksTable } from './TopRisksTable'
 
@@ -126,9 +127,63 @@ describe('Command Centre widgets', () => {
     expect(within(items[1]).queryByRole('button', { name: /approve/i })).toBeNull()
     expect(calls.some((c) => c.includes('status=PROPOSED'))).toBe(true)
 
+    // B9/A13: quantities carry a plural unit.
+    expect(within(items[0]).getByText('tablets')).toBeInTheDocument()
+
     await userEvent.click(within(items[0]).getByRole('button', { name: /approve/i }))
     await waitFor(() => expect(calls).toContain('POST /api/v1/proposals/1/approve'))
     expect(await screen.findByText('Transfer approved')).toBeInTheDocument()
+    // B7: the toast keeps the transfer note and adds 'Show on map', which scrolls the Network Pulse into view.
+    expect(screen.getByRole('button', { name: 'Download transfer note' })).toBeInTheDocument()
+    const pulse = document.createElement('section')
+    pulse.id = 'network-pulse'
+    pulse.scrollIntoView = vi.fn()
+    document.body.appendChild(pulse)
+    await userEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+    expect(pulse.scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: 'center' }))
+    pulse.remove()
+  })
+
+  it('picks the 3 most urgent proposed arcs (receiver risk, then score) with captions', () => {
+    const mk = (id: number, level: Proposal['receiver_level'], score: number): Proposal => ({
+      ...proposal(id, []),
+      receiver_level: level,
+      score,
+    })
+    const noGeo = { ...mk(9, 'CRITICAL', 99), to_facility: { ...facA, lat: Number.NaN, lon: 78 } }
+    const approved = { ...mk(8, 'CRITICAL', 98), status: 'APPROVED' as const }
+    const arcs = proposedArcs(
+      [mk(1, 'LOW', 50), mk(2, 'CRITICAL', 1), mk(3, 'HIGH', 9), mk(4, 'CRITICAL', 5), noGeo, approved],
+      3,
+      (p) => `caption ${p.id}`,
+    )
+    expect(arcs.map((a) => a.id)).toEqual([4, 2, 3])
+    expect(arcs.every((a) => a.status === 'PROPOSED')).toBe(true)
+    expect(arcs[0].caption).toBe('caption 4')
+    expect(arcs[0].from).toEqual({ lat: 11, lon: 78 })
+  })
+
+  it('diffs facility levels: worse and better counts, unseen facilities ignored', () => {
+    const prev = new Map<number, RiskRow['level'] | null>([
+      [1, 'HIGH'],
+      [2, 'CRITICAL'],
+      [3, 'LOW'],
+      [4, null],
+    ])
+    const d = diffLevels(prev, [
+      { id: 1, worst_level: 'CRITICAL' },
+      { id: 2, worst_level: 'MEDIUM' },
+      { id: 3, worst_level: 'LOW' },
+      { id: 4, worst_level: 'HIGH' },
+      { id: 5, worst_level: 'CRITICAL' },
+    ])
+    expect(d.worse).toBe(2)
+    expect(d.better).toBe(1)
+    expect(d.changed).toEqual([
+      { id: 1, level: 'CRITICAL' },
+      { id: 2, level: 'MEDIUM' },
+      { id: 4, level: 'HIGH' },
+    ])
   })
 
   it('lists top risks with a stockout range and opens the Why panel in a drawer', async () => {
@@ -154,6 +209,8 @@ describe('Command Centre widgets', () => {
     renderWithProviders(<TopRisksTable />)
     expect(await screen.findByText('3–6 days')).toBeInTheDocument()
     expect(screen.getByText('CRITICAL')).toBeInTheDocument()
+    // B9: the VED column uses the shared VedBadge (letter with an accessible name).
+    expect(screen.getByRole('img', { name: 'Vital' })).toHaveTextContent('V')
     await userEvent.click(screen.getByRole('button', { name: /why\?/i }))
     const dialog = await screen.findByRole('dialog')
     expect(await within(dialog).findByText('Facility A may run out of Medicine X in about 4 days')).toBeInTheDocument()

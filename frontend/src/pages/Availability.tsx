@@ -1,6 +1,8 @@
 // Availability finder (plan 3, 8.3): search a medicine, optionally "near" a facility (default: the user's facility),
 // and list facilities with shareable stock sorted by travel time (GET /availability). "Request transfer" creates a
 // USER proposal (POST /proposals) and needs proposal:create. State is kept in the URL (?medicine=&near=) to share.
+// UI-POLISH C5: sections enter with the shared stagger; shareable stock shows its plural unit ('240 capsules'); the
+// row whose transfer request dialog is open is marked as selected.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -18,7 +20,7 @@ import { Input, Label } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { EmptyState } from '@/components/ui/states'
 import { Tooltip } from '@/components/ui/tooltip'
-import { formatDate, formatKm, formatMinutes, formatNumber } from '@/lib/format'
+import { formatDate, formatKm, formatMinutes, formatNumber, unitLabel } from '@/lib/format'
 import { useAuth, useCan } from '@/stores/auth'
 import '@/components/studio/i18n'
 
@@ -87,7 +89,14 @@ export default function Availability() {
       key: 'shareable',
       header: t('wf.availability.shareable'),
       align: 'right',
-      cell: (r) => <span className="font-semibold tabular-nums">{formatNumber(r.shareable_units)}</span>,
+      cell: (r) => (
+        <span className="font-semibold tabular-nums">
+          {formatNumber(r.shareable_units)}
+          {medicine && (
+            <span className="ml-1 text-xs font-normal text-muted">{unitLabel(medicine.unit, r.shareable_units)}</span>
+          )}
+        </span>
+      ),
       sortValue: (r) => r.shareable_units,
     },
     {
@@ -176,7 +185,7 @@ export default function Availability() {
     })
 
   return (
-    <>
+    <div className="mr-stagger">
       <PageHeader title={t('nav.availability')} icon={MapPinned} description={t('wf.availability.description')} />
 
       <SectionCard title={t('common.search')} icon={Search} className="mb-4" bodyClassName="space-y-3">
@@ -261,6 +270,7 @@ export default function Availability() {
             columns={columns}
             rows={avail.data}
             rowKey={(r) => r.facility.id}
+            selectedKey={request?.from.id}
             loading={avail.isLoading || avail.isPlaceholderData}
             error={avail.error}
             onRetry={() => avail.refetch()}
@@ -278,6 +288,6 @@ export default function Availability() {
       </SectionCard>
 
       <RequestTransferDialog request={request} onClose={() => setRequest(null)} />
-    </>
+    </div>
   )
 }

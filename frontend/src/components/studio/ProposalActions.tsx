@@ -2,8 +2,12 @@
 // (live re-check via GET /proposals/{id}/check?qty= debounced; Save via PATCH), Approve (success animation +
 // toast + transfer note download), Reject (ConfirmDialog with a required reason) and Download transfer note.
 // Buttons follow proposal.allowed_actions (for the CURRENT user); requires_admin shows the DDO hint.
+// UI-POLISH C1/C2: the checklist leads with a verdict banner and cascades in per proposal; Approve / Reject /
+// transfer note sit in a sticky action bar (Approve stays in view at 1366x900); approving draws a brand check
+// (circle 380ms, tick 240ms at 300ms) with '16 capsules · B → A' and 'Next: B dispatches.' for 2400ms; after
+// approval the RelayTrack shows who acts next. Reduced motion: the same final frame, nothing moves.
 // Props: proposal (Proposal), className.
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { CircleCheck, Download, Lock, ShieldAlert, Truck, X } from 'lucide-react'
@@ -20,30 +24,77 @@ import { ConstraintChecklist } from '@/components/ConstraintChecklist'
 import { Button } from '@/components/ui/button'
 import { Input, Label } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
-import { formatDate, formatNumber } from '@/lib/format'
+import { RelayTrack } from '@/components/transfers/RelayTrack'
+import { formatQty, unitLabel } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { errorMessage } from '@/api/client'
 import { parseQty, StatusBadge, useDebouncedValue } from './shared'
 
+/** Brand check drawn in (circle, then tick); static under reduced motion (.mr-draw final frame). */
+function ApprovedMark() {
+  return (
+    <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden className="shrink-0">
+      <circle
+        cx="32"
+        cy="32"
+        r="28"
+        fill="none"
+        stroke="var(--mr-brand)"
+        strokeWidth="3"
+        pathLength={1}
+        className="mr-draw"
+        style={{ '--mr-draw-dur': '380ms' } as CSSProperties}
+      />
+      <path
+        d="M20 33 l8 8 l16 -18"
+        fill="none"
+        stroke="var(--mr-brand)"
+        strokeWidth="3.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        pathLength={1}
+        className="mr-draw"
+        style={{ '--mr-draw-dur': '240ms', '--mr-draw-delay': '300ms' } as CSSProperties}
+      />
+    </svg>
+  )
+}
+
 export function ProposalActions({ proposal: p, className }: { proposal: Proposal; className?: string }) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const qtyId = useId()
   const hintId = useId()
   const [qtyText, setQtyText] = useState(String(p.qty))
   const [rejectOpen, setRejectOpen] = useState(false)
-  const [success, setSuccess] = useState(false)
+  // The approved proposal (API response) while the success overlay is shown.
+  const [success, setSuccess] = useState<Proposal | null>(null)
+  const shownSuccess = useRef(false)
   const [downloading, setDownloading] = useState(false)
   const edit = useEditProposal()
   const approve = useApproveProposal()
   const reject = useRejectProposal()
 
+  const showSuccess = (res: Proposal) => {
+    if (shownSuccess.current) return
+    shownSuccess.current = true
+    setSuccess(res)
+  }
+
   // Reset the editor when another proposal is selected or the saved quantity changes.
   useEffect(() => setQtyText(String(p.qty)), [p.id, p.qty])
   useEffect(() => {
     if (!success) return
-    const id = setTimeout(() => setSuccess(false), 1800)
+    const id = setTimeout(() => setSuccess(null), 2400)
     return () => clearTimeout(id)
   }, [success])
+  // The approve mutation writes the APPROVED proposal into the cache before its follow-up refetches finish: show
+  // the check at that moment, together with the map arc turning teal (the toast and PDF still follow the response).
+  const prevStatus = useRef(p.status)
+  useEffect(() => {
+    if (prevStatus.current === 'PROPOSED' && p.status === 'APPROVED' && approve.isPending) showSuccess(p)
+    prevStatus.current = p.status
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p, approve.isPending])
 
   const can = (a: Proposal['allowed_actions'][number]) => p.allowed_actions.includes(a)
   const canEdit = can('edit') && p.status === 'PROPOSED'
@@ -81,7 +132,7 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
     try {
       if (dirty && qty !== null) await edit.mutateAsync({ id: p.id, qty })
       const res = await approve.mutateAsync(p.id)
-      setSuccess(true)
+      showSuccess(res)
       toast.success(
         t('wf.studio.approved'),
         t('wf.studio.approvedHint', { from: res.from_facility.name, to: res.to_facility.name }),
@@ -120,10 +171,25 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
       {success && (
         <div
           role="status"
-          className="pointer-events-none absolute inset-0 z-10 flex animate-fade-in flex-col items-center justify-center gap-2 rounded-lg bg-surface/90"
+          className="pointer-events-none absolute -inset-4 z-20 flex animate-fade-in flex-col items-center justify-center rounded-b-xl bg-surface/95 px-4 text-center"
         >
-          <CircleCheck className="size-16 animate-pop text-low" aria-hidden strokeWidth={2.25} />
-          <p className="text-base font-semibold text-low-fg">{t('wf.studio.successTitle')}</p>
+          {/* Sticky, so the message stays in view when the card is taller than the viewport (narrow layouts). */}
+          <div className="sticky top-28 bottom-28 flex flex-col items-center gap-2">
+            <ApprovedMark />
+            <div className="animate-fade-in space-y-0.5" style={{ animationDelay: '420ms' }}>
+              <p className="text-base font-semibold text-brand-ink">{t('wf.studio.successTitle')}</p>
+              <p className="text-sm text-muted tabular-nums">
+                {t('wf.studio.approvedLine', {
+                  qty: formatQty(success.qty, success.medicine.unit),
+                  from: success.from_facility.label ?? success.from_facility.name,
+                  to: success.to_facility.label ?? success.to_facility.name,
+                })}
+              </p>
+              <p className="text-sm">
+                {t('wf.studio.nextDispatch', { from: success.from_facility.label ?? success.from_facility.name })}
+              </p>
+            </div>
+          </div>
         </div>
       )}
 
@@ -131,18 +197,20 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
         <StatusBadge status={p.status} />
         <span>
           {p.source === 'USER'
-            ? t('wf.studio.userSource')
+            ? p.created_by_name
+              ? t('wf.studio.requestedBy', { name: p.created_by_name })
+              : t('wf.studio.userSource')
             : t('wf.studio.engine', { solver: p.solver ?? 'ENGINE' })}
         </span>
-        {p.created_by_name && <span>· {t('wf.studio.by', { name: p.created_by_name })}</span>}
-        {p.approved_by_name && <span>· {t('wf.studio.approvedBy', { name: p.approved_by_name })}</span>}
-        {p.approved_sim_date && <span>· {formatDate(p.approved_sim_date, i18n.language)}</span>}
+        {p.source !== 'USER' && p.created_by_name && <span>· {t('wf.studio.by', { name: p.created_by_name })}</span>}
       </div>
+      {/* Who acts next (renders nothing while PROPOSED or after a rejection). */}
+      <RelayTrack proposal={p} fillDelayMs={approve.isPending || success ? 2300 : 0} />
       {p.reason && <p className="rounded-lg bg-surface-2/60 px-3 py-2 text-sm">{t('wf.studio.reasonLabel', { reason: p.reason })}</p>}
 
       <div>
         <Label htmlFor={qtyId}>
-          {t('wf.studio.quantity')} <span className="font-normal text-muted">({p.medicine.unit})</span>
+          {t('wf.studio.quantity')} <span className="font-normal text-muted">({unitLabel(p.medicine.unit, 2)})</span>
         </Label>
         <div className="flex flex-wrap items-start gap-2">
           <Input
@@ -180,8 +248,12 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
       <ConstraintChecklist
         checks={checks}
         loading={checking && !live}
-        title={live ? t('wf.studio.liveCheck', { qty: `${formatNumber(live.qty)} ${p.medicine.unit}` }) : ''}
-        className={cn('transition-opacity duration-200', checking && 'opacity-60')}
+        title={live ? t('wf.studio.liveCheck', { qty: formatQty(live.qty, p.medicine.unit) }) : ''}
+        verdict
+        checking={checking}
+        cascadeKey={String(p.id)}
+        showSummary={false}
+        className={cn('transition-opacity duration-200', checking && 'opacity-80')}
       />
 
       {p.status === 'PROPOSED' && p.requires_admin && !canApprove && (
@@ -197,10 +269,23 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
         </p>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      {/* Sticky action bar: stays at the bottom of the viewport while the checks card scrolls (body padding is p-4). */}
+      <div
+        role="group"
+        aria-label={t('wf.studio.actionsLabel')}
+        data-tour={canApprove ? undefined : 'approve'}
+        className="sticky bottom-0 z-10 -mx-4 mt-4 -mb-4 flex flex-wrap items-center gap-2 rounded-b-xl border-t border-line bg-surface/95 px-4 py-3 backdrop-blur-sm"
+      >
         {canApprove && (
-          <Button onClick={doApprove} loading={approve.isPending} disabled={busy || checking || !allPassed || (canEdit && !qtyValid)}>
-            <CircleCheck className="size-4" aria-hidden />
+          <Button
+            size="lg"
+            data-tour="approve"
+            className="min-w-44 flex-1 sm:flex-none"
+            onClick={doApprove}
+            loading={approve.isPending}
+            disabled={busy || checking || !allPassed || (canEdit && !qtyValid)}
+          >
+            <CircleCheck className="size-5" aria-hidden />
             {dirty ? t('wf.studio.saveApprove') : t('actions.approve')}
           </Button>
         )}

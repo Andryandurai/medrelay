@@ -48,3 +48,22 @@ describe('ConstraintChecklist', () => {
     expect(screen.getByText('Donor keeps safety stock')).toBeInTheDocument()
   })
 })
+
+describe('ConstraintChecklist verdict', () => {
+  const checks = [
+    { key: 'a', label: 'Donor keeps safety stock', passed: true },
+    { key: 'b', label: 'Arrives with enough shelf life', passed: true },
+  ]
+  it('shows a pass banner instead of the summary line', () => {
+    render(<ConstraintChecklist checks={checks} verdict cascadeKey="1" />)
+    expect(screen.getByText('All 2 checks passed')).toBeInTheDocument()
+    expect(screen.queryByText('All checks passed')).toBeNull()
+    expect(screen.getByRole('region', { name: 'Constraint checks' })).toBeInTheDocument()
+  })
+  it('shows a fail banner with counts and a neutral checking state', () => {
+    const { rerender } = render(<ConstraintChecklist checks={[...checks, { key: 'c', label: 'Cold chain', passed: false }]} verdict />)
+    expect(screen.getByText('1 of 3 checks failed')).toBeInTheDocument()
+    rerender(<ConstraintChecklist checks={checks} verdict checking />)
+    expect(screen.getAllByText('Re-checking…').length).toBeGreaterThan(0)
+  })
+})

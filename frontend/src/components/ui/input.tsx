@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react'
 import { cn } from '@/lib/utils'
 
 const field =
-  'w-full rounded-lg border border-line-strong bg-surface px-3 text-sm text-ink placeholder:text-subtle ' +
+  'w-full rounded-lg border border-field bg-surface px-3 text-sm text-ink placeholder:text-subtle ' +
   'transition-colors duration-150 focus-visible:border-brand disabled:opacity-60'
 
 export function Input({ className, invalid, ...rest }: ComponentProps<'input'> & { invalid?: boolean }) {

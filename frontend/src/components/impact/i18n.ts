@@ -29,6 +29,26 @@ addStrings(
       noRunTitle: 'No simulation yet',
       noRunBody: 'Run the simulator to compare MedRelay with the reactive and static max-min policies.',
       noPermission: 'Your role can view results but cannot start the simulator (needs impact:run).',
+      vsReactivePct: '{{pct}} vs reactive',
+      short: { REACTIVE: 'Reactive', STATIC_MAXMIN: 'Max–min', MEDRELAY: 'MedRelay' },
+      group: { outcomes: 'Outcomes', effort: 'Effort it took' },
+      headline: {
+        title: 'With MedRelay, over {{days}} simulated days',
+        fewer: {
+          stockout_days: 'fewer stock-out days',
+          unmet_units: 'fewer unmet units',
+          value_wasted_inr: 'less value wasted',
+        },
+        more: {
+          stockout_days: 'more stock-out days',
+          unmet_units: 'more unmet units',
+          value_wasted_inr: 'more value wasted',
+        },
+        baselines: '{{reactive}} reactive · {{maxmin}} max–min · {{mr}} MedRelay',
+        basis: 'Compared with reactive ordering · same simulated demand, same seed ({{seed}})',
+        backHome: 'Back to Command Centre',
+        replay: 'Replay the guided demo',
+      },
       kpi: {
         stockout_days: 'Stock-out days',
         unmet_units: 'Unmet units',
@@ -67,6 +87,26 @@ addStrings(
       noRunTitle: 'இன்னும் உருவகம் இல்லை',
       noRunBody: 'MedRelay ஐ எதிர்வினை மற்றும் நிலையான அதிகபட்ச-குறைந்தபட்ச கொள்கைகளுடன் ஒப்பிட உருவகத்தை இயக்கவும்.',
       noPermission: 'உங்கள் பங்கு முடிவுகளைப் பார்க்கலாம், உருவகத்தைத் தொடங்க முடியாது (impact:run தேவை).',
+      vsReactivePct: 'எதிர்வினையுடன் ஒப்பிட {{pct}}',
+      short: { REACTIVE: 'எதிர்வினை', STATIC_MAXMIN: 'அதிக–குறை', MEDRELAY: 'MedRelay' },
+      group: { outcomes: 'விளைவுகள்', effort: 'அதற்கான முயற்சி' },
+      headline: {
+        title: 'MedRelay உடன், {{days}} உருவக நாட்களில்',
+        fewer: {
+          stockout_days: 'குறைவான இருப்புத் தீர்வு நாட்கள்',
+          unmet_units: 'குறைவான பூர்த்தியாகாத அலகுகள்',
+          value_wasted_inr: 'குறைவான வீணான மதிப்பு',
+        },
+        more: {
+          stockout_days: 'அதிகமான இருப்புத் தீர்வு நாட்கள்',
+          unmet_units: 'அதிகமான பூர்த்தியாகாத அலகுகள்',
+          value_wasted_inr: 'அதிகமான வீணான மதிப்பு',
+        },
+        baselines: 'எதிர்வினை {{reactive}} · அதிக–குறை {{maxmin}} · MedRelay {{mr}}',
+        basis: 'எதிர்வினை ஆர்டருடன் ஒப்பீடு · அதே உருவகத் தேவை, அதே விதை ({{seed}})',
+        backHome: 'கட்டளை மையத்திற்குத் திரும்பு',
+        replay: 'வழிகாட்டும் டெமோவை மீண்டும் பார்',
+      },
       kpi: {
         stockout_days: 'இருப்புத் தீர்வு நாட்கள்',
         unmet_units: 'பூர்த்தியாகாத அலகுகள்',

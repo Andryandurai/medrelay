@@ -1,5 +1,6 @@
 // Purchase orders: PoPdfButtons (download + preview), PoDialog (the PO just created, with its lines) and
-// PurchaseOrderList (GET /procurement/pos as a sortable table).
+// PurchaseOrderList (GET /procurement/pos as a sortable table; selectedId? marks the PO whose dialog is open).
+// Line quantities use plural unit labels ('500 capsules').
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Eye, FileDown, FileText } from 'lucide-react'
@@ -12,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/states'
 import { toast } from '@/components/ui/toast'
-import { formatDate, formatINR, formatNumber } from '@/lib/format'
+import { formatDate, formatINR, formatQty } from '@/lib/format'
 import '@/components/studio/i18n'
 
 export function PoPdfButtons({ po, compact }: { po: PurchaseOrderOut; compact?: boolean }) {
@@ -113,7 +114,7 @@ export function PoDialog({ po, onClose }: { po: PurchaseOrderOut | null; onClose
                     <FacilityName facility={l.facility} link={false} />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
-                    {formatNumber(l.qty)} <span className="text-xs text-muted">({t('wf.studio.packs', { count: l.packs })})</span>
+                    {formatQty(l.qty, l.medicine.unit)} <span className="text-xs text-muted">({t('wf.studio.packs', { count: l.packs })})</span>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatINR(l.value_inr)}</td>
                 </tr>
@@ -126,7 +127,13 @@ export function PoDialog({ po, onClose }: { po: PurchaseOrderOut | null; onClose
   )
 }
 
-export function PurchaseOrderList({ onOpen }: { onOpen: (po: PurchaseOrderOut) => void }) {
+export function PurchaseOrderList({
+  onOpen,
+  selectedId,
+}: {
+  onOpen: (po: PurchaseOrderOut) => void
+  selectedId?: number
+}) {
   const { t, i18n } = useTranslation()
   const pos = usePurchaseOrders()
   const columns: Column<PurchaseOrderOut>[] = [
@@ -178,6 +185,7 @@ export function PurchaseOrderList({ onOpen }: { onOpen: (po: PurchaseOrderOut) =
       error={pos.error}
       onRetry={() => pos.refetch()}
       onRowClick={onOpen}
+      selectedKey={selectedId}
       initialSort={{ key: 'created', dir: 'desc' }}
       caption={t('wf.procurement.pos')}
       empty={<EmptyState compact icon={FileText} title={t('wf.procurement.posEmpty')} description={t('wf.procurement.posEmptyHint')} />}

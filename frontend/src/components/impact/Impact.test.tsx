@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, Providers } from '@/app/providers'
@@ -62,5 +62,38 @@ describe('Impact page', () => {
     expect(table).toHaveTextContent('MedRelay')
     expect(table).toHaveTextContent('99%')
     expect(screen.getAllByText('Simulated outcome on simulated data').length).toBeGreaterThan(0)
+  })
+
+  it('states the result first: % change vs reactive with all three policies beneath', async () => {
+    useAuth.setState({ token: 't', user: admin })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(result), { status: 200 }))
+    renderPage()
+    const headline = await screen.findByRole('region', { name: 'With MedRelay, over 90 simulated days' })
+    expect(headline).toHaveAttribute('data-tour', 'impact-headline')
+    expect(screen.getByText('90% fewer stock-out days. 40 reactive · 20 max–min · 4 MedRelay')).toBeInTheDocument()
+    expect(screen.getByText('90% fewer unmet units. 400 reactive · 200 max–min · 40 MedRelay')).toBeInTheDocument()
+    // Equal value wasted: no invented % change, only the three values.
+    expect(headline).not.toHaveTextContent('less value wasted')
+    expect(headline).toHaveTextContent('same seed (42)')
+    expect(screen.getByRole('button', { name: 'Replay the guided demo' })).toBeInTheDocument()
+    expect(screen.getByText('Outcomes')).toBeInTheDocument()
+    expect(screen.getByText('Effort it took')).toBeInTheDocument()
+  })
+
+  it('keeps the last result (dimmed) while running again, instead of skeletons', async () => {
+    useAuth.setState({ token: 't', user: admin })
+    let calls = 0
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      calls += 1
+      if (calls > 1) return new Promise<Response>(() => {})
+      return new Response(JSON.stringify(result), { status: 200 })
+    })
+    renderPage()
+    await screen.findByRole('table', { name: 'Outcome table' })
+    fireEvent.click(screen.getByRole('button', { name: 'Run again' }))
+    expect(await screen.findByText('Simulating 90 days under three policies…')).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Outcome table' })
+    expect(table.closest('[aria-busy="true"]')).toHaveClass('opacity-50')
+    expect(screen.getAllByText('Simulated outcome on simulated data')[0]).toBeVisible()
   })
 })

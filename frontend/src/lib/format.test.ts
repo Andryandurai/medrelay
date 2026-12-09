@@ -10,6 +10,8 @@ import {
   formatNumber,
   formatPercent,
   formatRelativeDays,
+  formatQty,
+  unitLabel,
 } from './format'
 
 describe('format helpers', () => {
@@ -56,5 +58,17 @@ describe('format helpers', () => {
     expect(formatPercent(0.384)).toBe('38%')
     expect(formatMinutes(75)).toBe('1 h 15 min')
     expect(formatMinutes(40)).toBe('40 min')
+  })
+})
+
+describe('unitLabel', () => {
+  it('pluralises English count units only', () => {
+    expect(unitLabel('capsule', 16, 'en')).toBe('capsules')
+    expect(unitLabel('capsule', 1, 'en')).toBe('capsule')
+    expect(unitLabel('ml', 5, 'en')).toBe('ml')
+    expect(unitLabel('inhaler', 7, 'en')).toBe('inhalers')
+    expect(unitLabel('vial', 3, 'ta')).toBe('vial')
+    expect(unitLabel(null, 3)).toBe('')
+    expect(formatQty(16, 'capsule')).toBe('16 capsules')
   })
 })

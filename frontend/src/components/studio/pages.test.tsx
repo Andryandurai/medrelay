@@ -71,7 +71,7 @@ afterEach(() => vi.restoreAllMocks())
 
 describe('Redistribution Studio page', () => {
   it('lists proposals most urgent first and syncs the selection with ?proposal=', async () => {
-    const a = proposal({ id: 7, receiver_level: 'HIGH', score: 0.9 })
+    const a = proposal({ id: 7, receiver_level: 'HIGH', score: 4266.4 })
     const b = proposal({ id: 8, receiver_level: 'CRITICAL', score: 0.4, from_facility: fac(3, 'C'), allowed_actions: ['approve'] })
     const calls = mockApi((path) => {
       if (path === '/proposals') return [a, b]
@@ -84,6 +84,11 @@ describe('Redistribution Studio page', () => {
     const items = within(list).getAllByRole('button')
     expect(items).toHaveLength(2)
     expect(within(items[0]).getByText('CRITICAL')).toBeInTheDocument()
+    // C4: 'Priority 4,266' (whole number, with the ranking explained on hover) and plural units.
+    expect(within(items[1]).getByText('4,266')).toBeInTheDocument()
+    expect(within(items[1]).getByText(/Priority/)).toHaveAttribute('title', expect.stringMatching(/shortage covered/))
+    expect(within(items[1]).getByText('120 capsules')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'How priority is ranked' })).toHaveAccessibleDescription(/waste avoided/)
     expect(calls.find((c) => c.url.startsWith('/api/v1/proposals?'))?.url).toContain('status=PROPOSED')
     await userEvent.click(items[0])
     await waitFor(() => expect(screen.getByTestId('loc').textContent).toBe('?proposal=8'))

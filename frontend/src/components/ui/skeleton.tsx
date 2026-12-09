@@ -1,9 +1,26 @@
-// Skeleton loaders. Skeleton: a shimmering block (size it with className). SkeletonText: `lines` text bars.
-// SkeletonTable: `rows` x `cols` placeholder table. All are aria-hidden; pair with an sr-only "Loading" if needed.
+// Skeleton loaders. Skeleton: a shimmering block (size it with className; .mr-skeleton, flat under reduced
+// motion). SkeletonText: `lines` text bars. SkeletonTable: `rows` x `cols` placeholder table. These are
+// aria-hidden; pair with an sr-only "Loading" if needed.
+// MapLoading({ height, label }): the map's loading state (role="status", shimmer, a map icon and the label). It
+// never draws placeholder dots, because their positions would be fake.
+import { MapPinned } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden className={cn('animate-pulse rounded-md bg-surface-2', className)} />
+  return <div aria-hidden className={cn('mr-skeleton rounded-md', className)} />
+}
+
+export function MapLoading({ height, label, className }: { height: number | string; label: string; className?: string }) {
+  return (
+    <div
+      role="status"
+      className={cn('mr-skeleton flex flex-col items-center justify-center gap-2 rounded-xl', className)}
+      style={{ height }}
+    >
+      <MapPinned className="size-6 text-subtle" aria-hidden />
+      <span className="text-sm text-muted">{label}</span>
+    </div>
+  )
 }
 
 export function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {

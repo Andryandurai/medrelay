@@ -2,6 +2,8 @@
 // Each card: medicine, donor -> receiver, quantity, value, waste avoided, receiver risk, a link to the
 // Redistribution Studio and an Approve button only when proposal.allowed_actions includes "approve".
 // Props: limit? (default 6), className. Approve errors (409 failed check / 403) are shown in a toast.
+// UI-POLISH B7: the 'Transfer approved' toast keeps 'Download transfer note' and adds 'Show on map', which scrolls the
+// Network Pulse into view, where the grey arc redraws in teal with its caption. Quantities use unitLabel.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -15,7 +17,8 @@ import { Button, buttonClasses } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { toast } from '@/components/ui/toast'
-import { formatINR, formatNumber } from '@/lib/format'
+import { formatINR, formatNumber, unitLabel } from '@/lib/format'
+import { prefersReducedMotion } from '@/lib/utils'
 import './strings'
 
 function ProposalCard({ p, onApprove, approving }: { p: Proposal; onApprove: (p: Proposal) => void; approving: boolean }) {
@@ -36,7 +39,7 @@ function ProposalCard({ p, onApprove, approving }: { p: Proposal; onApprove: (p:
         <div>
           <dt className="text-subtle">{t('command.col.qty')}</dt>
           <dd className="font-semibold tabular-nums">
-            {formatNumber(p.qty)} <span className="font-normal text-muted">{p.medicine.unit}</span>
+            {formatNumber(p.qty)} <span className="font-normal text-muted">{unitLabel(p.medicine.unit, p.qty)}</span>
           </dd>
         </div>
         <div>
@@ -64,7 +67,7 @@ function ProposalCard({ p, onApprove, approving }: { p: Proposal; onApprove: (p:
           <ArrowRight className="size-4" aria-hidden />
         </Link>
         {canApprove && (
-          <Button size="sm" loading={approving} disabled={!p.all_passed} onClick={() => onApprove(p)}>
+          <Button size="sm" className="min-h-11" loading={approving} disabled={!p.all_passed} onClick={() => onApprove(p)}>
             <Check className="size-4" aria-hidden />
             {t('actions.approve')}
           </Button>
@@ -90,11 +93,21 @@ export function PendingProposals({ limit = 6, className }: { limit?: number; cla
           title: t('command.approved'),
           description: t('command.approvedDesc', {
             qty: formatNumber(out.qty),
+            unit: unitLabel(out.medicine.unit, out.qty),
             medicine: out.medicine.name,
             from: out.from_facility.name,
             to: out.to_facility.name,
           }),
-          action: { label: t('actions.downloadNote'), onClick: () => void downloadTransferNote(out.id).catch((e) => toast.error(e)) },
+          actions: [
+            { label: t('actions.downloadNote'), onClick: () => void downloadTransferNote(out.id).catch((e) => toast.error(e)) },
+            {
+              label: t('command.showOnMap'),
+              onClick: () =>
+                document
+                  .getElementById('network-pulse')
+                  ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' }),
+            },
+          ],
         }),
       onError: (e) => toast.error(e),
       onSettled: () => setPendingId(null),

@@ -8,7 +8,7 @@ import { ta } from './ta'
 
 export const LANGS = [
   { code: 'en', label: 'English', short: 'EN' },
-  { code: 'ta', label: 'தமிழ்', short: 'த' },
+  { code: 'ta', label: 'தமிழ்', short: 'தமிழ்' },
 ] as const
 export type UiLang = (typeof LANGS)[number]['code']
 

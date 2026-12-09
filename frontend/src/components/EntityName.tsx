@@ -1,16 +1,41 @@
 // FacilityName and MedicineName: names with the demo-script label badges (facilities A/B/C, medicines X/Y/Z).
 // FacilityName props: facility (FacilityRef), link? (default true -> /facilities/:id), showCode?, className.
 // MedicineName props: medicine (MedicineRef), facilityId? (if set, links to /medicine/:facilityId/:medicineId),
-//   showMeta? (VED class + cold-chain icon), className.
+//   showMeta? (VedBadge + cold-chain icon), full? (default false: with a label, the visible text drops the
+//   "Medicine X · " prefix; an sr-only span holds the full display name, so screen readers hear it once and
+//   textContent still contains it; full shows it visibly, e.g. the Medicine detail h1), className.
+// VedBadge({ ved, variant? 'letter' | 'full' }): one VED look everywhere; the letter has a title and aria-label
+//   from common.ved.*, 'full' reads "V · Vital".
+import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Snowflake } from 'lucide-react'
 import type { FacilityRef, MedicineRef } from '@/api/types'
 import { cn } from '@/lib/utils'
 
-function LabelBadge({ label, kind }: { label: string; kind: 'facility' | 'medicine' }) {
+export function VedBadge({ ved, variant = 'letter', className }: { ved: string | null | undefined; variant?: 'letter' | 'full'; className?: string }) {
+  const { t } = useTranslation()
+  if (!ved) return null
+  const name = t(`common.ved.${ved}`, { defaultValue: ved })
   return (
     <span
-      aria-label={`${kind === 'facility' ? 'Facility' : 'Medicine'} ${label}`}
+      title={name}
+      aria-label={variant === 'letter' ? name : undefined}
+      role={variant === 'letter' ? 'img' : undefined}
+      className={cn(
+        'inline-flex h-5 shrink-0 items-center rounded px-1.5 text-[11px] font-semibold text-muted ring-1 ring-line-strong ring-inset',
+        className,
+      )}
+    >
+      {variant === 'full' ? `${ved} · ${name}` : ved}
+    </span>
+  )
+}
+
+function LabelBadge({ label, kind, hidden }: { label: string; kind: 'facility' | 'medicine'; hidden?: boolean }) {
+  return (
+    <span
+      aria-hidden={hidden || undefined}
+      aria-label={hidden ? undefined : `${kind === 'facility' ? 'Facility' : 'Medicine'} ${label}`}
       className={cn(
         'inline-flex size-5 shrink-0 items-center justify-center rounded text-[11px] font-bold',
         kind === 'facility' ? 'bg-brand text-brand-fg' : 'bg-ink text-canvas',
@@ -54,23 +79,34 @@ export function MedicineName({
   medicine,
   facilityId,
   showMeta,
+  full,
   className,
 }: {
   medicine: MedicineRef | null | undefined
   facilityId?: number | null
   showMeta?: boolean
+  full?: boolean
   className?: string
 }) {
   if (!medicine) return <span className="text-subtle">—</span>
+  const display = medicine.display_name || medicine.name
+  const m = medicine.label ? new RegExp(`^Medicine\\s+${medicine.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*·\\s*`).exec(display) : null
+  const prefix = m ? m[0] : ''
   const inner = (
     <>
-      {medicine.label && <LabelBadge label={medicine.label} kind="medicine" />}
-      <span className="truncate">{medicine.display_name || medicine.name}</span>
-      {showMeta && (
-        <span className="text-xs text-subtle" title={`VED class ${medicine.ved_class}`}>
-          {medicine.ved_class}
-        </span>
+      {medicine.label && <LabelBadge label={medicine.label} kind="medicine" hidden={!!prefix} />}
+      {full || !prefix ? (
+        <span className="truncate">{display}</span>
+      ) : (
+        <>
+          {/* Screen readers (and textContent) get the full name once; the visible text drops the prefix. */}
+          <span className="sr-only">{display}</span>
+          <span aria-hidden className="truncate">
+            {display.slice(prefix.length)}
+          </span>
+        </>
       )}
+      {showMeta && <VedBadge ved={medicine.ved_class} />}
       {showMeta && medicine.cold_chain && (
         <Snowflake className="size-3.5 shrink-0 text-brand-ink" aria-label="Cold chain" role="img" />
       )}

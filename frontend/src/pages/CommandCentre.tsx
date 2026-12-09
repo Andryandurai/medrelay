@@ -2,28 +2,46 @@
 // facility drawer, AI briefing, top risks table with Why drawers, proposals awaiting approval and the activity
 // feed. Pharmacists get their own facility as the focus (pre-selected on the map, linked in the header), and
 // roles without briefing:read see their own alerts where the briefing would be.
+// UI-POLISH B4/B8/B9: facility and read-only users get a NextStepCard under the header; NETWORK users get the
+// Scenario 0 card (the challenge's A/B/C x X/Y/Z table, live) right after the map/briefing row, plus a header link
+// that jumps to it; the sections enter with a short stagger (.mr-stagger, flat under reduced motion).
+import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowRight, LayoutDashboard, MapPin } from 'lucide-react'
+import { ArrowDown, ArrowRight, LayoutDashboard, MapPin } from 'lucide-react'
 import { ActivityFeed } from '@/components/command/ActivityFeed'
 import { AlertsCard } from '@/components/command/AlertsCard'
 import { BriefingCard } from '@/components/command/BriefingCard'
 import { KpiRow } from '@/components/command/KpiRow'
 import { NetworkPulse } from '@/components/command/NetworkPulse'
+import { NextStepCard } from '@/components/command/NextStepCard'
 import { PendingProposals } from '@/components/command/PendingProposals'
+import { Scenario0Card, useScenario0Visible } from '@/components/command/Scenario0Card'
 import { TopRisksTable } from '@/components/command/TopRisksTable'
 import '@/components/command/strings'
 import { PageHeader } from '@/components/PageHeader'
+import { buttonClasses } from '@/components/ui/button'
+import { prefersReducedMotion } from '@/lib/utils'
 import { useAuth, useCan } from '@/stores/auth'
+
+function jumpToScenario0(e: MouseEvent<HTMLAnchorElement>) {
+  const el = document.getElementById('scenario0')
+  if (!el) return
+  e.preventDefault()
+  el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+  if (!el.hasAttribute('tabindex')) el.setAttribute('tabindex', '-1')
+  el.focus({ preventScroll: true })
+}
 
 export default function CommandCentre() {
   const { t } = useTranslation()
   const user = useAuth((s) => s.user)
   const focusId = user?.scope === 'FACILITY' ? user.facility_id : null
   const canBriefing = useCan('briefing:read')
+  const s0 = useScenario0Visible()
 
   return (
-    <div className="space-y-5">
+    <div className="mr-stagger space-y-5">
       <PageHeader
         title={t('nav.commandCentre')}
         icon={LayoutDashboard}
@@ -48,16 +66,26 @@ export default function CommandCentre() {
               </span>
               <ArrowRight className="size-4 text-subtle" aria-hidden />
             </Link>
+          ) : s0.show ? (
+            <a href="#scenario0" onClick={jumpToScenario0} className={buttonClasses('ghost', 'md', 'min-h-11 text-brand-ink')}>
+              {t('command.s0.jump')}
+              <ArrowDown className="size-4" aria-hidden />
+            </a>
           ) : undefined
         }
       />
+
+      <NextStepCard />
 
       <KpiRow />
 
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <NetworkPulse focusFacilityId={focusId} />
-        {canBriefing ? <BriefingCard /> : <AlertsCard />}
+        {/* contain:size: the map sets the row height; the side card fills it and scrolls (no gap under the map). */}
+        {canBriefing ? <BriefingCard className="xl:[contain:size]" /> : <AlertsCard className="xl:[contain:size]" />}
       </div>
+
+      <Scenario0Card />
 
       <TopRisksTable limit={10} />
 

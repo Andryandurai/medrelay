@@ -3,6 +3,7 @@ import type { ForecastOut, Proposal, RiskRow } from '@/api/types'
 import { arcsFromTransfers } from '@/components/command/NetworkPulse'
 import { briefingHref } from '@/components/command/BriefingCard'
 import { addDaysIso, diffDaysIso } from './dates'
+import { stockGap, wrapLabel } from './ForecastChart'
 import { buildDemandRows, buildStockRows, chartStats, stockoutDateP50 } from './forecastData'
 
 const fac = { id: 1, code: 'FA', name: 'Facility A', label: 'A' }
@@ -134,5 +135,32 @@ describe('command centre helpers', () => {
     expect(briefingHref({ facility: null, medicine: null, action: { type: 'OPEN_PROCUREMENT', id: null, label: '' } })).toBe(
       '/procurement',
     )
+  })
+})
+
+describe('stockGap (UI-POLISH B5)', () => {
+  it('runs from the P50 stockout to the first delivery after it, in whole days', () => {
+    const incoming = [{ date: '2026-12-30' }, { date: '2026-12-20' }, { date: '2026-12-10' }]
+    expect(stockGap('2026-12-13', incoming, '2027-02-01')).toEqual({ x1: '2026-12-13', x2: '2026-12-20', days: 7 })
+  })
+  it('is open-ended to the last projected date when nothing arrives after the stockout', () => {
+    expect(stockGap('2026-12-13', [{ date: '2026-12-11' }], '2027-01-10')).toEqual({
+      x1: '2026-12-13',
+      x2: '2027-01-10',
+      days: null,
+    })
+  })
+  it('is absent without a stockout, or when the stockout is the last projected day', () => {
+    expect(stockGap(null, [{ date: '2026-12-20' }], '2027-01-10')).toBeNull()
+    expect(stockGap('2026-12-13', [], '2026-12-13')).toBeNull()
+  })
+})
+
+describe('wrapLabel', () => {
+  it('keeps short text on one line and wraps long text at word boundaries', () => {
+    expect(wrapLabel('No stock for about 11 days', 400)).toEqual(['No stock for about 11 days'])
+    const lines = wrapLabel('No stock for about 11 days', 90)
+    expect(lines.length).toBeGreaterThan(1)
+    expect(lines.join(' ')).toBe('No stock for about 11 days')
   })
 })

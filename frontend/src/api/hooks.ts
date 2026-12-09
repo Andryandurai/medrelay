@@ -159,6 +159,7 @@ export const useEngineRuns = (limit = 20, opts?: QueryOpts) =>
 export function useRecompute() {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: ['engine', 'recompute'],
     mutationFn: () => api.post<EngineRun>('/engine/recompute'),
     onSuccess: () => invalidateAll(qc),
   })
@@ -233,6 +234,7 @@ export const useSimState = (opts?: QueryOpts) =>
 export function useSimAdvance() {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: ['sim', 'advance'],
     mutationFn: (days: number) => api.post<SimAdvanceOut>('/sim/advance', undefined, { days }),
     onSuccess: (data) => {
       qc.setQueryData(qk.simState(), data.state)
@@ -245,6 +247,7 @@ export function useSimAdvance() {
 export function useSimScenario() {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: ['sim', 'scenario'],
     mutationFn: ({ key, active }: { key: string; active: boolean }) =>
       api.post<SimScenarioOut>(`/sim/scenarios/${encodeURIComponent(key)}`, undefined, { active }),
     onSuccess: (data) => {
@@ -258,6 +261,7 @@ export function useSimScenario() {
 export function useSimReset() {
   const qc = useQueryClient()
   return useMutation({
+    mutationKey: ['sim', 'reset'],
     mutationFn: () => api.post<SimStateOut>('/sim/reset'),
     onSuccess: (state) => {
       qc.setQueryData(qk.simState(), state)

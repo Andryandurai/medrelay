@@ -1,5 +1,7 @@
 // RouteMap: the selected proposal's route on the NetworkMap (donor and receiver markers + one arc), with
 // distance, travel time, batch and value underneath. The map is lazy-loaded (Leaflet is heavy).
+// memoryKey="studio": when the proposal turns APPROVED the arc draws in teal with a landing ripple, together with
+// the approval check in ProposalActions (no caption chip; the overlay already says it).
 // Props: proposal (Proposal), height? (css, default 300).
 import { lazy, Suspense, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,8 +9,8 @@ import { Clock, Package, Route } from 'lucide-react'
 import { useFacilities } from '@/api/hooks'
 import type { Proposal } from '@/api/types'
 import type { MapArc, MapFacility } from '@/components/NetworkMap'
-import { Skeleton } from '@/components/ui/skeleton'
-import { formatDate, formatINR, formatKm, formatMinutes, formatNumber } from '@/lib/format'
+import { MapLoading } from '@/components/ui/skeleton'
+import { formatDate, formatINR, formatKm, formatMinutes, formatNumber, formatQty } from '@/lib/format'
 import { RouteLine } from './shared'
 
 const NetworkMap = lazy(() => import('@/components/NetworkMap'))
@@ -39,17 +41,11 @@ export function RouteMap({ proposal: p, height = 300 }: { proposal: Proposal; he
 
   return (
     <div className="space-y-3">
-      <Suspense
-        fallback={
-          <div style={{ height }} aria-busy="true">
-            <span className="sr-only">{t('wf.studio.mapLoading')}</span>
-            <Skeleton className="h-full w-full rounded-xl" />
-          </div>
-        }
-      >
+      <Suspense fallback={<MapLoading height={height} label={t('wf.studio.mapLoading')} />}>
         <NetworkMap
           facilities={mapFacilities}
           arcs={arcs}
+          memoryKey="studio"
           selectedId={p.to_facility.id}
           height={height}
           ariaLabel={`${t('wf.studio.mapAria')}: ${p.from_facility.name} → ${p.to_facility.name}`}
@@ -59,7 +55,8 @@ export function RouteMap({ proposal: p, height = 300 }: { proposal: Proposal; he
       <div className="text-sm">
         <RouteLine from={p.from_facility} to={p.to_facility} link />
       </div>
-      <dl className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
+      {/* break-words: long Tamil labels ('வீணாவது தவிர்க்கப்பட்டது') wrap inside their tile instead of spilling out. */}
+      <dl className="grid grid-cols-2 gap-2 text-sm break-words sm:grid-cols-4">
         <div className="rounded-lg bg-surface-2/60 px-3 py-2">
           <dt className="flex items-center gap-1 text-xs text-muted">
             <Route className="size-3.5" aria-hidden />
@@ -95,7 +92,7 @@ export function RouteMap({ proposal: p, height = 300 }: { proposal: Proposal; he
           : t('wf.studio.noBatch')}
         {p.shortfall_covered_units > 0 && (
           <span>
-            · {formatNumber(p.shortfall_covered_units)} {p.medicine.unit} {t('wf.studio.shortfallCovered')}
+            · {formatQty(p.shortfall_covered_units, p.medicine.unit)} {t('wf.studio.shortfallCovered')}
           </span>
         )}
       </p>

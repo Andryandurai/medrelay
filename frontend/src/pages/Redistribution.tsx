@@ -1,10 +1,13 @@
 // Redistribution Studio (plan 8.3): proposals list | route map | constraint checklist + actions, plus the Why panel.
 // Selection is synced with ?proposal=<id> (shareable, used by alerts and the Why panel links).
 // Filters: status group (default: awaiting approval), medicine (server-side), urgency (receiver risk level).
-import { useEffect, useMemo, useState } from 'react'
+// UI-POLISH C1/C4: the checks card is the guided demo's 'checks' target; the proposals card header explains how
+// priority is ranked (tooltip on hover and keyboard focus); the description adds one calm line that the simulated
+// clock never approves anything (backend D32: advancing days without approving lets new risks accumulate).
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeftRight, MousePointerClick } from 'lucide-react'
+import { ArrowLeftRight, Info, MousePointerClick } from 'lucide-react'
 import { useProposal, useProposals } from '@/api/hooks'
 import type { Level, Proposal } from '@/api/types'
 import { MedicineName } from '@/components/EntityName'
@@ -17,6 +20,7 @@ import { ProposalFilters, ProposalList } from '@/components/studio/ProposalList'
 import { RouteMap } from '@/components/studio/RouteMap'
 import { STATUS_GROUPS, type StatusGroupKey } from '@/components/studio/shared'
 import { SkeletonText } from '@/components/ui/skeleton'
+import { Tooltip } from '@/components/ui/tooltip'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { prefersReducedMotion } from '@/lib/utils'
 import '@/components/studio/i18n'
@@ -25,6 +29,7 @@ const isGroup = (v: string | null): v is StatusGroupKey => STATUS_GROUPS.some((g
 
 export default function Redistribution() {
   const { t } = useTranslation()
+  const priorityHintId = useId()
   const [params, setParams] = useSearchParams()
   const selectedParam = params.get('proposal')
   const selectedId = selectedParam && /^\d+$/.test(selectedParam) ? Number(selectedParam) : undefined
@@ -69,11 +74,30 @@ export default function Redistribution() {
 
   return (
     <>
-      <PageHeader title={t('nav.redistribution')} icon={ArrowLeftRight} description={t('wf.studio.description')} />
+      <PageHeader
+        title={t('nav.redistribution')}
+        icon={ArrowLeftRight}
+        description={`${t('wf.studio.description')} ${t('wf.studio.clockNote')}`}
+      />
       <div className="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_minmax(0,24rem)]">
         <SectionCard
           title={t('wf.studio.proposals')}
           description={list.data ? t('wf.studio.count', { count: proposals.length }) : undefined}
+          actions={
+            <Tooltip content={t('wf.studio.priorityHint')} side="bottom" align="end">
+              <button
+                type="button"
+                aria-label={t('wf.studio.priorityHow')}
+                aria-describedby={priorityHintId}
+                className="inline-flex size-9 items-center justify-center rounded-lg text-subtle transition-colors duration-150 hover:bg-surface-2 hover:text-ink pointer-coarse:size-11"
+              >
+                <Info className="size-4" aria-hidden />
+              </button>
+              <span id={priorityHintId} className="sr-only">
+                {t('wf.studio.priorityHint')}
+              </span>
+            </Tooltip>
+          }
           className="self-start lg:row-span-2 xl:row-span-1"
           bodyClassName="space-y-3"
         >
@@ -134,7 +158,11 @@ export default function Redistribution() {
                 <WhyPanel subject_type="proposal" subject_id={proposal.id} />
               </SectionCard>
             </div>
-            <SectionCard title={t('checks.title')} className="self-start lg:col-start-2 xl:col-start-3 xl:row-start-1">
+            <SectionCard
+              title={t('checks.title')}
+              tourId="checks"
+              className="self-start lg:col-start-2 xl:col-start-3 xl:row-start-1"
+            >
               <ProposalActions key={proposal.id} proposal={proposal} />
             </SectionCard>
           </>

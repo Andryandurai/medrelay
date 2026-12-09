@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils'
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
 
-function useModal(open: boolean, onClose: () => void) {
+/** Modal behaviour shared by Dialog, Drawer and the command palette: focus in, Tab trap, Esc, scroll lock, focus return. */
+export function useModal(open: boolean, onClose: () => void) {
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose

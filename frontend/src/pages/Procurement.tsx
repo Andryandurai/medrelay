@@ -2,6 +2,9 @@
 // GET /procurement/suggestions?budget_inr=; totals (required / funded / unfunded); suggestions sortable and grouped by
 // VED or ABC; row selection -> "Create PO" (POST /procurement/po) -> PO dialog with PDF; list of existing POs.
 // Every number comes from the API; the page only formats them.
+// UI-POLISH C5: sections enter with the shared stagger; the three totals are neutral KPI cards (no risk colour for
+// money) that remember their values between visits; the suggestion row whose Why drawer is open, and the PO whose
+// dialog is open, are marked as selected.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -94,7 +97,7 @@ export default function Procurement() {
   const totalsLoading = !data && (sugg.isLoading || settings.isLoading)
 
   return (
-    <>
+    <div className="mr-stagger">
       <PageHeader title={t('nav.procurement')} icon={ShoppingCart} description={t('wf.procurement.description')} />
 
       <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
@@ -163,6 +166,7 @@ export default function Procurement() {
             format={(n) => formatINR(n, { compact: true })}
             icon={CircleDollarSign}
             loading={totalsLoading}
+            memoryKey="procurement.required"
           />
           <KpiCard
             label={t('wf.procurement.funded')}
@@ -170,14 +174,15 @@ export default function Procurement() {
             format={(n) => formatINR(n, { compact: true })}
             icon={PiggyBank}
             loading={totalsLoading}
+            memoryKey="procurement.funded"
           />
           <KpiCard
             label={t('wf.procurement.unfunded')}
             value={data?.unfunded_inr}
             format={(n) => formatINR(n, { compact: true })}
             icon={Wallet}
-            tone={data && data.unfunded_inr > 0 ? 'medium' : undefined}
             loading={totalsLoading}
+            memoryKey="procurement.unfunded"
           />
         </div>
       </div>
@@ -245,12 +250,13 @@ export default function Procurement() {
             selected={selected}
             onToggle={toggle}
             onRowClick={setWhy}
+            selectedId={why?.id}
           />
         </div>
       </SectionCard>
 
       <SectionCard title={t('wf.procurement.pos')} icon={FileText} bodyClassName="p-0">
-        <PurchaseOrderList onOpen={setPo} />
+        <PurchaseOrderList onOpen={setPo} selectedId={po?.id} />
       </SectionCard>
 
       <PoDialog po={po} onClose={() => setPo(null)} />
@@ -271,6 +277,6 @@ export default function Procurement() {
           </div>
         )}
       </Drawer>
-    </>
+    </div>
   )
 }

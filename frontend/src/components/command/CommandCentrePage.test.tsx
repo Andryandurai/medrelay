@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, Providers } from '@/app/providers'
-import type { FacilitySummary, User } from '@/api/types'
+import type { FacilitySummary, InventoryRow, Medicine, Proposal, User } from '@/api/types'
 import { useAuth } from '@/stores/auth'
 import CommandCentre from '@/pages/CommandCentre'
 
@@ -55,6 +55,8 @@ const facA: FacilitySummary = {
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
+const briefing = { sim_date: '2026-12-09', run_id: 'r1', lang: 'en', method: 'TEMPLATE', headline: 'Quiet day', items: [] }
+
 const simState = {
   current_sim_date: '2026-12-09',
   seed: 1,
@@ -65,6 +67,74 @@ const simState = {
   llm_enabled: false,
   scenarios: [],
 }
+
+const facB: FacilitySummary = { ...facA, id: 2, code: 'FB', name: 'Facility B', label: 'B', type: 'PHC', worst_level: 'LOW' }
+const medX: Medicine = {
+  id: 7,
+  code: 'MX',
+  name: 'Amoxicillin 500 mg',
+  display_name: 'Medicine X · Amoxicillin 500 mg',
+  label: 'X',
+  ved_class: 'V',
+  cold_chain: false,
+  unit: 'capsule',
+  generic_name: 'Amoxicillin',
+  strength: '500 mg',
+  dosage_form: 'capsule',
+  nlem_section: '6.2',
+  level: 'P',
+  abc_class: 'A',
+  unit_cost_inr: 2,
+  pack_size: 10,
+  min_remaining_shelf_days: 30,
+  therapeutic_group: 'Antibiotic',
+}
+const ref = (f: FacilitySummary) => ({ id: f.id, code: f.code, name: f.name, label: f.label })
+const inv = (f: FacilitySummary, on_hand: number, level: InventoryRow['risk_level'], cover: number): InventoryRow => ({
+  facility: ref(f),
+  medicine: medX,
+  on_hand,
+  batches: [],
+  daily_p50: 4,
+  days_of_cover: cover,
+  lead_time_days: 7,
+  risk_level: level,
+  idle: false,
+})
+const pBA = {
+  id: 31,
+  run_id: 'r1',
+  medicine: medX,
+  from_facility: { ...ref(facB), lat: 11.2, lon: 78.2 },
+  to_facility: { ...ref(facA), lat: 11, lon: 78 },
+  batch: null,
+  qty: 16,
+  packs: 2,
+  status: 'PROPOSED',
+  score: 5,
+  value_inr: 32,
+  waste_avoided_inr: 0,
+  shortfall_covered_units: 16,
+  distance_km: 18,
+  travel_minutes: 35,
+  constraint_checks: [],
+  all_passed: true,
+  solver: 'CP-SAT',
+  source: 'ENGINE',
+  receiver_level: 'CRITICAL',
+  requires_admin: false,
+  created_by_name: null,
+  approved_by_name: null,
+  reason: null,
+  created_sim_date: '2026-12-09',
+  approved_sim_date: null,
+  dispatched_sim_date: null,
+  eta_sim_date: null,
+  received_sim_date: null,
+  received_qty: null,
+  mismatch: false,
+  allowed_actions: ['approve', 'reject'],
+} as Proposal
 
 describe('CommandCentre page', () => {
   afterEach(() => vi.restoreAllMocks())
@@ -189,5 +259,118 @@ describe('CommandCentre page', () => {
     expect(await screen.findByText('Medicine X is critical at Facility A')).toBeInTheDocument()
     expect(screen.queryByText('AI briefing')).toBeNull()
     expect(urls.some((u) => u.includes('/briefing'))).toBe(false)
+  })
+
+  it('shows the Scenario 0 table from the API (cells link to medicine detail) and the engine response', async () => {
+    useAuth.setState({ token: 't', user: admin })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input))
+      if (url.includes('/sim/state')) return json(simState)
+      if (url.includes('/briefing')) return json(briefing)
+      if (url.includes('/medicines')) return json([medX])
+      if (url.includes('/inventory?facility_id=1')) return json([inv(facA, 16, 'CRITICAL', 2.4)])
+      if (url.includes('/inventory?facility_id=2')) return json([inv(facB, 300, 'LOW', 61.6)])
+      if (url.includes('/proposals') && url.includes('RECEIVED')) return json([pBA])
+      if (url.includes('/facilities')) return json([facA, facB])
+      return json([])
+    })
+    render(
+      <Providers client={makeQueryClient()}>
+        <MemoryRouter>
+          <CommandCentre />
+        </MemoryRouter>
+      </Providers>,
+    )
+    const grid = await screen.findByRole('table', { name: /Stock on hand for Facilities A, B and C/ })
+    const cellA = await within(grid).findByRole('link', { name: /Facility A × Medicine X/ })
+    expect(cellA).toHaveAttribute('href', '/medicine/1/7')
+    expect(within(cellA).getByText('16')).toBeInTheDocument()
+    expect(within(cellA).getByText('capsules')).toBeInTheDocument()
+    expect(within(cellA).getByText('CRITICAL')).toBeInTheDocument()
+    const cellB = within(grid).getByRole('link', { name: /Facility B × Medicine X/ })
+    expect(within(cellB).getByText('300')).toBeInTheDocument()
+    expect(within(cellB).getByText('62 d cover')).toBeInTheDocument()
+    // The engines' response: B -> A, linked to the Studio; still unplayed, so no 'played forward' note.
+    const response = await screen.findByRole('link', { name: /B → A/ })
+    expect(response).toHaveAttribute('href', '/redistribution?proposal=31&status=all')
+    expect(within(response).getByText(/16 capsules/)).toBeInTheDocument()
+    expect(screen.queryByText('This example has already been played forward.')).toBeNull()
+    // The header jumps to the card; the Top risks table stays the page's first <table> (E2E).
+    expect(screen.getByRole('link', { name: /Scenario 0/ })).toHaveAttribute('href', '#scenario0')
+    expect(document.querySelector('#scenario0 table')).toBeNull()
+  })
+
+  it('tells Pharmacist B how many approved transfers to dispatch (count from the API)', async () => {
+    useAuth.setState({
+      token: 't',
+      user: {
+        ...admin,
+        id: 5,
+        email: 'pharmacist.b@medrelay.demo',
+        role: 'PHARMACIST',
+        scope: 'FACILITY',
+        facility_id: 2,
+        facility_name: 'Facility B',
+        facility_label: 'B',
+        permissions: ['proposal:create', 'transfer:dispatch', 'transfer:receive'],
+      },
+    })
+    const toDispatch = (id: number) => ({ ...pBA, id, status: 'APPROVED', allowed_actions: ['dispatch', 'cancel'] })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = decodeURIComponent(String(input))
+      if (url.includes('/transfers?status=APPROVED')) return json([toDispatch(31), toDispatch(32), { ...toDispatch(33), allowed_actions: [] }])
+      if (url.includes('/facilities')) return json([facA, facB])
+      if (url.includes('/sim/state')) return json(simState)
+      return json([])
+    })
+    render(
+      <Providers client={makeQueryClient()}>
+        <MemoryRouter>
+          <CommandCentre />
+        </MemoryRouter>
+      </Providers>,
+    )
+    expect(await screen.findByRole('heading', { name: '2 approved transfers to dispatch' })).toBeInTheDocument()
+    expect(screen.getByText('16 capsules Medicine X · Amoxicillin 500 mg to A · Facility A.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Dispatch now/ })).toHaveAttribute('href', '/transfers')
+    await userEvent.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.queryByText('2 approved transfers to dispatch')).toBeNull()
+    expect(sessionStorage.getItem('mr-next:pharmacist.b@medrelay.demo')).toBe('1')
+    sessionStorage.clear()
+  })
+
+  it('shows the read-only next step to the auditor, and nothing new to the admin', async () => {
+    useAuth.setState({
+      token: 't',
+      user: { ...admin, id: 6, email: 'auditor@medrelay.demo', role: 'AUDITOR', permissions: ['audit:read'] },
+    })
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input)
+      if (url.includes('/briefing')) return json(briefing)
+      if (url.includes('/facilities')) return json([facA])
+      if (url.includes('/sim/state')) return json(simState)
+      return json([])
+    })
+    const view = render(
+      <Providers client={makeQueryClient()}>
+        <MemoryRouter>
+          <CommandCentre />
+        </MemoryRouter>
+      </Providers>,
+    )
+    expect(await screen.findByRole('heading', { name: 'You are in read-only mode' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Open audit log/ })).toHaveAttribute('href', '/audit')
+    view.unmount()
+
+    useAuth.setState({ token: 't', user: { ...admin, permissions: [...admin.permissions, 'audit:read'] } })
+    render(
+      <Providers client={makeQueryClient()}>
+        <MemoryRouter>
+          <CommandCentre />
+        </MemoryRouter>
+      </Providers>,
+    )
+    await screen.findByText('Network Pulse')
+    expect(screen.queryByText('You are in read-only mode')).toBeNull()
   })
 })

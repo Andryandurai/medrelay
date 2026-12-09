@@ -1,39 +1,13 @@
 // RiskCounter: live risk counters for the Scenario Lab: CRITICAL / HIGH facility x medicine pairs (counted from
 // GET /risks) plus facilities at risk and critical medicines (GET /dashboard/summary). Each shows the change since
-// the value last moved (arrow + text). Props: className.
-import { useEffect, useRef, useState } from 'react'
+// the value last moved (shared KpiCard Delta with 'since last change'). Icons and tones match the Command Centre
+// KpiRow: a risk tone only when that metric is above 0 (UI-POLISH 2.4, D3). Props: className.
 import { useTranslation } from 'react-i18next'
-import { ArrowDown, ArrowUp, Building2, OctagonAlert, Pill, TriangleAlert } from 'lucide-react'
+import { Building2, OctagonAlert, Pill, TriangleAlert } from 'lucide-react'
 import { useDashboardSummary, useRisks } from '@/api/hooks'
-import { KpiCard } from '@/components/KpiCard'
+import { Delta, KpiCard, useDelta } from '@/components/KpiCard'
 import { ErrorState } from '@/components/ui/states'
 import { cn } from '@/lib/utils'
-
-/** Remembers the change between the last two DIFFERENT values of `value`. */
-export function useDelta(value: number | null | undefined): number | null {
-  const prev = useRef<number | null>(null)
-  const [delta, setDelta] = useState<number | null>(null)
-  useEffect(() => {
-    if (typeof value !== 'number') return
-    if (prev.current !== null && prev.current !== value) setDelta(value - prev.current)
-    prev.current = value
-  }, [value])
-  return delta
-}
-
-function Delta({ delta }: { delta: number | null }) {
-  const { t } = useTranslation()
-  if (!delta) return null
-  const up = delta > 0
-  const Icon = up ? ArrowUp : ArrowDown
-  return (
-    <span className={cn('inline-flex items-center gap-0.5 font-medium', up ? 'text-critical-fg' : 'text-low-fg')}>
-      <Icon className="size-3.5" aria-hidden />
-      <span aria-hidden>{Math.abs(delta)}</span>
-      <span className="sr-only">{up ? t('sim.up', { n: delta }) : t('sim.down', { n: -delta })}</span>
-    </span>
-  )
-}
 
 export function RiskCounter({ className }: { className?: string }) {
   const { t } = useTranslation()
@@ -57,33 +31,35 @@ export function RiskCounter({ className }: { className?: string }) {
         label={t('sim.criticalPairs')}
         value={critical}
         icon={OctagonAlert}
-        tone="critical"
+        tone={critical ? 'critical' : 'neutral'}
         loading={risks.isLoading}
-        hint={<Delta delta={dCrit} />}
+        hint={<Delta delta={dCrit} showText />}
         to="/"
       />
       <KpiCard
         label={t('sim.highPairs')}
         value={high}
         icon={TriangleAlert}
-        tone="high"
+        tone={high ? 'high' : 'neutral'}
         loading={risks.isLoading}
-        hint={<Delta delta={dHigh} />}
+        hint={<Delta delta={dHigh} showText />}
         to="/"
       />
       <KpiCard
         label={t('sim.facilitiesAtRisk')}
         value={facilities}
         icon={Building2}
+        tone="neutral"
         loading={dash.isLoading}
-        hint={<Delta delta={dFac} />}
+        hint={<Delta delta={dFac} showText />}
       />
       <KpiCard
         label={t('sim.criticalMedicines')}
         value={criticalMeds}
         icon={Pill}
+        tone={criticalMeds ? 'critical' : 'neutral'}
         loading={dash.isLoading}
-        hint={<Delta delta={dMeds} />}
+        hint={<Delta delta={dMeds} showText />}
       />
     </div>
   )

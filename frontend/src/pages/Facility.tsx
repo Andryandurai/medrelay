@@ -2,6 +2,8 @@
 // Header: type, block, cold chain (+ fridge status), data-freshness badge, active scenario label, risk counts and
 // value at expiry risk (GET /facilities/{id}, /sim/state). Inventory table from GET /inventory?facility_id= with
 // CoverRibbon + RiskChip; each row opens /medicine/:facilityId/:medicineId.
+// UI-POLISH B9: numeric facts (value at risk, risk counts) use the shared metric scale (text-metric-sm); quantities
+// carry their unit via unitLabel ('40 tablets').
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -19,7 +21,7 @@ import { SectionCard } from '@/components/SectionCard'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
-import { formatDate, formatDays, formatINR, formatNumber } from '@/lib/format'
+import { formatDate, formatDays, formatINR, formatNumber, unitLabel } from '@/lib/format'
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -73,7 +75,11 @@ export default function Facility() {
       key: 'onHand',
       header: t('facilityPage.col.onHand'),
       align: 'right',
-      cell: (r) => <span className="tabular-nums">{formatNumber(r.on_hand)}</span>,
+      cell: (r) => (
+        <span className="whitespace-nowrap tabular-nums">
+          {formatNumber(r.on_hand)} <span className="text-xs text-muted">{unitLabel(r.medicine.unit, r.on_hand)}</span>
+        </span>
+      ),
       sortValue: (r) => r.on_hand,
     },
     {
@@ -211,7 +217,7 @@ export default function Facility() {
                 )}
               </Fact>
               <Fact label={t('facilityPage.valueAtRisk')}>
-                <span className="tabular-nums">{formatINR(f.value_at_risk_inr, { compact: true })}</span>
+                <span className="text-metric-sm tabular-nums">{formatINR(f.value_at_risk_inr, { compact: true })}</span>
               </Fact>
               <div className="col-span-2 md:col-span-3 xl:col-span-6">
                 <dt className="sr-only">{t('command.drawer.riskCounts')}</dt>
@@ -219,7 +225,7 @@ export default function Facility() {
                   {LEVELS.map((l: Level) => (
                     <span key={l} className="inline-flex items-center gap-1 text-sm">
                       <RiskChip level={l} size="sm" />
-                      <span className="font-semibold tabular-nums">{formatNumber(f.risk_counts?.[l] ?? 0)}</span>
+                      <span className="text-metric-sm tabular-nums">{formatNumber(f.risk_counts?.[l] ?? 0)}</span>
                     </span>
                   ))}
                 </dd>

@@ -1,13 +1,18 @@
 // Impact (plan 8.3, demo step 8): POST /sim/impact?days= replays simulated days under three policies (reactive,
 // static max-min, MedRelay). Shows per-KPI comparison bars (Recharts small multiples) and a KPI table, always
 // labelled "Simulated outcome on simulated data". A 404 means the simulator is not deployed yet: friendly state.
+// UI-POLISH D1: ImpactHeadline states the result first; the simulation label is a neutral chip (never a risk
+// colour) that stays visible while the run is pending; 'Run again' keeps the last result on screen at half opacity
+// next to the spinner line (skeletons only on the first run).
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart3, FlaskConical, Hammer, Play, RotateCcw } from 'lucide-react'
 import '@/components/impact/i18n'
 import { useRunImpact } from '@/api/hooks'
+import type { ImpactOut } from '@/api/types'
 import { isApiError } from '@/api/client'
 import { ImpactCharts } from '@/components/impact/ImpactCharts'
+import { ImpactHeadline } from '@/components/impact/ImpactHeadline'
 import { ImpactTable } from '@/components/impact/ImpactTable'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionCard } from '@/components/SectionCard'
@@ -16,6 +21,7 @@ import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { EmptyState, ErrorState } from '@/components/ui/states'
+import { cn } from '@/lib/utils'
 import { useCan } from '@/stores/auth'
 
 const DAY_OPTIONS = [30, 60, 90]
@@ -24,16 +30,16 @@ function SimulationLabel({ text }: { text: string }) {
   return (
     <p
       role="note"
-      className="inline-flex items-center gap-2 rounded-lg border border-medium/40 bg-medium-soft px-3 py-1.5 text-sm font-semibold text-medium-fg"
+      className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted"
     >
-      <FlaskConical className="size-4" aria-hidden />
+      <FlaskConical className="size-3.5" aria-hidden />
       {text}
     </p>
   )
 }
 
 export default function Impact() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const canRun = useCan('impact:run')
   const impact = useRunImpact()
   const [days, setDays] = useState(90)
@@ -47,11 +53,16 @@ export default function Impact() {
     }
   }, [canRun, impact])
 
-  const data = impact.data
+  // Keep the last successful result: a re-run resets the mutation's data, but the old charts stay (dimmed).
+  const [last, setLast] = useState<ImpactOut | null>(null)
+  if (impact.data && impact.data !== last) setLast(impact.data)
+  const data = impact.data ?? last ?? undefined
+  const rerunning = impact.isPending && !!data
   // 405 too: until the route exists, the server's SPA fallback answers POST /sim/impact with 405.
   const notAvailable =
     isApiError(impact.error) && [404, 405, 501].includes(impact.error.status)
-  const label = data?.label || t('impact.label')
+  // The API's label is English; the Tamil UI shows the same caveat in Tamil (same meaning, impact.label).
+  const label = (i18n.language !== 'ta' && data?.label) || t('impact.label')
 
   return (
     <>
@@ -90,7 +101,14 @@ export default function Impact() {
         </p>
       )}
 
-      {impact.isPending ? (
+      {rerunning && (
+        <p className="mb-3 flex items-center gap-2 text-sm text-muted" role="status">
+          <Spinner size={16} />
+          {t('impact.running', { days: impact.variables ?? days })}
+        </p>
+      )}
+
+      {impact.isPending && !data ? (
         <div className="space-y-5" aria-busy="true">
           <p className="flex items-center gap-2 text-sm text-muted" role="status">
             <Spinner size={16} />
@@ -102,7 +120,7 @@ export default function Impact() {
             ))}
           </div>
         </div>
-      ) : notAvailable ? (
+      ) : notAvailable && !impact.isPending ? (
         <div className="rounded-xl border border-dashed border-line-strong bg-surface">
           <EmptyState
             icon={Hammer}
@@ -118,7 +136,7 @@ export default function Impact() {
             }
           />
         </div>
-      ) : impact.isError ? (
+      ) : impact.isError && !impact.isPending ? (
         <div className="rounded-xl border border-line bg-surface">
           <ErrorState error={impact.error} onRetry={canRun ? () => impact.mutate(days) : undefined} />
         </div>
@@ -127,7 +145,11 @@ export default function Impact() {
           <EmptyState icon={BarChart3} title={t('impact.noRunTitle')} description={t('impact.noRunBody')} />
         </div>
       ) : (
-        <div className="space-y-5">
+        <div
+          className={cn('space-y-5 transition-opacity duration-200', rerunning && 'opacity-50')}
+          aria-busy={rerunning || undefined}
+        >
+          <ImpactHeadline data={data} />
           <SectionCard title={t('impact.comparison')} description={t('impact.comparisonHint')}>
             <ImpactCharts policies={data.policies} />
           </SectionCard>

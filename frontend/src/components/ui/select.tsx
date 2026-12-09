@@ -16,7 +16,7 @@ export function Select({
   return (
     <div className={cn('relative inline-flex w-full', className)}>
       <select
-        className="min-h-11 w-full appearance-none rounded-lg border border-line-strong bg-surface py-2 pr-9 pl-3 text-sm text-ink transition-colors duration-150 focus-visible:border-brand disabled:opacity-60"
+        className="min-h-11 w-full appearance-none rounded-lg border border-field bg-surface py-2 pr-9 pl-3 text-sm text-ink transition-colors duration-150 focus-visible:border-brand disabled:opacity-60"
         {...rest}
       >
         {placeholder !== undefined && <option value="">{placeholder}</option>}

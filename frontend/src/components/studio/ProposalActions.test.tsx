@@ -1,11 +1,12 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Proposal } from '@/api/types'
+import type { DemoAccount, Proposal, User } from '@/api/types'
 import { makeQueryClient, Providers } from '@/app/providers'
 import { useAuth } from '@/stores/auth'
 import { groupItems } from '@/components/procurement/SuggestionTable'
+import { RelayTrack } from '@/components/transfers/RelayTrack'
 import { TransferCard } from '@/components/transfers/TransferCard'
 import { ProposalActions } from './ProposalActions'
 
@@ -143,6 +144,9 @@ describe('ProposalActions (Redistribution Studio)', () => {
     await userEvent.click(screen.getByRole('button', { name: /^Approve$/ }))
     expect(await screen.findByText('Transfer approved')).toBeInTheDocument()
     expect(screen.getByText('Approved')).toBeInTheDocument()
+    // C1: the overlay says what moves and who acts next (from the API response).
+    expect(screen.getByText('120 capsules · B → A')).toBeInTheDocument()
+    expect(screen.getByText('Next: B dispatches.')).toBeInTheDocument()
     await waitFor(() => expect(calls.some((c) => c.url.endsWith('/transfers/7/note.pdf'))).toBe(true))
     await waitFor(() => expect(createUrl).toHaveBeenCalled())
   })
@@ -165,6 +169,59 @@ describe('ProposalActions (Redistribution Studio)', () => {
   })
 })
 
+describe('RelayTrack (who acts next)', () => {
+  const original = useAuth.getState().switchDemoAccount
+  beforeEach(() => useAuth.setState({ token: 'tok', user: null }))
+  afterEach(() => {
+    useAuth.setState({ switchDemoAccount: original })
+    vi.restoreAllMocks()
+  })
+
+  it('after approval: Approved is done, Dispatched is next, and the donor pharmacist can take over', async () => {
+    const accounts: DemoAccount[] = [
+      { email: 'pharmacist.b@medrelay.demo', name: 'Ravi K.', role: 'PHARMACIST', title: 'Pharmacist', description: 'Dispatches stock', facility_name: 'Facility B', password: 'x', available: true },
+    ]
+    mockApi((url) => (url.endsWith('/auth/demo-accounts') ? accounts : undefined))
+    const switchDemoAccount = vi.fn(async () => ({ name: 'Ravi K.' }) as User)
+    useAuth.setState({ switchDemoAccount })
+    const p = proposal({ status: 'APPROVED', allowed_actions: [], approved_by_name: 'Dr. Kavya Raman', approved_sim_date: '2026-12-09' })
+    render(
+      <Providers client={makeQueryClient()}>
+        <MemoryRouter initialEntries={['/redistribution']}>
+          <Routes>
+            <Route path="/redistribution" element={<RelayTrack proposal={p} />} />
+            <Route path="/transfers" element={<p>Transfers board</p>} />
+          </Routes>
+        </MemoryRouter>
+      </Providers>,
+    )
+    const steps = within(screen.getByRole('list', { name: 'Transfer progress' })).getAllByRole('listitem')
+    expect(steps).toHaveLength(4)
+    // A step completed since this proposal was last shown fills in (shortly after the first paint).
+    await waitFor(() => expect(steps[2]).toHaveAttribute('aria-current', 'step'))
+    expect(steps[1]).toHaveTextContent(/Approved.*done.*Dr\. Kavya Raman · 9 Dec 2026/)
+    expect(steps[2]).toHaveTextContent('Waiting for B')
+    expect(screen.getByText('Next: Facility B dispatches the stock.')).toBeInTheDocument()
+    await userEvent.click(await screen.findByRole('button', { name: 'Continue as Ravi K.' }))
+    expect(switchDemoAccount).toHaveBeenCalledWith('pharmacist.b@medrelay.demo')
+    expect(await screen.findByText('Transfers board')).toBeInTheDocument()
+  })
+
+  it('offers the real action when the user may take it, and renders nothing while proposed or rejected', () => {
+    mockApi(() => undefined)
+    const { unmount } = renderUi(<RelayTrack proposal={proposal({ status: 'IN_TRANSIT', allowed_actions: ['receive'], eta_sim_date: '2026-12-12' })} />)
+    expect(screen.getByText('Next: Facility A confirms receipt (ETA 12 Dec 2026).')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeInTheDocument()
+    unmount()
+    for (const status of ['PROPOSED', 'REJECTED'] as const) {
+      const { unmount: u } = renderUi(<RelayTrack proposal={proposal({ status })} />)
+      expect(screen.queryByRole('list', { name: 'Transfer progress' })).toBeNull()
+      expect(screen.queryByText(/^Next:/)).toBeNull()
+      u()
+    }
+  })
+})
+
 describe('TransferCard', () => {
   afterEach(() => vi.restoreAllMocks())
   it('shows Dispatch / Receive only when allowed', async () => {
@@ -174,6 +231,10 @@ describe('TransferCard', () => {
       <TransferCard transfer={proposal({ status: 'APPROVED', allowed_actions: ['dispatch'] })} onDispatch={onDispatch} onReceive={onReceive} />,
     )
     expect(screen.queryByRole('button', { name: /Receive/ })).toBeNull()
+    // C2/C3: the compact relay replaces the status badge; the quantity reads in plural units.
+    const relay = screen.getByRole('list', { name: 'Transfer progress' })
+    expect(within(relay).getAllByRole('listitem')[2]).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByText('120 capsules')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Dispatch/ }))
     expect(onDispatch).toHaveBeenCalledTimes(1)
     unmount()

@@ -60,6 +60,11 @@ describe('Expiry Radar page', () => {
     expect(within(table).getByText('LX-1')).toBeInTheDocument()
     expect(within(table).getByText('LZ-1')).toBeInTheDocument()
 
+    // Opens on the answer: the highest-value batch (LX-1, ₹35,000) is selected and its Why is visible.
+    expect(await screen.findByText('Lot LX-1 at B expires in 7 days', undefined, { timeout: 5000 })).toBeInTheDocument()
+    expect(within(table).getByText('LX-1').closest('tr')).toHaveAttribute('aria-selected', 'true')
+    expect(within(table).getByText('LZ-1').closest('tr')).toHaveAttribute('aria-selected', 'false')
+
     // TRANSFER badge links to the Studio filtered by the medicine.
     const link = within(table).getByRole('link', { name: /Open the Redistribution Studio for Medicine X/ })
     expect(link).toHaveAttribute('href', '/redistribution?medicine=7')

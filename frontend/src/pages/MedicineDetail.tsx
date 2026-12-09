@@ -2,6 +2,8 @@
 // Header (RiskChip, days of cover, stockout range), forecast chart (history bars, P50 forecast + P10-P90 band,
 // projected stock to a stockout marker, incoming shipments, today line), Why panel for the risk subject,
 // model card, FEFO batches table and recommended actions. Every number comes from the API.
+// UI-POLISH B9: stat tiles use the shared metric scale (text-metric-sm); the h1 shows the full medicine name
+// ('Medicine X · ...'); the forecast and Why cards are guided-demo targets ('forecast', 'why').
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -22,13 +24,13 @@ import { RecommendedActions } from '@/components/forecast/RecommendedActions'
 import { Button } from '@/components/ui/button'
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
-import { formatDate, formatDayRange, formatDays, formatNumber } from '@/lib/format'
+import { formatDate, formatDayRange, formatDays, formatNumber, unitLabel } from '@/lib/format'
 
 function HeaderStat({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0 rounded-xl border border-line bg-surface px-4 py-3 shadow-card">
       <p className="text-xs font-medium text-muted">{label}</p>
-      <div className="mt-1 text-lg font-semibold tabular-nums">{children}</div>
+      <div className="mt-1 text-metric-sm tabular-nums [&_p]:tracking-normal">{children}</div>
     </div>
   )
 }
@@ -83,7 +85,7 @@ export default function MedicineDetail() {
         icon={Pill}
         title={
           f ? (
-            <MedicineName medicine={f.medicine} showMeta />
+            <MedicineName medicine={f.medicine} showMeta full />
           ) : fq.isLoading ? (
             <Skeleton className="h-7 w-64" />
           ) : (
@@ -122,6 +124,9 @@ export default function MedicineDetail() {
                 </HeaderStat>
                 <HeaderStat label={t('forecast.onHand')}>
                   {formatNumber(risk?.on_hand ?? null)}
+                  {f && risk && (
+                    <span className="ml-1 text-xs font-normal tracking-normal text-muted">{unitLabel(f.medicine.unit, risk.on_hand)}</span>
+                  )}
                   <p className="text-xs font-normal text-muted">
                     {t('forecast.incoming')}: {formatNumber(risk?.incoming_qty ?? null)}
                   </p>
@@ -137,7 +142,7 @@ export default function MedicineDetail() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
-            <SectionCard title={t('forecast.chartTitle')} icon={ChartLine} description={t('forecast.chartDesc')}>
+            <SectionCard tourId="forecast" title={t('forecast.chartTitle')} icon={ChartLine} description={t('forecast.chartDesc')}>
               {fq.isLoading && !f ? (
                 <Skeleton className="h-[480px] w-full" />
               ) : f && (f.history.length || f.forecast.length || f.projected_stock.length) ? (
@@ -159,7 +164,7 @@ export default function MedicineDetail() {
               )}
             </SectionCard>
 
-            <SectionCard title={t('forecast.whyTitle')} icon={Lightbulb} className="overflow-x-clip">
+            <SectionCard tourId="why" title={t('forecast.whyTitle')} icon={Lightbulb} className="overflow-x-clip">
               {rq.isLoading && !f ? (
                 <SkeletonText lines={5} />
               ) : riskId !== null ? (

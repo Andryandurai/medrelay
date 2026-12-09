@@ -12,6 +12,7 @@ export type ChartColors = {
   line: string
   surface: string
   critical: string
+  criticalFg: string
   high: string
 }
 
@@ -24,6 +25,7 @@ const FALLBACK: ChartColors = {
   line: '#e2e8f0',
   surface: '#ffffff',
   critical: '#c81e3a',
+  criticalFg: '#a3172f',
   high: '#e2582b',
 }
 
@@ -36,6 +38,7 @@ const VARS: Record<keyof ChartColors, string> = {
   line: '--mr-border',
   surface: '--mr-surface',
   critical: '--mr-critical',
+  criticalFg: '--mr-critical-fg',
   high: '--mr-high',
 }
 

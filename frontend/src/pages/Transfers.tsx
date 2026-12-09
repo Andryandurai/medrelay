@@ -1,10 +1,13 @@
 // Transfers board (plan 8.3 "Transfers tracker"): kanban Approved -> Dispatched / In transit -> Received / Closed,
 // with Rejected / Expired / Superseded collapsed below. Dispatch and Receive follow allowed_actions; Receive opens a
 // dialog with the received quantity prefilled. Proposed items live in the Redistribution Studio (linked count).
-import { useMemo, useState } from 'react'
+// UI-POLISH C3: each card shows its relay (compact RelayTrack); after a dispatch or receipt the card that moved
+// gets a brief teal wash in its new column (animate-arrive, 1200ms); empty columns say how cards arrive; the board
+// grid is the guided demo's 'transfers-board' target.
+import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CircleCheckBig, Inbox, PackageOpen, Truck } from 'lucide-react'
+import { ArrowRight, CircleCheckBig, PackageOpen, Truck } from 'lucide-react'
 import { useCancelTransfer, useDispatchTransfer, useProposals, useTransfers } from '@/api/hooks'
 import type { Proposal, ProposalStatus } from '@/api/types'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
@@ -22,6 +25,7 @@ import '@/components/studio/i18n'
 type ColumnDef = {
   key: string
   titleKey: string
+  emptyKey: string
   statuses: ProposalStatus[]
   icon: typeof Truck
   sortDate: (p: Proposal) => string | null
@@ -32,6 +36,7 @@ const COLUMNS: ColumnDef[] = [
   {
     key: 'approved',
     titleKey: 'wf.transfers.colApproved',
+    emptyKey: 'wf.transfers.emptyApproved',
     statuses: ['APPROVED'],
     icon: CircleCheckBig,
     sortDate: (p) => p.approved_sim_date,
@@ -39,6 +44,7 @@ const COLUMNS: ColumnDef[] = [
   {
     key: 'moving',
     titleKey: 'wf.transfers.colMoving',
+    emptyKey: 'wf.transfers.emptyMoving',
     statuses: ['DISPATCHED', 'IN_TRANSIT'],
     icon: Truck,
     sortDate: (p) => p.eta_sim_date ?? p.dispatched_sim_date,
@@ -46,6 +52,7 @@ const COLUMNS: ColumnDef[] = [
   {
     key: 'done',
     titleKey: 'wf.transfers.colDone',
+    emptyKey: 'wf.transfers.emptyDone',
     statuses: ['RECEIVED', 'CLOSED'],
     icon: PackageOpen,
     sortDate: (p) => p.received_sim_date,
@@ -76,6 +83,13 @@ export default function Transfers() {
   const [dispatchingId, setDispatchingId] = useState<number | null>(null)
   const cancel = useCancelTransfer()
   const [cancelling, setCancelling] = useState<Proposal | null>(null)
+  // The card that just moved columns (dispatch / receipt): it arrives with a teal wash for 1200ms.
+  const [justMoved, setJustMoved] = useState<number | null>(null)
+  useEffect(() => {
+    if (justMoved === null) return
+    const id = setTimeout(() => setJustMoved(null), 1200)
+    return () => clearTimeout(id)
+  }, [justMoved])
 
   const grouped = useMemo(() => {
     const rows = transfers.data ?? []
@@ -95,6 +109,7 @@ export default function Transfers() {
     setDispatchingId(p.id)
     try {
       await dispatch.mutateAsync(p.id)
+      setJustMoved(p.id)
       toast.success(t('wf.transfers.dispatched'), `${p.from_facility.name} → ${p.to_facility.name}`)
     } catch (e) {
       toast.error(e)
@@ -155,7 +170,7 @@ export default function Transfers() {
           ))}
         </div>
       ) : total === 0 ? (
-        <div className="rounded-xl border border-line bg-surface">
+        <div className="rounded-xl border border-line bg-surface" data-tour="transfers-board">
           <EmptyState
             icon={Truck}
             title={t('wf.transfers.emptyBoard')}
@@ -169,7 +184,7 @@ export default function Transfers() {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 lg:grid-cols-3">
+          <div className="grid gap-4 lg:grid-cols-3" data-tour="transfers-board">
             {grouped.columns.map((c) => {
               const Icon = c.icon
               const headingId = `col-${c.key}`
@@ -182,15 +197,14 @@ export default function Transfers() {
                   <h2 id={headingId} className="flex items-center gap-2 border-b border-line px-3 py-2.5 text-sm font-semibold">
                     <Icon className="size-4 text-brand" aria-hidden />
                     {t(c.titleKey)}
-                    <Badge tone="neutral" className="ml-auto tabular-nums">
+                    <Badge tone="neutral" className="ml-auto min-w-6 justify-center tabular-nums">
                       {c.items.length}
                     </Badge>
                   </h2>
                   <div className={cn('flex flex-col gap-2 p-2.5', 'lg:max-h-[calc(100vh-16rem)] lg:overflow-y-auto')}>
                     {c.items.length === 0 ? (
-                      <p className="flex items-center justify-center gap-2 py-8 text-sm text-subtle">
-                        <Inbox className="size-4" aria-hidden />
-                        {t('wf.transfers.empty')}
+                      <p className="rounded-lg border-2 border-dashed border-line p-6 text-center text-sm text-muted">
+                        {t(c.emptyKey)}
                       </p>
                     ) : (
                       c.items.map((p) => (
@@ -201,6 +215,7 @@ export default function Transfers() {
                           onReceive={setReceiving}
                           onCancel={setCancelling}
                           dispatching={dispatchingId === p.id}
+                          arrived={justMoved === p.id}
                         />
                       ))
                     )}
@@ -252,7 +267,7 @@ export default function Transfers() {
         </>
       )}
 
-      <ReceiveDialog transfer={receiving} onClose={() => setReceiving(null)} />
+      <ReceiveDialog transfer={receiving} onClose={() => setReceiving(null)} onReceived={(p) => setJustMoved(p.id)} />
       <ConfirmDialog
         open={cancelling !== null}
         onClose={() => setCancelling(null)}

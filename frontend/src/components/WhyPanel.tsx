@@ -3,13 +3,16 @@
 // className, compact? (hides affected facilities), onAction? (called for a recommended action; default links:
 // proposal -> /redistribution?proposal=id, expiry -> /expiry, procurement/PO -> /procurement, transfer -> /transfers).
 // Fetches GET /explanations/{type}/{id}?lang=<current UI language>. Shows headline, driver chips, text, affected
-// facilities, recommended actions, a TEMPLATE/LLM method badge and a "facts" toggle with the raw facts JSON.
+// facilities, recommended actions, a "From facts" / "AI-phrased" method badge and a "facts" toggle with the raw
+// facts JSON. Drivers are a two-column fact grid (risk facts first with ↑, good facts with a shield, then neutral;
+// icons plus sr-only text, never colour alone). "தமிழில் படிக்க" / "ஆங்கிலத்தில் படிக்க" switches only this panel's
+// language (a local override passed to useExplanation); the labels never contain "English" or "தமிழ்" (E2E).
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ArrowRight, Braces, Sparkles } from 'lucide-react'
+import { ArrowRight, Braces, Languages, ShieldCheck, Sparkles, TrendingUp } from 'lucide-react'
 import { useExplanation } from '@/api/hooks'
-import type { ExplanationOut, SubjectType } from '@/api/types'
+import type { ExplanationOut, Lang, SubjectType } from '@/api/types'
 import { cn } from '@/lib/utils'
 import { FacilityName } from './EntityName'
 import { ErrorState } from './ui/states'
@@ -18,11 +21,7 @@ import { Tooltip } from './ui/tooltip'
 
 type Action = ExplanationOut['recommended_actions'][number]
 
-const driverTone = {
-  risk: 'bg-high-soft text-high-fg ring-high/30',
-  good: 'bg-low-soft text-low-fg ring-low/30',
-  neutral: 'bg-surface-2 text-muted ring-line-strong',
-}
+const toneOrder: Record<string, number> = { risk: 0, good: 1, neutral: 2 }
 
 /** Default in-app link for a recommended action (null = not navigable). */
 export function actionHref(a: Action): string | null {
@@ -54,13 +53,19 @@ export function WhyPanel({
   compact?: boolean
   onAction?: (a: Action) => void
 }) {
-  const { t } = useTranslation()
-  const q = useExplanation(subject_type, subject_id)
+  const { t, i18n } = useTranslation()
+  const ui: Lang = i18n.language === 'ta' ? 'ta' : 'en'
+  const [langOverride, setLangOverride] = useState<Lang | null>(null)
+  const shownLang = langOverride ?? ui
+  const q = useExplanation(subject_type, subject_id, langOverride ?? undefined)
   const [showFacts, setShowFacts] = useState(false)
   const factsId = useId()
   const ex = q.data
   // Tolerate partial responses (missing arrays/text) instead of crashing the page.
-  const drivers = ex?.drivers ?? []
+  const drivers = (ex?.drivers ?? [])
+    .map((d, i) => ({ d, i }))
+    .sort((a, b) => (toneOrder[a.d.tone] ?? 2) - (toneOrder[b.d.tone] ?? 2) || a.i - b.i)
+    .map((x) => x.d)
   const affected = ex?.affected_facilities ?? []
   const actions = ex?.recommended_actions ?? []
 
@@ -81,10 +86,32 @@ export function WhyPanel({
   if (q.isError) return <ErrorState compact error={q.error} onRetry={() => q.refetch()} className={className} />
   if (!ex) return <p className={cn('text-sm text-muted', className)}>{t('why.none')}</p>
 
+  const toTamil = shownLang !== 'ta'
+  const readLabel = toTamil ? t('why.readIn') : t('why.readInEn', { lng: 'ta' })
   return (
     <div className={cn('space-y-3', className)}>
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-base leading-6 font-semibold">{ex.headline}</p>
+      {/* The actions wrap under the headline in narrow columns (Medicine detail), so it never collapses to one
+          word per line. */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+        <p
+          lang={shownLang}
+          className={cn('min-w-[12rem] flex-1 text-base leading-6 font-semibold', shownLang === 'ta' && 'leading-[1.7]')}
+        >
+          {ex.headline}
+        </p>
+        <div className="flex shrink-0 items-center gap-1">
+        <button
+          type="button"
+          lang="ta"
+          onClick={() => {
+            const target: Lang = toTamil ? 'ta' : 'en'
+            setLangOverride(target === ui ? null : target)
+          }}
+          className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand-ink hover:bg-surface-2"
+        >
+          <Languages className="size-4" aria-hidden />
+          {readLabel}
+        </button>
         <Tooltip content={t('why.methodHint')} align="end">
           <span
             tabIndex={0}
@@ -97,26 +124,35 @@ export function WhyPanel({
             {ex.method === 'LLM' ? t('why.llm') : t('why.template')}
           </span>
         </Tooltip>
+        </div>
       </div>
 
       {drivers.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label={t('why.drivers')}>
-          {drivers.map((d) => (
-            <li
-              key={d.key}
-              className={cn(
-                'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ring-1 ring-inset',
-                driverTone[d.tone] ?? driverTone.neutral,
-              )}
-            >
-              <span className="font-semibold tabular-nums">{d.value}</span>
-              <span>{d.label}</span>
+        <ul lang={shownLang} className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-line p-3" aria-label={t('why.drivers')}>
+          {drivers.map((d, i) => (
+            <li key={d.key} className={cn('min-w-0', drivers.length % 2 === 1 && i === drivers.length - 1 && 'col-span-2')}>
+              <span className="block text-xs leading-4 text-muted">{d.label}</span>
+              <span className="mt-0.5 flex items-center gap-1 text-base font-semibold text-ink tabular-nums">
+                {d.tone === 'risk' && (
+                  <>
+                    <TrendingUp className="size-3.5 shrink-0 text-high-fg" aria-hidden />
+                    <span className="sr-only">{t('why.raises')}: </span>
+                  </>
+                )}
+                {d.tone === 'good' && (
+                  <>
+                    <ShieldCheck className="size-3.5 shrink-0 text-low-fg" aria-hidden />
+                    <span className="sr-only">{t('why.lowers')}: </span>
+                  </>
+                )}
+                {d.value}
+              </span>
             </li>
           ))}
         </ul>
       )}
 
-      <div className="space-y-2 text-sm leading-6 text-ink">
+      <div lang={shownLang} className={cn('max-w-prose space-y-2 text-sm leading-6 text-ink', shownLang === 'ta' && 'leading-[1.7]')}>
         {(ex.text ?? '')
           .split(/\n{2,}/)
           .filter(Boolean)
@@ -145,7 +181,7 @@ export function WhyPanel({
             {actions.map((a, i) => {
               const href = actionHref(a)
               const cls =
-                'inline-flex min-h-9 items-center gap-1.5 rounded-md text-sm font-medium text-brand-ink hover:underline'
+                'inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-brand-ink hover:underline'
               return (
                 <li key={`${a.type}-${a.target_id ?? i}`}>
                   {onAction ? (
@@ -177,7 +213,7 @@ export function WhyPanel({
           aria-expanded={showFacts}
           aria-controls={factsId}
           onClick={() => setShowFacts((s) => !s)}
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-md text-xs font-semibold text-muted hover:text-ink"
+          className="inline-flex min-h-9 pointer-coarse:min-h-11 items-center gap-1.5 rounded-md text-xs font-semibold text-muted hover:text-ink"
         >
           <Braces className="size-3.5" aria-hidden />
           {showFacts ? t('why.hideFacts') : t('why.showFacts')}

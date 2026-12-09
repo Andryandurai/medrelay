@@ -1,7 +1,8 @@
 // SuggestionTable: procurement suggestions (plan 6.6), sortable, optionally grouped by VED or ABC, with RiskChip,
 // a "transfers already cover N units" hint and row selection for "Create PO" (only when `selectable`).
 // Props: items (ProcurementItem[] | undefined), loading, error, onRetry, groupBy ('none'|'ved'|'abc'),
-// selectable, selected (Set<number>), onToggle(id), onRowClick?(item).
+// selectable, selected (Set<number>), onToggle(id), onRowClick?(item), selectedId? (the row whose Why drawer is
+// open: teal left edge via DataTable selectedKey). Quantities use plural unit labels ('500 capsules').
 import { useTranslation } from 'react-i18next'
 import { ShoppingCart, Truck } from 'lucide-react'
 import type { ProcurementItem } from '@/api/types'
@@ -10,7 +11,7 @@ import { FacilityName, MedicineName } from '@/components/EntityName'
 import { levelRank, RiskChip } from '@/components/RiskChip'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/states'
-import { formatINR, formatNumber } from '@/lib/format'
+import { formatINR, formatNumber, unitLabel } from '@/lib/format'
 import '@/components/studio/i18n'
 
 export type GroupBy = 'none' | 'ved' | 'abc'
@@ -46,6 +47,7 @@ export function SuggestionTable({
   selected,
   onToggle,
   onRowClick,
+  selectedId,
 }: {
   items: ProcurementItem[] | undefined
   loading?: boolean
@@ -56,6 +58,7 @@ export function SuggestionTable({
   selected: Set<number>
   onToggle: (id: number) => void
   onRowClick?: (item: ProcurementItem) => void
+  selectedId?: number
 }) {
   const { t } = useTranslation()
 
@@ -125,7 +128,8 @@ export function SuggestionTable({
       cell: (r) => (
         <div className="space-y-0.5">
           <div className="font-semibold tabular-nums">
-            {formatNumber(r.qty)} <span className="text-xs font-normal text-muted">{r.medicine.unit}</span>
+            {formatNumber(r.qty)}{' '}
+            <span className="text-xs font-normal text-muted">{unitLabel(r.medicine.unit, r.qty)}</span>
           </div>
           <div className="text-xs text-muted tabular-nums">{t('wf.studio.packs', { count: r.packs })}</div>
           {r.transfer_covered_qty > 0 && (
@@ -178,6 +182,7 @@ export function SuggestionTable({
         error={error}
         onRetry={onRetry}
         onRowClick={onRowClick}
+        selectedKey={selectedId}
         caption={t('wf.procurement.suggestions')}
         rowClassName={(r) => (r.budget_ok || r.status === 'IN_PO' ? undefined : 'bg-surface-2/40')}
         empty={empty}
@@ -202,6 +207,7 @@ export function SuggestionTable({
             rows={g.items}
             rowKey={(r) => r.id}
             onRowClick={onRowClick}
+            selectedKey={selectedId}
             caption={`${t('wf.procurement.suggestions')}: ${g.key}`}
             rowClassName={(r) => (r.budget_ok || r.status === 'IN_PO' ? undefined : 'bg-surface-2/40')}
           />

@@ -124,7 +124,58 @@ describe('Scenario Lab', () => {
     expect(screen.getByRole('button', { name: /\+1 day/ })).toBeDisabled()
     expect(screen.getByRole('button', { name: /Play/ })).toBeDisabled()
     expect(await screen.findByRole('switch', { name: 'Flood' })).toBeDisabled()
-    expect(screen.queryByRole('button', { name: /Reset demo/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Reset to Scenario 0/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Recompute/ })).toBeNull()
+  })
+
+  it('after +7 days the change digest tells the before/after story from the API, and explains new risks', async () => {
+    useAuth.setState({ token: 't', user: admin })
+    let after = false
+    const facA = { id: 1, code: 'FA', name: 'Facility Alpha PHC', label: 'A' }
+    const medX = { id: 7, code: 'MX', name: 'Amoxicillin', display_name: 'Medicine X · Amoxicillin 500 mg', label: 'X', ved_class: 'V', cold_chain: false, unit: 'capsule' }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
+      const date = after ? '2026-12-16' : '2026-12-09'
+      if (method === 'POST' && url.includes('/sim/advance?days=7')) {
+        after = true
+        return json({ state: state('2026-12-16'), run, events: [] })
+      }
+      if (url.includes('/sim/state')) return json(state(date))
+      if (url.includes('/engine/runs')) return json([run])
+      if (url.includes('/facilities')) return json([facA])
+      if (url.includes('/inventory'))
+        return json([{ facility: facA, medicine: medX, on_hand: 16, batches: [], daily_p50: 4, days_of_cover: 4, lead_time_days: 7, risk_level: after ? 'CRITICAL' : 'HIGH', idle: false }])
+      if (url.includes('/dashboard/summary'))
+        return json({
+          sim_date: date,
+          run_id: 'run-1',
+          kpis: { facilities_at_risk: after ? 5 : 3, critical_medicines: after ? 4 : 2, expiry_value_30d_inr: 0, pending_approvals: 2, units_at_risk_30d: 0, in_transit: 0 },
+          activity: [],
+        })
+      return json([])
+    })
+    renderPage()
+    expect(await screen.findByText('9 Dec 2026')).toBeInTheDocument()
+    expect(screen.getByText(/Tip: approve Scenario 0's transfers first/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('3')).toBeInTheDocument()) // dashboard cached before the action
+
+    await userEvent.click(screen.getByRole('button', { name: '+7 days' }))
+    expect(await screen.findByRole('heading', { name: '7 simulated days: 9 Dec → 16 Dec 2026' })).toBeInTheDocument()
+    expect(screen.getByText('Engines re-ran in 1.2 s.')).toBeInTheDocument()
+    expect(screen.getByText('Facilities at risk: 3 before, 5 now')).toBeInTheDocument()
+    expect(screen.getByText('Critical medicines: 2 before, 4 now')).toBeInTheDocument()
+    expect(screen.getByText('Pending approvals: 2 before, 2 now')).toBeInTheDocument()
+    const pair = screen.getByRole('link', { name: /Facility A × Medicine X/ })
+    expect(pair).toHaveAttribute('href', '/medicine/1/7')
+    expect(within(pair).getByText('HIGH')).toBeInTheDocument()
+    expect(within(pair).getByText('CRITICAL')).toBeInTheDocument()
+    // D32: proposals wait for a person, so idle days accumulate risk; one calm line says so.
+    expect(screen.getByText(/New risks appear because the proposals were not approved/)).toBeInTheDocument()
+    expect(screen.getByText(/Engines finished in 1.2 s/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.queryByRole('heading', { name: /simulated days/ })).toBeNull()
   })
 })

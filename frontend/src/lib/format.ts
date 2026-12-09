@@ -81,10 +81,26 @@ export function formatSignedPercent(pct: Num, decimals = 0): string {
   return `${pct > 0 ? '+' : ''}${nf(decimals).format(pct)}%`
 }
 
-/** Quantity with unit: (1200, "tablet") -> "1,200 tablet". */
+/** Count units that take a plural "s" in English (Tamil and mass units such as "ml" are unchanged). */
+// 'inhaler' is the seed's unit for salbutamol ("7 inhalers").
+const COUNT_UNITS = new Set(['tablet', 'capsule', 'ampoule', 'vial', 'sachet', 'bottle', 'tube', 'strip', 'pack', 'dose', 'inhaler'])
+
+/**
+ * Unit word for a count, in the UI language (default: the current <html lang>, which i18n mirrors):
+ * ("capsule", 16) -> "capsules", ("capsule", 1) -> "capsule", ("ml", 5) -> "ml". Tamil is unchanged.
+ */
+export function unitLabel(unit: string | null | undefined, n: Num, lang?: string): string {
+  if (!unit) return ''
+  const l = lang ?? (isTamil() ? 'ta' : 'en')
+  if (l !== 'en' || n === 1) return unit
+  const base = unit.toLowerCase()
+  return COUNT_UNITS.has(base) ? `${unit}s` : unit
+}
+
+/** Quantity with unit: (1200, "tablet") -> "1,200 tablets"; (1, "vial") -> "1 vial". */
 export function formatQty(n: Num, unit?: string | null): string {
   if (!isNum(n)) return DASH
-  return unit ? `${formatNumber(n)} ${unit}` : formatNumber(n)
+  return unit ? `${formatNumber(n)} ${unitLabel(unit, n)}` : formatNumber(n)
 }
 
 function localeFor(lang?: string): string {

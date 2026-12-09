@@ -34,7 +34,7 @@ export function Sidebar({
   return (
     <div className="flex h-full flex-col">
       {showLogo && (
-        <div className={cn('flex h-14 items-center border-b border-line', collapsed ? 'justify-center px-2' : 'px-4')}>
+        <div className={cn('flex h-16 items-center border-b border-line', collapsed ? 'justify-center px-2' : 'px-4')}>
           <NavLink to="/" onClick={onNavigate} aria-label="MedRelay home" className="rounded-lg">
             <Logo collapsed={collapsed} />
           </NavLink>
@@ -45,11 +45,11 @@ export function Sidebar({
           const items = g.items.filter((i) => !i.perm || hasPermission(user, i.perm))
           if (!items.length) return null
           return (
-            <div key={g.key} className="mb-3">
+            <div key={g.key} className="mb-4">
               {collapsed ? (
                 <div className="mx-3 mb-1 border-t border-line" aria-hidden />
               ) : (
-                <p className="px-3 pb-1 text-[11px] font-semibold tracking-wider text-subtle uppercase">
+                <p className="px-3 pb-1.5 text-[11px] font-semibold tracking-wider text-subtle uppercase">
                   {t(`nav.groups.${g.key}`)}
                 </p>
               )}
@@ -63,14 +63,26 @@ export function Sidebar({
                       title={collapsed ? t(i.labelKey) : undefined}
                       className={({ isActive }) =>
                         cn(
-                          'flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150',
+                          'group relative flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-150',
                           collapsed && 'justify-center px-0',
-                          isActive ? 'bg-brand-soft text-brand-ink' : 'text-muted hover:bg-surface-2 hover:text-ink',
+                          isActive
+                            ? 'bg-brand-soft text-brand-ink before:absolute before:inset-y-2 before:-left-2 before:w-[3px] before:rounded-r-full before:bg-brand'
+                            : 'text-muted hover:bg-surface-2 hover:text-ink',
                         )
                       }
                     >
-                      <i.icon className="size-5 shrink-0" aria-hidden />
-                      <span className={cn(collapsed && 'sr-only')}>{t(i.labelKey)}</span>
+                      {({ isActive }) => (
+                        <>
+                          <i.icon
+                            className={cn(
+                              'size-5 shrink-0 transition-colors duration-150',
+                              isActive ? 'text-brand' : 'text-subtle group-hover:text-ink',
+                            )}
+                            aria-hidden
+                          />
+                          <span className={cn(collapsed && 'sr-only')}>{t(i.labelKey)}</span>
+                        </>
+                      )}
                     </NavLink>
                   </li>
                 ))}

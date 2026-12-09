@@ -14,15 +14,17 @@
   --mr-brand-fg: #ffffff;
   --mr-brand-soft: #e3f3f1;
   --mr-brand-ink: #0b5c56;
+  --mr-brand-deep: #0f766e;
 
   --mr-canvas: #f6f8fa;
   --mr-surface: #ffffff;
   --mr-surface-2: #f1f5f9;
   --mr-ink: #0f172a;
   --mr-muted: #475569;
-  --mr-subtle: #64748b;
+  --mr-subtle: #5f6e82;
   --mr-border: #e2e8f0;
   --mr-border-strong: #cbd5e1;
+  --mr-field-border: #7c8a9e;
   --mr-ring: #0f766e;
   --mr-overlay: rgb(15 23 42 / 0.45);
 
@@ -32,6 +34,7 @@
   --mr-critical: #c81e3a;
   --mr-critical-fg: #a3172f;
   --mr-critical-soft: #fce8eb;
+  --mr-critical-on: #ffffff;
   --mr-high: #e2582b;
   --mr-high-fg: #a8401c;
   --mr-high-soft: #fdede6;
@@ -45,6 +48,7 @@
   --mr-shadow-sm: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
   --mr-shadow-lg: 0 10px 30px rgb(15 23 42 / 0.12), 0 2px 6px rgb(15 23 42 / 0.06);
   --mr-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --mr-ease-inout: cubic-bezier(0.65, 0, 0.35, 1);
   --mr-ribbon-h: 1.75rem;
   color-scheme: light;
 }
@@ -55,6 +59,7 @@
   --mr-brand-fg: #042f2b;
   --mr-brand-soft: rgb(45 212 191 / 0.13);
   --mr-brand-ink: #5eead4;
+  --mr-brand-deep: #0b3b37;
 
   --mr-canvas: #0b1220;
   --mr-surface: #111a2b;
@@ -62,8 +67,9 @@
   --mr-ink: #e2e8f0;
   --mr-muted: #a3b1c6;
   --mr-subtle: #8a9ab0;
-  --mr-border: #1f2a3d;
+  --mr-border: #27344b;
   --mr-border-strong: #2e3b52;
+  --mr-field-border: #66768f;
   --mr-ring: #2dd4bf;
   --mr-overlay: rgb(2 6 15 / 0.65);
 
@@ -73,6 +79,7 @@
   --mr-critical: #f0526d;
   --mr-critical-fg: #ff8a9c;
   --mr-critical-soft: rgb(240 82 109 / 0.16);
+  --mr-critical-on: #1a0308;
   --mr-high: #f47c4c;
   --mr-high-fg: #ffa27a;
   --mr-high-soft: rgb(244 124 76 / 0.16);
@@ -83,7 +90,7 @@
   --mr-low-fg: #6edba6;
   --mr-low-soft: rgb(63 191 133 / 0.16);
 
-  --mr-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.45);
+  --mr-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.5), inset 0 1px 0 rgb(255 255 255 / 0.03);
   --mr-shadow-lg: 0 12px 32px rgb(0 0 0 / 0.55);
   color-scheme: dark;
 }
@@ -94,6 +101,7 @@
   --color-brand-fg: var(--mr-brand-fg);
   --color-brand-soft: var(--mr-brand-soft);
   --color-brand-ink: var(--mr-brand-ink);
+  --color-brand-deep: var(--mr-brand-deep);
   --color-canvas: var(--mr-canvas);
   --color-surface: var(--mr-surface);
   --color-surface-2: var(--mr-surface-2);
@@ -102,11 +110,13 @@
   --color-subtle: var(--mr-subtle);
   --color-line: var(--mr-border);
   --color-line-strong: var(--mr-border-strong);
+  --color-field: var(--mr-field-border);
   --color-ring: var(--mr-ring);
   --color-overlay: var(--mr-overlay);
   --color-critical: var(--mr-critical);
   --color-critical-fg: var(--mr-critical-fg);
   --color-critical-soft: var(--mr-critical-soft);
+  --color-critical-on: var(--mr-critical-on);
   --color-high: var(--mr-high);
   --color-high-fg: var(--mr-high-fg);
   --color-high-soft: var(--mr-high-soft);
@@ -126,12 +136,29 @@
   /* Type scale 12 / 14 / 16 / 20 / 28 / 36 (text-xs, sm, base, xl, 2xl, 4xl) */
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
+  /* Metric scale (UI-POLISH 2.2): one scale for every computed number */
+  --text-metric-xl: 2.25rem;
+  --text-metric-xl--line-height: 2.5rem;
+  --text-metric-xl--font-weight: 600;
+  --text-metric-xl--letter-spacing: -0.02em;
+  --text-metric: 1.75rem;
+  --text-metric--line-height: 2.25rem;
+  --text-metric--font-weight: 600;
+  --text-metric--letter-spacing: -0.02em;
+  --text-metric-sm: 1.25rem;
+  --text-metric-sm--line-height: 1.75rem;
+  --text-metric-sm--font-weight: 600;
+  --text-metric-sm--letter-spacing: -0.01em;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --animate-fade-in: mr-fade-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-slide-in-left: mr-slide-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-slide-in-right: mr-slide-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-slide-up: mr-slide-up 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
   --animate-pop: mr-pop 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-page-in: mr-page-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-check-in: mr-check-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-tick: mr-tick 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  --animate-arrive: mr-arrive 1200ms ease-out both;
 }
 
 @keyframes mr-fade-in {
@@ -148,6 +175,53 @@
 }
 @keyframes mr-slide-up {
   from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mr-page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mr-check-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mr-tick {
+  from { opacity: 0; transform: translateY(-35%); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes mr-arrive {
+  from { background-color: var(--mr-brand-soft); }
+  to { background-color: var(--mr-surface); }
+}
+@keyframes mr-flash {
+  from { box-shadow: inset 0 0 0 2px var(--flash, var(--mr-brand)); }
+  to { box-shadow: inset 0 0 0 2px transparent; }
+}
+@keyframes mr-draw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes mr-shimmer {
+  from { background-position: 150% 0; }
+  to { background-position: -50% 0; }
+}
+@keyframes mr-indeterminate {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(340%); }
+}
+@keyframes mr-tour-in {
+  from { outline-offset: 14px; outline-color: transparent; }
+}
+@keyframes mr-marker-in {
+  0% { opacity: 0; transform: scale(0.2); }
+  70% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 1; transform: scale(1); }
+}
+@keyframes mr-locate {
+  from { opacity: 0; transform: scale(1.8); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes mr-palette-in {
+  from { opacity: 0; transform: scale(0.98); }
   to { opacity: 1; transform: none; }
 }
 @keyframes mr-pop {
@@ -252,13 +326,13 @@
 /* OpenStreetMap standard tiles, calmed to a quiet grey basemap so the risk markers carry the colour. The filter
    sits on the tile layer only (markers, arcs and tooltips live in other panes). Dark mode inverts the tiles. */
 .leaflet-tile-pane .mr-map-tiles {
-  filter: grayscale(1) contrast(0.9) brightness(1.05);
+  filter: grayscale(1) contrast(0.75) brightness(1.12);
 }
 .dark .leaflet-tile-pane .mr-map-tiles {
-  filter: grayscale(1) invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+  filter: grayscale(1) invert(1) hue-rotate(180deg) brightness(0.7) contrast(0.85);
 }
 .dark .leaflet-container {
-  background: #1b2333;
+  background: var(--mr-surface-2);
 }
 .dark .leaflet-control-attribution {
   background: rgb(17 26 43 / 0.8);
@@ -310,6 +384,126 @@
   stroke: var(--mr-low);
   stroke-opacity: 0.7;
 }
+/* Letter badges (A/B/C) right of their dot; same look as the facility LabelBadge in tables. Never .mr-marker. */
+.mr-map-letter {
+  background: var(--mr-brand);
+  color: var(--mr-brand-fg);
+  border-radius: 4px;
+  font: 700 11px/18px var(--font-sans);
+  text-align: center;
+  box-shadow: 0 0 0 2px var(--mr-surface);
+  pointer-events: none;
+}
+/* Direction chevrons at t = .55 along each arc */
+.mr-arc-chevron { color: var(--mr-brand); pointer-events: none; }
+.mr-arc-chevron--proposed { color: var(--mr-subtle); }
+.mr-arc-chevron svg { display: block; filter: drop-shadow(0 0 1.5px var(--mr-surface)); }
+/* Head of an arc while it draws in */
+.mr-arc-head { fill: var(--mr-brand); fill-opacity: 1; stroke: var(--mr-surface); stroke-width: 2; }
+.mr-arc-head--PROPOSED { fill: var(--mr-subtle); }
+/* Landing ripple and one-shot pings (2 iterations of the pulse keyframes) */
+.mr-land {
+  fill: none;
+  stroke: var(--mr-brand);
+  stroke-width: 2;
+  pointer-events: none;
+  animation: mr-pulse 900ms var(--mr-ease) 2;
+}
+.mr-ping { fill: none; stroke-width: 2; pointer-events: none; animation: mr-pulse 900ms var(--mr-ease) 2; }
+.mr-ping--CRITICAL { stroke: var(--mr-critical); }
+.mr-ping--HIGH { stroke: var(--mr-high); }
+.mr-ping--MEDIUM { stroke: var(--mr-medium); }
+.mr-ping--LOW { stroke: var(--mr-low); }
+/* Locate ring for a focused facility (no pan, no zoom) */
+.mr-locate {
+  fill: none;
+  stroke: var(--mr-brand);
+  stroke-width: 2.5;
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mr-locate 700ms var(--mr-ease) both;
+}
+/* Intro choreography: markers land by risk, CRITICAL last */
+.mr-marker--intro {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: mr-marker-in 360ms var(--mr-ease) both;
+}
+.mr-in-NONE, .mr-in-LOW { animation-delay: 120ms; }
+.mr-in-MEDIUM { animation-delay: 240ms; }
+.mr-in-HIGH { animation-delay: 360ms; }
+.mr-in-CRITICAL { animation-delay: 520ms; }
+/* Focus: dim everything but the focused facility and its arcs */
+.mr-marker.mr-dim { fill-opacity: 0.3; stroke-opacity: 0.5; }
+.mr-arc.mr-arc--dim { stroke-opacity: 0.2; }
+
+/* --------------------- Shared motion utilities (UI-POLISH 2.6) --------------------- */
+.mr-stagger > * { animation: mr-fade-in 260ms var(--mr-ease) both; }
+.mr-stagger > :nth-child(2) { animation-delay: 40ms; }
+.mr-stagger > :nth-child(3) { animation-delay: 80ms; }
+.mr-stagger > :nth-child(4) { animation-delay: 120ms; }
+.mr-stagger > :nth-child(5) { animation-delay: 160ms; }
+.mr-stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+
+/* Change flash: consumers set --flash (risk up: critical; risk down: low; neutral: brand) */
+.mr-flash { animation: mr-flash 1200ms ease-out; }
+
+/* Draw an SVG stroke that has pathLength="1" */
+.mr-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: mr-draw var(--mr-draw-dur, 400ms) var(--mr-ease) var(--mr-draw-delay, 0ms) both;
+}
+
+/* Skeleton shimmer */
+.mr-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--mr-surface-2) 0%,
+    color-mix(in srgb, var(--mr-surface-2), var(--mr-surface) 60%) 50%,
+    var(--mr-surface-2) 100%
+  );
+  background-size: 200% 100%;
+  animation: mr-shimmer 1.4s linear infinite;
+}
+.dark .mr-skeleton {
+  background-image: linear-gradient(
+    90deg,
+    var(--mr-surface-2) 0%,
+    color-mix(in srgb, var(--mr-surface-2), white 5%) 50%,
+    var(--mr-surface-2) 100%
+  );
+}
+
+/* Indeterminate progress (engines running) */
+.mr-indeterminate {
+  width: 30%;
+  height: 100%;
+  background: var(--mr-brand);
+  animation: mr-indeterminate 1.2s var(--mr-ease-inout) infinite;
+}
+
+/* Command palette open: 150 ms opacity + scale */
+.mr-palette { animation: mr-palette-in 150ms ease-out both; }
+
+/* Guided demo: the current step's target */
+[data-tour-active] {
+  outline: 2px solid var(--mr-brand);
+  outline-offset: 4px;
+  border-radius: 12px;
+  animation: mr-tour-in 600ms var(--mr-ease) both;
+}
+
+/* View Transitions (harmless if unused) */
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+}
 
 /* Respect reduced motion everywhere (pulse fades out, arcs stop flowing). */
 @media (prefers-reduced-motion: reduce) {
@@ -317,8 +511,19 @@
   ::before,
   ::after {
     animation-duration: 0.01ms !important;
+    /* No staggered pop-in either: every entrance (stagger, cascade, count-in) shows its final frame at once. */
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* Same final frame, nothing moves (UI-POLISH 2.7) */
+  .mr-pulse { animation: none; stroke-width: 7px; stroke-opacity: 0.35; } /* static critical halo */
+  .mr-land, .mr-ping { animation: none; stroke-width: 4px; stroke-opacity: 0.6; }
+  .mr-marker--intro, .mr-locate { animation: none; transform: none; opacity: 1; }
+  .mr-arc--animated { animation: none; }
+  .mr-indeterminate { animation: none; width: 100%; opacity: 0.4; }
+  .mr-skeleton, .mr-stagger > *, [data-tour-active], .mr-palette { animation: none; }
+  .mr-draw { animation: none; stroke-dashoffset: 0; }
+  .mr-flash { animation: none; box-shadow: inset 0 0 0 2px var(--flash); } /* JS removes it after 1200ms */
 }

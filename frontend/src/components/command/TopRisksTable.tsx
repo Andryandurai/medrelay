@@ -2,6 +2,7 @@
 // ribbon, stockout range P10-P90 (days) with the P50 date, VED, RiskChip and a "Why" button that opens the
 // WhyPanel in a drawer. Row click -> /medicine/:facilityId/:medicineId.
 // Props: limit? (default 10), facilityId? (focus filter), className.
+// UI-POLISH B9: the VED column uses the shared VedBadge (same look as everywhere else).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -10,7 +11,7 @@ import { useRisks } from '@/api/hooks'
 import type { RiskRow } from '@/api/types'
 import { CoverRibbon } from '@/components/CoverRibbon'
 import { DataTable, type Column } from '@/components/DataTable'
-import { FacilityName, MedicineName } from '@/components/EntityName'
+import { FacilityName, MedicineName, VedBadge } from '@/components/EntityName'
 import { RiskChip, levelRank } from '@/components/RiskChip'
 import { SectionCard } from '@/components/SectionCard'
 import { WhyPanel } from '@/components/WhyPanel'
@@ -82,14 +83,7 @@ export function TopRisksTable({
       key: 'ved',
       header: t('command.col.ved'),
       align: 'center',
-      cell: (r) => (
-        <span
-          className="inline-flex size-6 items-center justify-center rounded bg-surface-2 text-xs font-semibold"
-          title={`VED ${r.medicine.ved_class}`}
-        >
-          {r.medicine.ved_class}
-        </span>
-      ),
+      cell: (r) => <VedBadge ved={r.medicine.ved_class} />,
       sortValue: (r) => ({ V: 0, E: 1, D: 2 })[r.medicine.ved_class] ?? 3,
     },
     {

@@ -1,5 +1,7 @@
 // ProposalList: left pane of the Redistribution Studio. Filters (medicine / status group / urgency) and a
-// selectable list of proposals (score, INR waste avoided, receiver RiskChip, admin badge).
+// selectable list of proposals (priority = the engine's proposal score, INR waste avoided, receiver RiskChip, admin
+// badge). UI-POLISH C4: 'Priority 4,266' (whole number; hover shows how it is ranked, the Studio header has the same
+// hint for keyboard and screen-reader users), plural quantities ('16 capsules').
 // Props: proposals (Proposal[] | undefined), loading, error, onRetry, selectedId, onSelect(id),
 // medicineId / onMedicineChange, statusGroup / onStatusGroupChange, urgency / onUrgencyChange.
 import { useTranslation } from 'react-i18next'
@@ -13,7 +15,7 @@ import { Label } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
-import { formatINR, formatNumber } from '@/lib/format'
+import { formatINR, formatNumber, formatQty } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { RouteLine, STATUS_GROUPS, StatusBadge, type StatusGroupKey } from './shared'
 
@@ -132,11 +134,9 @@ export function ProposalList({
                 <RouteLine from={p.from_facility} to={p.to_facility} />
               </div>
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                <span className="font-semibold tabular-nums">
-                  {formatNumber(p.qty)} {p.medicine.unit}
-                </span>
-                <span className="text-muted">
-                  {t('wf.studio.score')} <span className="font-semibold text-ink tabular-nums">{formatNumber(p.score, 2)}</span>
+                <span className="font-semibold tabular-nums">{formatQty(p.qty, p.medicine.unit)}</span>
+                <span className="text-muted" title={t('wf.studio.priorityHint')}>
+                  {t('wf.studio.priority')} <span className="font-semibold text-ink tabular-nums">{formatNumber(p.score, 0)}</span>
                 </span>
                 {p.waste_avoided_inr > 0 && (
                   <span className="text-muted">

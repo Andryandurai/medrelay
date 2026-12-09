@@ -1,12 +1,14 @@
 // VedEditor: medicines with their VED class (GET /medicines); when `canEdit` (medicine:edit) each row has a V/E/D
 // select that saves immediately with PATCH /medicines/{id}. Props: canEdit.
+// UI-POLISH D5: VED names come from the shared common.ved.* keys (the same words as Medicine detail and the Studio);
+// the read-only cell is the shared VedBadge (full variant).
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Pill } from 'lucide-react'
 import { useMedicines, useUpdateMedicine } from '@/api/hooks'
 import type { Medicine, MedicineRef } from '@/api/types'
 import { DataTable, type Column } from '@/components/DataTable'
-import { MedicineName } from '@/components/EntityName'
+import { MedicineName, VedBadge } from '@/components/EntityName'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -18,6 +20,7 @@ const VED: MedicineRef['ved_class'][] = ['V', 'E', 'D']
 
 export function VedEditor({ canEdit }: { canEdit: boolean }) {
   const { t } = useTranslation()
+  const vedLabel = (v: MedicineRef['ved_class']) => `${v} · ${t(`common.ved.${v}`)}`
   const q = useMedicines()
   const update = useUpdateMedicine()
   const [search, setSearch] = useState('')
@@ -35,7 +38,7 @@ export function VedEditor({ canEdit }: { canEdit: boolean }) {
     setSavingId(m.id)
     try {
       await update.mutateAsync({ id: m.id, ved_class: ved })
-      toast.success(t('settings.vedSaved', { name: m.display_name || m.name, ved: t(`settings.vedLabel.${ved}`) }))
+      toast.success(t('settings.vedSaved', { name: m.display_name || m.name, ved: vedLabel(ved) }))
     } catch (e) {
       toast.error(e)
     } finally {
@@ -72,14 +75,12 @@ export function VedEditor({ canEdit }: { canEdit: boolean }) {
               value={m.ved_class}
               disabled={savingId !== null}
               onChange={(e) => void onChange(m, e.target.value as MedicineRef['ved_class'])}
-              options={VED.map((v) => ({ value: v, label: t(`settings.vedLabel.${v}`) }))}
+              options={VED.map((v) => ({ value: v, label: vedLabel(v) }))}
             />
             {savingId === m.id && <Spinner size={16} />}
           </span>
         ) : (
-          <Badge tone="neutral" className="font-semibold">
-            {t(`settings.vedLabel.${m.ved_class}`)}
-          </Badge>
+          <VedBadge ved={m.ved_class} variant="full" />
         ),
     },
   ]

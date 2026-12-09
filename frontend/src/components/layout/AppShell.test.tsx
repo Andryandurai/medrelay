@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, Providers } from '@/app/providers'
@@ -79,5 +79,21 @@ describe('AppShell', () => {
     expect(within(nav).getByText('Audit log')).toBeInTheDocument()
     expect(within(nav).getByText('Settings')).toBeInTheDocument()
     expect(screen.getByText('+1 day')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Help' })).toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).toBeNull()
+    expect(screen.queryByRole('dialog', { name: 'Guided demo' })).toBeNull()
+  })
+
+  it('opens the command palette with Ctrl+K and closes it with Escape', async () => {
+    useAuth.setState({ token: 't', user: { ...pharmacist, role: 'ADMIN', scope: 'NETWORK', permissions: ['sim:control'] } })
+    mockApi()
+    renderShell()
+    fireEvent.keyDown(document, { key: 'k', ctrlKey: true })
+    const box = await screen.findByRole('combobox')
+    expect(box).toHaveFocus()
+    fireEvent.change(box, { target: { value: 'impact' } })
+    expect(screen.getByRole('option', { name: /Impact/ })).toHaveAttribute('aria-selected', 'true')
+    fireEvent.keyDown(document, { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('combobox')).toBeNull())
   })
 })

@@ -42,7 +42,7 @@ export function AlertsBell() {
         >
           <Bell className="size-5" aria-hidden />
           {unread > 0 && (
-            <span className="absolute top-1.5 right-1.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-critical px-1 text-[10px] leading-4.5 font-bold text-white tabular-nums">
+            <span className="absolute top-1.5 right-1.5 inline-flex min-w-4.5 items-center justify-center rounded-full bg-critical px-1 text-[10px] leading-4.5 font-bold text-critical-on tabular-nums">
               {unread > 99 ? '99+' : unread}
             </span>
           )}

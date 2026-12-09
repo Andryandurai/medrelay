@@ -1,5 +1,7 @@
 // AppShell: SIMULATED DATA ribbon + collapsible left sidebar (drawer under 1024 px) + top bar + page outlet.
-// Pages render inside <main id="main">; they should start with <PageHeader/>.
+// Pages render inside <main id="main">; they should start with <PageHeader/>. Each page fades in (animate-page-in,
+// keyed on the pathname only, so ?query changes do not re-animate) while the shell stays still. Also mounts the
+// guided demo panel (GuidedDemo) and the Ctrl K command palette once.
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router-dom'
@@ -7,6 +9,8 @@ import { useUi } from '@/stores/ui'
 import { cn } from '@/lib/utils'
 import { SimulatedRibbon } from '../SimulatedRibbon'
 import { Drawer } from '../ui/dialog'
+import { GuidedDemo } from '../tour/GuidedDemo'
+import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { LanguageSwitch, ThemeToggle, TopBar } from './TopBar'
 
@@ -45,10 +49,14 @@ export function AppShell() {
       </Drawer>
       <div className={cn('transition-[padding] duration-200 ease-out', collapsed ? 'lg:pl-[4.5rem]' : 'lg:pl-60')}>
         <TopBar onOpenMenu={() => setMobileOpen(true)} />
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] animate-fade-in p-3 outline-none sm:p-5 lg:p-6">
-          <Outlet />
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1600px] p-3 outline-none sm:p-5 lg:p-6">
+          <div key={loc.pathname} className="animate-page-in">
+            <Outlet />
+          </div>
         </main>
       </div>
+      <GuidedDemo />
+      <CommandPalette />
     </div>
   )
 }

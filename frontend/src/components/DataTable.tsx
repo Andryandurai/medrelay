@@ -2,7 +2,9 @@
 // Props: columns: Column<T>[] ({key, header, cell(row), sortValue?(row), align?, className?, headerClassName?}),
 // rows (T[] | undefined), rowKey(row), loading?, error? + onRetry?, empty? (node shown when rows is []),
 // onRowClick?(row) (rows become focusable; Enter/Space activates), initialSort? {key, dir}, caption? (sr-only),
-// rowClassName?(row), dense?, className, stickyHeader?.
+// rowClassName?(row), dense?, className, stickyHeader? (the wrapper becomes its own scroll box, max-h
+// min(70vh, 42rem), so the opaque header sticks inside it), selectedKey? (that row gets a teal left edge and
+// aria-selected), onRowHover?(row | null). Right-aligned cells are tabular-nums. No zebra stripes.
 import { useMemo, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, ChevronsUpDown } from 'lucide-react'
@@ -37,6 +39,8 @@ export function DataTable<T>({
   dense,
   className,
   stickyHeader,
+  selectedKey,
+  onRowHover,
 }: {
   columns: Column<T>[]
   rows: T[] | undefined
@@ -52,6 +56,8 @@ export function DataTable<T>({
   dense?: boolean
   className?: string
   stickyHeader?: boolean
+  selectedKey?: string | number | null
+  onRowHover?: (row: T | null) => void
 }) {
   const { t } = useTranslation()
   const [sort, setSort] = useState<SortState | undefined>(initialSort)
@@ -83,10 +89,13 @@ export function DataTable<T>({
   return (
     // `relative` keeps absolutely positioned children (sr-only header text) inside the scroll box; without it they
     // escape it and widen the whole page on phones.
-    <div className={cn('relative w-full overflow-x-auto', className)}>
+    <div
+      className={cn('relative w-full overflow-x-auto', stickyHeader && 'max-h-[min(70vh,42rem)] overflow-auto', className)}
+      onMouseLeave={onRowHover ? () => onRowHover(null) : undefined}
+    >
       <table className="w-full border-collapse text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className={cn('bg-surface-2/70 text-xs text-muted', stickyHeader && 'sticky top-0 z-10')}>
+        <thead className={cn('border-b border-line-strong bg-surface-2 text-xs text-muted', stickyHeader && 'sticky top-0 z-10')}>
           <tr>
             {columns.map((c) => {
               const active = sort?.key === c.key
@@ -96,13 +105,18 @@ export function DataTable<T>({
                   key={c.key}
                   scope="col"
                   aria-sort={c.sortValue ? (ariaSort ?? 'none') : undefined}
-                  className={cn('font-semibold whitespace-nowrap', pad, alignCls(c.align), c.headerClassName)}
+                  className={cn(
+                    'h-10 bg-surface-2 text-xs font-semibold whitespace-nowrap text-muted shadow-[inset_0_-1px_0_var(--mr-border-strong)]',
+                    pad,
+                    alignCls(c.align),
+                    c.headerClassName,
+                  )}
                 >
                   {c.sortValue ? (
                     <button
                       type="button"
                       className={cn(
-                        'inline-flex min-h-8 items-center gap-1 rounded hover:text-ink',
+                        'inline-flex min-h-8 pointer-coarse:min-h-11 items-center gap-1 rounded hover:text-ink',
                         c.align === 'right' && 'flex-row-reverse',
                         active && 'text-ink',
                       )}
@@ -132,9 +146,14 @@ export function DataTable<T>({
           </tr>
         </thead>
         <tbody>
-          {sorted.map((row) => (
+          {sorted.map((row) => {
+            const k = rowKey(row)
+            const selected = selectedKey !== undefined && selectedKey !== null && k === selectedKey
+            return (
             <tr
-              key={rowKey(row)}
+              key={k}
+              aria-selected={selectedKey !== undefined ? selected : undefined}
+              onMouseEnter={onRowHover ? () => onRowHover(row) : undefined}
               tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               onKeyDown={
@@ -150,16 +169,21 @@ export function DataTable<T>({
               className={cn(
                 'border-t border-line transition-colors duration-150',
                 onRowClick && 'cursor-pointer hover:bg-surface-2/60 focus-visible:bg-surface-2/60',
+                selected && 'bg-brand-soft/60 shadow-[inset_3px_0_0_var(--mr-brand)] hover:bg-brand-soft/60',
                 rowClassName?.(row),
               )}
             >
               {columns.map((c) => (
-                <td key={c.key} className={cn('align-middle', pad, alignCls(c.align), c.className)}>
+                <td
+                  key={c.key}
+                  className={cn('align-middle', pad, alignCls(c.align), c.align === 'right' && 'tabular-nums', c.className)}
+                >
                   {c.cell(row)}
                 </td>
               ))}
             </tr>
-          ))}
+            )
+          })}
         </tbody>
       </table>
     </div>

@@ -1,5 +1,6 @@
 // ReceiveDialog: confirm receipt of a transfer with the received quantity prefilled (the dispatched qty).
-// A different quantity is allowed (the backend flags a mismatch). Props: transfer (Proposal | null), onClose.
+// A different quantity is allowed (the backend flags a mismatch). Props: transfer (Proposal | null), onClose,
+// onReceived?(updated) (after a successful receipt, e.g. so the board can mark the card as just arrived).
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PackageCheck, TriangleAlert } from 'lucide-react'
@@ -11,10 +12,18 @@ import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { Input, Label } from '@/components/ui/input'
 import { toast } from '@/components/ui/toast'
-import { formatNumber } from '@/lib/format'
+import { formatNumber, formatQty, unitLabel } from '@/lib/format'
 import '@/components/studio/i18n'
 
-export function ReceiveDialog({ transfer, onClose }: { transfer: Proposal | null; onClose: () => void }) {
+export function ReceiveDialog({
+  transfer,
+  onClose,
+  onReceived,
+}: {
+  transfer: Proposal | null
+  onClose: () => void
+  onReceived?: (p: Proposal) => void
+}) {
   const { t } = useTranslation()
   const inputId = useId()
   const errId = useId()
@@ -31,8 +40,12 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Proposal | null
   const submit = async () => {
     if (!valid || qty === null) return
     try {
-      await receive.mutateAsync({ id: transfer.id, received_qty: qty })
-      toast.success(t('wf.transfers.received'), `${transfer.medicine.display_name || transfer.medicine.name}: ${formatNumber(qty)} ${transfer.medicine.unit}`)
+      const out = await receive.mutateAsync({ id: transfer.id, received_qty: qty })
+      toast.success(
+        t('wf.transfers.received'),
+        `${transfer.medicine.display_name || transfer.medicine.name}: ${formatQty(qty, transfer.medicine.unit)}`,
+      )
+      onReceived?.(out)
       onClose()
     } catch (e) {
       toast.error(e)
@@ -64,7 +77,7 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Proposal | null
           <div className="text-xs text-muted">
             <RouteLine from={transfer.from_facility} to={transfer.to_facility} />
           </div>
-          <p className="text-xs text-muted">{t('wf.transfers.sent', { qty: `${formatNumber(transfer.qty)} ${transfer.medicine.unit}` })}</p>
+          <p className="text-xs text-muted">{t('wf.transfers.sent', { qty: formatQty(transfer.qty, transfer.medicine.unit) })}</p>
         </div>
         <form
           onSubmit={(e) => {
@@ -72,7 +85,7 @@ export function ReceiveDialog({ transfer, onClose }: { transfer: Proposal | null
             void submit()
           }}
         >
-          <Label htmlFor={inputId}>{t('wf.transfers.receivedQtyLabel', { unit: transfer.medicine.unit })}</Label>
+          <Label htmlFor={inputId}>{t('wf.transfers.receivedQtyLabel', { unit: unitLabel(transfer.medicine.unit, 2) })}</Label>
           <Input
             id={inputId}
             data-autofocus

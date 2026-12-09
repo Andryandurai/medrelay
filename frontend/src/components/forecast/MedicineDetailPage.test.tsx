@@ -191,6 +191,14 @@ describe('Medicine detail and Facility pages', () => {
     const batches = screen.getByRole('table', { name: 'Batches (FEFO projection)' })
     expect(within(batches).getByText('LOT-X-01')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /draft a purchase order/i })).toHaveAttribute('href', '/procurement?facility_id=1')
+    // B9: the h1 shows the full name (E2E: contains 'Medicine X'); forecast and Why are guided-demo targets.
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Medicine X · Amoxicillin 500 mg')
+    expect(document.querySelector('[data-tour="forecast"]')).not.toBeNull()
+    expect(document.querySelector('[data-tour="why"]')).not.toBeNull()
+    // B5: the demand panel opens on the last 6 weeks, with a pressed-state toggle.
+    const range = screen.getByRole('group', { name: 'History shown' })
+    expect(within(range).getByRole('button', { name: 'Last 6 weeks' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(range).getByRole('button', { name: 'All history' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('renders the facility header and an inventory table linking to medicine detail', async () => {
@@ -202,5 +210,7 @@ describe('Medicine detail and Facility pages', () => {
     const table = await screen.findByRole('table', { name: 'Inventory' })
     expect(within(table).getByText('Medicine X · Amoxicillin 500 mg')).toBeInTheDocument()
     expect(within(table).getByText('CRITICAL')).toBeInTheDocument()
+    // B9: quantities carry their unit.
+    expect(within(table).getByText('tablets')).toBeInTheDocument()
   })
 })

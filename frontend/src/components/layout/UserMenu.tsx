@@ -1,11 +1,14 @@
 // UserMenu: avatar + name/role; dropdown with one-click demo quick-switch (Admin, Officer, Pharmacist A,
 // Pharmacist B, Warehouse, Auditor) from GET /auth/demo-accounts, and Sign out. No props.
-import { useState } from 'react'
+// The trigger reads "name / title · facility label" (never the raw role enum); each row's accessible name starts
+// with the short label (E2E quickSwitch) and shows what that person does (demoRoleVerb). After a switch: a
+// "Now viewing as" toast and a brief ring on the avatar.
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { Check, LogOut } from 'lucide-react'
+import { Check, ChevronDown, LogOut } from 'lucide-react'
 import { useDemoAccounts } from '@/api/hooks'
-import { demoShortLabel, initials, useAuth } from '@/stores/auth'
+import { demoRoleVerb, demoShortLabel, initials, useAuth } from '@/stores/auth'
 import { cn } from '@/lib/utils'
 import { Popover } from '../ui/popover'
 import { Spinner } from '../ui/spinner'
@@ -33,6 +36,12 @@ export function UserMenu() {
   const switchDemo = useAuth((s) => s.switchDemoAccount)
   const demo = useDemoAccounts()
   const [switching, setSwitching] = useState<string | null>(null)
+  const [justSwitched, setJustSwitched] = useState(false)
+  useEffect(() => {
+    if (!justSwitched) return
+    const timer = setTimeout(() => setJustSwitched(false), 1200)
+    return () => clearTimeout(timer)
+  }, [justSwitched])
   if (!user) return null
   const accounts = (demo.data ?? []).filter((a) => a.available !== false)
 
@@ -47,14 +56,15 @@ export function UserMenu() {
           aria-label={`${t('topbar.userMenu')}: ${user.name}`}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1.5 hover:bg-surface-2 sm:pr-3"
         >
-          <Avatar name={user.name} />
+          <Avatar name={user.name} className={cn(justSwitched && 'animate-pop ring-2 ring-brand')} />
           <span className="hidden min-w-0 text-left leading-tight md:block">
             <span className="block max-w-40 truncate text-sm font-semibold">{user.name}</span>
             <span className="block max-w-40 truncate text-xs text-muted">
-              {user.role}
+              {user.title}
               {user.facility_label ? ` · ${user.facility_label}` : ''}
             </span>
           </span>
+          <ChevronDown className="hidden size-4 shrink-0 text-subtle md:block" aria-hidden />
         </button>
       )}
     >
@@ -68,7 +78,7 @@ export function UserMenu() {
           {accounts.length > 0 && (
             <div className="border-b border-line py-2">
               <p className="px-4 pb-1 text-[11px] font-semibold tracking-wider text-subtle uppercase">
-                {t('topbar.switchDemo')}
+                {t('topbar.switchHeading')}
               </p>
               <ul>
                 {accounts.map((a) => {
@@ -84,7 +94,8 @@ export function UserMenu() {
                           setSwitching(a.email)
                           try {
                             const u = await switchDemo(a.email)
-                            toast.success(t('topbar.switched', { name: u.name }))
+                            toast.success(t('topbar.nowViewing', { name: u.name }), a.description)
+                            setJustSwitched(true)
                             close()
                             navigate('/')
                           } catch (e) {
@@ -97,7 +108,10 @@ export function UserMenu() {
                         <Avatar name={a.name} className="size-7 text-[10px]" />
                         <span className="min-w-0 flex-1">
                           <span className="block font-medium">{demoShortLabel(a)}</span>
-                          <span className="block truncate text-xs text-muted">{a.name}</span>
+                          <span className="block truncate text-xs text-muted">
+                            {a.name}
+                            {demoRoleVerb(a) ? ` · ${demoRoleVerb(a)}` : ''}
+                          </span>
                         </span>
                         {switching === a.email ? (
                           <Spinner size={16} />

@@ -1,6 +1,8 @@
 // Auth store (zustand, persisted to localStorage): token, user, login, logout, switchDemoAccount.
 // useCan(permission) checks the permission strings returned by /auth/me.
+// demoShortLabel(acc): 'Admin', 'Pharmacist B'...; demoRoleVerb(acc): what that person does in the story, translated.
 import { create } from 'zustand'
+import i18n from '@/i18n'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { api, setAuthBridge } from '@/api/client'
 import type { DemoAccount, LoginOut, User } from '@/api/types'
@@ -95,6 +97,34 @@ export function demoShortLabel(acc: Pick<DemoAccount, 'email' | 'role' | 'name'>
     default:
       return acc.name
   }
+}
+
+/**
+ * What a demo person does in the story, in the UI language: ADMIN 'Start here', OFFICER 'Approves transfers',
+ * Pharmacist B 'Dispatches' (donor), Pharmacist A 'Receives' (receiver), WAREHOUSE 'Purchase orders',
+ * AUDITOR 'Read-only · audit log'. Returns '' for anything else.
+ */
+export function demoRoleVerb(acc: Pick<DemoAccount, 'email' | 'role'>): string {
+  let key: string | null = null
+  switch (acc.role) {
+    case 'ADMIN':
+      key = 'admin'
+      break
+    case 'OFFICER':
+      key = 'officer'
+      break
+    case 'WAREHOUSE':
+      key = 'warehouse'
+      break
+    case 'AUDITOR':
+      key = 'auditor'
+      break
+    case 'PHARMACIST':
+      if (/pharmacist[._-]?b/i.test(acc.email)) key = 'donor'
+      else if (/pharmacist[._-]?a/i.test(acc.email)) key = 'receiver'
+      break
+  }
+  return key ? i18n.t(`demo.verb.${key}`) : ''
 }
 
 export function initials(name: string): string {
