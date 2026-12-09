@@ -3,6 +3,32 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 22:03 — Depth wave merged into main (6 branches, no conflicts)
+Each package was built by one agent and attacked by an independent reviewer that re-measured every claim. Details,
+formulas, endpoints and honest results per package: `docs/depth/{forecast,signals,optim,copilot,impact,trust}.md`.
+- **forecast** (`engines/forecast.py`, `engines/evaluation.py`, `api/v1/models.py`): 6 candidate models per series,
+  leakage-free rolling backtests, pinball/CRPS/coverage, split-conformal calibration, Diebold–Mariano significance,
+  nested evaluation of the selection policy. Seed: FVA median +21.9 % (92 % of series positive), P90 coverage
+  0.889 → 0.907. Honest negative: per-series selection does not beat the class rule on this data. Review fixed a
+  model-switching instability. New: `GET /models/backtest/{f}/{m}`, `GET /models/eval`, extended `/models/metrics`.
+- **signals** (`engines/{spikes,scan,validate}.py`, `api/v1/{signals,quality}.py`): Kulldorff space-time scan
+  with Monte-Carlo p-values, CUSUM/EWMA, method comparison vs ground truth, data-quality issues + trust score.
+  Review **removed look-ahead** that had inflated the builder's precision/recall to 1.00; honest numbers in the doc.
+- **optim** (`engines/{redistribute,routing}.py`, `api/v1/{proposals,routing}.py`): alternatives considered with
+  binding reasons (175 rows verified against the solver), solver stats vs greedy, multi-stop pickup-and-delivery
+  VRP route bundling with savings vs direct trips. Review fixed 3 defects.
+- **copilot** (`engines/copilot/`, `api/v1/copilot.py`): read-only tools, deterministic EN/Tamil NLU, optional
+  guarded Gemini, clinical-question refusal. Honest: blind-paraphrase intent accuracy 0.676 (entity F1 0.99);
+  review fixed 5 wrong/unsafe answers.
+- **impact** (`sim/impact.py`, `api/v1/{impact,whatif}.py`): replications with 90 % intervals and paired win share,
+  tornado sensitivity, cost-effectiveness, `GET /whatif/risk`. API default 20 replications (UI must pass
+  `replications` explicitly for a fast first view). Review fixed a stale-cache defect.
+- **trust** (`services/{audit,uploads}.py`, `api/v1/{audit,uploads,trace,methodology}.py`): tamper-evident audit
+  hash chain + verify/checkpoint, CSV uploads with validation report and idempotent apply, provenance trace,
+  live methodology. Review fixed 7 defects (incl. a double-applied stock count).
+- Quality gate on merged main: **547 backend tests pass** (was 276), ruff clean, seed 7.9 s (10/10 steps OK),
+  live server: 29 routers loaded, smoke test 8/8, all depth endpoints 200. Worktrees removed; `depth/*` branches kept.
+
 ## 21:45 — UI/UX polish complete (commit `9473194`, 98 files)
 - All 32 items of `docs/UI-POLISH.md` implemented (PKG-A 13, B 9, C 5, D 5) and verified in a real browser.
 - Highlights: self-explaining **Network Pulse** map (A/B/C badges, legend with counts, proposed arcs that draw in

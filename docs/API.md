@@ -193,3 +193,12 @@ type AuditOut = { id; ts; sim_date; user_id; user_name: string|null; action; ent
 - `PUT /settings`: 422 with `detail: "Invalid settings: <key> must be between A and B (got X); ..."` for unknown keys,
   non-numbers or out-of-range values (ranges in `backend/app/api/v1/settings.py` RANGES); nothing is saved on error.
 - `surplus.reason` may be `COLD_CHAIN` (fridge offline).
+
+## Depth wave endpoints (as built, 9 Dec)
+Full request/response examples live in `docs/depth/<pkg>.md`:
+- forecast: `GET /models/metrics` (extended), `GET /models/backtest/{facility_id}/{medicine_id}`, `GET /models/eval`.
+- signals: `GET /signals`, `GET /signals/eval`, `GET /quality/issues`, `GET /quality/summary`.
+- optim: `GET /proposals/{id}` (+ `alternatives`), `GET /proposals/{id}/alternatives`, `GET /proposals/solver-stats`, `GET /routing/plan`.
+- copilot: `POST /copilot/ask`, `GET /copilot/examples`.
+- impact: `POST /sim/impact?days=&replications=&sensitivity=` (adds uncertainty, paired, sensitivity, cost_effectiveness), `GET /whatif/risk`.
+- trust: `GET /audit/verify`, `POST /audit/checkpoint`, `GET /uploads/templates/{kind}`, `POST /uploads/{kind}`, `POST /uploads/{batch_id}/apply`, `GET /uploads`, `GET /trace/{subject_type}/{subject_id}`, `GET /methodology`.
