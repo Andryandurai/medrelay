@@ -3,6 +3,18 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 22:55 — Scoring is automatic (AI evaluator, 7 categories incl. Google Services); Google services package started
+- From the organisers' sample video: H2S "AI Evaluation Score" /100 over **Code Quality, Security, Efficiency, Testing,
+  Accessibility, Google Services, Problem Statement Alignment**. The submission form's deployed link is a **Cloud Run
+  URL (required)**; the LinkedIn field accepts a profile URL.
+- Registered router name `google` (commit `93136f4`). Workflow `medrelay-google-services` (run `wf_7da83500-ee0`) in worktree
+  `medrelay-params/google` (branch `params/google`): shared Gemini client (retries, circuit breaker, usage counts),
+  guarded Gemini translation (Tamil/Hindi), Gemini-embeddings fallback for the copilot, `GET /google/status`,
+  Cloud Run configs (`cloudbuild.yaml`, `deploy/cloudrun/service.yaml`, scale-to-zero `scripts/deploy.ps1`),
+  `docs/params/google-services.md`; then an adversarial review.
+- Open decision for the user: Cloud Run needs billing (options: hackathon credits, free trial, a friend's project);
+  a free Gemini API key (AI Studio, no billing) enables live Gemini features.
+
 ## 22:48 — Submission requirement update (user)
 - The form accepts the user's LinkedIn **profile** link; a LinkedIn post is optional. The draft stays in
   `submission/LINKEDIN-POST.md` for optional use. `CLAUDE.md` updated.
