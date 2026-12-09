@@ -1,0 +1,24 @@
+# Coverage for the backend test suite (docs/params/testing.md).
+# Run from backend/:  python -m pytest app/tests --cov --cov-config=.coveragerc --cov-report=term
+# or simply: scripts/coverage.ps1 (repo root).
+[run]
+branch = True
+source = app
+omit =
+    app/tests/*
+# Keep the data file inside backend/tmp/ (already git-ignored by the repo's "tmp/" rule).
+data_file = tmp/.coverage
+
+[report]
+skip_empty = True
+precision = 1
+sort = Cover
+exclude_also =
+    if TYPE_CHECKING:
+    if __name__ == .__main__.:
+    raise NotImplementedError
+
+[html]
+# coverage.py writes htmlcov/.gitignore ("*") itself, so the report is never committed.
+directory = htmlcov
+title = MedRelay backend coverage
