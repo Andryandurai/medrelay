@@ -3,6 +3,9 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 18:52 — Hugging Face CLI ready
+- Installed the Hugging Face CLI (`hf` 2.6.0, via `uv tool`). The user logged it in themselves (write token, stored by the CLI in the user profile, never in the repo); account `AndryanDurai`. Nothing published yet: waiting for the go-ahead.
+
 ## 18:45 — Deadline time and hosting plan
 - New deadline: 10 Dec 2026, 18:00 IST. Hosting plan: Hugging Face Spaces (Docker, free, no card); the user creates the account/token and gives the publish go-ahead, everything else is automated.
 
