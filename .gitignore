@@ -1,0 +1,28 @@
+.vscode/settings.json
+# secrets
+.env
+.env.*
+!.env.example
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.hypothesis/
+# data (seed is rebuilt at image build)
+backend/data/*.db
+backend/data/*.db-*
+*.sqlite
+# frontend
+node_modules/
+frontend/dist/
+backend/app/static/
+# e2e
+e2e/node_modules/
+e2e/test-results/
+e2e/playwright-report/
+# misc
+*.log
+tmp/

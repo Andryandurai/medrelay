@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+sqlalchemy
+pydantic
+pydantic-settings
+numpy
+scipy
+pandas
+ortools
+reportlab
+jinja2
+pyjwt
+argon2-cffi
+google-genai
+python-multipart
+httpx
