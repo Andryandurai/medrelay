@@ -346,13 +346,14 @@ import.
 * **How close to optimal (exact enumeration as ground truth).** Random instances: 6 facilities in a 40 × 40 km
   square, 1 to 2 vans with a random base, cold flag and 30 to 120 units of capacity, transfers of 1 to 60
   units (30% cold chain), shifts of 120, 240 or 480 min, cold box of 60, 120 or 240 min, and part of the
-  directed roads closed at random. Script output is in the measurement log. "Optimal" means the same number of
+  directed roads closed at random (fixed RNG seeds 20261209, 7 and 11). The figures were re-measured after the
+  final tie-break change. "Optimal" means the same number of
   transfers served and the same cost to within ₹0.05:
 
   | Instances | OR-Tools alone | Heuristic alone | `auto` (as shipped) |
   |---|---|---|---|
-  | 120, ≤ 3 transfers, 10% of roads closed | 115/120 optimal (2 served fewer, 3 dearer: mean gap 10.5%, max 22.0%) | 114/120 (2 fewer, 4 dearer: max 22.2%) | **120/120** |
-  | 120, ≤ 3 transfers, no closures | 119/120 (1 dearer by 0.16%) | 111/120 (2 fewer, 7 dearer: max 48.7%) | **120/120** |
+  | 120, ≤ 3 transfers, 10% of roads closed | 115/120 optimal (2 served fewer, 3 dearer: mean gap 10.5%, max 22.0%) | 113/120 (3 fewer, 4 dearer: max 22.2%) | **120/120** |
+  | 120, ≤ 3 transfers, no closures | 119/120 (1 dearer by 0.16%) | 112/120 (1 fewer, 7 dearer: max 48.7%) | **120/120** |
   | 40, ≤ 4 transfers, 5% closed | 39/40 (1 served fewer) | 35/40 (1 fewer, 4 dearer: max 56.4%) | **40/40** |
   | 9 seed sub-instances (3, 4 and 5 consecutive proposals, seed fleet) | 9/9 | (not measured) | 9/9 |
 
