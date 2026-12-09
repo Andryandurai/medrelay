@@ -14,11 +14,13 @@ secret is read or printed.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import logging
 import os
 import secrets
 import shutil
+import sqlite3
 import sys
 import tempfile
 import time
@@ -33,6 +35,20 @@ def _fmt(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, default=str, separators=(", ", ": "))
 
 
+def _seed_state(seed: Path) -> str:
+    """The seed file's own simulated date and SIM_SEED (read-only), not the configured defaults: a seed
+    that was advanced or built with another SIM_SEED is visible before its rows fail."""
+    try:
+        con = sqlite3.connect(f"file:{seed.as_posix()}?mode=ro", uri=True)
+        try:
+            row = con.execute("SELECT current_sim_date, seed FROM sim_state WHERE id = 1").fetchone()
+        finally:
+            con.close()
+    except sqlite3.Error as exc:
+        return f"seed file unreadable ({exc.__class__.__name__})"
+    return f"seed file: sim date {row[0]}, SIM_SEED {row[1]}" if row else "seed file has no sim_state row"
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Run the MedRelay problem-statement traceability matrix.")
     ap.add_argument("--seed", help="existing seed.db to copy from (default: build a fresh one)")
@@ -40,6 +56,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--json", help="also write the results to this JSON file")
     ap.add_argument("--quiet", action="store_true", help="one line per row, no evidence")
     args = ap.parse_args(argv)
+    if args.seed and not Path(args.seed).is_file():
+        print(f"--seed: no such file: {args.seed}")
+        return 2
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -61,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     unknown = only - {k for k, _ in checks.CHECKS} if only else set()
     if unknown:
         print(f"unknown row keys: {sorted(unknown)}; known: {[k for k, _ in checks.CHECKS]}")
+        shutil.rmtree(tmp, ignore_errors=True)  # the temp dir is created above; do not leave it behind
         return 2
 
     try:
@@ -74,7 +94,8 @@ def main(argv: list[str] | None = None) -> int:
             seed_note = f"fresh seed built in {time.perf_counter() - t0:.1f} s"
         st = get_settings()
         print("MedRelay: problem-statement verification (SIMULATED data; template explanations, no API key)")
-        print(f"seed: SIM_SEED={st.sim_seed}, sim date {st.sim_start_date}; {seed_note}\n")
+        print(f"configured: SIM_SEED={st.sim_seed}, start date {st.sim_start_date}; {seed_note}; "
+              f"{_seed_state(seed)}\n")
         world = checks.World(seed, tmp / "copies")
         rows: list[dict[str, Any]] = []
         try:
@@ -102,6 +123,12 @@ def main(argv: list[str] | None = None) -> int:
             Path(args.json).write_text(_fmt({"sim_seed": st.sim_seed, "rows": rows}), encoding="utf-8")
         return 0 if passed == len(rows) else 1
     finally:
+        # The app keeps its own SQLite file (tmp/work.db) open; Windows cannot delete an open file, so
+        # without this every run left a medrelay-verify-* folder behind in the temp directory.
+        with contextlib.suppress(Exception):  # cleanup must never mask the result
+            from app.db.session import get_engine
+
+            get_engine().dispose()
         shutil.rmtree(tmp, ignore_errors=True)
 
 

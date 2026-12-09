@@ -56,7 +56,7 @@ inventory system).
 
 The open defect concerns row 13 and F1 on one path only: if the officer approves a transfer and the
 donor **never dispatches it**, the forecast keeps counting it as arriving tomorrow, so the warning for
-the receiver disappears until the day it runs out (Section 8). The designed workflow (approve, then
+the receiver disappears until after it has run out (Section 8). The designed workflow (approve, then
 dispatch) prevents the stockout, as row 13 shows.
 
 ## 3. Traceability matrix (problem statement line by line)
@@ -133,7 +133,7 @@ volumes, routing) must equal what the checks measure on a fresh seed.
 | `test_ledger_reconciles` (property) | Ledger movements sum to on-hand stock per batch | `app/tests/sim/test_seed.py::test_ledger_reconciles_after_seed`; `app/tests/sim/test_review.py::test_ledger_reconciles_without_transfers_service` |
 | `test_redistribution_constraints` (property) | Donor safety stock, usable before expiry, cold chain, distance, minimum quantity | `app/tests/engines2/test_redistribution.py::test_redistribution_constraints_cpsat` (and `_greedy`); review: `test_constraints_rederived_from_primary_data` |
 | `test_risk_monotonic` | More stock never raises stockout probability; more demand never lowers it | `app/tests/engines1/test_risk.py::test_risk_monotonic_in_stock`, `::test_risk_monotonic_in_demand`; `app/tests/engines1/test_review_edges.py::test_risk_monotonic_property` |
-| `test_fefo_projection` | Units at risk in expiry order; never negative; never above quantity | `app/tests/engines1/test_expiry_surplus.py::test_fefo_projection_consumes_in_expiry_order` |
+| `test_fefo_projection` | Units at risk in expiry order; never negative; never above quantity | `app/tests/engines1/test_expiry_surplus.py::test_fefo_projection_consumes_in_expiry_order`; `F2` (0 <= units at risk <= on hand for every batch at risk on the seed) |
 | `test_procurement_after_transfers` | Purchase quantity falls when transfers cover the need | `app/tests/engines2/test_procurement.py::test_procurement_after_transfers`; counterfactual in `F4` |
 | `test_numeric_guard` | An LLM text with an unknown number is rejected | `app/tests/insights/test_numeric_guard.py::test_guard_accepts_facts_numbers_and_rejects_fabricated` |
 | `test_rbac_matrix` | Each role can and cannot reach each endpoint | `app/tests/sim/test_review.py::test_rbac_matrix_and_audit`; `HITL` |
@@ -177,7 +177,7 @@ Limits a judge should know when reading the numbers:
   `docs/depth/impact.md`.
 - **The time machine needs a human at each step.** Approval alone does not move stock: the donor must
   dispatch (demo script step 5). Without approval, proposals expire after 48 simulated hours (D32).
-  Worse, an approved transfer that is never dispatched silences the receiver's warning until the
+  Worse, an approved transfer that is never dispatched silences the receiver's warning until after the
   stockout day (Section 8).
 - **The officer approval threshold (INR 50,000)** is never reached by a seed proposal (the largest is
   INR 416), so the admin-only approval path is exercised by `app/tests/engines2/test_api.py::test_rbac`,
@@ -252,7 +252,8 @@ Suggested `docs/CHANGELOG.md` entry:
 ## 8. Independent adversarial review (9-10 Dec 2026)
 
 A second agent re-ran every measurement of this package and tried to break it. It changed only this
-page, `backend/app/tests/params_problem/test_adversarial_review.py` (new) and nothing in the app.
+page, `backend/app/tests/params_problem/test_adversarial_review.py` (new) and
+`scripts/verify_problem_statement.py` (finding 10); nothing in the app.
 
 **Re-measured.** `scripts/verify_problem_statement.py` on a fresh seed: 13/13 PASS in 75.6 s (seed
 13.0 s); every evidence number identical to Sections 3-5. Every file, `file::function` and endpoint
@@ -270,6 +271,8 @@ cited on this page exists (now a test).
 | 6 | "16 units received on 2026-12-10" (row 13) was not measured by any check; true only as the receipt date: the simulator books the receipt when the clock passes 10 Dec (the transfer is still IN_TRANSIT while it is 10 Dec) | Low | Measured by a test; wording corrected |
 | 7 | "0 patient columns" is a column-name scan, not a content audit | Low | Wording made precise (row 15) |
 | 8 | The plan's Section 13 test names are not in the repo under those names | Low | Section 3.2 maps each to the test that covers it |
+| 9 | A few checks pin implementation details rather than the statement: the exact audit action names (`HITL`), 13 facilities (`VIS`), the ribbon found by reading the `AppShell.tsx` source (`SIM`; a real render test exists in `frontend/src/components/layout/AppShell.test.tsx`) | Low | Kept (a test is never weakened); a rename in the app will need these expectations updated |
+| 10 | `scripts/verify_problem_statement.py` said it removes its temp files, but every run left a `medrelay-verify-*` folder with the app's `work.db` (308 KB): the app's own SQLite engine still held the file open, and on Windows `rmtree(..., ignore_errors=True)` then fails silently (5 such folders found from earlier runs). The header also printed the configured start date instead of the seed file's own date, and `--only` with an unknown key returned without cleaning up | Low | Fixed: the app engine is disposed before cleanup (measured: no folder left after a run), the header reads the seed file's own sim date and SIM_SEED (read-only), a missing `--seed` file exits 2 with a message |
 
 **Statuses after the review.** Still 20 MET and 1 PARTIAL for the 21 statement lines: each MET row is
 asserted by a passing test for the designed workflow. Row 13 is marked "MET (simulation; designed
