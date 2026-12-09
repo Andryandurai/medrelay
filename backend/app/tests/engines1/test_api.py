@@ -130,14 +130,15 @@ def test_forecast_detail_shape(client: TestClient, net: dict, db_session: Sessio
 def test_models_metrics_shape(client: TestClient, net: dict) -> None:
     h = login(client, "auditor@medrelay.demo")
     m = client.get("/api/v1/models/metrics", headers=h).json()
+    # depth/forecast added keys additively (calibration, mean_pinball, ...): superset check
     assert {"run_id", "n_series", "share_beating_naive", "median_mase", "mean_wape", "mean_p90_coverage",
-            "by_class", "series", "spike_eval", "signals"} == set(m)
+            "by_class", "series", "spike_eval", "signals"} <= set(m)
     assert m["run_id"] == net["run_id"]
     assert m["n_series"] == len(m["series"]) == 16  # 3 facilities x 4 + warehouse x 4
     assert sum(v["n"] for v in m["by_class"].values()) == m["n_series"]
     assert 0 <= m["share_beating_naive"] <= 1
-    assert set(m["spike_eval"]) == {"precision", "recall", "n_events", "n_signals"}
-    assert set(m["series"][0]) == {"facility", "medicine", "demand_class", "model", "mase", "wape", "p90_coverage",
+    assert set(m["spike_eval"]) >= {"precision", "recall", "n_events", "n_signals"}  # spikes summary passed through
+    assert set(m["series"][0]) >= {"facility", "medicine", "demand_class", "model", "mase", "wape", "p90_coverage",
                                    "beats_naive"}
 
 

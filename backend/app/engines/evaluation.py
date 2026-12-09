@@ -1,0 +1,104 @@
+"""Probabilistic forecast evaluation: proper scoring rules, calibration and conformal offsets.
+
+Pure numpy, vectorised, no DB access. Used by app.engines.forecast (rolling-origin backtest, model
+selection, calibration) and by the tests. Notation: y = actual demand, q = predicted tau-quantile.
+
+  pinball (quantile) loss   QS_tau(y, q) = max(tau * (y - q), (tau - 1) * (y - q))
+  CRPS (approximation)      CRPS(F, y) = 2 * integral_0^1 QS_tau(y, F^-1(tau)) dtau  (Laio & Tamea 2007)
+                            ~= (2 / K) * sum_k QS_tau_k(y, q(tau_k)),  tau_k = 0.1, 0.2, ..., 0.9 (K = 9),
+                            q(tau) piecewise-linear through (0.1, P10), (0.5, P50), (0.9, P90).
+                            Exact for a point forecast (P10 = P50 = P90 = x gives |y - x|); the tails
+                            beyond P10 / P90 are not represented, so it is a lower-tail-truncated estimate.
+  coverage                  share of actuals <= q (ideal: tau)
+  mid coverage              share of actuals < q plus half the share equal to q: the expected
+                            randomised-PIT coverage for count data with ties (Czado, Gneiting & Held 2009)
+  FVA %                     forecast value added = 100 * (1 - loss_model / loss_naive)
+  conformal offset          one-sided split-conformal quantile of the scores s = y - q_base: the
+                            ceil((n+1) tau)-th smallest score for tau >= 0.5, the floor((n+1) tau)-th for
+                            tau < 0.5 (both conservative for the central interval).
+"""
+
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+QUANTILES = (0.1, 0.5, 0.9)
+CRPS_TAUS = tuple(round(0.1 * k, 1) for k in range(1, 10))
+EPS = 1e-9
+
+
+def pinball(y: np.ndarray | float, q: np.ndarray | float, tau: float) -> np.ndarray:
+    """Element-wise quantile (pinball) loss of the tau-quantile forecast q for actual y."""
+    d = np.asarray(y, dtype=float) - np.asarray(q, dtype=float)
+    return np.maximum(tau * d, (tau - 1.0) * d)
+
+
+def interp_quantile(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, tau: float) -> np.ndarray:
+    """Piecewise-linear quantile function through (0.1, P10), (0.5, P50), (0.9, P90), for 0.1 <= tau <= 0.9."""
+    if tau <= 0.5:
+        w = (tau - 0.1) / 0.4
+        return np.asarray(p10) + w * (np.asarray(p50) - np.asarray(p10))
+    w = (tau - 0.5) / 0.4
+    return np.asarray(p50) + w * (np.asarray(p90) - np.asarray(p50))
+
+
+def crps_from_quantiles(y: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np.ndarray) -> np.ndarray:
+    """Element-wise CRPS approximation from three quantiles (see module docstring)."""
+    total = np.zeros(np.broadcast(np.asarray(y), np.asarray(p10)).shape)
+    for tau in CRPS_TAUS:
+        total = total + pinball(y, interp_quantile(p10, p50, p90, tau), tau)
+    return 2.0 * total / len(CRPS_TAUS)
+
+
+def coverage(y: np.ndarray, q: np.ndarray, axis: int | tuple[int, ...] | None = None) -> np.ndarray:
+    """Share of actuals <= q (ideal: the nominal quantile level)."""
+    return np.mean(np.asarray(y) <= np.asarray(q) + EPS, axis=axis)
+
+
+def mid_coverage(y: np.ndarray, q: np.ndarray, axis: int | tuple[int, ...] | None = None) -> np.ndarray:
+    """Share of actuals < q plus half the share equal to q (randomised-PIT coverage for counts)."""
+    y = np.asarray(y, dtype=float)
+    q = np.asarray(q, dtype=float)
+    below = y < q - EPS
+    tie = np.abs(y - q) <= EPS
+    return np.mean(below + 0.5 * tie, axis=axis)
+
+
+def fva_pct(loss_model: np.ndarray | float, loss_naive: np.ndarray | float) -> np.ndarray:
+    """Forecast value added (%) of a model over the naive benchmark; NaN when the naive loss is 0."""
+    lm = np.asarray(loss_model, dtype=float)
+    ln = np.asarray(loss_naive, dtype=float)
+    safe = np.where(ln > 0, ln, 1.0)
+    return np.where(ln > 0, 100.0 * (1.0 - lm / safe), np.nan)
+
+
+def conformal_offset(scores: np.ndarray, tau: float, min_n: int = 1) -> float:
+    """One-sided split-conformal offset: adding it to the base tau-quantile targets coverage tau."""
+    s = np.asarray(scores, dtype=float).ravel()
+    s = np.sort(s[np.isfinite(s)])
+    n = s.size
+    if n < max(1, min_n):
+        return 0.0
+    k = math.ceil((n + 1) * tau) if tau >= 0.5 else math.floor((n + 1) * tau)
+    k = min(max(k, 1), n)
+    return float(s[k - 1])
+
+
+def quantile_scores(y: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np.ndarray,
+                    axis: int | tuple[int, ...] | None = None) -> dict[str, np.ndarray]:
+    """Pinball losses at P10/P50/P90, their mean, the CRPS approximation and coverages, averaged over axis."""
+    y = np.asarray(y, dtype=float)
+    l10 = pinball(y, p10, 0.1).mean(axis=axis)
+    l50 = pinball(y, p50, 0.5).mean(axis=axis)
+    l90 = pinball(y, p90, 0.9).mean(axis=axis)
+    return {
+        "pinball_p10": l10, "pinball_p50": l50, "pinball_p90": l90,
+        "pinball_mean": (l10 + l50 + l90) / 3.0,
+        "crps": crps_from_quantiles(y, p10, p50, p90).mean(axis=axis),
+        "coverage_p10": coverage(y, p10, axis), "coverage_p50": coverage(y, p50, axis),
+        "coverage_p90": coverage(y, p90, axis),
+        "mid_p10": mid_coverage(y, p10, axis), "mid_p50": mid_coverage(y, p50, axis),
+        "mid_p90": mid_coverage(y, p90, axis),
+    }
