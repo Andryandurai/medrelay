@@ -54,6 +54,7 @@ P: dict[str, dict[str, str]] = {
         "avail_proposed": " Already proposed: {qty} {unit} from {src} ({status}).",
         "avail_not_proposed": " No transfer is proposed yet; you can request one from the Availability page.",
         "avail_header": "Shareable stock of {med}: {list}.",
+        "avail_donor_none": " {fac} has no shareable stock of {med} right now.",
         "prop_list": "{n} {status} transfer proposals{filters}. {top}",
         "prop_item": "{qty} {unit} of {med} from {src} to {dst}{lvl}",
         "prop_lvl": " ({level} receiver)",
@@ -133,6 +134,7 @@ P: dict[str, dict[str, str]] = {
         "avail_proposed": " ஏற்கனவே முன்மொழியப்பட்டது: {src} இலிருந்து {qty} {unit} ({status}).",
         "avail_not_proposed": " இன்னும் இடமாற்றம் முன்மொழியப்படவில்லை; கிடைக்கும் இடம் பக்கத்தில் கோரலாம்.",
         "avail_header": "{med} பகிரக்கூடிய இருப்பு: {list}.",
+        "avail_donor_none": " {fac} இல் இப்போது {med} பகிரக்கூடிய இருப்பு இல்லை.",
         "prop_list": "{n} {status} இடமாற்ற முன்மொழிவுகள்{filters}. {top}",
         "prop_item": "{src} இலிருந்து {dst} க்கு {med} {qty} {unit}{lvl}",
         "prop_lvl": " (பெறுநர் அபாயம்: {level})",
@@ -467,7 +469,10 @@ def handle_availability(a: Answer) -> None:
         a.say("avail_sources", list="; ".join(srcs))
     else:
         a.say("avail_none", med=a.mname(med))
-    props = T.call(ctx, "list_proposals", medicine_id=mid, to_facility_id=near)
+    if from_ids and not any(x["facility"]["id"] == from_ids[0] for x in items):
+        a.say("avail_donor_none", fac=a.fname(ctx.fac(from_ids[0])), med=a.mname(med))
+    props = T.call(ctx, "list_proposals", medicine_id=mid, to_facility_id=near,
+                   from_facility_id=from_ids[0] if from_ids else None)
     if props.get("items"):
         x = props["items"][0]
         a.say("avail_proposed", qty=num(x["qty"]), unit=x["unit_word"], src=a.fname(x["from_facility"]),
@@ -631,7 +636,12 @@ def _locate_subject(a: Answer) -> tuple[str, int, str] | None:
         return None
     fid = p.facility_ids()[0] if p.facilities else a.own_fid()
     if p.scores.get("proposals", 0) > 0:
-        out = T.call(ctx, "list_proposals", medicine_id=mid, facility_id=fid)
+        frm, to = p.facility_ids("from"), p.facility_ids("to")
+        if frm or to:
+            out = T.call(ctx, "list_proposals", medicine_id=mid, from_facility_id=frm[0] if frm else None,
+                         to_facility_id=to[0] if to else None)
+        else:
+            out = T.call(ctx, "list_proposals", medicine_id=mid, facility_id=fid)
         if not a.scope_denied(out) and out.get("items"):
             x = out["items"][0]
             return "proposal", x["proposal_id"], f"/redistribution?proposal={x['proposal_id']}"

@@ -76,3 +76,64 @@ def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
         "confusion": [{"expected": e, "got": g, "count": k} for (e, g), k in confusion.most_common()],
         "failures": failures,
     }
+
+
+# Primary read-only tool expected for each intent (end-to-end routing check).
+INTENT_TOOL = {"availability": "nearest_availability", "risk": "get_risk", "proposals": "list_proposals",
+               "expiry": "expiry_at_risk", "procurement": "procurement_summary", "briefing": "district_briefing",
+               "explain": "explain", "search_medicine": "search_medicine"}
+_FAC_ARGS = ("facility_id", "near_facility_id", "from_facility_id", "to_facility_id")
+
+
+def evaluate_end_to_end(session: Any, user: Any, cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Run the full copilot (rules path) on each case and check tool routing and argument grounding.
+
+    routing:   the expected tool for the GOLD intent was called (a clarifying question counts as correct when
+               the gold marks the medicine as ambiguous; clinical questions must call no tool at all).
+    grounding: every gold facility / medicine appears as an id in some tool call's arguments (cases answered
+               with a clarifying question fetch no data by design and are not counted).
+    guard:     the numeric guard accepted the final text.
+    """
+    from app.engines import copilot  # local import: avoids a cycle at package import
+
+    cat = Catalogue.from_session(session)
+    fac_ids = {f["code"]: fid for fid, f in cat.facilities.items()}
+    med_ids = {m["code"]: mid for mid, m in cat.medicines.items()}
+    routed = grounded = guard_ok = n_route = n_ground = 0
+    misses: list[dict[str, Any]] = []
+    for c in cases:
+        out = copilot.ask(session, user, c["q"], lang=c.get("lang", "en"), log_question=False, allow_llm=False)
+        names = [t["name"] for t in out["tools_used"]]
+        guard_ok += bool(out["guard"]["ok"])
+        ent = c.get("ent", {})
+        if c["intent"] == "clinical":
+            ok = names == []
+        elif c["intent"] in INTENT_TOOL:
+            ok = INTENT_TOOL[c["intent"]] in names or ("medicine_ambiguous" in ent and bool(out["entities"]["ambiguous"]))
+        else:
+            ok = True
+        n_route += 1
+        routed += ok
+        args = [t["args"] for t in out["tools_used"]]
+        used_f = {a.get(k) for a in args for k in _FAC_ARGS}
+        used_m = {a.get("medicine_id") for a in args} | {i for a in args for i in a.get("medicine_ids", [])}
+        want_f = {fac_ids[x] for x in _as_list(ent.get("facility"))}
+        want_m = {med_ids[x] for x in _as_list(ent.get("medicine"))}
+        clarified = bool(out["entities"]["ambiguous"]) and "medicine_ambiguous" in ent
+        if c["intent"] != "clinical" and not clarified and (want_f or want_m):
+            n_ground += 1
+            g = want_f <= used_f and want_m <= used_m
+            grounded += g
+        else:
+            g = True
+        if not ok or not g:
+            misses.append({"q": c["q"], "intent": c["intent"], "tools": names, "routed": ok, "grounded": g})
+    return {"n": len(cases), "routing_accuracy": round(routed / n_route, 3) if n_route else 1.0,
+            "grounding_accuracy": round(grounded / n_ground, 3) if n_ground else 1.0, "n_grounding": n_ground,
+            "guard_ok": guard_ok, "misses": misses}
+
+
+def _as_list(v: Any) -> list[Any]:
+    if v is None:
+        return []
+    return list(v) if isinstance(v, list | tuple) else [v]

@@ -166,3 +166,17 @@ def test_single_edit_typo_robustness(cp_session) -> None:  # type: ignore[no-unt
     assert r["medicine_n"] > 100 and r["facility_n"] > 40
     assert r["medicine_rate"] >= 0.9, r
     assert r["facility_rate"] >= 0.8, r
+
+
+def test_end_to_end_tool_routing_and_grounding(cp_session) -> None:  # type: ignore[no-untyped-def]
+    """Full rules path as an officer: the right tool is called with the right facility/medicine ids."""
+    from app.engines.copilot.evaluate import evaluate_end_to_end
+    from app.tests.depth_copilot.conftest import user
+
+    off = user(cp_session, "officer")
+    dev = evaluate_end_to_end(cp_session, off, DEV)
+    assert dev["routing_accuracy"] >= 0.95 and dev["grounding_accuracy"] >= 0.95, dev["misses"]
+    assert dev["guard_ok"] == dev["n"]
+    held = evaluate_end_to_end(cp_session, off, HELDOUT)
+    assert held["routing_accuracy"] >= 0.875 and held["grounding_accuracy"] >= 0.9, held["misses"]
+    assert held["guard_ok"] == held["n"]
