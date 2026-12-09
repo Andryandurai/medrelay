@@ -34,6 +34,9 @@ backend\.venv\Scripts\python.exe scripts\verify_problem_statement.py      # prin
   pipeline alone took 35.8 s under that load; 11.6 s on a quieter run). The two 7-day time-machine runs
   (`PREVENT`) take 48 s. With `--seed` on an existing seed: 13/13 PASS in 70.6 s.
 - The pytest folder: 13 passed (plus the doc-sync test) in 128 s on the same machine.
+- Full backend suite in this worktree on commit `b56fb2e` (23:03-23:23 IST, alongside other agents'
+  suites): **561 passed, 0 failed, 0 skipped in 18 min 43 s** (547 existing tests + these 14).
+  Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests -q -p no:cacheprovider -o addopts=""`.
 
 ## 2. Summary
 
