@@ -300,19 +300,20 @@ def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], see
         elif expiry <= lk.sim_date:
             errs.append(_issue("EXPIRED_SINCE_COUNT", "expiry_date",
                                f"expiry {expiry} has passed (today {lk.sim_date}): record a write-off instead"))
-    # duplicates (key = facility, medicine, lot)
-    key = (raw.get("facility_code", "").upper(), raw.get("medicine_code", "").upper(), lot)
-    sig = (raw.get("counted_qty"), raw.get("count_date"), raw.get("expiry_date"))
-    if key in seen:
-        first_line, first_sig = seen[key]
-        if first_sig == sig:
-            warns.append(_issue("DUPLICATE_ROW", None, f"exact duplicate of row {first_line} (ignored)",
-                                first_row=first_line))
-            return {"errors": errs, "warnings": warns, "effect": {"action": "IGNORED_DUPLICATE"}}
-        errs.append(_issue("DUPLICATE_KEY", "lot_no", f"lot {lot} already counted on row {first_line} "
-                           "with different values", first_row=first_line))
-    else:
-        seen[key] = (line, sig)
+    # duplicates (key = facility, medicine, lot) among rows that are otherwise valid
+    if not errs:
+        key = (raw.get("facility_code", "").upper(), raw.get("medicine_code", "").upper(), lot)
+        sig = (raw.get("counted_qty"), raw.get("count_date"), raw.get("expiry_date"))
+        if key in seen:
+            first_line, first_sig = seen[key]
+            if first_sig == sig:
+                warns.append(_issue("DUPLICATE_ROW", None, f"exact duplicate of row {first_line} (ignored)",
+                                    first_row=first_line))
+                return {"errors": errs, "warnings": warns, "effect": {"action": "IGNORED_DUPLICATE"}}
+            errs.append(_issue("DUPLICATE_KEY", "lot_no", f"lot {lot} already counted on row {first_line} "
+                               "with different values", first_row=first_line))
+        else:
+            seen[key] = (line, sig)
     if errs or fac is None or med is None or counted is None or cdate is None or expiry is None:
         return {"errors": errs, "warnings": warns, "effect": effect}
     # lot lookup
@@ -420,18 +421,19 @@ def _validate_consumption_row(session: Session, lk: _Lookups, raw: dict[str, str
             errs.append(_issue("OPEN_DAY", "date", f"{d} is today (simulated): upload closed days only"))
         elif (lk.sim_date - d).days > FIT_WINDOW_DAYS:
             warns.append(_issue("OLD_DATE", "date"))
-    key = (raw.get("facility_code", "").upper(), raw.get("medicine_code", "").upper(), raw.get("date", ""))
-    sig = (raw.get("qty_issued"), raw.get("unmet_qty", ""))
-    if key in seen:
-        first_line, first_sig = seen[key]
-        if first_sig == sig:
-            warns.append(_issue("DUPLICATE_ROW", None, f"exact duplicate of row {first_line} (ignored)",
-                                first_row=first_line))
-            return {"errors": errs, "warnings": warns, "effect": {"action": "IGNORED_DUPLICATE"}}
-        errs.append(_issue("DUPLICATE_KEY", "date", f"same facility, medicine and date as row {first_line} "
-                           "with different quantities", first_row=first_line))
-    else:
-        seen[key] = (line, sig)
+    if not errs:  # duplicates among rows that are otherwise valid
+        key = (raw.get("facility_code", "").upper(), raw.get("medicine_code", "").upper(), d)
+        sig = (issued, unmet)
+        if key in seen:
+            first_line, first_sig = seen[key]
+            if first_sig == sig:
+                warns.append(_issue("DUPLICATE_ROW", None, f"exact duplicate of row {first_line} (ignored)",
+                                    first_row=first_line))
+                return {"errors": errs, "warnings": warns, "effect": {"action": "IGNORED_DUPLICATE"}}
+            errs.append(_issue("DUPLICATE_KEY", "date", f"same facility, medicine and date as row {first_line} "
+                               "with different quantities", first_row=first_line))
+        else:
+            seen[key] = (line, sig)
     if errs or fac is None or med is None or d is None or issued is None or unmet is None:
         return {"errors": errs, "warnings": warns, "effect": None}
     existing = session.get(ConsumptionDaily, (fac.id, med.id, d))
