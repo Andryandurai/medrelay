@@ -55,7 +55,8 @@ made at dense origins o' with `o' + h <= o` and `o' >= o - 90` (the "last 90 day
 
 (empirical prediction intervals, Williams & Goodman 1971; Lee & Scholtes 2014). The square-root scaling is the
 Poisson / negative-binomial variance-stabilising choice: days with lower forecast demand (e.g. Sundays at a PHC)
-get narrower bands. Measured against raw (unscaled) errors on the seed: mean pinball 0.3856 -> 0.3853, SMOOTH P10
+get narrower bands. Measured against raw (unscaled) errors on the seed (builder's measurement, before the review
+fix of section 2.7): mean pinball 0.3856 -> 0.3853, SMOOTH P10
 coverage 0.136 -> 0.120 (nominal 0.10), spread of SMOOTH P90 coverage across the 14 lead days 0.113 -> 0.071,
 CRPS 0.9636 -> 0.9660 (slightly worse); kept as default (`BAND_SCALING = "sqrt"`, `"none"` restores raw errors).
 With no earlier window (very short histories) standardised seasonal differences of the last 90 days are a proxy.
@@ -107,9 +108,13 @@ Calibrated band: `P_tau,t = clamp(yhat_t + Q_tau(z) * sqrt(max(yhat_t, 1)) + del
 * **Pool by class** (Syntetos-Boylan-Croston prior): SMOOTH {ets, ses, ma, naive}; ERRATIC {all six};
   INTERMITTENT and LUMPY {croston, tsb}.
 * **Score**: mean calibrated pinball loss over the 4 folds; tie-break MASE, then candidate order.
-* **Margin**: the best pooled candidate replaces the class default (ETS for smooth/erratic; the better of
-  Croston-SBA/TSB for intermittent/lumpy) only if its loss is >= 5 % lower (`SELECT_MARGIN`), because 56 days
-  per series make small differences noise (measured below).
+* **Margin**: the best pooled candidate replaces the class default (ETS for smooth/erratic; Croston-SBA for
+  intermittent/lumpy) only if its loss is >= 5 % lower (`SELECT_MARGIN`), because 56 days per series make small
+  differences noise (measured below). TSB has to clear the margin against Croston-SBA too. *Review fix*: the
+  first version used "the better of Croston-SBA/TSB" as the intermittent default, which bypassed the margin: on
+  the seed 27-30 % of all series switched model at every 14-day refit, 73 % of those switches Croston <-> TSB,
+  with no accuracy gain. With the fixed default the churn is 8-12.5 % and the out-of-sample pinball loss is
+  unchanged (section 6, "Selection stability").
 * All-zero series keep the "Zero demand" forecast and are excluded from the aggregates.
 * **Nested evaluation (honest)**: the reported fold metrics of the selected model are optimistic because the
   folds were used to choose it. So for k = 2..4 each policy chooses a model on folds < k (with the demand class
@@ -160,23 +165,23 @@ Existing keys unchanged; `spike_eval` now passes through **every** key of the sp
 officer view):
 ```json
 {
-  "mean_pinball": 0.3853, "mean_pinball_before": 0.3859, "mean_scaled_pinball": 0.2879, "mean_crps": 0.966,
-  "fva": {"median": 21.94, "share_positive": 0.9234, "n": 248, "share_significant": 0.5202,
+  "mean_pinball": 0.3861, "mean_pinball_before": 0.3867, "mean_scaled_pinball": 0.2892, "mean_crps": 0.9673,
+  "fva": {"median": 21.46, "share_positive": 0.9194, "n": 248, "share_significant": 0.5081,
           "share_naive_significant": 0.0161},
   "model_selection": {"Holt-Winters weekly": 70, "Moving average 28d": 6, "Simple exp. smoothing": 11,
-                      "Croston-SBA": 93, "TSB": 68},
-  "selection_eval": {"nested_scaled_pinball": {"class_gated": 0.2934, "class_gated_no_margin": 0.2938,
+                      "Croston-SBA": 157, "TSB": 4},
+  "selection_eval": {"nested_scaled_pinball": {"class_gated": 0.2931, "class_gated_no_margin": 0.2938,
                      "unconstrained": 0.3064, "class_rule_v1": 0.2932, "seasonal_naive": 0.371},
-                     "share_unconstrained_best_differs": 0.5444, "n_series": 248},
+                     "share_unconstrained_best_differs": 0.6371, "n_series": 248},
   "calibration": {
     "overall": [
       {"q": 0.1, "nominal": 0.1, "adjusted": true, "observed_before": 0.4002, "observed_after": 0.4001,
-       "mid_before": 0.2697, "mid_after": 0.2498},
-      {"q": 0.5, "nominal": 0.5, "adjusted": false, "observed_before": 0.5898, "observed_after": 0.5898, "...": "..."},
-      {"q": 0.9, "nominal": 0.9, "adjusted": true, "observed_before": 0.8889, "observed_after": 0.9065,
-       "mid_before": 0.8889, "mid_after": 0.9065}],
+       "mid_before": 0.2744, "mid_after": 0.2559},
+      {"q": 0.5, "nominal": 0.5, "adjusted": false, "observed_before": 0.588, "observed_after": 0.588, "...": "..."},
+      {"q": 0.9, "nominal": 0.9, "adjusted": true, "observed_before": 0.8895, "observed_after": 0.9076,
+       "mid_before": 0.8894, "mid_after": 0.9076}],
     "by_class": {"SMOOTH": ["...same shape..."], "INTERMITTENT": ["..."], "ERRATIC": ["..."], "LUMPY": ["..."]},
-    "by_lead": [{"lead": 1, "p10": 0.3851, "p90": 0.9123}, "...", {"lead": 14, "p10": 0.3871, "p90": 0.8921}]},
+    "by_lead": [{"lead": 1, "p10": 0.3851, "p90": 0.9133}, "...", {"lead": 14, "p10": 0.3871, "p90": 0.8942}]},
   "spike_eval": {"precision": 0.6667, "recall": 0.6, "n_events": 5, "n_signals": 6, "spikes": 134, "outbreaks": 2,
                  "eval_days": 60, "eval_start": "2026-10-10", "outbreak_eval_start": "2026-01-07"}
 }
@@ -192,7 +197,7 @@ Real response for Facility A x Medicine X (arrays shortened). SES is 4.9 % bette
 5 % margin, so the class default (ETS) is kept; TSB/Croston rank higher but are not allowed for a SMOOTH series:
 ```json
 {
-  "facility": {"id": 2, "label": "A"}, "medicine": {"id": 3, "label": "X"}, "run_id": "R20261209-cbc569",
+  "facility": {"id": 2, "label": "A"}, "medicine": {"id": 3, "label": "X"}, "run_id": "R20261209-4d3754",
   "demand_class": "SMOOTH", "selected_model": "ets", "selected_model_name": "Holt-Winters weekly",
   "metrics": {"pinball_p10": 0.1002, "pinball_p50": 0.2376, "pinball_p90": 0.1248, "pinball_mean": 0.1542,
               "scaled_pinball": 0.3006, "crps": 0.3882, "coverage_p10": 0.125, "coverage_p50": 0.6071,
@@ -234,43 +239,70 @@ run: `{"run_id": null, "total": 0, "items": []}`.
 How: `python -m app.db.seed_demo --out <tmp>/seed.db`, then read `engine_runs.steps[forecast].summary.eval` and
 `GET /models/metrics` (officer). All series with non-zero history (248).
 
+Numbers after the review fix (fixed Croston-SBA default, section 2.7); the builder's pre-fix values are given
+where they differ.
+
 | measure | value |
 |---|---|
-| selected models | ETS 70, Croston-SBA 93, TSB 68, SES 11, MA-28 6 (seasonal naive 0) |
-| mean pinball loss (units/day), calibrated / before calibration | 0.3853 / 0.3859 |
-| mean scaled pinball | 0.2879 |
-| mean CRPS (approx.) | 0.966 |
-| FVA vs seasonal naive (pinball) | median **+21.9 %**, positive for **92.3 %** of series |
-| FVA significant (one-sided DM, p < 0.05) | **52.0 %** of series better than naive; 1.6 % significantly worse |
-| median MASE / share beating naive (MAE) | 0.887 / 87.1 % (before this package: 0.8878 / 87.1 %) |
+| selected models | ETS 70, Croston-SBA 157, TSB 4, SES 11, MA-28 6 (seasonal naive 0) (pre-fix: Croston-SBA 93, TSB 68) |
+| mean pinball loss (units/day), calibrated / before calibration | 0.3861 / 0.3867 (pre-fix 0.3853 / 0.3859: the in-sample argmin was slightly more optimistic) |
+| mean scaled pinball | 0.2892 |
+| mean CRPS (approx.) | 0.967 |
+| FVA vs seasonal naive (pinball) | median **+21.5 %**, positive for **91.9 %** of series (in-sample selection, see walk-forward below) |
+| FVA significant (one-sided DM, p < 0.05) | **50.8 %** of series better than naive; 1.6 % significantly worse (indicative only: oversized test, selection bias) |
+| median MASE / share beating naive (MAE) | 0.8885 / 87.1 % (before this package: 0.8878 / 87.1 %) |
 | pharmacist A's view (20 series) | FVA median +25.2 %, positive 100 %, significant 65 %; P90 0.884 -> 0.899 |
 
 Calibration (share of actuals <= Pq on the backtest folds; "after" is out of sample by cross-fitting in time):
 
 | class (series) | P10 before -> after | P50 | P90 before -> after |
 |---|---|---|---|
-| all | 0.400 -> 0.400 (mid 0.270 -> 0.250) | 0.590 | **0.889 -> 0.907** |
+| all | 0.400 -> 0.400 (mid 0.274 -> 0.256) | 0.588 | **0.890 -> 0.908** |
 | SMOOTH (84) | 0.120 -> 0.120 (mid 0.113 -> 0.112) | 0.512 | **0.884 -> 0.901** |
-| INTERMITTENT (159) | 0.555 -> 0.555 (mid 0.356 -> 0.326) | 0.632 | 0.893 -> 0.912 |
+| INTERMITTENT (159) | 0.555 -> 0.555 (mid 0.364 -> 0.335) | 0.629 | 0.894 -> 0.914 |
 | ERRATIC (3) | 0.161 -> 0.161 | 0.548 | 0.845 -> 0.827 |
-| LUMPY (2) | 0.259 -> 0.259 | 0.545 | 0.857 -> 0.857 |
+| LUMPY (2) | 0.259 -> 0.259 | 0.580 | 0.848 -> 0.857 |
 
-P90 coverage by lead day (all classes) ranges 0.873-0.955 with no trend from day 1 (0.912) to day 14 (0.892); the
-two high values (days 5 and 12, 0.955 / 0.950) are the same weekday, because all fold origins fall on the same
+P90 coverage by lead day (all classes) ranges 0.876-0.956 with no trend from day 1 (0.913) to day 14 (0.894); the
+two high values (days 5 and 12) are the same weekday, because all fold origins fall on the same
 weekday: low-demand days are still slightly over-covered (raw-error bands: SMOOTH spread 0.113, sqrt bands 0.071).
+
+**Walk-forward holdout of the whole production pipeline (independent review check).** The fold metrics above
+still contain in-sample choices (the selected model). To check the production system end to end, the whole
+`fit_and_forecast` (classification, selection, calibration) was refitted at cutoffs T-56, T-42, T-28 and T-14
+on the 180 days before each cutoff, and its *production* P10/P50/P90 for the next 14 days were scored against
+the actuals, which that fit never saw (248 series x 56 days; seasonal naive refitted the same way with its own
+calibrated bands as the FVA benchmark):
+
+| measure (walk-forward, out of sample) | value |
+|---|---|
+| mean pinball loss | 0.3886 (fold estimate 0.3861; pre-fix code also 0.3886) |
+| P90 coverage, conformal offsets off -> on | 0.884 -> **0.900** (SMOOTH 0.879 -> 0.888, INTERMITTENT 0.888 -> 0.907) |
+| P10 coverage (all / SMOOTH / INTERMITTENT) | 0.401 / 0.122 / 0.555 |
+| FVA vs seasonal naive | median +21.5 %, positive for 92.3 % of series |
+
+So the calibration gain is real out of sample (+0.016 on P90 overall), but smaller for SMOOTH series than the fold
+table suggests (0.888, not 0.901). Reproduce: refit `fit_and_forecast(D[:, c-180:c], 14)` at the four cutoffs
+(`D` = `load_history(...).demand`); for the "off" row make `conformal_offset` return 0.
+
+**Selection stability** (share of series whose selected model changes between consecutive 14-day refits, same
+walk-forward): 8.9 / 12.5 / 11.3 / 8.1 % after the review fix (remaining changes mostly ETS <-> SES <-> MA on
+smooth series; 8 of 101 are demand-class changes); pre-fix 27.4 / 30.2 / 27.0 / 28.6 %, 204 of 281 changes being
+Croston <-> TSB.
 
 Selection policies, nested (fold k scored with the model chosen on folds < k; mean scaled pinball, lower is better):
 
 | policy | scaled pinball |
 |---|---|
-| class_rule_v1 (previous engine's rule) | **0.2932** |
-| class_gated, 5 % margin (production) | 0.2934 (+0.07 %) |
+| class_gated, 5 % margin (production) | **0.2931** (-0.03 %; pre-fix 0.2934) |
+| class_rule_v1 (previous engine's rule) | 0.2932 |
 | class_gated, no margin | 0.2938 (+0.2 %) |
 | unconstrained (best of six) | 0.3064 (+4.5 %) |
 | seasonal naive | 0.3710 (+26.5 %) |
 
-Margin sweep (raw-error bands, same data): 0 % -> 0.2951, 2 % -> 0.2951, 5 % -> 0.2945, 10 % -> 0.2945,
-20 % -> 0.2942 (class rule 0.2939): larger margins converge to the class rule.
+Margin sweep (builder's measurement, raw-error bands and the pre-fix intermittent default, same data): 0 % ->
+0.2951, 2 % -> 0.2951, 5 % -> 0.2945, 10 % -> 0.2945, 20 % -> 0.2942 (class rule 0.2939): larger margins converge
+to the class rule.
 
 Synthetic checks (tests): i.i.d. N(50, 8^2), 60 series: P10/P50/P90 coverage 0.105 / 0.514 / 0.896 before and
 0.096 / 0.514 / 0.898 after calibration. Noise that grows over time (sd 2 -> 14), 80 series: the empirical bands
@@ -282,11 +314,12 @@ offsets, 13 % scoring); building the 248 `forecast_eval` rows 0.06 s. Whole seed
 commit when the laptop was quiet; later, with five other agents running test suites on the same machine, base
 15.1 / 20.0 s and this branch 13.3-18.5 s, i.e. machine load dominates and the package adds about 0.3 s of CPU.
 No scipy import in the forecast step (the DM p-value uses a pure-numpy t approximation).
-Scenario 0 unchanged: A x X and B x Y CRITICAL (p7 0.864 / 0.937); proposals B->A X 16, A->B Y 37, C->B Z 18
-(network-wide: 8 CRITICAL as before; 36 proposals instead of 35 because forecasts and bands of some
-non-Scenario-0 series changed with the selected model).
+Scenario 0 unchanged (re-checked after the review fix): A x X and B x Y CRITICAL (p7 0.864 / 0.937); proposals
+B->A X 16, A->B Y 37, C->B Z 18 (network-wide: 8 CRITICAL as before; 33 proposals after the fix, 36 before it,
+35 on the base commit, because forecasts and bands of some non-Scenario-0 intermittent series changed with the
+selected model; all nine Scenario 0 facility x medicine series are SMOOTH).
 
-## 7. Tests (`backend/app/tests/depth_forecast`, 29 tests)
+## 7. Tests (`backend/app/tests/depth_forecast`, 46 tests)
 * `test_evaluation.py`: pinball loss vs hand-computed values; CRPS = |y - x| for point forecasts and within
   (1.0, 1.15) of the closed-form Gaussian CRPS; quantile interpolation; coverage and mid coverage with ties;
   conformal order statistics; FVA; Diebold-Mariano power and size (MA(13) Monte Carlo); t approximation vs scipy.
@@ -297,13 +330,23 @@ non-Scenario-0 series changed with the selected model).
 * `test_api_models.py`: one row per series per run; `/models/metrics` additive keys and spike_eval
   pass-through; `/models/backtest` shape (4 ordered non-overlapping folds, P10 <= P50 <= P90); `/models/eval`
   filters and limit; pharmacist scope (403 / own rows only) and 401; behaviour before the first run.
+* `test_adversarial.py` (independent review, 16 tests): histories of length 0, 1, 5, 27, 41, 42, 43 and 60 days and
+  degenerate series (all zero, constant, values around 1e7, demand only inside the last fold, a single spike) give
+  finite, ordered, non-negative bands and strict JSON (no NaN) in the stored rows and the summary; the nested
+  evaluation does not see later folds; pinball is minimised by the true quantile; CRPS identity; the
+  split-conformal offset covers a fresh score (Monte Carlo); DM antisymmetry; a **walk-forward holdout** of the
+  full production pipeline on negative-binomial weekly data keeps P10/P90 within 0.04 of nominal; **selection
+  stability** on stationary intermittent demand (refit 14 days later changes < 15 % of the selections; the pre-fix
+  rule changed 25 %); TSB still wins under obsolescence (demand stops).
+* `test_adversarial_api.py`: a pharmacist's `/models/metrics` aggregates (mean pinball, FVA n, coverage by lead)
+  equal the values recomputed from that facility's own rows only; a medicine filter stays pinned to the facility.
 * `engines1/test_api.py::test_models_metrics_shape`: exact key-set assertions relaxed to superset checks
   because keys were added additively (the old assertions became obsolete).
 
 ## 8. Limitations (honest)
 * **Per-series selection does not beat the class rule on this simulated data.** Nested, the production policy is
-  0.07 % worse than the previous rule (a tie) and unconstrained selection is 4.5 % worse (selection noise with 56
-  days per series). The simulator draws smooth demand from a weekly-seasonal negative binomial, so ETS is close to the
+  0.03 % better than the previous rule (0.2931 vs 0.2932, a tie) and unconstrained selection is 4.5 % worse
+  (selection noise with 56 days per series). The simulator draws smooth demand from a weekly-seasonal negative binomial, so ETS is close to the
   true model. The scoreboard is still useful to show why a model was chosen; the 5 % margin keeps the class
   default unless another model is clearly better.
 * **P10 coverage cannot reach 0.10 for intermittent series**: with P(y = 0) > 10 % any non-negative P10 covers
@@ -320,9 +363,20 @@ non-Scenario-0 series changed with the selected model).
 * The CRPS is an approximation from 3 quantiles (about +10 % for a Gaussian); use it to compare models on the same
   data, not as an absolute number.
 * Bands beyond day 14 use sqrt-horizon widening that the 14-day backtest does not validate.
-* The fold metrics of the selected model are optimistic (selection used the folds); the nested numbers are the
-  honest estimate. The same applies to the DM test of the selected model against naive, and the DM test itself is
-  oversized with 56 days (11.3 % false positives at nominal 5 % in the Monte Carlo above).
+* The fold metrics of the selected model are optimistic (selection used the folds); the nested numbers and the
+  walk-forward holdout (section 6) are the honest estimates. The same applies to the DM test of the selected model
+  against naive, and the DM test itself is oversized with 56 days (11.3 % false positives at nominal 5 % in the
+  Monte Carlo above; the review measured 10.7-11.6 % with fold-block dependence, i.e. 4 blocks of 14 days sharing a
+  common component, so "significant" means roughly a 10 % test).
+* **Design choices were tuned on the same seed folds** (SELECT_MARGIN, MIN_ERR_ORIGINS, sqrt band scaling were
+  picked after looking at these 56 days). The walk-forward check reuses the same days, so it does not remove this
+  researcher-degrees-of-freedom bias; a fresh simulation seed would.
+* **Selection still changes for 8-12.5 % of series per 14-day refit** (mostly ETS / SES / MA on smooth series);
+  there is no hysteresis on the previous run's choice.
+* **Imputed actuals are scored**: when a facility stops reporting, `load_history` fills its trailing gap with the
+  recent mean (pre-existing behaviour), and those filled days enter the last folds as if they were actuals. The
+  demo seed has no trailing gap (checked), but a stale-facility scenario would bias that facility's scores
+  towards flat models.
 
 ## 9. Reproduce
 ```powershell
@@ -337,11 +391,11 @@ Per series: `GET /api/v1/models/backtest/{facility_id}/{medicine_id}`. To compar
 ## 10. For the integrator
 * No changes to `models.py`, `pipeline.py`, `params.py` or other packages' files. `forecast_eval` is already pruned.
 * Suggested DECISIONS entry: "D-forecast: model selection per series by calibrated mean pinball loss over 4 x 14-day
-  rolling-origin folds, among class-allowed candidates, with a 5 % margin over the class default; bands = empirical
-  sqrt-standardised h-step error quantiles (last 90 days) + per-class split-conformal offsets; P50 stays the point
-  forecast. Nested
-  evaluation shows no gain over the class rule on the simulation (0.2934 vs 0.2932 scaled pinball), kept for
-  transparency."
+  rolling-origin folds, among class-allowed candidates, with a 5 % margin over the fixed class default (ETS;
+  Croston-SBA for intermittent/lumpy); bands = empirical sqrt-standardised h-step error quantiles (last 90 days) +
+  per-class split-conformal offsets; P50 stays the point forecast. Nested evaluation shows no material gain over
+  the class rule on the simulation (0.2931 vs 0.2932 scaled pinball), kept for transparency; walk-forward P90
+  coverage 0.900 out of sample."
 * Frontend ideas: calibration chart (nominal vs observed before/after per quantile and class), FVA histogram,
   model-selection bar, nested policy comparison, per-series backtest chart (4 folds: actual vs P10-P90 band vs
   naive) and the candidate scoreboard on the forecast page.

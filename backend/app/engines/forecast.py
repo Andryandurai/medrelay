@@ -75,9 +75,9 @@ WARMUP = 28  # first possible origin (intermittent methods initialise on 28 days
 MIN_CAL_SCORES = 30  # fewer conformal scores in a (class, model) group -> no adjustment
 MIN_ERR_ORIGINS = 6  # an origin feeds the conformal scores only if its band used >= 6 earlier windows
 QLO, QHI = 0.1, 0.9
-# A pooled candidate replaces the class default (ETS for smooth / erratic, the better of Croston-SBA / TSB for
-# intermittent / lumpy) only if its backtest pinball loss is at least SELECT_MARGIN lower (guards against
-# selection noise: 4 folds x 14 days per series).
+# A pooled candidate replaces the class default (ETS for smooth / erratic, Croston-SBA for intermittent / lumpy)
+# only if its backtest pinball loss is at least SELECT_MARGIN lower (guards against selection noise: 4 folds x
+# 14 days per series; TSB must clear the margin against Croston-SBA too).
 SELECT_MARGIN = 0.05
 # Error scaling for the bands: "sqrt" pools standardised errors e / sqrt(max(yhat, BAND_FLOOR)) (count data: variance
 # grows with the mean, so a weekday with low forecast demand gets a narrower band); "none" pools raw errors.
@@ -384,13 +384,18 @@ def _choose(cost: np.ndarray, tie: np.ndarray, allowed: np.ndarray) -> np.ndarra
 
 
 def _select(cost: np.ndarray, tie: np.ndarray, cls: np.ndarray, margin: float) -> np.ndarray:
-    """Production policy: best allowed candidate, unless it is not `margin` better than the class default."""
+    """Production policy: best allowed candidate, unless it is not `margin` better than the class default.
+
+    The default is fixed per class (ETS for smooth / erratic, Croston-SBA for intermittent / lumpy), so TSB has
+    to clear the margin too. Review fix: an argmin default ("the better of Croston / TSB") bypassed the margin
+    and made 27-30 % of the seed's series switch model at every 14-day refit (73 % of the switches
+    Croston <-> TSB) with no accuracy gain; see docs/depth/forecast.md section 6.
+    """
     S = cost.shape[1]
     ar = np.arange(S)
-    ets_i, cro_i, tsb_i = (CANDIDATES.index(m) for m in ("ets", "croston", "tsb"))
+    ets_i, cro_i = (CANDIDATES.index(m) for m in ("ets", "croston"))
     smooth = np.isin(cls, ["SMOOTH", "ERRATIC"])
-    default = np.where(smooth, ets_i, np.where(np.nan_to_num(cost[cro_i], nan=np.inf)
-                                               <= np.nan_to_num(cost[tsb_i], nan=np.inf), cro_i, tsb_i))
+    default = np.where(smooth, ets_i, cro_i)
     best = _choose(cost, tie, _pool_mask(cls))
     cb, cd = cost[best, ar], cost[default, ar]
     better = np.isfinite(cb) & (~np.isfinite(cd) | (cb < (1.0 - margin) * cd))
