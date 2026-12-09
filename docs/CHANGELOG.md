@@ -3,6 +3,11 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 19:56 — UI implementation paused (user request)
+- Stopped workflow `medrelay-ui-implement` (run `wf_3267f505-a55`). PKG-A (shell, tokens, shared components,
+  judge tour, Ctrl+K) had finished; PKG-B/C/D were mid-way. Their partial, uncommitted frontend changes are kept
+  in the working tree (not committed: the build may be mid-edit). Resume continues from them.
+
 ## 19:28 — UI/UX spec ready; implementation wave started
 - `docs/UI-POLISH.md` (1,583 lines): merged from three design critiques (hero moments & motion, visual system,
   judge demo story). 32 items in 4 file-owned packages: PKG-A shell/tokens/shared components (13: self-explaining
