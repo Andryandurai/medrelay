@@ -10,6 +10,10 @@ NEAR_EXPIRY, one row per batch, offered first), but never beyond on_hand - safet
 a donor never gives away its own safety stock. P90 over the cover period is the 90 % quantile of the
 summed daily demand (normal approximation from the forecast P50 and P10-P90 spread).
 The district warehouse is excluded (DECISIONS D5).
+
+Cold-chain failure (plan 5.5): a facility whose fridge is offline cannot keep cold-chain stock, so
+every unit of a cold-chain medicine there that is not already committed is shareable (reason
+COLD_CHAIN, one row per batch with enough shelf life to move); it keeps no safety stock of it.
 """
 
 from __future__ import annotations
@@ -24,6 +28,8 @@ from app.db.models import Batch, Facility, Medicine, Surplus, TransferProposal
 from app.engines.common import lead_time_days
 from app.engines.expiry import cumulative_demand, fefo_projection
 from app.engines.forecast import Z90, ensure_forecasts
+
+COLD_CHAIN = "COLD_CHAIN"  # surplus.reason for stock evacuated from a facility whose fridge is offline
 
 
 def _floor(x: float) -> int:
@@ -81,6 +87,38 @@ def _near_expiry_fallback(ctx: Any, bundle: Any) -> dict[tuple[int, int], list[d
     return out
 
 
+def _cold_chain_evacuation(ctx: Any, fac: Facility, med: Medicine, oh: float, res: float,
+                           reserved_batch: dict[int, int], rows: list[dict[str, Any]],
+                           cache: dict[tuple[int, int], dict[str, Any]]) -> int:
+    """Fridge offline: all uncommitted cold-chain stock with enough shelf life to move is shareable."""
+    min_shelf = int(med.min_remaining_shelf_days or ctx.params.min_remaining_shelf_days)
+    batches = ctx.session.execute(
+        select(Batch.id, Batch.expiry_date, Batch.qty_on_hand)
+        .where(Batch.facility_id == fac.id, Batch.medicine_id == med.id, Batch.qty_on_hand > 0,
+               Batch.expiry_date > ctx.sim_date)
+        .order_by(Batch.expiry_date, Batch.id)
+    ).all()
+    left = max(0, _floor(oh - res))
+    shares: list[tuple[int, int]] = []
+    for bid, exp, qty in batches:
+        if (exp - ctx.sim_date).days <= min_shelf:
+            continue  # cannot reach anyone with enough shelf life: written off, not moved
+        u = min(max(0, int(qty) - reserved_batch.get(int(bid), 0)), left)
+        if u > 0:
+            shares.append((int(bid), u))
+            left -= u
+    for bid, u in shares:
+        rows.append({"run_id": ctx.run_id, "facility_id": fac.id, "medicine_id": med.id, "batch_id": bid,
+                     "shareable_units": int(u), "reason": COLD_CHAIN, "idle_days": None})
+    total = sum(u for _, u in shares)
+    cache[(fac.id, med.id)] = {
+        "on_hand": oh, "safety_stock": 0.0, "p90_cover_demand": 0.0, "cover_days": 0.0, "lead_time_days": 0.0,
+        "reserved": res, "near_expiry": [], "excess": 0, "cold_chain": shares, "shareable_units": total,
+        "idle_days": None,
+    }
+    return total
+
+
 def run_step(ctx: Any) -> dict[str, Any]:
     s = ctx.session
     p = ctx.params
@@ -111,11 +149,15 @@ def run_step(ctx: Any) -> dict[str, Any]:
 
     rows: list[dict[str, Any]] = []
     cache: dict[tuple[int, int], dict[str, Any]] = {}
-    totals = {"near_expiry_units": 0, "excess_units": 0}
+    totals = {"near_expiry_units": 0, "excess_units": 0, "cold_chain_units": 0}
     for key, oh in on_hand.items():
         fid, mid = key
         fac, med = facilities.get(fid), medicines.get(mid)
         if fac is None or med is None or fac.type == "WAREHOUSE" or oh <= 0:
+            continue
+        if med.cold_chain and not fac.fridge_online:
+            totals["cold_chain_units"] += _cold_chain_evacuation(ctx, fac, med, oh, reserved.get(key, 0.0),
+                                                                 reserved_batch, rows, cache)
             continue
         fc = bundle.series.get(key)
         if fc is None:

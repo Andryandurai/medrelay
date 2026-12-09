@@ -364,6 +364,12 @@ export const useReceiveTransfer = () =>
     api.post<Proposal>(`/transfers/${id}/receive`, received_qty === undefined ? {} : { received_qty }),
   )
 
+/** mutate({ id, reason }): APPROVED (or PROPOSED) -> CANCELLED; releases the reserved stock. Reason is required. */
+export const useCancelTransfer = () =>
+  useWorkflowMutation(({ id, reason }: { id: number; reason: string }) =>
+    api.post<Proposal>(`/transfers/${id}/cancel`, { reason }),
+  )
+
 /** Saves the transfer note PDF (GET /transfers/{id}/note.pdf). */
 export function downloadTransferNote(id: number) {
   return downloadFile(`/transfers/${id}/note.pdf`, `MedRelay-transfer-${id}.pdf`)

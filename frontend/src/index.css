@@ -249,6 +249,17 @@
 .leaflet-tooltip.mr-map-tooltip::before {
   display: none;
 }
+/* OpenStreetMap standard tiles, calmed to a quiet grey basemap so the risk markers carry the colour. The filter
+   sits on the tile layer only (markers, arcs and tooltips live in other panes). Dark mode inverts the tiles. */
+.leaflet-tile-pane .mr-map-tiles {
+  filter: grayscale(1) contrast(0.9) brightness(1.05);
+}
+.dark .leaflet-tile-pane .mr-map-tiles {
+  filter: grayscale(1) invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9);
+}
+.dark .leaflet-container {
+  background: #1b2333;
+}
 .dark .leaflet-control-attribution {
   background: rgb(17 26 43 / 0.8);
   color: var(--mr-muted);

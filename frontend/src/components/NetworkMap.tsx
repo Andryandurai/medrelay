@@ -2,7 +2,8 @@
 //   const NetworkMap = lazy(() => import('@/components/NetworkMap'))
 // Props: facilities: FacilitySummary-like[] ({id, name, lat, lon, worst_level, label?}), arcs?: MapArc[]
 // ({id, from:{lat,lon}, to:{lat,lon}, status}), selectedId?, onSelect?(facilityId), height? (css, default 420),
-// className, ariaLabel?. Tiles: Esri Canvas Light / Dark Gray (no API key) with attribution; fits all facilities.
+// className, ariaLabel?. Tiles: OpenStreetMap standard (no API key) with attribution, calmed by a CSS filter on
+// the tile pane (.mr-map-tiles in index.css: greyscale in light mode, inverted in dark mode); fits all facilities.
 // Markers are CircleMarkers coloured by worst_level (CSS vars), with a soft 2 s pulse on CRITICAL.
 // Arcs are curved quadratic-Bezier polylines with flowing dashes (approved/dispatched/in transit), static when done.
 // prefers-reduced-motion stops the pulse and the dash flow (index.css).
@@ -11,7 +12,6 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from
 import { latLngBounds, type LatLngExpression, type LatLngTuple } from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import type { Level } from '@/api/types'
-import { useUi } from '@/stores/ui'
 import { cn } from '@/lib/utils'
 
 export type MapFacility = {
@@ -31,14 +31,11 @@ export type MapArc = {
   status: string
 }
 
-// Keyless basemaps (CARTO now answers every tile with an "API KEY REQUIRED" image). Esri Canvas is
-// calm grey in both themes; its URL order is {z}/{y}/{x} and native tiles stop at zoom 16.
-const TILES = {
-  light: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-  dark: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-}
-const ATTRIBUTION =
-  'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+// Keyless basemap: CARTO now needs an API key and Esri needs an ArcGIS account for public apps, so the map uses
+// OpenStreetMap's standard tiles (tile usage policy: attribution, normal browser referer, light traffic). The
+// colourful OSM style is calmed with a CSS filter on the tile pane (see .mr-map-tiles in index.css).
+const TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
+const ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
 
 /** Quadratic Bezier between two points, bowed perpendicular to the chord. */
 export function bezierArc(
@@ -75,8 +72,10 @@ function FitBounds({ points }: { points: LatLngTuple[] }) {
   const key = points.map((p) => p.join(',')).join(';')
   useEffect(() => {
     if (!points.length) return
-    if (points.length === 1) map.setView(points[0], 11)
-    else map.fitBounds(latLngBounds(points), { padding: [28, 28], maxZoom: 12 })
+    // No animation: an animated fit that is still running when the page changes (e.g. the data arrives just as
+    // the user clicks another nav link) makes Leaflet read the removed map pane ("_leaflet_pos" of undefined).
+    if (points.length === 1) map.setView(points[0], 11, { animate: false })
+    else map.fitBounds(latLngBounds(points), { padding: [28, 28], maxZoom: 12, animate: false })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, key])
   return null
@@ -99,7 +98,6 @@ export function NetworkMap({
   className?: string
   ariaLabel?: string
 }) {
-  const theme = useUi((s) => s.theme)
   const points = useMemo(() => facilities.map((f) => [f.lat, f.lon] as LatLngTuple), [facilities])
   const center: LatLngExpression = points[0] ?? [11.0, 78.0]
   const counts = facilities.reduce<Record<string, number>>((acc, f) => {
@@ -123,7 +121,7 @@ export function NetworkMap({
         attributionControl
         aria-label={ariaLabel}
       >
-        <TileLayer key={theme} url={TILES[theme]} attribution={ATTRIBUTION} maxNativeZoom={16} maxZoom={18} />
+        <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} className="mr-map-tiles" />
         <FitBounds points={points} />
         {arcs.map((a) => (
           <Polyline

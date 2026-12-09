@@ -7,6 +7,7 @@ import i18n from '@/i18n'
 export const commandEn = {
   command: {
     description: 'District view: risks, transfers awaiting approval and what changed today.',
+    descriptionFacility: "{{name}}: your facility's risks, transfers in and out, and what changed today.",
     focus: 'Your facility focus',
     simDate: 'Simulated date',
     timeMachine: 'Time machine',
@@ -197,6 +198,7 @@ export const commandEn = {
 export const commandTa: typeof commandEn = {
   command: {
     description: 'மாவட்டப் பார்வை: அபாயங்கள், ஒப்புதலுக்குக் காத்திருக்கும் இடமாற்றங்கள், இன்றைய மாற்றங்கள்.',
+    descriptionFacility: '{{name}}: உங்கள் நிலையத்தின் அபாயங்கள், உள்வரும் மற்றும் வெளிச்செல்லும் இடமாற்றங்கள், இன்றைய மாற்றங்கள்.',
     focus: 'உங்கள் நிலையம்',
     simDate: 'உருவகப்படுத்திய தேதி',
     timeMachine: 'நேர இயந்திரம்',

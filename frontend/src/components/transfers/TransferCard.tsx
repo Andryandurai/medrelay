@@ -1,10 +1,11 @@
 // TransferCard: one kanban card (medicine, donor -> receiver, qty, ETA / dates, status) with Dispatch and Receive
 // buttons per proposal.allowed_actions, a transfer note PDF button and a link to the proposal in the Studio.
-// Props: transfer (Proposal), onDispatch(p), onReceive(p), dispatching? (this card's dispatch is pending).
+// Props: transfer (Proposal), onDispatch(p), onReceive(p), onCancel?(p) (shown for APPROVED transfers when the
+// user holds proposal:reject), dispatching? (this card's dispatch is pending).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ExternalLink, FileDown, PackageCheck, Snowflake, TriangleAlert, Truck } from 'lucide-react'
+import { Ban, ExternalLink, FileDown, PackageCheck, Snowflake, TriangleAlert, Truck } from 'lucide-react'
 import { downloadTransferNote } from '@/api/hooks'
 import type { Proposal } from '@/api/types'
 import { MedicineName } from '@/components/EntityName'
@@ -15,18 +16,21 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/components/ui/toast'
 import { formatDate, formatMinutes, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { useCan } from '@/stores/auth'
 import '@/components/studio/i18n'
 
 export function TransferCard({
   transfer: p,
   onDispatch,
   onReceive,
+  onCancel,
   dispatching,
   className,
 }: {
   transfer: Proposal
   onDispatch?: (p: Proposal) => void
   onReceive?: (p: Proposal) => void
+  onCancel?: (p: Proposal) => void
   dispatching?: boolean
   className?: string
 }) {
@@ -35,6 +39,8 @@ export function TransferCard({
   const lang = i18n.language
   const canDispatch = p.allowed_actions.includes('dispatch')
   const canReceive = p.allowed_actions.includes('receive')
+  // The backend lets approvers (proposal:reject) cancel an APPROVED transfer before it is dispatched.
+  const canCancel = useCan('proposal:reject') && p.status === 'APPROVED'
 
   const download = async () => {
     setDownloading(true)
@@ -103,6 +109,12 @@ export function TransferCard({
           <Button size="sm" onClick={() => onReceive(p)} className="min-h-11 sm:min-h-9">
             <PackageCheck className="size-4" aria-hidden />
             {t('actions.receive')}
+          </Button>
+        )}
+        {canCancel && onCancel && (
+          <Button size="sm" variant="outline" onClick={() => onCancel(p)} className="min-h-11 sm:min-h-9">
+            <Ban className="size-4" aria-hidden />
+            {t('wf.transfers.cancel')}
           </Button>
         )}
         <Button

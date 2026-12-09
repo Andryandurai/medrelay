@@ -27,7 +27,13 @@ export default function CommandCentre() {
       <PageHeader
         title={t('nav.commandCentre')}
         icon={LayoutDashboard}
-        description={t('command.description')}
+        description={
+          focusId
+            ? t('command.descriptionFacility', {
+                name: `${user?.facility_label ? `${user.facility_label} · ` : ''}${user?.facility_name ?? `#${focusId}`}`,
+              })
+            : t('command.description')
+        }
         actions={
           focusId ? (
             <Link

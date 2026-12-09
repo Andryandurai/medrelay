@@ -79,7 +79,7 @@ export function RouteMap({ proposal: p, height = 300 }: { proposal: Proposal; he
           <dd className="font-semibold tabular-nums">{formatINR(p.value_inr)}</dd>
         </div>
         <div className="rounded-lg bg-surface-2/60 px-3 py-2">
-          <dt className="text-xs text-muted">{t('wf.studio.wasteAvoided')}</dt>
+          <dt className="text-xs text-muted">{t('wf.studio.wasteAvoidedLabel')}</dt>
           <dd className="font-semibold tabular-nums">{formatINR(p.waste_avoided_inr)}</dd>
         </div>
       </dl>

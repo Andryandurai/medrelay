@@ -5,8 +5,9 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CircleCheckBig, Inbox, PackageOpen, Truck } from 'lucide-react'
-import { useDispatchTransfer, useProposals, useTransfers } from '@/api/hooks'
+import { useCancelTransfer, useDispatchTransfer, useProposals, useTransfers } from '@/api/hooks'
 import type { Proposal, ProposalStatus } from '@/api/types'
+import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { PageHeader } from '@/components/PageHeader'
 import { ReceiveDialog } from '@/components/transfers/ReceiveDialog'
 import { TransferCard } from '@/components/transfers/TransferCard'
@@ -73,6 +74,8 @@ export default function Transfers() {
   const dispatch = useDispatchTransfer()
   const [receiving, setReceiving] = useState<Proposal | null>(null)
   const [dispatchingId, setDispatchingId] = useState<number | null>(null)
+  const cancel = useCancelTransfer()
+  const [cancelling, setCancelling] = useState<Proposal | null>(null)
 
   const grouped = useMemo(() => {
     const rows = transfers.data ?? []
@@ -97,6 +100,17 @@ export default function Transfers() {
       toast.error(e)
     } finally {
       setDispatchingId(null)
+    }
+  }
+
+  const onCancelConfirm = async (reason?: string) => {
+    if (!cancelling) return
+    try {
+      await cancel.mutateAsync({ id: cancelling.id, reason: reason ?? '' })
+      toast.success(t('wf.transfers.cancelled'), `${cancelling.from_facility.name} → ${cancelling.to_facility.name}`)
+    } catch (e) {
+      toast.error(e)
+      throw e
     }
   }
 
@@ -185,6 +199,7 @@ export default function Transfers() {
                           transfer={p}
                           onDispatch={onDispatch}
                           onReceive={setReceiving}
+                          onCancel={setCancelling}
                           dispatching={dispatchingId === p.id}
                         />
                       ))
@@ -238,6 +253,17 @@ export default function Transfers() {
       )}
 
       <ReceiveDialog transfer={receiving} onClose={() => setReceiving(null)} />
+      <ConfirmDialog
+        open={cancelling !== null}
+        onClose={() => setCancelling(null)}
+        title={t('wf.transfers.cancelTitle')}
+        description={cancelling ? t('wf.transfers.cancelDesc', { from: cancelling.from_facility.name }) : undefined}
+        confirmLabel={t('wf.transfers.cancel')}
+        tone="danger"
+        requireReason
+        reasonPlaceholder={t('wf.transfers.cancelPlaceholder')}
+        onConfirm={onCancelConfirm}
+      />
     </>
   )
 }

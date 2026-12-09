@@ -1,6 +1,6 @@
 // ConfirmDialog: confirm an action, optionally with a REQUIRED reason (e.g. Reject proposal).
 // Props: open, onClose, title, description?, confirmLabel?, cancelLabel?, tone? ('default'|'danger'),
-// requireReason? (shows a textarea; confirm stays disabled until non-empty), reasonLabel?, reasonPlaceholder?,
+// requireReason? (shows a textarea; confirm is refused with an inline error until non-empty), reasonLabel?, reasonPlaceholder?,
 // onConfirm(reason?: string) (may return a Promise; the dialog shows a spinner and closes on success),
 // loading? (external pending state), children? (extra body content).
 import { useEffect, useId, useState, type ReactNode } from 'react'

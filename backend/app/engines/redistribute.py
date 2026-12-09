@@ -12,6 +12,14 @@ receiver j and boolean trips y[i,j] (donor facility i -> receiver j):
     sum of x out of donor i <= on_hand_i - committed_out_i - safety_stock_i   (hard rule: safety stock)
     minimise alpha*VED*sum unmet + beta*sum expected_waste + gamma*sum trip_cost*y + delta*sum y
 
+Cold-chain failure (plan 5.5): a facility whose fridge is offline cannot keep cold-chain stock. Its
+cold-chain batches (surplus reason COLD_CHAIN) are evacuated: it keeps no safety stock of them, it is
+a donor even when at risk, it is never a receiver of cold-chain stock, every unit left behind costs
+10 x an unmet unit (alpha x VED x 10, plus beta) so moving it is top priority, and any
+cold-chain-capable receiver with a working fridge may take it up to its need + small buffer (even with
+no need of its own). All other constraints (shelf life, usable before expiry, cold route, distance,
+receiver not flooded) still apply.
+
 A greedy heuristic (needs by urgency x VED; donors near-expiry first, then distance) is the fallback
 when CP-SAT is unavailable or finds no solution. solve_medicine() is pure (no DB): it is used by the
 pipeline step, the property tests and the impact simulator. build_checks() is the single source of
@@ -61,6 +69,9 @@ CHECK_KEYS = (
 # donor safety stock, never send stock that would expire before use, cold chain, route/distance).
 HARD_CHECKS = frozenset({"donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain",
                          "distance"})
+EVACUATION_REASON = "COLD_CHAIN"  # surplus.reason / DonorBatch.reason of stock leaving a failed fridge
+_REASON_RANK = {EVACUATION_REASON: 2, "NEAR_EXPIRY": 1}  # a batch keeps its most urgent surplus reason
+EVACUATION_FACTOR = 10.0  # evacuating a unit outranks covering a unit of need (see evacuation_weight)
 
 
 # ---------------------------------------------------------------- pure data types
@@ -103,6 +114,11 @@ class DonorBatch:
     days_to_expiry: int
     units_at_risk: int = 0  # expected to expire unused at the donor (FEFO projection)
     reason: str = "EXCESS"
+
+    @property
+    def evacuate(self) -> bool:
+        """Cold-chain stock at a facility whose fridge is offline: it must leave (plan 5.5)."""
+        return self.reason == EVACUATION_REASON
 
 
 @dataclass(frozen=True)
@@ -191,10 +207,22 @@ def ved_weight(ved_class: str) -> float:
     return float(VED_WEIGHT.get(ved_class, 1.0))
 
 
+def evacuation_weight(med: MedInfo, params: EngineParams) -> float:
+    """Per-unit weight of cold-chain stock left behind at a failed fridge (top priority: EVACUATION_FACTOR
+    times an unmet need of the same medicine, plus waste), so even a few vials justify a cold-chain trip."""
+    return params.opt_alpha * ved_weight(med.ved_class) * EVACUATION_FACTOR + params.opt_beta
+
+
 def proposal_score(med: MedInfo, covered: float, waste_units: float, trip_cost: float, params: EngineParams,
-                   trip_share: float = 1.0) -> float:
-    """Objective improvement of one proposal (same units as the optimiser objective)."""
+                   trip_share: float = 1.0, evacuated_units: float = 0.0) -> float:
+    """Objective improvement of one proposal (same units as the optimiser objective).
+
+    evacuated_units: cold-chain units moved out of a facility whose fridge is offline; they are scored
+    with evacuation_weight() instead of the plain waste weight.
+    """
+    waste_units = max(0.0, float(waste_units) - float(evacuated_units))
     benefit = (params.opt_alpha * ved_weight(med.ved_class) * covered + params.opt_beta * waste_units
+               + evacuation_weight(med, params) * float(evacuated_units)
                - (params.opt_gamma * trip_cost + params.opt_delta) * trip_share)
     return round(benefit, 1)
 
@@ -349,8 +377,8 @@ def _pairs(med: MedInfo, batches: list[DonorBatch], donors: Mapping[int, DonorIn
         if avail <= 0:
             continue
         for j, r in enumerate(receivers):
-            if r.facility_id == b.facility_id or r.need <= 0:
-                continue
+            if r.facility_id == b.facility_id or (r.need <= 0 and not b.evacuate):
+                continue  # only evacuated cold-chain stock may go to a receiver without a need
             route = routes.get((b.facility_id, r.facility_id))
             if not route_feasible(med, r, route, params):
                 continue
@@ -423,12 +451,14 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         unmet_vars[j] = un
         terms.append((w_unmet + LEVEL_RANK.get(r.level or "", 0)) * un)  # level = tie-breaker only
     w_waste = round(OBJ_SCALE * params.opt_beta)
+    w_evac = round(OBJ_SCALE * evacuation_weight(med, params))
     for bi, xs in by_batch.items():
         risk = batches[bi].units_at_risk
-        if risk > 0 and w_waste > 0:
+        w = w_evac if batches[bi].evacuate else w_waste
+        if risk > 0 and w > 0:
             wv = m.new_int_var(0, risk, f"waste_{bi}")
             m.add(wv >= risk - sum(xs))
-            terms.append(w_waste * wv)
+            terms.append(w * wv)
     for (fid, j), y in trips.items():
         route = routes[(fid, receivers[j].facility_id)]
         coef = round(OBJ_SCALE * (params.opt_gamma * route.cost_per_trip_inr + params.opt_delta))
@@ -465,28 +495,50 @@ def _solve_greedy(med: MedInfo, batches: list[DonorBatch], receivers: list[Recei
                                   receivers[j].facility_id))
     left_b = {bi: b.shareable for bi, b in enumerate(batches)}
     left_d = dict(donor_cap)
-    allocs: list[Allocation] = []
+    alloc_q: dict[tuple[int, int], int] = {}  # (batch index, receiver index) -> units, in allocation order
+    got: dict[int, int] = defaultdict(int)
     unmet: dict[int, int] = {}
+
+    def cands_for(j: int, evac_only: bool) -> list[int]:
+        r = receivers[j]
+        out = [bi for (bi, jj) in pairs if jj == j and (batches[bi].evacuate or not evac_only)]
+        out.sort(key=lambda bi: (0 if batches[bi].evacuate else 1, 0 if batches[bi].units_at_risk > 0 else 1,
+                                 routes[(batches[bi].facility_id, r.facility_id)].distance_km,
+                                 batches[bi].days_to_expiry, batches[bi].batch_id))
+        return out
+
+    def take(bi: int, j: int, want: int) -> int:
+        b = batches[bi]
+        cap, mq = pairs[(bi, j)]
+        already = alloc_q.get((bi, j), 0)
+        q = min(want, cap - already, left_b[bi], left_d.get(b.facility_id, 0))
+        if q <= 0 or (already == 0 and q < mq):
+            return 0
+        alloc_q[(bi, j)] = already + q
+        left_b[bi] -= q
+        left_d[b.facility_id] = left_d.get(b.facility_id, 0) - q
+        got[j] += q
+        return q
+
     for j in order:
         r = receivers[j]
         remaining = r.need
-        cands = [bi for (bi, jj) in pairs if jj == j]
-        cands.sort(key=lambda bi: (0 if batches[bi].units_at_risk > 0 else 1,
-                                   routes[(batches[bi].facility_id, r.facility_id)].distance_km,
-                                   batches[bi].days_to_expiry, batches[bi].batch_id))
-        for bi in cands:
+        for bi in cands_for(j, evac_only=False):
             if remaining <= 0:
                 break
-            b = batches[bi]
-            cap, mq = pairs[(bi, j)]
-            q = min(remaining, cap, left_b[bi], left_d.get(b.facility_id, 0))
-            if q < mq or q <= 0:
-                continue
-            allocs.append(Allocation(b.batch_id, b.facility_id, r.facility_id, q))
-            left_b[bi] -= q
-            left_d[b.facility_id] = left_d.get(b.facility_id, 0) - q
-            remaining -= q
+            remaining -= take(bi, j, remaining)
         unmet[r.facility_id] = max(0, remaining)
+    # cold-chain evacuation: stock that cannot stay also fills the receivers' small buffer (or a no-need
+    # receiver's buffer); _pairs already limits every pair to need + buffer and to cold-chain-safe routes
+    for j in order:
+        r = receivers[j]
+        for bi in cands_for(j, evac_only=True):
+            room = r.need + r.buffer - got[j]
+            if room <= 0:
+                break
+            take(bi, j, room)
+    allocs = [Allocation(batches[bi].batch_id, batches[bi].facility_id, receivers[j].facility_id, q)
+              for (bi, j), q in alloc_q.items() if q > 0]
     return SolveResult(allocs, "GREEDY", "HEURISTIC", None, unmet)
 
 
@@ -500,8 +552,9 @@ def solve_medicine(med: MedInfo, batches: list[DonorBatch], donors: Iterable[Don
     """
     donors_by = {d.facility_id: d for d in donors}
     batches = [b for b in batches if b.shareable > 0 and b.days_to_expiry > 0]
-    receivers = [r for r in receivers if r.need > 0]
-    needs = {r.facility_id: r.need for r in receivers}
+    evac = any(b.evacuate for b in batches)  # evacuated cold-chain stock may also go to no-need receivers
+    receivers = [r for r in receivers if r.need > 0 or (evac and r.has_cold_chain and r.fridge_online)]
+    needs = {r.facility_id: r.need for r in receivers if r.need > 0}
     pairs = _pairs(med, batches, donors_by, receivers, routes, params)
     if not pairs:
         return SolveResult([], "NONE", "NO_FEASIBLE_PAIRS", None, needs)
@@ -529,11 +582,13 @@ def evaluate(med: MedInfo, res: SolveResult, batches: list[DonorBatch], receiver
         got[a.receiver_id] += a.qty
         used_b[a.batch_id] += a.qty
     unmet = sum(max(0, r.need - got.get(r.facility_id, 0)) for r in receivers)
-    waste = sum(max(0, b.units_at_risk - used_b.get(b.batch_id, 0)) for b in batches)
+    waste = sum(max(0, b.units_at_risk - used_b.get(b.batch_id, 0)) for b in batches if not b.evacuate)
+    left_behind = sum(max(0, b.units_at_risk - used_b.get(b.batch_id, 0)) for b in batches if b.evacuate)
     cost = sum(routes[t].cost_per_trip_inr for t in trips if t in routes)
     obj = (params.opt_alpha * ved_weight(med.ved_class) * unmet + params.opt_beta * waste
+           + evacuation_weight(med, params) * left_behind
            + params.opt_gamma * cost + params.opt_delta * len(trips))
-    return {"unmet_units": float(unmet), "waste_units": float(waste), "trips": float(len(trips)),
+    return {"unmet_units": float(unmet), "waste_units": float(waste + left_behind), "trips": float(len(trips)),
             "objective": round(float(obj), 1)}
 
 
@@ -689,9 +744,24 @@ def load_committed_out(session: Session, *, medicine_id: int | None = None,
     return by_fm, by_b
 
 
+def cold_store_down(facility: Facility) -> bool:
+    """A network facility whose fridge is offline (cold-chain failure scenario) cannot keep cold-chain stock."""
+    return facility.type != "WAREHOUSE" and not bool(facility.fridge_online)
+
+
 def facility_lead_days(facility: Facility, medicine_id: int, params: EngineParams, session: Session) -> float:
+    """Replenishment cover (days) the facility's safety stock is sized for (safety_stock()).
+
+    0 for a cold-chain medicine at a facility whose fridge is offline: it cannot keep that stock, so it
+    keeps no safety stock of it and all of it may be evacuated (plan 5.5). Shared with
+    app.services.transfers so live re-checks agree with the optimiser.
+    """
     from app.engines.common import lead_time_days
 
+    if cold_store_down(facility):
+        med = session.get(Medicine, medicine_id)
+        if med is not None and med.cold_chain:
+            return 0.0
     return float(lead_time_days(session, facility, medicine_id, params)[0])
 
 
@@ -717,7 +787,7 @@ def derive_donor_batches(surplus_rows: Iterable[Surplus], batches_fefo: list[Bat
         take = min(units, room[s.batch_id] - share[s.batch_id])
         if take > 0:
             share[s.batch_id] += take
-            if reason.get(s.batch_id) != "NEAR_EXPIRY":
+            if _REASON_RANK.get(s.reason, 0) >= _REASON_RANK.get(reason.get(s.batch_id, ""), 0):
                 reason[s.batch_id] = s.reason
     for b in batches_fefo:
         if loose <= 0:
@@ -730,9 +800,13 @@ def derive_donor_batches(surplus_rows: Iterable[Surplus], batches_fefo: list[Bat
     out = []
     for b in batches_fefo:
         if share.get(b.id, 0) > 0:
+            why = reason.get(b.id, "EXCESS")
+            risk = int(at_risk.get(b.id, 0))
+            if why == EVACUATION_REASON:
+                risk = max(risk, share[b.id])  # every unit left behind at a failed fridge is lost
             out.append(DonorBatch(batch_id=b.id, facility_id=b.facility_id, shareable=share[b.id],
                                   days_to_expiry=(b.expiry_date - sim_date).days,
-                                  units_at_risk=int(at_risk.get(b.id, 0)), reason=reason.get(b.id, "EXCESS")))
+                                  units_at_risk=risk, reason=why))
     return out
 
 
@@ -792,6 +866,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
         return safety_stock(params, st.sd_daily, lead_cache[(fid, mid)])
 
     created: list[TransferProposal] = []
+    evacuated: set[int] = set()  # batch ids leaving a facility whose fridge is offline
     solvers: dict[str, int] = defaultdict(int)
     baseline: dict[str, float] = defaultdict(float)
     for mid in sorted(surplus_by_med):
@@ -804,9 +879,11 @@ def run_step(ctx: Any) -> dict[str, Any]:
         for fid, rows in sorted(surplus_by_med[mid].items()):
             if fid not in network:
                 continue  # the warehouse is never a donor (DECISIONS D5)
+            evacuating = mi.cold_chain and cold_store_down(facs[fid])
             level = (stats.get((fid, mid)) or SeriesStats()).level
-            if level in NON_DONOR_LEVELS:
+            if level in NON_DONOR_LEVELS and not evacuating:
                 continue  # a facility at CRITICAL / HIGH risk for this medicine never gives it away
+                # (unless its fridge failed: cold-chain stock cannot stay there, plan 5.5)
             dbs = derive_donor_batches(rows, batches_by_fm.get((fid, mid), []), sim_date, committed_b, at_risk)
             donor = DonorInfo(fid, sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), [])),
                               ss_for(fid, mid), committed_fm.get((fid, mid), 0))
@@ -814,18 +891,22 @@ def run_step(ctx: Any) -> dict[str, Any]:
                 continue
             donors[fid] = donor
             donor_batches.extend(dbs)
+            evacuated.update(b.batch_id for b in dbs if b.evacuate)
         if not donor_batches:
             continue
+        evac = any(b.evacuate for b in donor_batches)
         receivers: list[ReceiverInfo] = []
         for fid in sorted(network - set(donors)):
+            f = facs[fid]
+            if mi.cold_chain and cold_store_down(f):
+                continue  # never send cold-chain stock to a facility whose fridge is offline
             st = stats.get((fid, mid))
             if st is None:
                 continue
             oh = sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), []))
             need = receiver_need(st.p90_h, ss_for(fid, mid), oh, incoming.get((fid, mid), 0))
-            if need <= 0:
+            if need <= 0 and not (evac and f.has_cold_chain and f.fridge_online):
                 continue
-            f = facs[fid]
             receivers.append(ReceiverInfo(fid, need, st.p50_daily, bool(f.has_cold_chain), bool(f.fridge_online),
                                           st.level))
         if not receivers:
@@ -862,6 +943,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
         "value_inr": round(sum(p.value_inr for p in created), 2),
         "waste_avoided_inr": round(sum(p.waste_avoided_inr for p in created), 2),
         "shortfall_covered_units": sum(p.shortfall_covered_units for p in created),
+        "cold_chain_evacuation_units": sum(p.qty for p in created if p.batch_id in evacuated),
         "greedy_baseline": {k: round(v, 1) for k, v in sorted(baseline.items())},
     }
 
@@ -898,7 +980,8 @@ def _write_proposals(session: Session, run_id: str, sim_date: date, mi: MedInfo,
             run_id=run_id, medicine_id=mi.id, batch_id=a.batch_id, from_facility_id=a.donor_id,
             to_facility_id=a.receiver_id, qty=a.qty, status="PROPOSED",
             score=proposal_score(mi, covered, waste_units, route.cost_per_trip_inr, params,
-                                 1.0 / trips[(a.donor_id, a.receiver_id)]),
+                                 1.0 / trips[(a.donor_id, a.receiver_id)],
+                                 evacuated_units=waste_units if db.evacuate else 0.0),
             value_inr=round(a.qty * mi.unit_cost_inr, 2), waste_avoided_inr=round(waste_units * mi.unit_cost_inr, 2),
             shortfall_covered_units=int(covered), distance_km=round(route.distance_km, 1),
             travel_minutes=round(route.travel_minutes, 1), constraint_checks=checks, solver=res.solver,

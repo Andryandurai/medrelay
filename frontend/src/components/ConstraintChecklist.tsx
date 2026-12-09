@@ -24,7 +24,7 @@ export function ConstraintChecklist({
   const { t } = useTranslation()
   const failed = (checks ?? []).filter((c) => !c.passed).length
   return (
-    <section className={cn('space-y-2', className)} aria-label={title ?? t('checks.title')}>
+    <section className={cn('space-y-2', className)} aria-label={title || t('checks.title')}>
       {(title !== '' || showSummary) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title !== '' && <h3 className="text-sm font-semibold">{title ?? t('checks.title')}</h3>}

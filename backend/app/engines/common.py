@@ -46,14 +46,23 @@ def on_hand(session: Session, facility_id: int, medicine_id: int, as_of: date | 
     return int(session.scalar(q) or 0)
 
 
+def supplier_delay_days(session: Session, medicine_id: int) -> float:
+    """Extra days the medicine's supplier(s) are late (largest lead_times.delay_days; 0 when on time)."""
+    v = session.scalar(select(func.max(LeadTime.delay_days)).where(LeadTime.medicine_id == medicine_id))
+    return max(0.0, float(v or 0.0))
+
+
 def lead_time_days(session: Session, facility: Facility, medicine_id: int, params: EngineParams) -> tuple[float, float]:
     """(mean, sd) replenishment lead time in days for a facility x medicine.
 
-    Facilities are replenished by the district warehouse (params.facility_lead_time_days).
-    The warehouse is replenished by suppliers (lead_times table, incl. scenario delay_days).
+    Facilities are replenished by the district warehouse (params.facility_lead_time_days); when the
+    medicine's supplier is late (supplier-delay scenario, lead_times.delay_days) the warehouse cannot
+    refill them on time either, so that delay is added (largest delay over the medicine's suppliers;
+    sd unchanged). The warehouse is replenished by suppliers (lead_times table, incl. delay_days).
     """
     if facility.type != "WAREHOUSE":
-        return params.facility_lead_time_days, params.facility_lead_time_sd_days
+        return (float(params.facility_lead_time_days) + supplier_delay_days(session, medicine_id),
+                params.facility_lead_time_sd_days)
     lt = session.scalars(select(LeadTime).where(LeadTime.medicine_id == medicine_id)).first()
     if lt is None:
         return 21.0, 5.0

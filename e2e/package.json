@@ -1,0 +1,13 @@
+{
+  "name": "medrelay-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "description": "End-to-end browser tests for MedRelay (Playwright, installed Microsoft Edge, simulated data only).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "24.19.4"
+  }
+}
