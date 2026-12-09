@@ -3,6 +3,12 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 18:58 — UI/UX polish started (user request: "captivating")
+- Read-only design review launched (workflow `medrelay-ui-design-review`): three critics (hero moments & motion,
+  visual system, judge demo storytelling) → merged spec `docs/UI-POLISH.md` with four file-owned work packages.
+- Implementation wave follows once the integration wave finishes (so no two agents edit the same files).
+- Publishing stays on hold until the project is ready and the user approves.
+
 ## 18:52 — Hugging Face CLI ready
 - Installed the Hugging Face CLI (`hf` 2.6.0, via `uv tool`). The user logged it in themselves (write token, stored by the CLI in the user profile, never in the repo); account `AndryanDurai`. Nothing published yet: waiting for the go-ahead.
 
