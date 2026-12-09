@@ -171,7 +171,8 @@ seed. No compiler or Node toolchain is installed in it (wheels only; Node exists
 stage). Runs as `USER 1000` (Hugging Face Spaces requirement); `/app` is root-owned and read-only for that
 user (`chmod -R a+rX,go-w`); the only writes go to `/tmp` (working DB copy, WAL files). `HEALTHCHECK` uses
 `python -c "urllib.request.urlopen('http://127.0.0.1:$PORT/api/v1/health')"`; `$PORT` is honoured (default
-8080). `.dockerignore` keeps `.env*`, keys, databases, tests, node_modules, docs, scripts and the local chat
+8080). The exact HEALTHCHECK command was run locally against this backend: exit 0 while the server is up,
+exit 1 on a port with no server. `.dockerignore` keeps `.env*`, keys, databases, tests, node_modules, docs, scripts and the local chat
 history out of the build context.
 
 ## 4. Platform efficiency (gzip and caching)
@@ -247,8 +248,9 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 7. **Compression**: gzip runs per request (no pre-compressed assets); responses mixing secrets with reflected
    attacker input could in theory leak through compressed sizes (BREACH) — no MedRelay response reflects
    attacker-controlled input next to a secret, and the token is only in the login response.
-8. **Container not built locally**: the Docker engine was not running on this machine, so the Dockerfile was
-   reviewed but not built or run here; the first platform build is its first execution.
+8. **Container not built locally**: the Docker Desktop engine was not running on this machine, so the image
+   was not built or run here (only its HEALTHCHECK command was exercised); the first platform build is its
+   first execution.
 9. **Scans are point-in-time** (9 Dec 2026); advisories appear daily — rerun `scripts/security_scan.ps1`.
 10. Not in scope: WAF/DDoS protection (platform), MFA, password policy/rotation (demo accounts only), malware
     scanning of uploads (CSV text only, parsed with the standard library, never executed or stored as files).
