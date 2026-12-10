@@ -48,6 +48,13 @@ backend\.venv\Scripts\python.exe scripts\verify_problem_statement.py      # prin
   **25 passed, 1 xfailed in 315 s** (the xfail is the open defect of Section 8; the slowest test is
   that time-machine probe, 91 s). The 3 round-2 tests and the 2 doc-sync tests re-run on the final
   files: 5 passed in 62 s.
+- Full backend suite, round 2, run 1 (worktree, code of commit `f3f7ae6`, 06:18-06:40 IST, while three
+  other agents ran full suites on the same laptop; same command): **571 passed, 1 failed, 1 xfailed
+  in 22 min 7 s** (573 tests = 547 existing + 26 of this package). The failure is a wall-clock budget
+  in a test this package does not own, `app/tests/engines1/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365`
+  (engines I in under 30 s: 35.0 s under that load); alone at 06:40 it passed in 10.1 s. No
+  application code differs from the base `574c525`. Every test of this package passed (the xfail is
+  the open defect of Section 8).
 
 ## 2. Summary
 
