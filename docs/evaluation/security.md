@@ -264,7 +264,7 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 ## 7. Residual risks and honest limitations
 
 1. **Public demo accounts** (`DEMO_MODE=true`): six fictional accounts share the password `Demo@12345`, shown
-   on the login page, and are exempt from the lockout. Anyone can act as any demo role — intended for judging;
+   on the login page, and are exempt from the lockout. Anyone can act as any demo role — intended for the public demo;
    `DEMO_MODE=false` disables them (login → 403, `/auth/demo-accounts` → 404).
 2. **Single instance, SQLite in `/tmp`**: no high availability; a restart restores the seed (demo state is
    lost); horizontal scaling would need PostgreSQL and a shared limiter.
