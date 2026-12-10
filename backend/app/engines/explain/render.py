@@ -249,7 +249,7 @@ _env = Environment(
     loader=FileSystemLoader(str(TEMPLATE_DIR)),
     # Plain-text output (never HTML): React escapes on display and the PDFs escape via pdf._esc, so
     # HTML-escaping here would corrupt text such as "A & B" -> "A &amp; B".
-    autoescape=False,  # nosec B701 - plain text by design (see above)
+    autoescape=False,  # plain text by design (see above)  # nosec B701
     undefined=ChainableUndefined,
     trim_blocks=False,  # keep newlines between sentences; clean() collapses whitespace
     lstrip_blocks=True,
