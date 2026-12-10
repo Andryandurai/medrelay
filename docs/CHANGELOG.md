@@ -3,6 +3,16 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 07:30 — Depth screens committed locally (`87ceb21`, not pushed yet)
+- UI for the backend depth: Ask MedRelay copilot drawer (Ctrl + /), Models calibration + backtest viewer + outbreak
+  detector comparison, How it works (live engine numbers + formulas), Studio alternatives considered + solver strip,
+  Transfers trip plan (multi-stop map + savings), what-if panel, Data & trust (uploads, data quality, audit-chain
+  verify + checkpoint), trace drawer, Impact with honest comparison to both baselines and on-demand 20-replication
+  intervals; guided demo extended to 10 steps; README depth table updated with honest numbers.
+- Three read-only reviewers (honesty, robustness/security, judge experience) → 21 findings, all applied by the fixer.
+- Verified: backend 1,301 passed (2 xfailed), Vitest 163/163, tsc + build, Playwright 22/22; screenshots 11–18.
+- Held from GitHub until the attempt-2 decision (side-by-side judge panel).
+
 ## 10 Dec 07:28 — Submission #1 evaluated; code-quality wave started
 - Submitted: GitHub `0dac3a4` + Render https://medrelay-4rir.onrender.com. Attempt 1 of 2.
 - Pushes are held until the plan for attempt 2 is verified. Started a read-only code-quality audit (backend, frontend,
