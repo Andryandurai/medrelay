@@ -1,3 +1,9 @@
+"""Sign-in and identity: POST /auth/login, GET /auth/me, GET /auth/demo-accounts.
+
+Login is rate-limited per client IP and per email and returns a JWT. Demo accounts sign in only when
+DEMO_MODE=true, and the demo-account list is 404 otherwise.
+"""
+
 from __future__ import annotations
 
 import hmac
@@ -22,6 +28,8 @@ TOO_MANY = "Too many failed sign-in attempts. Try again later."
 
 
 class LoginIn(BaseModel):
+    """Sign-in request body."""
+
     email: str = Field(max_length=254)
     password: str = Field(max_length=1024)
 

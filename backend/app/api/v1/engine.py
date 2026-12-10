@@ -1,3 +1,5 @@
+"""Engine pipeline runs: POST /engine/recompute (perm engine:recompute, audited) and GET /engine/runs."""
+
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends

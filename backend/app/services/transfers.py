@@ -74,26 +74,38 @@ LIFECYCLE_AFTER_PROPOSAL = ("APPROVED", "DISPATCHED", "IN_TRANSIT", "RECEIVED", 
 
 
 class ServiceError(Exception):
+    """Base error of the transfer workflow; status_code is the HTTP status the routers return."""
+
     status_code = 409
 
 
 class NotFound(ServiceError):
+    """Unknown proposal, facility or medicine (404)."""
+
     status_code = 404
 
 
 class Forbidden(ServiceError):
+    """The caller may not act on this transfer (403)."""
+
     status_code = 403
 
 
 class BadRequest(ServiceError):
+    """Invalid input, such as a quantity out of range (422)."""
+
     status_code = 422
 
 
 class InvalidTransition(ServiceError):
+    """The action is not allowed in the proposal's current status (409)."""
+
     status_code = 409
 
 
 class ConstraintFailed(ServiceError):
+    """A live constraint check failed (409); `checks` lists every check with its result."""
+
     status_code = 409
 
     def __init__(self, message: str, checks: list[dict[str, Any]]):
@@ -155,6 +167,8 @@ def _failed_text(checks: Iterable[dict[str, Any]]) -> str:
 
 @dataclass
 class CheckInputs:
+    """Everything the live constraint check reads for one donor -> receiver transfer."""
+
     params: EngineParams
     sim_date: date
     receiver: ReceiverInfo
@@ -570,6 +584,8 @@ def visible_to(user: User, p: TransferProposal) -> bool:
 
 @dataclass
 class OutContext:
+    """Lookups shared by the proposal serializer (facilities, medicines, users, risk levels, batches)."""
+
     facs: dict[int, Facility]
     meds: dict[int, Medicine]
     users: dict[int, str]

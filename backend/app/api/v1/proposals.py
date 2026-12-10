@@ -30,14 +30,20 @@ LEVEL_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 
 class QtyIn(BaseModel):
+    """New quantity for a proposal (units)."""
+
     qty: int = Field(ge=1)
 
 
 class RejectIn(BaseModel):
+    """Reason for rejecting a proposal (stored in the audit log)."""
+
     reason: str = Field(min_length=1)
 
 
 class CreateIn(BaseModel):
+    """A manual transfer request: medicine, donor, receiver and quantity."""
+
     medicine_id: int
     from_facility_id: int
     to_facility_id: int

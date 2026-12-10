@@ -18,10 +18,14 @@ router = APIRouter(prefix="/transfers", tags=["transfers"])
 
 
 class ReceiveIn(BaseModel):
+    """Receipt confirmation; received_qty defaults to the dispatched quantity."""
+
     received_qty: int | None = Field(default=None, ge=0)
 
 
 class CancelIn(BaseModel):
+    """Reason for cancelling an approved transfer (stored in the audit log)."""
+
     reason: str = Field(min_length=1)
 
 

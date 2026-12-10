@@ -49,6 +49,7 @@ def get_forecast(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """History, forecast quantiles, stockout risk and batches of one series (pharmacists: own facility, else 403)."""
     scoped_facility(user, facility_id)
     fac = db.get(Facility, facility_id)
     med = db.get(Medicine, medicine_id)

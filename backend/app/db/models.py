@@ -31,13 +31,15 @@ def utcnow() -> datetime:
 
 
 class Base(DeclarativeBase):
-    pass
+    """Declarative base of every table."""
 
 
 # ---------------------------------------------------------------- network
 
 
 class Facility(Base):
+    """A health facility in the simulated district network (warehouse, hospital, CHC or PHC)."""
+
     __tablename__ = "facilities"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(16), unique=True)
@@ -54,6 +56,8 @@ class Facility(Base):
 
 
 class Medicine(Base):
+    """A catalogue medicine with its VED/ABC class, unit cost and cold-chain need."""
+
     __tablename__ = "medicines"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(24), unique=True)
@@ -74,6 +78,8 @@ class Medicine(Base):
 
 
 class Supplier(Base):
+    """A medicine supplier and its on-time delivery share."""
+
     __tablename__ = "suppliers"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
@@ -81,6 +87,8 @@ class Supplier(Base):
 
 
 class LeadTime(Base):
+    """Supplier lead time per medicine (mean, spread and scenario delay, in days)."""
+
     __tablename__ = "lead_times"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     supplier_id: Mapped[int] = mapped_column(ForeignKey("suppliers.id"))
@@ -91,6 +99,8 @@ class LeadTime(Base):
 
 
 class Route(Base):
+    """A road link between two facilities: distance, travel time, cost, cold-chain and availability."""
+
     __tablename__ = "routes"
     from_facility_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"), primary_key=True)
     to_facility_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"), primary_key=True)
@@ -103,6 +113,8 @@ class Route(Base):
 
 
 class Vehicle(Base):
+    """A delivery vehicle based at a facility (capacity in units, cold-chain capable or not)."""
+
     __tablename__ = "vehicles"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     code: Mapped[str] = mapped_column(String(24))
@@ -115,6 +127,8 @@ class Vehicle(Base):
 
 
 class Batch(Base):
+    """A lot of one medicine at one facility, with its expiry date and quantity on hand."""
+
     __tablename__ = "batches"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     medicine_id: Mapped[int] = mapped_column(ForeignKey("medicines.id"), index=True)
@@ -149,6 +163,8 @@ class StockLedger(Base):
 
 
 class ConsumptionDaily(Base):
+    """Daily issues per facility x medicine, with the simulated true demand and unmet quantity."""
+
     __tablename__ = "consumption_daily"
     facility_id: Mapped[int] = mapped_column(ForeignKey("facilities.id"), primary_key=True)
     medicine_id: Mapped[int] = mapped_column(ForeignKey("medicines.id"), primary_key=True)
@@ -180,6 +196,8 @@ class IncomingShipment(Base):
 
 
 class EngineRun(Base):
+    """One run of the engine pipeline: trigger, status, timing and per-step summaries."""
+
     __tablename__ = "engine_runs"
     id: Mapped[str] = mapped_column(String(40), primary_key=True)  # run_id
     sim_date: Mapped[date] = mapped_column(Date)
@@ -193,6 +211,8 @@ class EngineRun(Base):
 
 
 class Forecast(Base):
+    """Daily demand forecast quantiles (P10/P50/P90) per run, facility, medicine and date."""
+
     __tablename__ = "forecasts"
     run_id: Mapped[str] = mapped_column(String(40), primary_key=True)
     facility_id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -228,6 +248,8 @@ class ForecastMetric(Base):
 
 
 class StockoutRisk(Base):
+    """Monte-Carlo stockout risk per run, facility and medicine."""
+
     __tablename__ = "stockout_risk"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str] = mapped_column(String(40), index=True)
@@ -253,6 +275,8 @@ class StockoutRisk(Base):
 
 
 class ExpiryRisk(Base):
+    """FEFO expiry projection per batch: units and value at risk, and the suggested action."""
+
     __tablename__ = "expiry_risk"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str] = mapped_column(String(40), index=True)
@@ -269,6 +293,8 @@ class ExpiryRisk(Base):
 
 
 class Surplus(Base):
+    """Stock a facility can share without going below its safety stock."""
+
     __tablename__ = "surplus"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str] = mapped_column(String(40), index=True)
@@ -350,6 +376,8 @@ class TransferProposal(Base):
 
 
 class PurchaseSuggestion(Base):
+    """A reorder suggestion from the procurement step (order-up-to policy)."""
+
     __tablename__ = "purchase_suggestions"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str] = mapped_column(String(40), index=True)
@@ -372,6 +400,8 @@ class PurchaseSuggestion(Base):
 
 
 class PurchaseOrder(Base):
+    """A purchase order built from suggestions, with its lines and budget check."""
+
     __tablename__ = "purchase_orders"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     po_number: Mapped[str] = mapped_column(String(32), unique=True)
@@ -386,6 +416,8 @@ class PurchaseOrder(Base):
 
 
 class Explanation(Base):
+    """A plain-language explanation of a risk, proposal, expiry or suggestion, cached by its facts hash."""
+
     __tablename__ = "explanations"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     subject_type: Mapped[str] = mapped_column(String(16))  # risk / proposal / expiry / suggestion / briefing
@@ -403,6 +435,8 @@ class Explanation(Base):
 
 
 class Alert(Base):
+    """A notification for one facility (or the whole network), with its read state per user."""
+
     __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
@@ -424,6 +458,8 @@ class Alert(Base):
 
 
 class User(Base):
+    """A user account with its role and, for facility roles, its facility."""
+
     __tablename__ = "users"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     email: Mapped[str] = mapped_column(String(120), unique=True)
@@ -436,6 +472,8 @@ class User(Base):
 
 
 class AuditLog(Base):
+    """Append-only audit record of a user or system action, with before and after images."""
+
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     ts: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

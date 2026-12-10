@@ -20,6 +20,8 @@ router = APIRouter(prefix="/procurement", tags=["procurement"])
 
 
 class PoIn(BaseModel):
+    """Purchase-order request: the suggestions to order and an optional budget cap (INR)."""
+
     suggestion_ids: list[int]
     budget_inr: float | None = None
 

@@ -253,6 +253,7 @@ def _formula(subject_type: str) -> list[str]:
 @router.get("/{subject_type}/{subject_id}")
 def trace(subject_type: str, subject_id: str, user: User = Depends(get_current_user),
           db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Provenance of one number: the run, inputs, parameters and engine steps behind it (scoped like the subject)."""
     if subject_type not in SUBJECT_TYPES:
         raise HTTPException(404, f"Unknown subject type {subject_type} (expected {', '.join(SUBJECT_TYPES)})")
     row, fac_ids, series, run_id = _load(db, subject_type, subject_id)

@@ -33,6 +33,8 @@ def process_secret() -> str:
 
 
 class Settings(BaseSettings):
+    """Runtime settings from environment variables and .env files (names are case-insensitive)."""
+
     model_config = SettingsConfigDict(
         env_file=(str(REPO_DIR / ".env"), str(BACKEND_DIR / ".env")),
         env_file_encoding="utf-8",

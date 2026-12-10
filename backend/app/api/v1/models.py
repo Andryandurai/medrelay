@@ -136,6 +136,7 @@ def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
 
 @router.get("/metrics")
 def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Forecast quality of the latest run: backtest accuracy, probabilistic scores, calibration and signals."""
     run_id = latest_run_id(db)
     scope = facility_scope(user)
     empty: dict[str, Any] = {"run_id": run_id, "n_series": 0, "share_beating_naive": None, "median_mase": None,

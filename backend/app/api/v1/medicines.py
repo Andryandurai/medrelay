@@ -19,6 +19,8 @@ router = APIRouter(prefix="/medicines", tags=["medicines"])
 
 
 class MedicinePatch(BaseModel):
+    """Editable medicine fields: the VED criticality class."""
+
     ved_class: Literal["V", "E", "D"]
 
 

@@ -21,6 +21,8 @@ from app.engines.common import facility_label, get_sim_date, medicine_label
 
 
 class PdfNotFound(Exception):
+    """The requested document does not exist or is outside the caller's scope (HTTP 404)."""
+
     status_code = 404
 
 

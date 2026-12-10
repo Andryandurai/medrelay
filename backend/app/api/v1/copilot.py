@@ -22,6 +22,8 @@ router = APIRouter(prefix="/copilot", tags=["copilot"])
 
 
 class AskIn(BaseModel):
+    """A copilot question and the answer language."""
+
     question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
     lang: Literal["en", "ta"] = "en"
 

@@ -62,6 +62,8 @@ METHOD = ("Risk-engine Monte Carlo re-run for one series: baseline and scenario 
 
 @dataclass
 class SeriesInputs:
+    """Inputs of one facility x medicine series: forecast quantiles, FEFO batches, incoming stock, lead time."""
+
     dates: list[date]
     p10: np.ndarray
     p50: np.ndarray

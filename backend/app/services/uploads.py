@@ -326,6 +326,7 @@ def _count_adjustments_after(session: Session, batch_ids: list[int], day: date) 
 
 def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], seen: dict[tuple, tuple[int, tuple]],
                         line: int) -> dict[str, Any]:
+    """Validate one stock-count row: every rule adds an error or a warning with its code, field and message."""
     errs: list[dict[str, Any]] = []
     warns: list[dict[str, Any]] = []
     fac, med = _fac_med(lk, raw, errs)
@@ -649,6 +650,10 @@ def _reconcile(session: Session, batch_ids: set[int]) -> dict[str, Any]:
 
 
 def apply_upload(session: Session, upload_id: int, user: User, scope: int | None) -> dict[str, Any]:
+    """Apply a validated upload: write its ledger rows, update the batches and audit it.
+
+    Raises UploadError (with its HTTP status) when the upload is unknown, out of scope, invalid or already applied.
+    """
     ub = session.get(UploadBatch, upload_id)
     if ub is None:
         raise UploadError(404, f"Unknown upload {upload_id}")
