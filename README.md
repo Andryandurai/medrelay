@@ -6,7 +6,7 @@
 **Live demo:** https://medrelay-4rir.onrender.com — one-click demo accounts and a 3-minute guided demo on the login page
 (the free server may take ~1 minute to wake up on the first visit).
 
-**Challenge:** Essential Medicine Stockouts Before They Happen · **Event:** PromptWars × Technical Community University
+**Challenge:** The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen · **Event:** PromptWars × Technical Community University
 
 ---
 
