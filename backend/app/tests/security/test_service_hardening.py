@@ -100,3 +100,19 @@ def test_copilot_questions_are_throttled_per_user(client: TestClient, db_session
     r = client.post(f"{API}/copilot/ask", headers=h, json={"question": "Where is X?"})
     assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
     assert ratelimit.COPILOT_MAX_QUESTIONS == 30  # the production limit: 30 questions per user and minute
+
+
+def test_request_bodies_and_limits_are_bounded(client: TestClient, db_session: Session) -> None:
+    h = {**login(client, _real_admin(db_session).email, PASSWORD), "Content-Type": "application/json"}
+    nan_budget = client.post(f"{API}/procurement/po", headers=h, content=b'{"suggestion_ids": [1], "budget_inr": NaN}')
+    assert nan_budget.status_code == 422  # NaN used to switch the budget cap off (total > NaN is always False)
+    assert client.get(f"{API}/procurement/suggestions?budget_inr=nan", headers=h).status_code == 422
+    too_many = {"suggestion_ids": list(range(1, 1002))}
+    assert client.post(f"{API}/procurement/po", headers=h, json=too_many).status_code == 422
+    assert client.post(f"{API}/proposals/1/reject", headers=h, json={"reason": "x" * 501}).status_code == 422
+    assert client.post(f"{API}/transfers/1/cancel", headers=h, json={"reason": "x" * 501}).status_code == 422
+    assert client.patch(f"{API}/proposals/1", headers=h, json={"qty": 1_000_001}).status_code == 422
+    big = {"medicine_id": 1, "from_facility_id": 1, "to_facility_id": 2, "qty": 1_000_001}
+    assert client.post(f"{API}/proposals", headers=h, json=big).status_code == 422
+    assert client.get(f"{API}/engine/runs?limit=-1", headers=h).status_code == 422  # was SQLite LIMIT -1 (no limit)
+    assert client.get(f"{API}/engine/runs?limit=1000", headers=h).status_code == 200  # still capped at 100

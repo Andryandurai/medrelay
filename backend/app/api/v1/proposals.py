@@ -14,7 +14,17 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import IdPath, OptIdQuery, get_visible, http_error, parse_status, run_service
+from app.api.deps import (
+    MAX_ID,
+    MAX_QTY,
+    MAX_REASON,
+    IdPath,
+    OptIdQuery,
+    get_visible,
+    http_error,
+    parse_status,
+    run_service,
+)
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission, require_roles
 from app.db.models import EngineRun, ProposalAlternative, TransferProposal, User
@@ -32,22 +42,22 @@ LEVEL_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 class QtyIn(BaseModel):
     """New quantity for a proposal (units)."""
 
-    qty: int = Field(ge=1)
+    qty: int = Field(ge=1, le=MAX_QTY)
 
 
 class RejectIn(BaseModel):
     """Reason for rejecting a proposal (stored in the audit log)."""
 
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=MAX_REASON)
 
 
 class CreateIn(BaseModel):
     """A manual transfer request: medicine, donor, receiver and quantity."""
 
-    medicine_id: int
-    from_facility_id: int
-    to_facility_id: int
-    qty: int = Field(ge=1)
+    medicine_id: int = Field(ge=1, le=MAX_ID)
+    from_facility_id: int = Field(ge=1, le=MAX_ID)
+    to_facility_id: int = Field(ge=1, le=MAX_ID)
+    qty: int = Field(ge=1, le=MAX_QTY)
 
 
 # Facility-scoped users (pharmacists) see other facilities only in aggregate: the reason category and
@@ -169,7 +179,7 @@ def get_alternatives(proposal_id: IdPath, user: User = Depends(get_current_user)
 
 
 @router.get("/{proposal_id}/check")
-def check_proposal(proposal_id: IdPath, qty: int | None = Query(None, ge=1), user: User = Depends(get_current_user),
+def check_proposal(proposal_id: IdPath, qty: int | None = Query(None, ge=1, le=MAX_QTY), user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> dict:
     """Re-run the live constraint checks, optionally for another quantity (404 if unknown or out of scope)."""
     p = get_visible(db, proposal_id, user)

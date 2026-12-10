@@ -23,6 +23,8 @@ MAX_ID = 2**63 - 1
 IdPath = Annotated[int, Path(ge=1, le=MAX_ID)]
 IdQuery = Annotated[int, Query(ge=1, le=MAX_ID)]
 OptIdQuery = Annotated[int | None, Query(ge=1, le=MAX_ID)]
+MAX_QTY = 1_000_000  # units in one request: far above any facility's stock
+MAX_REASON = 500  # characters of a free-text reason (it is stored and chained into the audit log)
 
 
 def http_error(exc: DomainError | ProcurementError) -> HTTPException:

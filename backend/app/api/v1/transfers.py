@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import IdPath, OptIdQuery, get_visible, parse_status, run_service
+from app.api.deps import MAX_QTY, MAX_REASON, IdPath, OptIdQuery, get_visible, parse_status, run_service
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import TransferProposal, User
 from app.db.session import get_db
@@ -20,13 +20,13 @@ router = APIRouter(prefix="/transfers", tags=["transfers"])
 class ReceiveIn(BaseModel):
     """Receipt confirmation; received_qty defaults to the dispatched quantity."""
 
-    received_qty: int | None = Field(default=None, ge=0)
+    received_qty: int | None = Field(default=None, ge=0, le=MAX_QTY)
 
 
 class CancelIn(BaseModel):
     """Reason for cancelling an approved transfer (stored in the audit log)."""
 
-    reason: str = Field(min_length=1)
+    reason: str = Field(min_length=1, max_length=MAX_REASON)
 
 
 @router.get("")

@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import IdPath, OptIdQuery, http_error, scoped_facility
+from app.api.deps import MAX_ID, IdPath, OptIdQuery, http_error, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
@@ -23,8 +23,8 @@ router = APIRouter(prefix="/procurement", tags=["procurement"])
 class PoIn(BaseModel):
     """Purchase-order request: the suggestions to order and an optional budget cap (INR)."""
 
-    suggestion_ids: list[int]
-    budget_inr: float | None = None
+    suggestion_ids: list[Annotated[int, Field(ge=1, le=MAX_ID)]] = Field(max_length=1000)
+    budget_inr: float | None = Field(default=None, ge=0, allow_inf_nan=False)  # NaN would disable the cap
 
 
 def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict | None = None,
@@ -52,7 +52,7 @@ def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict 
 
 
 @router.get("/suggestions")
-def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: OptIdQuery = None,
+def suggestions(budget_inr: float | None = Query(None, ge=0, allow_inf_nan=False), facility_id: OptIdQuery = None,
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """Reorder suggestions of the latest run within an optional budget (pharmacists: 403 for another facility)."""
     facility_id = scoped_facility(user, facility_id)
