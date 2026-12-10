@@ -203,6 +203,7 @@ def field(label: str, value: Any) -> dict[str, Any]:
 
 
 class Answer:
+    """One copilot answer being built: text parts, cards and follow-up suggestions for a parsed question."""
     def __init__(self, ctx: ToolContext, p: Parse, cat: Catalogue) -> None:
         self.ctx, self.p, self.cat, self.lang = ctx, p, cat, ctx.lang
         self.parts: list[str] = []
@@ -339,6 +340,7 @@ def _where(a: Answer, fid: int | None, mid: int | None = None) -> str:
 
 
 def handle_risk(a: Answer) -> None:
+    """Stockout-risk answer for the named facility (or the user's own): counts per level and the top risks."""
     p, ctx = a.p, a.ctx
     if ctx.run_id is None:
         a.say("no_run")
@@ -418,6 +420,7 @@ def _risk_pair(a: Answer, fid: int, mid: int, out: dict[str, Any] | None = None)
 
 
 def handle_availability(a: Answer) -> None:
+    """Availability answer for one medicine: where it is needed, who can share it and any proposed transfer."""
     p, ctx = a.p, a.ctx
     mid = _single_medicine(a)
     if mid is None:

@@ -74,6 +74,7 @@ def outbreak_applies(event_group: str, med_code: str, med_group: str) -> bool:
 
 @dataclass(frozen=True)
 class Outbreak:
+    """A simulated outbreak: dates (inclusive), affected facilities, therapeutic group and demand multiplier."""
     start: date
     end: date  # inclusive
     facility_ids: frozenset[int]
@@ -83,6 +84,7 @@ class Outbreak:
 
 @dataclass(frozen=True)
 class SeriesProfile:
+    """Demand profile of one simulated facility x medicine series: base rate (units/day), season, Scenario 0 rate."""
     facility_id: int
     medicine_id: int
     fac_code: str

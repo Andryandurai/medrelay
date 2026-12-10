@@ -51,6 +51,7 @@ def normalise(text: str) -> str:
 
 @dataclass(frozen=True)
 class Token:
+    """One token of the normalised question, with its character span."""
     text: str
     start: int
     end: int
@@ -103,6 +104,7 @@ def max_edits(n: int) -> int:
 
 @dataclass(frozen=True)
 class Alias:
+    """One searchable name of a facility or medicine: its tokens, match keys and weight."""
     kind: str  # facility / medicine
     ids: tuple[int, ...]
     text: str
@@ -115,6 +117,7 @@ class Alias:
 
 @dataclass
 class Catalogue:
+    """The facilities, medicines and aliases the parser can recognise."""
     facilities: dict[int, dict[str, Any]]
     medicines: dict[int, dict[str, Any]]
     aliases: list[Alias] = field(default_factory=list)
@@ -131,6 +134,7 @@ class Catalogue:
 
     @classmethod
     def from_rows(cls, facs: list[dict[str, Any]], meds: list[dict[str, Any]]) -> Catalogue:
+        """Build the catalogue and every alias (names, codes, scenario labels, generic names) from plain rows."""
         cat = cls({f["id"]: f for f in facs}, {m["id"]: m for m in meds})
         seen: set[tuple[str, tuple[int, ...], str]] = set()
 
@@ -213,6 +217,7 @@ class Catalogue:
 
 @dataclass
 class Mention:
+    """A facility or medicine found in the question: token span, match score and optional from / to role."""
     kind: str
     ids: tuple[int, ...]
     start: int  # token index
@@ -224,6 +229,7 @@ class Mention:
 
 @dataclass
 class Parse:
+    """The parsed question: intent and scores, mentioned facilities and medicines, filters and the clinical flag."""
     question: str
     norm: str
     lang: str

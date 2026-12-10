@@ -120,6 +120,14 @@ def _cold_chain_evacuation(ctx: Any, fac: Facility, med: Medicine, oh: float, re
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "surplus": units each facility can share without risking its own demand.
+
+    Reads this run's forecasts, the expiry projection (recomputed when the expiry step did not run), usable
+    stock and APPROVED transfers out. Writes surplus rows: NEAR_EXPIRY units per batch that would expire
+    unused, EXCESS units above P90 demand over lead time + review period plus safety stock, and COLD_CHAIN
+    units at a facility whose fridge is offline. A donor never shares its safety stock and the district
+    warehouse is never a donor. Returns the units by reason.
+    """
     s = ctx.session
     p = ctx.params
     bundle = ensure_forecasts(ctx)

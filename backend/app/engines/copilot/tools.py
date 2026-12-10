@@ -44,6 +44,7 @@ DEFAULT_LIMIT = 8
 
 @dataclass
 class ToolContext:
+    """Per-question state of the read-only tools: session, user (RBAC scope), language and the calls made."""
     session: Session
     user: User | None
     lang: str = "en"

@@ -193,6 +193,13 @@ def load_stock(session: Any, sim_date: date, horizon: int) -> tuple[dict[tuple[i
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "risk": Monte-Carlo stockout probability for every facility x medicine.
+
+    Reads this run's forecasts, usable batches (nothing counts after its expiry date), PENDING incoming
+    shipments and APPROVED transfers out, simulates params.mc_paths demand paths over the forecast horizon
+    and writes one stockout_risks row per series: stockout probability at 7, 14 and 30 days, days of cover,
+    risk level and the projected stock band. Returns the number of series per level.
+    """
     s = ctx.session
     bundle = ensure_forecasts(ctx)
     H = len(bundle.dates)

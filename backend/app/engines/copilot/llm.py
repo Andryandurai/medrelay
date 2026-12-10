@@ -64,6 +64,7 @@ def system_prompt(cat: Catalogue, lang: str, p: Parse) -> str:
 
 
 class Driver(Protocol):
+    """One tool-calling LLM conversation: start it with a question, then send the tool results back."""
     def start(self, system: str, question: str) -> dict[str, Any]: ...
 
     def send_results(self, results: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]: ...

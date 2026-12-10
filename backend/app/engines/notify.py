@@ -113,6 +113,13 @@ def _candidates(ctx: Any) -> list[dict[str, Any]]:
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "notify": raise, refresh or clear alerts from this run's outputs.
+
+    Candidates come from CRITICAL / HIGH stockout risks, expiry value at risk, spike and outbreak signals
+    and stale facility data. An unchanged open alert is refreshed in place, a changed one replaces the older
+    UNREAD alert, unread alerts whose condition has cleared are removed and read ones are marked cleared.
+    Writes only the alerts table. Returns the counts per action.
+    """
     s = ctx.session
     cands = _candidates(ctx)
     existing = list(s.scalars(select(Alert).where(Alert.type.in_(AUTO_TYPES)).order_by(Alert.id)))

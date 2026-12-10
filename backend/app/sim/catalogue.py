@@ -24,6 +24,7 @@ VED_RULE: dict[str, str] = {
 
 @dataclass(frozen=True)
 class MedicineSpec:
+    """One simulated catalogue medicine: codes, NLEM section and level, VED category, therapeutic group."""
     code: str
     generic_name: str
     strength: str

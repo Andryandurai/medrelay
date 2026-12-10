@@ -100,6 +100,7 @@ ALT_REASON_KEYS = ("OWN_RISK", "SAFETY_STOCK", "NO_SURPLUS", "ROUTE_CLOSED", "DI
 
 @dataclass(frozen=True)
 class MedInfo:
+    """Medicine attributes the optimiser needs: VED class, cold chain, pack size, shelf-life rule, unit cost (INR)."""
     id: int
     ved_class: str = "E"
     cold_chain: bool = False
@@ -111,6 +112,7 @@ class MedInfo:
 
 @dataclass(frozen=True)
 class RouteInfo:
+    """A directed donor -> receiver route: distance (km), travel time (min), cold-chain fit and trip cost (INR)."""
     distance_km: float
     travel_minutes: float
     cold_chain_ok: bool = False
@@ -129,6 +131,7 @@ class RouteInfo:
 
 @dataclass(frozen=True)
 class DonorBatch:
+    """Units of one batch a donor can share, with its days to expiry and units expected to expire unused."""
     batch_id: int
     facility_id: int
     shareable: int
@@ -144,6 +147,7 @@ class DonorBatch:
 
 @dataclass(frozen=True)
 class DonorInfo:
+    """A donor's position for one medicine, in units: on hand, safety stock and committed transfers out."""
     facility_id: int
     on_hand: int
     safety_stock: float
@@ -157,6 +161,7 @@ class DonorInfo:
 
 @dataclass(frozen=True)
 class ReceiverInfo:
+    """A receiver for one medicine: need over the horizon (units), daily P50 demand, cold storage, risk level."""
     facility_id: int
     need: int
     daily_p50: float
@@ -171,6 +176,7 @@ class ReceiverInfo:
 
 @dataclass(frozen=True)
 class Allocation:
+    """Units of one donor batch assigned to one receiver."""
     batch_id: int
     donor_id: int
     receiver_id: int
@@ -179,6 +185,7 @@ class Allocation:
 
 @dataclass
 class SolveResult:
+    """One medicine's solve: allocations, solver, status, objective, unmet units per receiver and stats."""
     allocations: list[Allocation]
     solver: str  # CP-SAT / GREEDY / NONE
     status: str
@@ -756,6 +763,7 @@ def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None
 
 @dataclass
 class SeriesStats:
+    """Forecast and risk figures of one facility x medicine over the redistribution horizon (units)."""
     p90_h: float = 0.0  # sum of daily P90 demand over the horizon
     p50_daily: float = 0.0  # mean daily P50 over the horizon
     mean_daily: float = 0.0
@@ -1048,6 +1056,15 @@ def _collect_receivers(mi: MedInfo, candidates: set[int], evac: bool, *, facs: M
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "optimise": transfer proposals that cover shortfalls from other facilities' surplus.
+
+    Supersedes the engine's earlier PROPOSED transfers, then solves one CP-SAT model per medicine (greedy
+    fallback) from this run's surplus, forecasts and risks. Hard rules: a donor never drops below its safety
+    stock, no stock is sent that would expire before use, cold-chain stock travels only on cold-chain routes
+    to working cold storage, and the distance limit holds. Writes transfer_proposals (status PROPOSED, for
+    human approval) with their constraint checklist, and proposal_alternatives. Returns the proposal totals,
+    the solver statistics and the greedy-baseline comparison.
+    """
     from app.engines.common import rng_for
 
     with contextlib.suppress(ImportError):  # load OR-Tools before timing the first solve (import is not solve time)

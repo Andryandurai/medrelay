@@ -84,6 +84,7 @@ class Job:
 
 @dataclass(frozen=True)
 class Van:
+    """A vehicle: id, code, base facility, cold-chain capability and capacity (units)."""
     id: int
     code: str
     base: int
@@ -93,6 +94,7 @@ class Van:
 
 @dataclass(frozen=True)
 class Leg:
+    """Travel between two nodes: distance (km), duration (min) and whether the road is open."""
     km: float
     minutes: float
     available: bool = True
@@ -100,6 +102,7 @@ class Leg:
 
 @dataclass(frozen=True)
 class CostModel:
+    """Trip cost: fixed INR per trip plus INR per km, fitted on the routes table (with its R^2)."""
     fixed_inr: float
     per_km_inr: float
     r2: float | None = None
@@ -111,6 +114,7 @@ class CostModel:
 
 @dataclass(frozen=True)
 class RoutingParams:
+    """Routing settings: service and shift minutes, cold-box limit (min), solver time and solution limits."""
     service_min: float = SERVICE_MIN
     shift_min: float = SHIFT_MIN
     max_cold_min: float = 240.0
@@ -124,6 +128,7 @@ Visit = tuple[int, str]  # (job index, "P" | "D")
 
 @dataclass
 class RouteEval:
+    """Feasibility and cost of one vehicle route: distance (km), duration (min), cost (INR), arrivals, loads."""
     ok: bool
     reason: str = ""
     distance_km: float = 0.0
@@ -136,6 +141,7 @@ class RouteEval:
 
 @dataclass
 class VanRoute:
+    """The ordered pickup / delivery visits of one vehicle, with their evaluation."""
     van: Van
     visits: list[Visit]
     ev: RouteEval
@@ -143,6 +149,7 @@ class VanRoute:
 
 @dataclass
 class Plan:
+    """A routing plan: routes, unassigned transfers with reasons, the dedicated-trip baseline, savings, solver."""
     routes: list[VanRoute]
     unassigned: list[tuple[int, str]]  # (transfer_id, reason key)
     baseline: dict[str, Any]

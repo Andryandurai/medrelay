@@ -47,18 +47,22 @@ LEVEL_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 
 class ProcurementError(Exception):
+    """A procurement action that conflicts with the current state; `status_code` is the HTTP status."""
     status_code = 409
 
 
 class ProcurementNotFound(ProcurementError):
+    """A purchase suggestion that does not exist (HTTP 404)."""
     status_code = 404
 
 
 class ProcurementForbidden(ProcurementError):
+    """The user lacks the procurement permission (HTTP 403)."""
     status_code = 403
 
 
 class ProcurementBadRequest(ProcurementError):
+    """An invalid procurement request, for example an empty selection (HTTP 422)."""
     status_code = 422
 
 
@@ -67,6 +71,7 @@ class ProcurementBadRequest(ProcurementError):
 
 @dataclass(frozen=True)
 class Policy:
+    """Max-min policy for one series, in units: safety stock, reorder point, max level, position, order qty."""
     safety_stock: float
     reorder_point: float
     max_level: float
@@ -121,6 +126,14 @@ def _on_hand_map(session: Session, sim_date: date) -> dict[tuple[int, int], int]
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "procure": purchase suggestions for what redistribution cannot cover.
+
+    Replaces earlier runs' un-ordered suggestions, then applies the max-min policy per facility x medicine
+    (safety stock, reorder point, max level; the warehouse uses supplier lead times) to this run's forecast
+    metrics and risks, counting PENDING shipments and APPROVED or PROPOSED transfers as incoming stock.
+    Writes purchase_suggestions (status SUGGESTED) for human review. Returns the required and the
+    budget-funded totals in INR.
+    """
     session: Session = ctx.session
     params: EngineParams = ctx.params
     sim_date: date = ctx.sim_date

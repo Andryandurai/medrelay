@@ -41,6 +41,7 @@ NewBatchFn = Callable[[int, int, str, date, int, date, "int | None"], Any]
 
 
 class Book:
+    """In-memory stock book: FEFO batch lists per facility x medicine plus the ledger rows of every movement."""
     def __init__(self, batches: Iterable[Any], ts: datetime, new_batch: NewBatchFn) -> None:
         self.series: dict[tuple[int, int], list[Any]] = defaultdict(list)
         for b in batches:

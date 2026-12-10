@@ -96,6 +96,7 @@ def lot_number(med_code: str, d: date, seq: int) -> str:
 
 @dataclass
 class HistoryResult:
+    """The in-memory 365-day history: batches, stock book, consumption, shipments, outbreaks, profiles."""
     batches: list[MemBatch]
     book: Book
     consumption: list[dict[str, Any]]

@@ -21,6 +21,7 @@ from app.sim import demand, network
 
 @dataclass(frozen=True)
 class ScenarioSpec:
+    """A scenario-lab disruption: key, display name and description."""
     key: str
     name: str
     description: str

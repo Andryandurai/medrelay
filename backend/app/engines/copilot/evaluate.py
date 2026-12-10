@@ -27,6 +27,7 @@ def gold_pairs(ent: dict[str, Any]) -> set[tuple[str, str]]:
 
 
 def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
+    """Score the parser on labelled cases: intent accuracy (top-1, top-2) and entity precision / recall."""
     tp = fp = fn = 0
     correct = top2 = 0
     per_lang: dict[str, Counter[str]] = defaultdict(Counter)

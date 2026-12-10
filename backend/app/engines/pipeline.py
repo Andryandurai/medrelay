@@ -62,6 +62,7 @@ KEEP_RUNS = 3
 
 @dataclass
 class PipelineContext:
+    """State shared by the steps of one run: DB session, run id, sim date, params and a step cache."""
     session: Session
     run_id: str
     sim_date: date
@@ -75,6 +76,11 @@ def new_run_id(sim_date: date) -> str:
 
 
 def run_pipeline(session: Session, trigger: str = "recompute", only: list[str] | None = None) -> EngineRun:
+    """Run the engine steps in order as one engine_runs row and return it.
+
+    A step that raises is recorded as "error" and the later steps still run (status PARTIAL); `only` limits
+    the run to the named steps. Output tables are pruned to the last KEEP_RUNS runs, then the session commits.
+    """
     state = get_sim_state(session)
     sim_date = state.current_sim_date
     run = EngineRun(

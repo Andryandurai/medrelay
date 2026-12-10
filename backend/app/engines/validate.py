@@ -121,6 +121,7 @@ def _grouped_cumsum(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
 
 
 def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
+    """Stock-ledger anomalies up to sim_date: negative balances, issues above stock, large adjustments, mismatches."""
     rows = session.execute(select(StockLedger.id, StockLedger.sim_date, StockLedger.facility_id,
                                   StockLedger.medicine_id, StockLedger.batch_id, StockLedger.txn_type,
                                   StockLedger.qty).where(StockLedger.sim_date <= sim_date)).all()
@@ -243,6 +244,13 @@ def trust_scores(issues: list[dict[str, Any]], facility_ids: list[int]) -> dict[
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "validate": data freshness and data-quality issues, checked before any model runs.
+
+    Reads facilities, the stock ledger, consumption rows and batches up to the sim date. Puts the stale
+    facility ids in ctx.cache["stale_facilities"] for the forecast step and writes at most
+    MAX_ROWS_PER_KIND data_quality_issues rows per kind for this run. It changes no stock. Returns the
+    counts, the issues by kind and severity, and the lowest facility trust score.
+    """
     days, stale = freshness(ctx.session, ctx.sim_date, ctx.params)
     flags = quality_flags(ctx.session, ctx.sim_date)
     ctx.cache["stale_facilities"] = stale

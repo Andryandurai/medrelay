@@ -204,6 +204,7 @@ def _show(d: Decimal) -> str:
 
 @dataclass
 class GuardResult:
+    """Numeric-guard verdict: accepted or not, the numbers found and those missing from the facts."""
     ok: bool
     numbers: list[str] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)

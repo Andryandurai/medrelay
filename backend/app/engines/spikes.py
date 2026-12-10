@@ -206,6 +206,13 @@ def _metrics_row(method: str, ev: dict[str, Any]) -> dict[str, Any]:
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "spikes": demand-spike and outbreak signals.
+
+    Reads the demand history of the non-warehouse series. Flags per-series spikes (rule, confirmed by CUSUM),
+    detects outbreaks per facility x therapeutic group with the rule, the space-time scan and CUSUM / EWMA,
+    scores every method against the simulated outbreak ground truth and writes this run's SPIKE and OUTBREAK
+    signals. Returns each method's precision, recall and detection lag, and the detector settings.
+    """
     s = ctx.session
     bundle = ensure_forecasts(ctx)
     hist = bundle.history

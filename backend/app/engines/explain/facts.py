@@ -225,6 +225,7 @@ def _transfer_brief(ctx: FactsContext, p: TransferProposal, unit: str) -> dict[s
 
 
 def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
+    """Facts for one stockout risk: stock, cover, demand trend, spike flags, drivers and actions."""
     fac, med = ctx.facs.get(r.facility_id), ctx.meds.get(r.medicine_id)
     unit = med.unit if med else "unit"
     met = ctx.metrics().get((r.facility_id, r.medicine_id))
@@ -323,6 +324,7 @@ def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
 
 
 def proposal_facts(ctx: FactsContext, p: TransferProposal) -> dict[str, Any]:
+    """Facts for one transfer proposal: quantity, batch, route, constraint checks, drivers and actions."""
     med = ctx.meds.get(p.medicine_id)
     donor, recv = ctx.facs.get(p.from_facility_id), ctx.facs.get(p.to_facility_id)
     unit = med.unit if med else "unit"
@@ -388,6 +390,7 @@ def proposal_facts(ctx: FactsContext, p: TransferProposal) -> dict[str, Any]:
 
 
 def expiry_facts(ctx: FactsContext, e: ExpiryRisk) -> dict[str, Any]:
+    """Facts for one batch at risk of expiry: days to expiry, units and value at risk, drivers and actions."""
     fac, med = ctx.facs.get(e.facility_id), ctx.meds.get(e.medicine_id)
     unit = med.unit if med else "unit"
     batch = ctx.session.get(Batch, e.batch_id)

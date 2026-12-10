@@ -91,6 +91,7 @@ POLICIES = ("class_gated", "class_gated_no_margin", "unconstrained", "class_rule
 
 @dataclass
 class History:
+    """Daily demand history as (series x day) arrays, one row per facility x medicine, in units per day."""
     keys: list[tuple[int, int]]  # (facility_id, medicine_id)
     index: dict[tuple[int, int], int]
     start: date
@@ -412,6 +413,7 @@ def _clamp_hi(x: np.ndarray, mid: np.ndarray) -> np.ndarray:
 
 @dataclass
 class FitResult:
+    """Per-series fit: demand class, selected model, P10 / P50 / P90 forecasts (units/day) and backtest scores."""
     demand_class: np.ndarray
     adi: np.ndarray
     cv2: np.ndarray
@@ -600,6 +602,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
 
 @dataclass
 class ForecastBundle:
+    """What later steps read from the forecast step: history, fit, forecast dates and per-series dicts."""
     history: History
     fit: FitResult
     dates: list[date]
@@ -803,6 +806,14 @@ def eval_rows(run_id: str, bundle: ForecastBundle) -> list[dict[str, Any]]:
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "forecast": fit the demand models and store P10 / P50 / P90 forecasts.
+
+    Reads the consumption history and the stale facilities flagged by the validate step, fits the candidate
+    models with a rolling-origin backtest and publishes the bundle in ctx.cache for the risk, expiry, surplus
+    and spikes steps. Writes this run's forecasts (one row per series and day over params.forecast_horizon_days,
+    units/day), forecast_metrics (demand class, selected model, MASE / WAPE / P90 coverage) and forecast_eval
+    rows. Returns the series counts by class and model and the backtest summary.
+    """
     t0 = time.perf_counter()
     bundle = compute(ctx.session, ctx.sim_date, ctx.params, stale_set(ctx))
     _publish(ctx, bundle)

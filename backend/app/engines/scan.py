@@ -107,6 +107,7 @@ def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 @dataclass
 class Baseline:
+    """Prospective expected counts (N x T) with overdispersion and validity masks, shared by the detectors."""
     expected: np.ndarray  # (N, T) B
     phi: np.ndarray  # (N, T) overdispersion
     valid: np.ndarray  # (N, T) bool: enough history for a prospective baseline
@@ -334,6 +335,7 @@ def gumbel_p(lam: np.ndarray, null_max: np.ndarray) -> np.ndarray:
 
 @dataclass
 class ScanResult:
+    """Daily space-time scan output: max log-likelihood ratio, p-values and the most likely cluster."""
     lam: np.ndarray  # (T,) observed max LLR (0 on non-evaluated days)
     p_mc: np.ndarray  # (T,)
     p_gumbel: np.ndarray  # (T,)

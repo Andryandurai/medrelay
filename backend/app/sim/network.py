@@ -22,6 +22,7 @@ DISTRICT_NAME = "Kaveri Valley District (simulated)"
 
 @dataclass(frozen=True)
 class FacilitySpec:
+    """One simulated facility: code, fictional name, type, block, coordinates, cold chain and capacity."""
     code: str
     name: str
     type: str

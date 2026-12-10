@@ -75,6 +75,14 @@ def decide_action(days_to_expiry: int, units_at_risk: int, qty: float, min_shelf
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
+    """Pipeline step "expiry": expected units lost to expiry, per batch.
+
+    Reads this run's P50 forecasts and every batch with stock, consumes each series' batches in expiry order
+    (FEFO) and writes one expiry_risk row per batch expiring within PROJECTION_DAYS: units and INR value at
+    risk and the recommended action. A transfer is suggested only when another non-warehouse facility can use
+    the units before they expire (transit and minimum shelf life on arrival, cold chain respected). The
+    projection is kept in ctx.cache["expiry"] for the surplus step. Returns the totals and actions.
+    """
     s = ctx.session
     sim_date: date = ctx.sim_date
     bundle = ensure_forecasts(ctx)

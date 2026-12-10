@@ -63,6 +63,7 @@ def facility_summaries(session: Session, facility_ids: list[int] | None = None) 
 
 
 def inventory_rows(session: Session, facility_id: int | None = None, medicine_id: int | None = None) -> list[dict[str, Any]]:
+    """Inventory rows per facility x medicine: on hand, expiry, cover, lead time, risk level, idle flag."""
     state = get_sim_state(session)
     today = state.current_sim_date
     params = load_params(session)
