@@ -22,8 +22,8 @@ vi.mock('react-leaflet', () => {
     CircleMarker: (p: { className?: string; radius: number }) => (
       <i data-kind="circle" className={cls(p)} data-radius={p.radius} />
     ),
-    Marker: (p: { icon: { options: { className?: string } } }) => (
-      <i data-kind="marker" className={p.icon.options.className} />
+    Marker: (p: { icon: { options: { className?: string; html?: string } } }) => (
+      <i data-kind="marker" className={p.icon.options.className} data-html={p.icon.options.html} />
     ),
   }
 })
@@ -78,6 +78,11 @@ describe('NetworkMap', () => {
     expect(lines[1].className).toContain('mr-arc--animated')
     expect(container.querySelectorAll('.mr-arc-chevron')).toHaveLength(2)
     expect(container.querySelectorAll('.mr-arc-chevron--proposed')).toHaveLength(1)
+    // the chevron turns with an SVG transform attribute: no inline style, so the CSP needs no style-src-attr
+    container.querySelectorAll('.mr-arc-chevron').forEach((c) => {
+      expect(c.getAttribute('data-html')).toMatch(/<g transform="rotate\(-?\d+ 6 6\)">/)
+      expect(c.getAttribute('data-html')).not.toContain('style=')
+    })
     // letter badges never use .mr-marker
     expect(container.querySelectorAll('.mr-map-letter')).toHaveLength(2)
     // size hierarchy: CRITICAL 10, others 8, warehouse 11

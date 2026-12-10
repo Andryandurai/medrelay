@@ -81,15 +81,16 @@ def inline_script_hashes(html: str) -> list[str]:
 
 
 def spa_csp(script_hashes: list[str] | tuple[str, ...] = ()) -> str:
-    """CSP for the React SPA. Inline style ATTRIBUTES are allowed (style-src-attr): Leaflet divIcon markup
-    in NetworkMap.tsx sets style="transform: rotate(..)" through innerHTML. <style> elements and style
-    sheets stay 'self' only, and scripts need 'self' or the hash of the known inline script."""
+    """CSP for the React SPA: no 'unsafe-inline' anywhere.
+
+    Scripts need 'self' or the hash of the known inline script. Styles come only from 'self' style
+    sheets; inline style attributes are refused (React and Leaflet set styles through the CSSOM, and the
+    map chevron in NetworkMap.tsx turns with an SVG transform attribute)."""
     directives = [
         ("default-src", "'self'"),
         ("script-src", " ".join(["'self'", *script_hashes])),
         ("style-src", "'self'"),
         ("style-src-elem", "'self'"),
-        ("style-src-attr", "'unsafe-inline'"),
         ("img-src", " ".join(["'self'", "data:", *TILE_HOSTS])),
         ("font-src", "'self' data:"),
         ("connect-src", "'self'"),

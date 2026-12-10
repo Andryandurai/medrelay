@@ -139,7 +139,7 @@ Every response (including 404/413/500 and static files) carries `X-Content-Type-
 
 | Area | Policy |
 |---|---|
-| SPA | `default-src 'self'; script-src 'self' 'sha256-<hash of the inline pre-paint script>'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` |
+| SPA | `default-src 'self'; script-src 'self' 'sha256-<hash of the inline pre-paint script>'; style-src 'self'; style-src-elem 'self'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` |
 | JSON API | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (+ `Cache-Control: no-store`) |
 | Swagger UI `/api/v1/docs`, ReDoc `/redoc` | FastAPI's pages: jsDelivr bundles + their inline bootstrap script (`'unsafe-inline'` on these two static pages only, matched exactly: `/redoc-x` or `/redoc/x` gets the SPA policy) |
 
@@ -147,11 +147,11 @@ Every response (including 404/413/500 and static files) carries `X-Content-Type-
   `<script>` body after the same CRLF→LF normalisation the browser's HTML parser applies, and adds
   `'sha256-…'` to `script-src` (built SPA today: `'sha256-n4PwmaQyjgsMVs0lbxb2kBhoI/jyLbmNI5txwfaXqhM='`).
   A rebuilt `index.html` gets its new hash automatically on the next start.
-- **Why `style-src-attr 'unsafe-inline'`** (measured, not guessed): with the attribute relaxation removed,
-  the real SPA logs **3 violations** (Command Centre 1, Redistribution 2), all from `NetworkMap` (Leaflet
-  `divIcon` HTML with `style="transform: rotate(…)"`). React/Recharts styles use the CSSOM and are not
-  affected. `<style>` elements and style sheets stay `'self'`-only, and `img-src` limits what a style
-  attribute could load. Removing it needs a 1-line frontend change (section 10).
+- **No inline style attributes**: the SPA policy has no `style-src-attr` relaxation and no `'unsafe-inline'`
+  at all. The only style attribute the app used to set through HTML (the Leaflet `divIcon` chevron in
+  `NetworkMap`) now turns with an SVG `transform` attribute, rendered identically (same geometry at every
+  angle in Edge). React, Recharts and Leaflet set styles through the CSSOM, which the policy does not
+  restrict. `test_spa_csp_allows_no_inline_code_or_style_attributes` pins this.
 - **Verified in a real browser**: `backend/tools/csp_browser_check.mjs` (installed Edge,
   headless, temporary profile) against the built SPA served by this backend on 127.0.0.1:8201 with a fresh
   seed: logged-out `/login` + one-click demo login, then `/`, `/availability`, `/expiry`, `/time-machine`,
@@ -279,8 +279,7 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
    audit receipts. Set `JWT_SECRET` (32+ random characters) in the platform's secret store.
 5. **Tokens**: bearer token in `localStorage` (readable by any script that runs in the page — mitigated by the
    strict script CSP), 12-hour lifetime, no server-side revocation.
-6. **CSP relaxations**: `style-src-attr 'unsafe-inline'` for the SPA (Leaflet markup); `'unsafe-inline'` +
-   jsDelivr on the two API documentation pages (can be turned off with `docs_url=None` in production).
+6. **CSP relaxations**: none for the SPA; `'unsafe-inline'` + jsDelivr on the two API documentation pages (can be turned off with `docs_url=None` in production).
 7. **Compression**: gzip runs per request (no pre-compressed assets); responses mixing secrets with reflected
    attacker input could in theory leak through compressed sizes (BREACH) — no MedRelay response reflects
    attacker-controlled input next to a secret, and the token is only in the login response.
@@ -358,7 +357,6 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 
 | File | Issue | Suggested fix |
 |---|---|---|
-| `frontend/src/components/NetworkMap.tsx` (`ArcChevron`) | `divIcon` HTML sets `style="transform:rotate(…)"`, the only reason for `style-src-attr 'unsafe-inline'` (3 violations without it) | use the SVG attribute `transform="rotate(${deg} 6 6)"` on the `<path>`, then drop `style-src-attr` from `spa_csp()` and rerun `csp_browser_check.mjs` |
 | `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script |
 | `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O` |
 | `frontend/package.json` | `i18next` 25.10.10: GHSA-6jcc-5g8w-32mx (moderate, prod); `vitest` 3.2.7 → `tinypool` / `@vitest/mocker` advisories (critical, dev only) | upgrade i18next to 27.x and vitest to 5.x after checking the release notes |
@@ -398,8 +396,10 @@ which kept its changes after checking them, then added a second pass (11.4). The
   built from this worktree in 25 s): two runs, each 15 routes, **0 CSP violations, 0 console errors, 0 page errors**,
   tile responses 12 OK and 0 failed, 8 tiles on the Command Centre. Strict variant without
   `style-src-attr 'unsafe-inline'` (port 8212): **3 violations** (`/` 1, `/redistribution` 2), all from
-  `NetworkMap-*.js`, plus 4 console messages (one late message is logged on `/availability`). The builder's
-  claim holds.
+  `NetworkMap-*.js`, plus 4 console messages (one late message is logged on `/availability`).
+- **Strict policy is now the default** (10 Dec): the map chevron turns with an SVG `transform` attribute and
+  `style-src-attr` is gone from the SPA policy. `csp_browser_check.mjs` on a fresh backend serving the new
+  build: **17 routes, 0 CSP violations, 0 console errors, 0 page errors**, map tiles 27 OK and 0 failed.
 - **gzip**: the same sizes as section 4, within 1 byte (`/models/metrics` 13,182, `/forecasts/2/3` 2,335).
 - **Caching**: the same headers as section 4; a missing asset's 404 has no `Cache-Control`.
 - **PDF**: `GET /transfers/16/note.pdf` with `Accept-Encoding: gzip` returns no `Content-Encoding`,

@@ -161,10 +161,12 @@ function ArcChevron({ arc }: { arc: MapArc }) {
     const deg = Math.round((Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI)
     return divIcon({
       className: arc.status === 'PROPOSED' ? 'mr-arc-chevron mr-arc-chevron--proposed' : 'mr-arc-chevron',
+      // Turned by an SVG transform attribute, not an inline style: the CSP allows no style attributes.
       html:
-        `<svg width="12" height="12" viewBox="0 0 12 12" style="transform:rotate(${deg}deg)" aria-hidden="true">` +
+        '<svg width="12" height="12" viewBox="0 0 12 12" overflow="visible" aria-hidden="true">' +
+        `<g transform="rotate(${deg} 6 6)">` +
         '<path d="M3 2 L9 6 L3 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
-        'stroke-linejoin="round"/></svg>',
+        'stroke-linejoin="round"/></g></svg>',
       iconSize: [12, 12],
       iconAnchor: [6, 6],
     })

@@ -69,6 +69,15 @@ def test_spa_csp_contains_the_hash_of_the_inline_script(spa_client: TestClient, 
     assert fresh_app.state.csp == r.headers["content-security-policy"]
 
 
+def test_spa_csp_allows_no_inline_code_or_style_attributes() -> None:
+    """No 'unsafe-inline' or 'unsafe-eval' in the SPA policy, and no style-src-attr relaxation."""
+    csp = spa_csp([])
+    assert "'unsafe-inline'" not in csp and "'unsafe-eval'" not in csp
+    d = _directives(csp)
+    assert "style-src-attr" not in d
+    assert d["style-src"] == ["'self'"] and d["style-src-elem"] == ["'self'"]
+
+
 def test_client_routes_get_the_spa_headers_too(spa_client: TestClient) -> None:
     for path in ("/redistribution", "/medicine/1/2", "/login"):
         r = spa_client.get(path)
