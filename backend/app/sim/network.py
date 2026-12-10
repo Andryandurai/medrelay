@@ -1,4 +1,4 @@
-"""Simulated district network (plan 5.2): 13 fictional facilities, routes and vehicles.
+"""Simulated district network: 13 fictional facilities, routes and vehicles.
 
 Everything here is SIMULATED. Names are invented (flowers, birds, rivers) in the fictional
 "Kaveri Valley District (simulated)"; coordinates lie in a ~60 x 50 km box of central Tamil Nadu
@@ -7,7 +7,6 @@ so the map looks plausible, but no facility corresponds to a real one.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from datetime import date
 
@@ -15,6 +14,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Facility, Route, Vehicle
+from app.engines.geo import haversine_km
 from app.engines.params import EngineParams
 
 DISTRICT_NAME = "Kaveri Valley District (simulated)"
@@ -22,6 +22,7 @@ DISTRICT_NAME = "Kaveri Valley District (simulated)"
 
 @dataclass(frozen=True)
 class FacilitySpec:
+    """One simulated facility: code, fictional name, type, block, coordinates, cold chain and capacity."""
     code: str
     name: str
     type: str
@@ -74,23 +75,15 @@ VEHICLE_SPECS: tuple[tuple[str, str, bool, int], ...] = (
 )
 
 
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = p2 - p1
-    dl = math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
-
-
 def facility_cold_chain_ok(f: Facility) -> bool:
+    """True when the facility has cold-chain storage and its fridge is online."""
     return bool(f.has_cold_chain and f.fridge_online)
 
 
 def route_cold_chain_ok(receiver: Facility | None, available: bool, minutes: float, params: EngineParams) -> bool:
     """A cold-chain transfer is possible on this (directed) route: the road is open, the trip fits the
     cold-box limit and the RECEIVING facility has working cold-chain storage. The sender's own fridge is
-    not required, so stock can still be evacuated from a facility whose fridge failed (plan 5.5)."""
+    not required, so stock can still be evacuated from a facility whose fridge failed."""
     return bool(receiver is not None and facility_cold_chain_ok(receiver) and available
                 and minutes <= params.max_cold_chain_hours * 60)
 
@@ -153,6 +146,7 @@ def refresh_route_state(session: Session, params: EngineParams, *, flooded_close
 
 
 def nearest(facs: list[Facility], origin: Facility, k: int) -> list[Facility]:
+    """The k facilities nearest to origin (straight-line distance, then code)."""
     others = [f for f in facs if f.id != origin.id]
     others.sort(key=lambda f: (haversine_km(origin.lat, origin.lon, f.lat, f.lon), f.code))
     return others[:k]

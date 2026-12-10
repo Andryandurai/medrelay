@@ -1,4 +1,4 @@
-"""Outbreak-detection science (plan 6.8, depth): baseline, space-time scan, CUSUM / EWMA, evaluation.
+"""Outbreak detection: baseline, space-time scan, CUSUM / EWMA, evaluation.
 
 All detectors work on facility x therapeutic-group daily demand (summed over the group's medicines)
 and share one prospective baseline, so the comparison between methods is about the detector only.
@@ -71,6 +71,8 @@ from typing import Any
 
 import numpy as np
 
+from app.engines.geo import haversine_km
+
 GUARD_DAYS = 7
 LEVEL_DAYS = 28
 DISP_DAYS = 84
@@ -94,23 +96,32 @@ TARGET_FA_PER_30D = 0.5
 EULER_GAMMA = 0.5772156649015329
 
 
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(min(1.0, a)))
-
-
 # ------------------------------------------------------------------ baseline
 
 
 @dataclass
 class Baseline:
+    """Prospective expected counts (N x T) with overdispersion and validity masks, shared by the detectors."""
     expected: np.ndarray  # (N, T) B
     phi: np.ndarray  # (N, T) overdispersion
     valid: np.ndarray  # (N, T) bool: enough history for a prospective baseline
     observed: np.ndarray | None = None  # (N, T) bool: reported days (None = every day), as used for B
+
+
+def _pooled_trend(lr: np.ndarray, level: np.ndarray, pools: list[list[int]] | None, N: int,
+                  rep: np.ndarray | None) -> np.ndarray:
+    """Trend factor per row and day: exp of the pool's median log level ratio, clipped to [0.7, 1.5]."""
+    trend = np.ones_like(level)
+    for rows in (pools if pools is not None else [list(range(N))]):
+        if rows:
+            if rep is None:
+                g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
+            else:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    g = np.nan_to_num(np.nanmedian(lr[rows], axis=0), nan=0.0) * (TREND_SPAN / LEVEL_DAYS)
+            trend[rows] = np.exp(np.clip(g, math.log(0.7), math.log(1.5)))[None, :]
+    return trend
 
 
 def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, phi_from: int = 0,
@@ -166,16 +177,7 @@ def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, ph
     lr = np.log((level + 0.5) / (prev + 0.5))
     if rep is not None:
         lr = np.where((n_lv >= LEVEL_DAYS / 2) & (n_pv >= LEVEL_DAYS / 2), lr, np.nan)
-    trend = np.ones_like(level)
-    for rows in (pools if pools is not None else [list(range(N))]):
-        if rows:
-            if rep is None:
-                g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
-            else:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore", RuntimeWarning)
-                    g = np.nan_to_num(np.nanmedian(lr[rows], axis=0), nan=0.0) * (TREND_SPAN / LEVEL_DAYS)
-            trend[rows] = np.exp(np.clip(g, math.log(0.7), math.log(1.5)))[None, :]
+    trend = _pooled_trend(lr, level, pools, N, rep)
     B[:, t] = level * w_today * trend
     valid[:, t] = True if rep is None else (rep[:, t] & (n_lv >= LEVEL_DAYS / 2))
     if first_obs is not None:
@@ -334,6 +336,7 @@ def gumbel_p(lam: np.ndarray, null_max: np.ndarray) -> np.ndarray:
 
 @dataclass
 class ScanResult:
+    """Daily space-time scan output: max log-likelihood ratio, p-values and the most likely cluster."""
     lam: np.ndarray  # (T,) observed max LLR (0 on non-evaluated days)
     p_mc: np.ndarray  # (T,)
     p_gumbel: np.ndarray  # (T,)
@@ -463,6 +466,7 @@ def attribute_groups(signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray
 
 
 def siegmund_arl(h: float, k: float = CUSUM_K) -> float:
+    """Siegmund's approximation of the in-control average run length of a CUSUM with threshold h and slack k."""
     x = 2.0 * k * (h + 1.166)
     return (math.exp(x) - x - 1.0) / (2.0 * k * k)
 
@@ -499,6 +503,7 @@ def ewma_arl(h: float, lam: float = EWMA_LAMBDA, m: int = 80) -> float:
 
 @lru_cache(maxsize=64)
 def ewma_h(arl0: float, lam: float = EWMA_LAMBDA) -> float:
+    """EWMA threshold h giving the in-control average run length arl0 (bisection on ewma_arl)."""
     lo, hi = 0.01, 5.0
     for _ in range(30):
         mid = (lo + hi) / 2
@@ -535,6 +540,7 @@ def calibrate_h(kind: str, X: np.ndarray, base: Baseline, rng: np.random.Generat
 
 
 def standardised_residuals(X: np.ndarray, base: Baseline) -> np.ndarray:
+    """(observed - expected) / sqrt(phi x expected) on valid cells, 0 elsewhere."""
     z = (X - base.expected) / np.sqrt(np.maximum(base.phi * base.expected, 0.25))
     return np.where(base.valid, z, 0.0)
 
@@ -555,6 +561,7 @@ def cusum(z: np.ndarray, h: float | np.ndarray, k: float = CUSUM_K) -> tuple[np.
 
 
 def ewma(z: np.ndarray, h: float | np.ndarray, lam: float = EWMA_LAMBDA) -> tuple[np.ndarray, np.ndarray]:
+    """EWMA of the residuals per row with its alarms (statistic above h); returns (alarms, statistic)."""
     N, T = z.shape
     E = np.zeros((N, T))
     alarm = np.zeros((N, T), dtype=bool)

@@ -1,4 +1,4 @@
-"""Engine tunables (plan Section 12.3 defaults), overridable via the app_settings table."""
+"""Engine tunables and their defaults, overridable via the app_settings table."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ ENGINE_VERSION = "1.0.0"
 
 @dataclass
 class EngineParams:
+    """Engine tunables (days, km, INR, probabilities) with defaults; admins override them in app_settings."""
     # inventory policy
     service_level: float = 0.95
     z: float = 1.65
@@ -47,9 +48,13 @@ class EngineParams:
 
 
 VED_WEIGHT = {"V": 3.0, "E": 2.0, "D": 1.0}
+# Stockout-risk levels, most severe first. Two scales, never interchangeable:
+LEVEL_SEVERITY = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}  # weight: higher = worse
+LEVEL_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}  # sort key: 0 = most severe first
 
 
 def load_params(session: Session | None = None) -> EngineParams:
+    """The defaults overridden by the app_settings rows (the defaults alone without a session)."""
     p = EngineParams()
     if session is None:
         return p
@@ -67,4 +72,5 @@ def load_params(session: Session | None = None) -> EngineParams:
 
 
 def params_dict(p: EngineParams) -> dict[str, Any]:
+    """The params as a plain JSON-able dict."""
     return asdict(p)

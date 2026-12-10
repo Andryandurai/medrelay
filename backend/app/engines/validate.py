@@ -1,9 +1,7 @@
-"""Pipeline step "validate": data freshness per facility + data-quality detectors (plan 4.1, depth).
+"""Pipeline step "validate": data freshness per facility + data-quality detectors.
 
 Outputs:
   ctx.cache["stale_facilities"]  set of facility ids whose data is older than params.stale_after_days
-  ctx.cache["freshness_days"]    {facility_id: days since last data update (None = never)}
-  ctx.cache["data_quality"]      dict of counters (also returned as the step summary)
   data_quality_issues rows       one row per anomaly (run_id, facility, medicine, kind, severity, details)
 
 Detectors (all vectorised; HIGH = the numbers cannot be right, MEDIUM = probably wrong, LOW = check):
@@ -22,7 +20,7 @@ Detectors (all vectorised; HIGH = the numbers cannot be right, MEDIUM = probably
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import func, insert, or_, select
@@ -30,6 +28,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Batch, ConsumptionDaily, DataQualityIssue, Facility, StockLedger
 from app.engines.params import EngineParams
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 ADJ_Z_MEDIUM = 3.5  # Iglewicz-Hoaglin modified z cut-off
 ADJ_Z_HIGH = 7.0
@@ -70,6 +71,7 @@ def freshness(session: Session, sim_date: date, params: EngineParams) -> tuple[d
 
 
 def quality_flags(session: Session, sim_date: date) -> dict[str, int]:
+    """Counters of data that cannot be right as of sim_date (negative or expired stock, future-dated rows)."""
     def count(stmt: Any) -> int:
         return int(session.scalar(stmt) or 0)
 
@@ -121,6 +123,7 @@ def _grouped_cumsum(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
 
 
 def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
+    """Stock-ledger anomalies up to sim_date: negative balances, issues above stock, large adjustments, mismatches."""
     rows = session.execute(select(StockLedger.id, StockLedger.sim_date, StockLedger.facility_id,
                                   StockLedger.medicine_id, StockLedger.batch_id, StockLedger.txn_type,
                                   StockLedger.qty).where(StockLedger.sim_date <= sim_date)).all()
@@ -191,6 +194,7 @@ def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
 
 
 def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
+    """CONSUMPTION_OUTLIER issues: unusual daily issues in the last OUTLIER_DAYS days."""
     cd = ConsumptionDaily
     lo = sim_date - timedelta(days=OUTLIER_DAYS)
     rows = session.execute(select(cd.facility_id, cd.medicine_id, cd.date, cd.qty_issued, cd.unmet_qty)
@@ -217,12 +221,14 @@ def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]
 
 
 def batch_issues(session: Session) -> list[dict[str, Any]]:
+    """EXPIRY_BEFORE_RECEIPT issues: batches that expire on or before the day they were received."""
     return [_issue("EXPIRY_BEFORE_RECEIPT", "HIGH", b.facility_id, b.medicine_id, b.received_on, batch_id=b.id,
                    lot_no=b.lot_no, expiry_date=b.expiry_date.isoformat(), received_on=b.received_on.isoformat())
             for b in session.scalars(select(Batch).where(Batch.expiry_date <= Batch.received_on))]
 
 
 def freshness_issues(days: dict[int, int | None], stale: set[int], stale_after: int) -> list[dict[str, Any]]:
+    """STALE_FACILITY issues: HIGH when never updated or stale for more than twice the limit, else MEDIUM."""
     out = []
     for fid in sorted(stale):
         d = days.get(fid)
@@ -242,12 +248,17 @@ def trust_scores(issues: list[dict[str, Any]], facility_ids: list[int]) -> dict[
     return {f: round(max(0.0, 100.0 - sum(min(KIND_CAP, v) for v in kinds.values())), 1) for f, kinds in pen.items()}
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "validate": data freshness and data-quality issues, checked before any model runs.
+
+    Reads facilities, the stock ledger, consumption rows and batches up to the sim date. Puts the stale
+    facility ids in ctx.cache["stale_facilities"] for the forecast step and writes at most
+    MAX_ROWS_PER_KIND data_quality_issues rows per kind for this run. It changes no stock. Returns the
+    counts, the issues by kind and severity, and the lowest facility trust score.
+    """
     days, stale = freshness(ctx.session, ctx.sim_date, ctx.params)
     flags = quality_flags(ctx.session, ctx.sim_date)
     ctx.cache["stale_facilities"] = stale
-    ctx.cache["freshness_days"] = days
-    ctx.cache["data_quality"] = flags
     issues = (ledger_issues(ctx.session, ctx.sim_date) + consumption_issues(ctx.session, ctx.sim_date)
               + batch_issues(ctx.session) + freshness_issues(days, stale, int(ctx.params.stale_after_days)))
     for key in ("future_dated_batches", "future_dated_consumption_rows", "future_dated_ledger_rows"):
@@ -268,7 +279,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
     if kept:
         ctx.session.execute(insert(DataQualityIssue), [{"run_id": ctx.run_id, **i} for i in kept])
     scores = trust_scores(issues, sorted(days))
-    ctx.cache["trust_scores"] = scores
     return {
         "facilities": len(days),
         "stale_facilities": len(stale),

@@ -1,10 +1,10 @@
-"""Demand generator (plan 5.3), shared by the 365-day history and the time machine.
+"""Demand generator, shared by the 365-day history and the time machine.
 
 Daily demand ~ negative binomial with mean = base rate (facility type x facility size)
 x weekday factor (low on Sundays at PHCs) x seasonal factor x outbreak multiplier.
-All factors below are SIMULATED assumptions (documented in the sim report / DECISIONS).
-Scenario 0 series (Facilities A/B/C x Medicines X/Y/Z) use a low-noise generator at the plan rates
-so forecasts land near them (plan 5.4).
+All factors below are SIMULATED assumptions (documented in docs/DECISIONS.md).
+Scenario 0 series (Facilities A/B/C x Medicines X/Y/Z) use a low-noise generator at the Scenario 0 rates
+so forecasts land near them.
 """
 
 from __future__ import annotations
@@ -45,6 +45,7 @@ DISPERSION = {"DISTRICT_HOSPITAL": 12.0, "CHC": 8.0, "PHC": 5.0}
 
 
 def season_key(med_code: str, group: str) -> str:
+    """Seasonal profile of a medicine: ORS and the fever / diarrhoea groups have their own, others are flat."""
     if med_code == "ORS":
         return "ors"
     if group in ("fever", "diarrhoea"):
@@ -62,6 +63,7 @@ def _season_table(key: str) -> np.ndarray:
 
 
 def seasonal_factor(key: str, d: date) -> float:
+    """Seasonal demand multiplier of a profile on a calendar day."""
     return float(_season_table(key)[min(d.timetuple().tm_yday, 366) - 1])
 
 
@@ -74,6 +76,7 @@ def outbreak_applies(event_group: str, med_code: str, med_group: str) -> bool:
 
 @dataclass(frozen=True)
 class Outbreak:
+    """A simulated outbreak: dates (inclusive), affected facilities, therapeutic group and demand multiplier."""
     start: date
     end: date  # inclusive
     facility_ids: frozenset[int]
@@ -83,6 +86,7 @@ class Outbreak:
 
 @dataclass(frozen=True)
 class SeriesProfile:
+    """Demand profile of one simulated facility x medicine series: base rate (units/day), season, Scenario 0 rate."""
     facility_id: int
     medicine_id: int
     fac_code: str
@@ -140,10 +144,12 @@ def expected_mean(p: SeriesProfile, d: date, outbreaks: list[Outbreak] | tuple[O
 
 
 def expected_means(p: SeriesProfile, days: list[date], outbreaks: list[Outbreak] | tuple[Outbreak, ...] = ()) -> np.ndarray:
+    """Expected daily demand of a series on each day (see expected_mean)."""
     return np.array([expected_mean(p, d, outbreaks) for d in days], dtype=float)
 
 
 def sample_nb(rng: np.random.Generator, mu: np.ndarray, k: np.ndarray | float) -> np.ndarray:
+    """Negative-binomial draws with mean mu and dispersion k (0 where mu is 0)."""
     mu = np.maximum(np.asarray(mu, dtype=float), 0.0)
     k_arr = np.broadcast_to(np.asarray(k, dtype=float), mu.shape)
     p = k_arr / (k_arr + mu)
@@ -177,4 +183,5 @@ def sample_day(rng: np.random.Generator, profiles: list[SeriesProfile], d: date,
 
 
 def date_range(start: date, n: int) -> list[date]:
+    """n consecutive days starting at start."""
     return [start + timedelta(days=i) for i in range(n)]

@@ -1,4 +1,4 @@
-"""Pipeline step "forecast": demand classification, candidate models, probabilistic backtest (plan 6.1).
+"""Pipeline step "forecast": demand classification, candidate models, probabilistic backtest.
 
 In-house numpy implementations (DECISIONS D2), vectorised over all series and all grid points:
   * classification by ADI / CV^2 (Syntetos-Boylan cut-offs 1.32 / 0.49)
@@ -25,7 +25,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -34,6 +34,9 @@ from sqlalchemy.orm import Session
 from app.db.models import Batch, ConsumptionDaily, Facility, Forecast, ForecastEval, ForecastMetric, IncomingShipment
 from app.engines.evaluation import conformal_offset, diebold_mariano, fva_pct, pinball, quantile_scores
 from app.engines.params import EngineParams
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 HIST_DAYS = 365  # loaded history (seasonal factor needs a year)
 FIT_DAYS = 180  # fitting window
@@ -70,7 +73,7 @@ POOLS: dict[str, tuple[str, ...]] = {
     "LUMPY": ("croston", "tsb"),
 }
 EVAL_STEP = 7  # dense rolling origins every 7 days (error pools and conformal scores)
-ERR_WINDOW = 90  # band = empirical error quantiles of the last 90 days of h-step forecasts (plan 6.1)
+ERR_WINDOW = 90  # band = empirical error quantiles of the last 90 days of h-step forecasts
 WARMUP = 28  # first possible origin (intermittent methods initialise on 28 days)
 MIN_CAL_SCORES = 30  # fewer conformal scores in a (class, model) group -> no adjustment
 MIN_ERR_ORIGINS = 6  # an origin feeds the conformal scores only if its band used >= 6 earlier windows
@@ -91,6 +94,7 @@ POLICIES = ("class_gated", "class_gated_no_margin", "unconstrained", "class_rule
 
 @dataclass
 class History:
+    """Daily demand history as (series x day) arrays, one row per facility x medicine, in units per day."""
     keys: list[tuple[int, int]]  # (facility_id, medicine_id)
     index: dict[tuple[int, int], int]
     start: date
@@ -387,9 +391,9 @@ def _select(cost: np.ndarray, tie: np.ndarray, cls: np.ndarray, margin: float) -
     """Production policy: best allowed candidate, unless it is not `margin` better than the class default.
 
     The default is fixed per class (ETS for smooth / erratic, Croston-SBA for intermittent / lumpy), so TSB has
-    to clear the margin too. Review fix: an argmin default ("the better of Croston / TSB") bypassed the margin
-    and made 27-30 % of the seed's series switch model at every 14-day refit (73 % of the switches
-    Croston <-> TSB) with no accuracy gain; see docs/depth/forecast.md section 6.
+    to clear the margin too. An argmin default ("the better of Croston / TSB") would bypass the margin: on the
+    seed it made 27-30 % of the series switch model at every 14-day refit (73 % of the switches
+    Croston <-> TSB) with no accuracy gain; see docs/engines/forecast.md section 6.
     """
     S = cost.shape[1]
     ar = np.arange(S)
@@ -412,6 +416,7 @@ def _clamp_hi(x: np.ndarray, mid: np.ndarray) -> np.ndarray:
 
 @dataclass
 class FitResult:
+    """Per-series fit: demand class, selected model, P10 / P50 / P90 forecasts (units/day) and backtest scores."""
     demand_class: np.ndarray
     adi: np.ndarray
     cv2: np.ndarray
@@ -600,13 +605,15 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
 
 @dataclass
 class ForecastBundle:
+    """What later steps read from the forecast step: history, fit, forecast dates and per-series dicts."""
     history: History
     fit: FitResult
     dates: list[date]
     series: dict[tuple[int, int], dict[str, Any]]
 
 
-def stale_set(ctx: Any) -> set[int]:
+def stale_set(ctx: PipelineContext) -> set[int]:
+    """Facility ids with stale data: the validate step's result, or computed here when it did not run."""
     if "stale_facilities" not in ctx.cache:
         from app.engines.validate import freshness
 
@@ -616,6 +623,7 @@ def stale_set(ctx: Any) -> set[int]:
 
 
 def compute(session: Session, sim_date: date, params: EngineParams, stale: set[int]) -> ForecastBundle:
+    """Fit every series as of sim_date (no DB writes): history, model selection, P10 / P50 / P90 per day."""
     hist = load_history(session, sim_date)
     H = max(1, int(params.forecast_horizon_days))  # guard against a zero/negative setting
     dates = [sim_date + timedelta(days=k) for k in range(H)]
@@ -654,7 +662,7 @@ def compute(session: Session, sim_date: date, params: EngineParams, stale: set[i
     return ForecastBundle(hist, fit, dates, series)
 
 
-def ensure_forecasts(ctx: Any) -> ForecastBundle:
+def ensure_forecasts(ctx: PipelineContext) -> ForecastBundle:
     """Forecasts of this run (computed in memory if the forecast step did not run in this pipeline)."""
     bundle = ctx.cache.get("forecast_bundle")
     if bundle is None:
@@ -663,11 +671,8 @@ def ensure_forecasts(ctx: Any) -> ForecastBundle:
     return bundle
 
 
-def _publish(ctx: Any, bundle: ForecastBundle) -> None:
+def _publish(ctx: PipelineContext, bundle: ForecastBundle) -> None:
     ctx.cache["forecast_bundle"] = bundle
-    ctx.cache["forecast"] = bundle.series
-    ctx.cache["forecast_dates"] = bundle.dates
-    ctx.cache["history"] = bundle.history
 
 
 def _r(x: float | None, nd: int = 4) -> float | None:
@@ -802,7 +807,15 @@ def eval_rows(run_id: str, bundle: ForecastBundle) -> list[dict[str, Any]]:
     return rows
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "forecast": fit the demand models and store P10 / P50 / P90 forecasts.
+
+    Reads the consumption history and the stale facilities flagged by the validate step, fits the candidate
+    models with a rolling-origin backtest and publishes the bundle in ctx.cache for the risk, expiry, surplus
+    and spikes steps. Writes this run's forecasts (one row per series and day over params.forecast_horizon_days,
+    units/day), forecast_metrics (demand class, selected model, MASE / WAPE / P90 coverage) and forecast_eval
+    rows. Returns the series counts by class and model and the backtest summary.
+    """
     t0 = time.perf_counter()
     bundle = compute(ctx.session, ctx.sim_date, ctx.params, stale_set(ctx))
     _publish(ctx, bundle)

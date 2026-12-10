@@ -1,4 +1,4 @@
-"""Multi-stop route bundling (plan 3: "bundling several transfers into one vehicle trip").
+"""Multi-stop route bundling: several transfers in one vehicle trip.
 
 Approved transfers (optionally also PROPOSED ones, for planning) become a pickup-and-delivery vehicle
 routing problem (VRP-PD) solved with OR-Tools routing:
@@ -44,6 +44,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.engines.geo import haversine_km
+
 log = logging.getLogger("medrelay.routing")
 
 SERVICE_MIN = 15.0  # loading / unloading / paperwork per stop
@@ -84,6 +86,7 @@ class Job:
 
 @dataclass(frozen=True)
 class Van:
+    """A vehicle: id, code, base facility, cold-chain capability and capacity (units)."""
     id: int
     code: str
     base: int
@@ -93,6 +96,7 @@ class Van:
 
 @dataclass(frozen=True)
 class Leg:
+    """Travel between two nodes: distance (km), duration (min) and whether the road is open."""
     km: float
     minutes: float
     available: bool = True
@@ -100,6 +104,7 @@ class Leg:
 
 @dataclass(frozen=True)
 class CostModel:
+    """Trip cost: fixed INR per trip plus INR per km, fitted on the routes table (with its R^2)."""
     fixed_inr: float
     per_km_inr: float
     r2: float | None = None
@@ -111,6 +116,7 @@ class CostModel:
 
 @dataclass(frozen=True)
 class RoutingParams:
+    """Routing settings: service and shift minutes, cold-box limit (min), solver time and solution limits."""
     service_min: float = SERVICE_MIN
     shift_min: float = SHIFT_MIN
     max_cold_min: float = 240.0
@@ -124,6 +130,7 @@ Visit = tuple[int, str]  # (job index, "P" | "D")
 
 @dataclass
 class RouteEval:
+    """Feasibility and cost of one vehicle route: distance (km), duration (min), cost (INR), arrivals, loads."""
     ok: bool
     reason: str = ""
     distance_km: float = 0.0
@@ -136,6 +143,7 @@ class RouteEval:
 
 @dataclass
 class VanRoute:
+    """The ordered pickup / delivery visits of one vehicle, with their evaluation."""
     van: Van
     visits: list[Visit]
     ev: RouteEval
@@ -143,6 +151,7 @@ class VanRoute:
 
 @dataclass
 class Plan:
+    """A routing plan: routes, unassigned transfers with reasons, the dedicated-trip baseline, savings, solver."""
     routes: list[VanRoute]
     unassigned: list[tuple[int, str]]  # (transfer_id, reason key)
     baseline: dict[str, Any]
@@ -154,12 +163,14 @@ class Plan:
 
 
 def leg_between(legs: Mapping[tuple[int, int], Leg], a: int, b: int) -> Leg | None:
+    """The leg from node a to node b: a zero leg when a == b, None when the network has no such leg."""
     if a == b:
         return Leg(0.0, 0.0, True)
     return legs.get((a, b))
 
 
 def compatible(van: Van, job: Job) -> bool:
+    """True when the vehicle can carry the transfer: cold chain when needed and enough capacity."""
     return (van.cold_chain or not job.cold_chain) and job.qty <= van.capacity
 
 
@@ -253,15 +264,14 @@ def dedicated_trip(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job],
     return best
 
 
-def prescreen(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job], legs: Mapping[tuple[int, int], Leg],
-              cost: CostModel, rp: RoutingParams) -> str | None:
+def prescreen(job: Job, vans: Sequence[Van]) -> str | None:
     """Structural reasons no vehicle can ever carry the transfer (None otherwise). Road, shift and cold-box
     problems are NOT decided here: inside a bundle a closed direct road can be bypassed through another
     stop, so the solver decides and drop_reason() explains what it could not place."""
     typed = [v for v in vans if v.cold_chain or not job.cold_chain]
     if not typed:
         return "NO_COLD_CHAIN_VAN"
-    if not [v for v in typed if job.qty <= v.capacity]:
+    if not any(job.qty <= v.capacity for v in typed):
         return "OVER_CAPACITY"
     return None
 
@@ -590,6 +600,80 @@ def exhaustive_plan(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tupl
 # ---------------------------------------------------------------- the planner (pure)
 
 
+@dataclass(frozen=True)
+class _Instance:
+    """One routing problem: transfers, vehicles (sorted by id), legs, trip cost model and settings."""
+    jobs: Sequence[Job]
+    vans: Sequence[Van]
+    legs: Mapping[tuple[int, int], Leg]
+    cost: CostModel
+    rp: RoutingParams
+
+
+def _prescreen_all(pi: _Instance) -> tuple[list[int], list[tuple[int, str]]]:
+    """Indices of the transfers some vehicle could serve, and (transfer id, reason key) for the others."""
+    unassigned: list[tuple[int, str]] = []
+    idx: list[int] = []
+    for ji, job in enumerate(pi.jobs):
+        why = prescreen(job, pi.vans)
+        if why is None:
+            idx.append(ji)
+        else:
+            unassigned.append((job.transfer_id, why))
+    return idx, unassigned
+
+
+def _ortools_checked(pi: _Instance, idx: list[int], vans_by: dict[int, Van]
+                     ) -> tuple[tuple[dict[int, list[Visit]], list[int], dict[str, Any]] | None, str | None]:
+    """OR-Tools routes for the transfers in idx, or None and the reason when the solver fails or one of its
+    routes fails re-simulation (the caller then falls back to the heuristic)."""
+    ort: tuple[dict[int, list[Visit]], list[int], dict[str, Any]] | None = None
+    ort_error = None
+    try:
+        ort = solve_ortools(pi.jobs, idx, pi.vans, pi.legs, pi.cost, pi.rp)
+    except Exception as exc:  # fall back to the heuristic (logged)
+        log.exception("OR-Tools routing failed")
+        ort_error = f"{type(exc).__name__}: {exc}"
+    if ort is not None and not all(simulate(vans_by[v], seq, pi.jobs, pi.legs, pi.cost, pi.rp).ok
+                                   for v, seq in ort[0].items() if seq):
+        log.error("OR-Tools returned a route that fails re-simulation; using the heuristic")
+        ort_error = "route failed re-simulation"
+        ort = None
+    return ort, ort_error
+
+
+def _candidates(ort: tuple[dict[int, list[Visit]], list[int], dict[str, Any]] | None, heur: tuple[dict[int, list[Visit]], list[int]] | None,
+                exact: tuple[int, float, dict[int, list[Visit]]] | None,
+                idx: list[int]) -> list[tuple[str, dict[int, list[Visit]], list[int]]]:
+    """(method, routes, dropped job indices) of every solver that ran, in tie-break order."""
+    cands = []
+    if ort is not None:
+        cands.append(("OR-Tools routing (pickup-and-delivery VRP, cheapest insertion + local search)",
+                      ort[0], ort[1]))
+    if heur is not None:
+        cands.append(("cheapest-insertion + relocate heuristic", heur[0], heur[1]))
+    if exact is not None:
+        served_ids = {ji for seq in exact[2].values() for ji, _k in seq}
+        cands.append(("exact enumeration (proven optimal)", exact[2], [ji for ji in idx if ji not in served_ids]))
+    return cands
+
+
+def _dedicated_baseline(pi: _Instance, served: list[int]) -> tuple[float, float, float, int]:
+    """Distance (km), duration (min) and cost (INR) of one dedicated round trip per served transfer, and how
+    many transfers were served only by bundling (no feasible dedicated trip)."""
+    base_km = base_min = base_inr = 0.0
+    only_bundled = 0  # served only thanks to bundling (no feasible dedicated trip): no baseline cost
+    for ji in served:
+        dt = dedicated_trip(pi.jobs[ji], ji, pi.vans, pi.jobs, pi.legs, pi.cost, pi.rp)
+        if dt is None:
+            only_bundled += 1
+            continue
+        base_km += dt[1].distance_km
+        base_min += dt[1].duration_min
+        base_inr += dt[1].cost_inr
+    return base_km, base_min, base_inr, only_bundled
+
+
 def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[int, int], Leg], cost: CostModel,
                 rp: RoutingParams | None = None, *, method: str = "auto") -> Plan:
     """Bundle transfers into multi-stop vehicle routes. method: auto (OR-Tools + heuristic comparator, plus
@@ -597,14 +681,8 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
     rp = rp or RoutingParams()
     vans = sorted(vans, key=lambda v: v.id)
     vans_by = {v.id: v for v in vans}
-    unassigned: list[tuple[int, str]] = []
-    idx: list[int] = []
-    for ji, job in enumerate(jobs):
-        why = prescreen(job, ji, vans, jobs, legs, cost, rp)
-        if why is None:
-            idx.append(ji)
-        else:
-            unassigned.append((job.transfer_id, why))
+    pi = _Instance(jobs, vans, legs, cost, rp)
+    idx, unassigned = _prescreen_all(pi)
 
     comparator = method == "heuristic" or (method == "auto" and len(idx) <= HEURISTIC_COMPARATOR_MAX_JOBS)
     t0 = time.perf_counter()
@@ -613,16 +691,7 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
     ort: tuple[dict[int, list[Visit]], list[int], dict[str, Any]] | None = None
     ort_error = None
     if idx and method in ("auto", "ortools"):
-        try:
-            ort = solve_ortools(jobs, idx, vans, legs, cost, rp)
-        except Exception as exc:  # fall back to the heuristic (logged)
-            log.exception("OR-Tools routing failed")
-            ort_error = f"{type(exc).__name__}: {exc}"
-        if ort is not None and not all(simulate(vans_by[v], seq, jobs, legs, cost, rp).ok
-                                       for v, seq in ort[0].items() if seq):
-            log.error("OR-Tools returned a route that fails re-simulation; using the heuristic")
-            ort_error = "route failed re-simulation"
-            ort = None
+        ort, ort_error = _ortools_checked(pi, idx, vans_by)
         if ort is None and heur is None:  # fallback (also above the comparator cap)
             t0 = time.perf_counter()
             heur = solve_heuristic(jobs, idx, vans, legs, cost, rp)
@@ -644,15 +713,7 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
     dropped: list[int] = []
     solver: dict[str, Any] = {"status": "NO_TRANSFERS", "ms": 0.0, "method": "none", "heuristic_ms": heur_ms}
     if idx:
-        cands = []
-        if ort is not None:
-            cands.append(("OR-Tools routing (pickup-and-delivery VRP, cheapest insertion + local search)",
-                          ort[0], ort[1]))
-        if heur is not None:
-            cands.append(("cheapest-insertion + relocate heuristic", heur[0], heur[1]))
-        if exact is not None:
-            served_ids = {ji for seq in exact[2].values() for ji, _k in seq}
-            cands.append(("exact enumeration (proven optimal)", exact[2], [ji for ji in idx if ji not in served_ids]))
+        cands = _candidates(ort, heur, exact, idx)
         cands = [c for c in cands if math.isfinite(score(c[1], c[2])[1])]  # every route re-simulated feasible
         if not cands:  # pragma: no cover - construction only ever inserts feasibly
             raise RuntimeError("no feasible routing plan")
@@ -687,16 +748,7 @@ def plan_routes(jobs: Sequence[Job], vans: Sequence[Van], legs: Mapping[tuple[in
     routes = [VanRoute(vans_by[v], seq, simulate(vans_by[v], seq, jobs, legs, cost, rp))
               for v, seq in sorted(chosen_routes.items()) if seq]
     served = [ji for r in routes for ji, kind in r.visits if kind == "P"]
-    base_km = base_min = base_inr = 0.0
-    only_bundled = 0  # served only thanks to bundling (no feasible dedicated trip): no baseline cost
-    for ji in served:
-        dt = dedicated_trip(jobs[ji], ji, vans, jobs, legs, cost, rp)
-        if dt is None:
-            only_bundled += 1
-            continue
-        base_km += dt[1].distance_km
-        base_min += dt[1].duration_min
-        base_inr += dt[1].cost_inr
+    base_km, base_min, base_inr, only_bundled = _dedicated_baseline(pi, served)
     plan_km = sum(r.ev.distance_km for r in routes)
     plan_min = sum(r.ev.duration_min for r in routes)
     plan_inr = sum(r.ev.cost_inr for r in routes)
@@ -724,7 +776,6 @@ def plan_for_db(session: Any, *, include_proposed: bool = False, method: str = "
     from app.db.models import Route, TransferProposal, Vehicle
     from app.engines.common import get_sim_date
     from app.engines.params import load_params
-    from app.engines.redistribute import haversine_km
 
     params = load_params(session)
     facs, meds = load_refs(session)

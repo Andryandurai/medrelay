@@ -1,4 +1,4 @@
-"""Pipeline step "risk": Monte-Carlo stockout risk per facility x medicine (plan 6.2).
+"""Pipeline step "risk": Monte-Carlo stockout risk per facility x medicine.
 
 For every series: params.mc_paths demand paths over the forecast horizon. Daily demand is negative
 binomial with mean = forecast P50 and the variance implied by the P10-P90 spread (Poisson when that
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from scipy import stats
@@ -24,13 +24,17 @@ from sqlalchemy import insert, select
 from app.db.models import Batch, Facility, IncomingShipment, Medicine, StockoutRisk, TransferProposal
 from app.engines.common import lead_time_days, rng_for
 from app.engines.forecast import Z90, ensure_forecasts
-from app.engines.params import VED_WEIGHT
+from app.engines.params import LEVEL_SEVERITY, VED_WEIGHT
 
-LEVEL_RANK = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
+
+LEVEL_RANK = LEVEL_SEVERITY  # severity weight (higher = worse); the what-if router reads this name
 COVER_WINDOW_DAYS = 14  # daily_p50 = mean forecast P50 over the next 14 days
 
 
 def demand_moments(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Daily demand mean and variance from the forecast band: mean = P50, sd = (P90 - P10) / (2 x z90)."""
     mean = np.maximum(np.asarray(p50, dtype=float), 0.0)
     sigma = np.maximum(np.asarray(p90, dtype=float) - np.asarray(p10, dtype=float), 0.0) / (2.0 * Z90)
     return mean, sigma**2
@@ -105,6 +109,9 @@ def _quantile_day(days: np.ndarray, q: float) -> float | None:
 
 def risk_level(p7: float, p14: float, p30: float, on_hand: float, incoming_within_lt: float,
                demand_over_lt: float) -> str:
+    """CRITICAL when P(stockout in 7 days) >= 0.5 or stock + incoming within the lead time is below its demand;
+    HIGH / MEDIUM when the 14 / 30-day probability is >= 0.5; LOW otherwise.
+    """
     if p7 >= 0.5 or (on_hand + incoming_within_lt) < demand_over_lt:
         return "CRITICAL"
     if p14 >= 0.5:
@@ -143,7 +150,8 @@ def assess(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, batches: list[tupl
 
 
 def sort_score(level: str, p7: float, p14: float, p30: float, ved_class: str) -> float:
-    urgency = LEVEL_RANK[level] + (p7 + p14 + p30) / 3.0
+    """Priority of a risk: (level severity + mean of the 7 / 14 / 30-day probabilities) x VED weight."""
+    urgency = LEVEL_SEVERITY[level] + (p7 + p14 + p30) / 3.0
     return VED_WEIGHT.get(ved_class, 1.0) * urgency
 
 
@@ -192,7 +200,14 @@ def load_stock(session: Any, sim_date: date, horizon: int) -> tuple[dict[tuple[i
     return batches, incoming
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "risk": Monte-Carlo stockout probability for every facility x medicine.
+
+    Reads this run's forecasts, usable batches (nothing counts after its expiry date), PENDING incoming
+    shipments and APPROVED transfers out, simulates params.mc_paths demand paths over the forecast horizon
+    and writes one stockout_risks row per series: stockout probability at 7, 14 and 30 days, days of cover,
+    risk level and the projected stock band. Returns the number of series per level.
+    """
     s = ctx.session
     bundle = ensure_forecasts(ctx)
     H = len(bundle.dates)
@@ -203,7 +218,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     lt_cache: dict[tuple[int, int], float] = {}
     rows: list[dict[str, Any]] = []
     out: dict[tuple[int, int], dict[str, Any]] = {}
-    counts = dict.fromkeys(LEVEL_RANK, 0)
+    counts = dict.fromkeys(LEVEL_SEVERITY, 0)
     for key, fc in bundle.series.items():
         fid, mid = key
         fac, med = facilities.get(fid), medicines.get(mid)
@@ -238,6 +253,5 @@ def run_step(ctx: Any) -> dict[str, Any]:
         out[key] = {k: v for k, v in row.items() if k not in ("run_id", "projected_stock")}
     if rows:
         s.execute(insert(StockoutRisk), rows)
-    ctx.cache["risk"] = out
     return {"series": len(rows), "levels": counts, "paths": paths, "horizon_days": H,
             "warehouse_series": sum(1 for (f, _m) in out if facilities[f].type == "WAREHOUSE")}

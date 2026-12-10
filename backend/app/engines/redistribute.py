@@ -1,4 +1,4 @@
-"""Redistribution optimiser (plan 6.5) -- pipeline step "optimise".
+"""Redistribution optimiser -- pipeline step "optimise".
 
 Per medicine, an OR-Tools CP-SAT model chooses integer units x[b,j] of donor batch b for
 receiver j and boolean trips y[i,j] (donor facility i -> receiver j):
@@ -12,7 +12,7 @@ receiver j and boolean trips y[i,j] (donor facility i -> receiver j):
     sum of x out of donor i <= on_hand_i - committed_out_i - safety_stock_i   (hard rule: safety stock)
     minimise alpha*VED*sum unmet + beta*sum expected_waste + gamma*sum trip_cost*y + delta*sum y
 
-Cold-chain failure (plan 5.5): a facility whose fridge is offline cannot keep cold-chain stock. Its
+Cold-chain failure: a facility whose fridge is offline cannot keep cold-chain stock. Its
 cold-chain batches (surplus reason COLD_CHAIN) are evacuated: it keeps no safety stock of them, it is
 a donor even when at risk, it is never a receiver of cold-chain stock, every unit left behind costs
 10 x an unmet unit (alpha x VED x 10, plus beta) so moving it is top priority, and any
@@ -25,7 +25,7 @@ when CP-SAT is unavailable or finds no solution. solve_medicine() is pure (no DB
 pipeline step, the property tests and the impact simulator. build_checks() is the single source of
 the per-proposal constraint checklist (also used by app.services.transfers for live re-checks).
 
-Explainability (depth wave):
+Explainability:
 * Solver transparency: every per-medicine solve records its model size (variables, constraints), wall
   time, status, CP-SAT best bound / gap, branches and conflicts, the objective split into its four terms
   (shortfall, waste, trip cost, trips) and the greedy heuristic's objective on the SAME instance; the step
@@ -48,7 +48,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -67,11 +67,14 @@ from app.db.models import (
     Surplus,
     TransferProposal,
 )
-from app.engines.params import VED_WEIGHT, EngineParams
+from app.engines.geo import haversine_km
+from app.engines.params import LEVEL_SEVERITY, VED_WEIGHT, EngineParams
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 log = logging.getLogger("medrelay.redistribute")
 
-LEVEL_RANK = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
 NON_DONOR_LEVELS = frozenset({"CRITICAL", "HIGH"})
 OBJ_SCALE = 10  # objective coefficients are multiplied by this and rounded to integers for CP-SAT
 Z90 = 1.2816  # standard-normal 90th percentile (fallback when no daily forecast rows exist)
@@ -80,7 +83,7 @@ CHECK_KEYS = (
     "donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain", "distance",
     "min_quantity", "receiver_not_flooded",
 )
-# Checks that block a dispatch when they fail at dispatch time (hard safety rules, plan 12.1 #4:
+# Checks that block a dispatch when they fail at dispatch time (hard safety rules:
 # donor safety stock, never send stock that would expire before use, cold chain, route/distance).
 HARD_CHECKS = frozenset({"donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain",
                          "distance"})
@@ -100,6 +103,7 @@ ALT_REASON_KEYS = ("OWN_RISK", "SAFETY_STOCK", "NO_SURPLUS", "ROUTE_CLOSED", "DI
 
 @dataclass(frozen=True)
 class MedInfo:
+    """Medicine attributes the optimiser needs: VED class, cold chain, pack size, shelf-life rule, unit cost (INR)."""
     id: int
     ved_class: str = "E"
     cold_chain: bool = False
@@ -111,6 +115,7 @@ class MedInfo:
 
 @dataclass(frozen=True)
 class RouteInfo:
+    """A directed donor -> receiver route: distance (km), travel time (min), cold-chain fit and trip cost (INR)."""
     distance_km: float
     travel_minutes: float
     cold_chain_ok: bool = False
@@ -129,6 +134,7 @@ class RouteInfo:
 
 @dataclass(frozen=True)
 class DonorBatch:
+    """Units of one batch a donor can share, with its days to expiry and units expected to expire unused."""
     batch_id: int
     facility_id: int
     shareable: int
@@ -138,12 +144,13 @@ class DonorBatch:
 
     @property
     def evacuate(self) -> bool:
-        """Cold-chain stock at a facility whose fridge is offline: it must leave (plan 5.5)."""
+        """Cold-chain stock at a facility whose fridge is offline: it must leave."""
         return self.reason == EVACUATION_REASON
 
 
 @dataclass(frozen=True)
 class DonorInfo:
+    """A donor's position for one medicine, in units: on hand, safety stock and committed transfers out."""
     facility_id: int
     on_hand: int
     safety_stock: float
@@ -157,6 +164,7 @@ class DonorInfo:
 
 @dataclass(frozen=True)
 class ReceiverInfo:
+    """A receiver for one medicine: need over the horizon (units), daily P50 demand, cold storage, risk level."""
     facility_id: int
     need: int
     daily_p50: float
@@ -171,6 +179,7 @@ class ReceiverInfo:
 
 @dataclass(frozen=True)
 class Allocation:
+    """Units of one donor batch assigned to one receiver."""
     batch_id: int
     donor_id: int
     receiver_id: int
@@ -179,6 +188,7 @@ class Allocation:
 
 @dataclass
 class SolveResult:
+    """One medicine's solve: allocations, solver, status, objective, unmet units per receiver and stats."""
     allocations: list[Allocation]
     solver: str  # CP-SAT / GREEDY / NONE
     status: str
@@ -196,22 +206,27 @@ def transit_days(travel_minutes: float) -> int:
 
 
 def small_buffer(daily_p50: float) -> int:
+    """Units a receiver may get above its need: BUFFER_DAYS of its daily P50 demand, at least 1."""
     return max(1, math.ceil(BUFFER_DAYS * max(0.0, float(daily_p50)) - 1e-9))
 
 
 def safety_stock(params: EngineParams, sd_daily: float, lead_days: float) -> float:
+    """Safety stock in units: z x sd of daily demand x sqrt(lead time in days)."""
     return float(params.z) * max(0.0, float(sd_daily)) * math.sqrt(max(0.0, float(lead_days)))
 
 
 def receiver_need(p90_h: float, ss: float, on_hand: float, incoming: float) -> int:
+    """Units needed over the horizon: P90 demand + safety stock - on hand - incoming, rounded up, >= 0."""
     return max(0, math.ceil(p90_h + ss - on_hand - incoming - 1e-9))
 
 
 def usable_days(days_to_expiry: int, transit: int, min_shelf: int) -> int:
+    """Days a moved batch stays usable at the receiver: days to expiry - transit - minimum shelf life."""
     return int(days_to_expiry) - int(transit) - int(min_shelf)
 
 
 def usable_units(daily_p50: float, days_to_expiry: int, transit: int, min_shelf: int) -> int:
+    """Units the receiver can use before the batch expires, at its daily P50 demand (0 if no usable day)."""
     days = usable_days(days_to_expiry, transit, min_shelf)
     if days <= 0 or daily_p50 <= 0:
         return 0
@@ -226,6 +241,7 @@ def min_quantity(med: MedInfo, params: EngineParams, need: int, available: int) 
 
 
 def ved_weight(ved_class: str) -> float:
+    """Objective weight of a VED class (1.0 for an unknown class)."""
     return float(VED_WEIGHT.get(ved_class, 1.0))
 
 
@@ -249,14 +265,10 @@ def proposal_score(med: MedInfo, covered: float, waste_units: float, trip_cost: 
     return round(benefit, 1)
 
 
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * 6371.0 * math.asin(math.sqrt(min(1.0, a)))
-
-
 def route_feasible(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams) -> bool:
+    """Open route within the distance limit; for a cold-chain medicine also a cold-chain vehicle within
+    the cold-box time and a receiver with working cold storage.
+    """
     if route is None or not route.available or route.distance_km > params.max_transfer_km + 1e-9:
         return False
     if med.cold_chain:
@@ -276,7 +288,7 @@ def _check(key: str, label: str, passed: bool, detail: str, values: dict[str, An
 def build_checks(*, med: MedInfo, qty: int, donor: DonorInfo, batch_qty: int | None, days_to_expiry: int | None,
                  receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams,
                  available: int) -> list[dict[str, Any]]:
-    """The 7-item constraint checklist for moving `qty` units (plan 6.5). Pure function.
+    """The 7-item constraint checklist for moving `qty` units. Pure function.
 
     donor.committed_out must exclude the proposal being checked; receiver.need must not count it.
     """
@@ -382,6 +394,7 @@ def build_checks(*, med: MedInfo, qty: int, donor: DonorInfo, batch_qty: int | N
 
 
 def all_passed(checks: Iterable[Mapping[str, Any]]) -> bool:
+    """True when every item of a constraint checklist passed."""
     return all(bool(c.get("passed")) for c in checks)
 
 
@@ -425,16 +438,10 @@ def _donor_capacity(batches: list[DonorBatch], donors: Mapping[int, DonorInfo]) 
     return cap
 
 
-def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[ReceiverInfo],
-                 routes: Mapping[tuple[int, int], RouteInfo], params: EngineParams,
-                 pairs: dict[tuple[int, int], tuple[int, int]], donor_cap: dict[int, int],
-                 seed: int, force_trip: tuple[int, int] | None = None,
-                 time_limit_s: float | None = None) -> SolveResult | None:
-    """CP-SAT model of the module docstring. force_trip=(donor facility id, receiver index) adds the
-    constraint y[donor, receiver] = 1 (used to price an alternative donor); None when it has no trip."""
-    from ortools.sat.python import cp_model
-
-    m = cp_model.CpModel()
+def _pair_vars(m: Any, pairs: dict[tuple[int, int], tuple[int, int]], batches: list[DonorBatch]
+               ) -> tuple[dict[tuple[int, int], Any], dict[tuple[int, int], Any]]:
+    """Unit variables x[b,j] and trip variables y[i,j] for every feasible pair, with their links: a used pair
+    moves between its minimum quantity and its cap, a used pair implies its trip, and no trip is empty."""
     x: dict[tuple[int, int], Any] = {}
     used: dict[tuple[int, int], Any] = {}
     trips: dict[tuple[int, int], Any] = {}
@@ -453,11 +460,13 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         used[(bi, j)] = u
     for key, y in trips.items():
         m.add(sum(trip_members[key]) >= y)  # no empty trips
-    if force_trip is not None:
-        if force_trip not in trips:
-            return None
-        m.add(trips[force_trip] == 1)
+    return x, trips
 
+
+def _capacity_constraints(m: Any, x: dict[tuple[int, int], Any], batches: list[DonorBatch],
+                          donor_cap: dict[int, int]) -> tuple[dict[int, list[Any]], dict[int, list[Any]]]:
+    """Cap each batch at its shareable units and each donor at its capacity above safety stock. Returns the
+    unit variables grouped per batch and per receiver."""
     by_batch: dict[int, list[Any]] = defaultdict(list)
     by_recv: dict[int, list[Any]] = defaultdict(list)
     by_donor: dict[int, list[Any]] = defaultdict(list)
@@ -469,6 +478,26 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         m.add(sum(xs) <= batches[bi].shareable)
     for fid, xs in by_donor.items():
         m.add(sum(xs) <= donor_cap.get(fid, 0))
+    return by_batch, by_recv
+
+
+def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[ReceiverInfo],
+                 routes: Mapping[tuple[int, int], RouteInfo], params: EngineParams,
+                 pairs: dict[tuple[int, int], tuple[int, int]], donor_cap: dict[int, int],
+                 seed: int, force_trip: tuple[int, int] | None = None,
+                 time_limit_s: float | None = None) -> SolveResult | None:
+    """CP-SAT model of the module docstring. force_trip=(donor facility id, receiver index) adds the
+    constraint y[donor, receiver] = 1 (used to price an alternative donor); None when it has no trip."""
+    from ortools.sat.python import cp_model
+
+    m = cp_model.CpModel()
+    x, trips = _pair_vars(m, pairs, batches)
+    if force_trip is not None:
+        if force_trip not in trips:
+            return None
+        m.add(trips[force_trip] == 1)
+
+    by_batch, by_recv = _capacity_constraints(m, x, batches, donor_cap)
 
     w_unmet = round(OBJ_SCALE * params.opt_alpha * ved_weight(med.ved_class))
     terms: list[Any] = []
@@ -479,7 +508,7 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         un = m.new_int_var(0, r.need, f"unmet_{j}")
         m.add(un >= r.need - sum(xs))
         unmet_vars[j] = un
-        terms.append((w_unmet + LEVEL_RANK.get(r.level or "", 0)) * un)  # level = tie-breaker only
+        terms.append((w_unmet + LEVEL_SEVERITY.get(r.level or "", 0)) * un)  # level = tie-breaker only
     w_waste = round(OBJ_SCALE * params.opt_beta)
     w_evac = round(OBJ_SCALE * evacuation_weight(med, params))
     for bi, xs in by_batch.items():
@@ -533,7 +562,7 @@ def _solve_greedy(med: MedInfo, batches: list[DonorBatch], receivers: list[Recei
     """Needs by urgency x VED (then size); donors near-expiry first, then distance."""
     w = ved_weight(med.ved_class)
     order = sorted(range(len(receivers)),
-                   key=lambda j: (-(LEVEL_RANK.get(receivers[j].level or "", 0) + 1) * w, -receivers[j].need,
+                   key=lambda j: (-(LEVEL_SEVERITY.get(receivers[j].level or "", 0) + 1) * w, -receivers[j].need,
                                   receivers[j].facility_id))
     left_b = {bi: b.shareable for bi, b in enumerate(batches)}
     left_d = dict(donor_cap)
@@ -663,6 +692,24 @@ def evaluate(med: MedInfo, res: SolveResult, batches: list[DonorBatch], receiver
 # ---------------------------------------------------------------- alternatives considered (pure)
 
 
+def _cold_chain_reason(route: RouteInfo, receiver: ReceiverInfo, params: EngineParams
+                       ) -> tuple[str, str, dict[str, Any]]:
+    """The COLD_CHAIN binding reason: which cold-chain condition fails on this route (sentence and numbers)."""
+    parts = []
+    if not route.cold_chain_ok:
+        parts.append("no cold-chain vehicle on this route")
+    if route.travel_hours > params.max_cold_chain_hours + 1e-9:
+        parts.append(f"{route.travel_hours:.1f} h in transit (max {params.max_cold_chain_hours:g} h)")
+    if not receiver.has_cold_chain:
+        parts.append("receiver has no cold-chain storage")
+    elif not receiver.fridge_online:
+        parts.append("receiver fridge offline")
+    return ("COLD_CHAIN", "Cold-chain medicine: " + ("; ".join(parts) or "cold chain not guaranteed") + ".",
+            {"route_cold_chain_ok": bool(route.cold_chain_ok), "travel_hours": round(route.travel_hours, 2),
+             "max_cold_chain_hours": params.max_cold_chain_hours,
+             "receiver_has_cold_chain": receiver.has_cold_chain, "receiver_fridge_online": receiver.fridge_online})
+
+
 def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams, *,
                    level: str | None, evacuating: bool, on_hand: int, committed_out: int, safety_stock_units: float,
                    batches: list[DonorBatch]) -> tuple[str, str, dict[str, Any]] | None:
@@ -698,19 +745,7 @@ def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None
                 f"{route.distance_km:.1f} km by road; the limit is {params.max_transfer_km:g} km.",
                 {"distance_km": round(route.distance_km, 1), "max_transfer_km": params.max_transfer_km})
     if med.cold_chain and not route_feasible(med, receiver, route, params):
-        parts = []
-        if not route.cold_chain_ok:
-            parts.append("no cold-chain vehicle on this route")
-        if route.travel_hours > params.max_cold_chain_hours + 1e-9:
-            parts.append(f"{route.travel_hours:.1f} h in transit (max {params.max_cold_chain_hours:g} h)")
-        if not receiver.has_cold_chain:
-            parts.append("receiver has no cold-chain storage")
-        elif not receiver.fridge_online:
-            parts.append("receiver fridge offline")
-        return ("COLD_CHAIN", "Cold-chain medicine: " + ("; ".join(parts) or "cold chain not guaranteed") + ".",
-                {"route_cold_chain_ok": bool(route.cold_chain_ok), "travel_hours": round(route.travel_hours, 2),
-                 "max_cold_chain_hours": params.max_cold_chain_hours,
-                 "receiver_has_cold_chain": receiver.has_cold_chain, "receiver_fridge_online": receiver.fridge_online})
+        return _cold_chain_reason(route, receiver, params)
     transit = route.transit_days
     min_shelf = int(med.min_remaining_shelf_days)
     if receiver.need <= 0:  # as in _pairs: only evacuated cold-chain stock may go to a receiver without a need
@@ -756,6 +791,7 @@ def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None
 
 @dataclass
 class SeriesStats:
+    """Forecast and risk figures of one facility x medicine over the redistribution horizon (units)."""
     p90_h: float = 0.0  # sum of daily P90 demand over the horizon
     p50_daily: float = 0.0  # mean daily P50 over the horizon
     mean_daily: float = 0.0
@@ -765,6 +801,7 @@ class SeriesStats:
 
 
 def med_info(m: Medicine, params: EngineParams) -> MedInfo:
+    """MedInfo of a medicine row; the minimum shelf life is the stricter of the medicine's and the params'."""
     shelf = max(int(m.min_remaining_shelf_days or 0), int(params.min_remaining_shelf_days))
     return MedInfo(id=m.id, ved_class=m.ved_class or "E", cold_chain=bool(m.cold_chain),
                    pack_size=max(1, int(m.pack_size or 1)), min_remaining_shelf_days=shelf,
@@ -772,12 +809,14 @@ def med_info(m: Medicine, params: EngineParams) -> MedInfo:
 
 
 def route_info(r: Route) -> RouteInfo:
+    """RouteInfo of a routes row."""
     return RouteInfo(distance_km=float(r.distance_km), travel_minutes=float(r.travel_minutes),
                      cold_chain_ok=bool(r.cold_chain_ok), cost_per_trip_inr=float(r.cost_per_trip_inr or 0.0),
                      available=bool(r.available))
 
 
 def load_routes(session: Session) -> dict[tuple[int, int], RouteInfo]:
+    """Every route as RouteInfo keyed (from, to); a missing reverse direction reuses the forward route."""
     out = {(r.from_facility_id, r.to_facility_id): route_info(r) for r in session.scalars(select(Route))}
     for (a, b), ri in list(out.items()):
         out.setdefault((b, a), ri)
@@ -785,6 +824,7 @@ def load_routes(session: Session) -> dict[tuple[int, int], RouteInfo]:
 
 
 def estimated_route(fi: Facility, fj: Facility, params: EngineParams) -> RouteInfo:
+    """Estimate when no routes row exists: straight-line km x road factor at the average speed, no cold chain."""
     km = haversine_km(fi.lat, fi.lon, fj.lat, fj.lon) * float(params.road_factor)
     minutes = km / max(float(params.avg_speed_kmh), 1e-6) * 60.0
     return RouteInfo(distance_km=round(km, 1), travel_minutes=round(minutes, 1), cold_chain_ok=False,
@@ -792,6 +832,7 @@ def estimated_route(fi: Facility, fj: Facility, params: EngineParams) -> RouteIn
 
 
 def get_route(session: Session, from_id: int, to_id: int, params: EngineParams) -> RouteInfo | None:
+    """The route between two facilities (stored in either direction), else an estimate; None for the same facility."""
     r = session.get(Route, {"from_facility_id": from_id, "to_facility_id": to_id})
     if r is None:
         r = session.get(Route, {"from_facility_id": to_id, "to_facility_id": from_id})
@@ -873,6 +914,9 @@ def load_batches(session: Session, sim_date: date, *, medicine_id: int | None = 
 
 def load_incoming(session: Session, until: date, *, medicine_id: int | None = None, facility_id: int | None = None,
                   exclude_transfer_id: int | None = None) -> dict[tuple[int, int], int]:
+    """PENDING incoming units per (facility, medicine) expected by `until`, optionally filtered; the shipment
+    of `exclude_transfer_id` is left out.
+    """
     q = select(IncomingShipment).where(IncomingShipment.status == "PENDING", IncomingShipment.expected_date <= until)
     if medicine_id is not None:
         q = q.where(IncomingShipment.medicine_id == medicine_id)
@@ -912,7 +956,7 @@ def facility_lead_days(facility: Facility, medicine_id: int, params: EngineParam
     """Replenishment cover (days) the facility's safety stock is sized for (safety_stock()).
 
     0 for a cold-chain medicine at a facility whose fridge is offline: it cannot keep that stock, so it
-    keeps no safety stock of it and all of it may be evacuated (plan 5.5). Shared with
+    keeps no safety stock of it and all of it may be evacuated. Shared with
     app.services.transfers so live re-checks agree with the optimiser.
     """
     from app.engines.common import lead_time_days
@@ -970,6 +1014,7 @@ def derive_donor_batches(surplus_rows: Iterable[Surplus], batches_fefo: list[Bat
 
 
 def supersede_engine_proposals(session: Session, run_id: str) -> list[int]:
+    """Mark the engine's PROPOSED transfers of earlier runs SUPERSEDED (one audit row); returns their ids."""
     from app.services.audit import write_audit
 
     olds = list(session.scalars(select(TransferProposal).where(
@@ -1010,7 +1055,7 @@ def _collect_donors(mi: MedInfo, surplus_rows: Mapping[int, list[Surplus]], *, f
         level = (stats.get((fid, mid)) or SeriesStats()).level
         if level in NON_DONOR_LEVELS and not evacuating:
             continue  # a facility at CRITICAL / HIGH risk for this medicine never gives it away
-            # (unless its fridge failed: cold-chain stock cannot stay there, plan 5.5)
+            # (unless its fridge failed: cold-chain stock cannot stay there)
         dbs = derive_donor_batches(rows, batches_by_fm.get((fid, mid), []), sim_date, committed_b, at_risk)
         dbs_by_fac[fid] = dbs
         donor = DonorInfo(fid, sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), [])),
@@ -1047,7 +1092,16 @@ def _collect_receivers(mi: MedInfo, candidates: set[int], evac: bool, *, facs: M
     return receivers
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "optimise": transfer proposals that cover shortfalls from other facilities' surplus.
+
+    Supersedes the engine's earlier PROPOSED transfers, then solves one CP-SAT model per medicine (greedy
+    fallback) from this run's surplus, forecasts and risks. Hard rules: a donor never drops below its safety
+    stock, no stock is sent that would expire before use, cold-chain stock travels only on cold-chain routes
+    to working cold storage, and the distance limit holds. Writes transfer_proposals (status PROPOSED, for
+    human approval) with their constraint checklist, and proposal_alternatives. Returns the proposal totals,
+    the solver statistics and the greedy-baseline comparison.
+    """
     from app.engines.common import rng_for
 
     with contextlib.suppress(ImportError):  # load OR-Tools before timing the first solve (import is not solve time)
@@ -1120,7 +1174,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
         solvers[res.solver] += 1
         ev_c = evaluate(mi, res, donor_batches, receivers, med_routes, params)
         ev_g: dict[str, float] | None = None
-        if res.solver == "CP-SAT":  # greedy-baseline comparison on the same instance (plan 6, table)
+        if res.solver == "CP-SAT":  # greedy-baseline comparison on the same instance
             greedy = solve_medicine(mi, donor_batches, donors.values(), receivers, med_routes, params,
                                     method="greedy")
             ev_g = evaluate(mi, greedy, donor_batches, receivers, med_routes, params)
@@ -1219,7 +1273,7 @@ def _write_alternatives(session: Session, run_id: str, props: list[TransferPropo
                         facs: Mapping[int, Facility], network: set[int],
                         routes: Mapping[tuple[int, int], RouteInfo], stats: Mapping[tuple[int, int], SeriesStats],
                         batches_by_fm: Mapping[tuple[int, int], list[Batch]],
-                        committed_fm: Mapping[tuple[int, int], int], ss_for: Any,
+                        committed_fm: Mapping[tuple[int, int], int], ss_for: Callable[[int, int], float],
                         donors: Mapping[int, DonorInfo], donor_batches: list[DonorBatch],
                         dbs_by_fac: Mapping[int, list[DonorBatch]], receivers: list[ReceiverInfo],
                         med_routes: Mapping[tuple[int, int], RouteInfo], counter: dict[str, int]) -> int:
@@ -1350,7 +1404,7 @@ def _write_proposals(session: Session, run_id: str, sim_date: date, mi: MedInfo,
         tot_b[a.batch_id] += a.qty
         trips[(a.donor_id, a.receiver_id)] += 1
     covered_left = {fid: r.need for fid, r in recv.items()}
-    order = sorted(res.allocations, key=lambda a: (-LEVEL_RANK.get(recv[a.receiver_id].level or "", 0),
+    order = sorted(res.allocations, key=lambda a: (-LEVEL_SEVERITY.get(recv[a.receiver_id].level or "", 0),
                                                    a.receiver_id, dbs[a.batch_id].days_to_expiry, a.batch_id))
     out: list[TransferProposal] = []
     for a in order:

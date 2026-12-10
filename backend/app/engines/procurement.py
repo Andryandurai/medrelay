@@ -1,4 +1,4 @@
-"""Procurement planning (plan 6.6) -- pipeline step "procure" (runs AFTER redistribution).
+"""Procurement planning -- pipeline step "procure" (runs AFTER redistribution).
 
 Max-min policy with safety stock, per facility x medicine (the warehouse uses supplier lead times):
 
@@ -21,7 +21,7 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -39,26 +39,32 @@ from app.db.models import (
     User,
 )
 from app.engines.common import get_sim_date, lead_time_days
-from app.engines.params import EngineParams, load_params
+from app.engines.params import LEVEL_ORDER, EngineParams, load_params
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 VED_RANK = {"V": 0, "E": 1, "D": 2}
 ABC_RANK = {"A": 0, "B": 1, "C": 2}
-LEVEL_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 
 class ProcurementError(Exception):
+    """A procurement action that conflicts with the current state; `status_code` is the HTTP status."""
     status_code = 409
 
 
 class ProcurementNotFound(ProcurementError):
+    """A purchase suggestion that does not exist (HTTP 404)."""
     status_code = 404
 
 
 class ProcurementForbidden(ProcurementError):
+    """The user lacks the procurement permission (HTTP 403)."""
     status_code = 403
 
 
 class ProcurementBadRequest(ProcurementError):
+    """An invalid procurement request, for example an empty selection (HTTP 422)."""
     status_code = 422
 
 
@@ -67,6 +73,7 @@ class ProcurementBadRequest(ProcurementError):
 
 @dataclass(frozen=True)
 class Policy:
+    """Max-min policy for one series, in units: safety stock, reorder point, max level, position, order qty."""
     safety_stock: float
     reorder_point: float
     max_level: float
@@ -93,7 +100,8 @@ def policy(*, mean_daily: float, sd_daily: float, lead_days: float, review_days:
 
 
 def priority_key(ved: str | None, abc: str | None, level: str | None, value: float) -> tuple[int, int, int, float]:
-    return (VED_RANK.get(ved or "", 3), ABC_RANK.get(abc or "", 3), LEVEL_RANK.get(level or "", 4), -float(value))
+    """Sort key of a suggestion: VED class, ABC class, risk level, then the larger value first."""
+    return (VED_RANK.get(ved or "", 3), ABC_RANK.get(abc or "", 3), LEVEL_ORDER.get(level or "", 4), -float(value))
 
 
 def fill_budget(values_in_priority_order: list[float], budget: float) -> list[bool]:
@@ -120,7 +128,15 @@ def _on_hand_map(session: Session, sim_date: date) -> dict[tuple[int, int], int]
     return {(f, m): int(q_ or 0) for f, m, q_ in session.execute(q)}
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "procure": purchase suggestions for what redistribution cannot cover.
+
+    Replaces earlier runs' un-ordered suggestions, then applies the max-min policy per facility x medicine
+    (safety stock, reorder point, max level; the warehouse uses supplier lead times) to this run's forecast
+    metrics and risks, counting PENDING shipments and APPROVED or PROPOSED transfers as incoming stock.
+    Writes purchase_suggestions (status SUGGESTED) for human review. Returns the required and the
+    budget-funded totals in INR.
+    """
     session: Session = ctx.session
     params: EngineParams = ctx.params
     sim_date: date = ctx.sim_date
@@ -209,6 +225,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
 
 def latest_suggestions(session: Session, run_id: str | None = None,
                        facility_id: int | None = None) -> list[PurchaseSuggestion]:
+    """Purchase suggestions of a run (default: the latest), optionally of one facility, in priority order."""
     from app.engines.pipeline import latest_run_id
 
     run_id = run_id or latest_run_id(session)
@@ -239,6 +256,7 @@ def suggestions_with_budget(session: Session, budget_inr: float | None = None, *
 
 
 def next_po_number(session: Session, sim_date: date) -> str:
+    """The next free purchase-order number of the day: PO-YYYYMMDD-NNN."""
     prefix = f"PO-{sim_date:%Y%m%d}-"
     n = session.scalar(select(func.count()).select_from(PurchaseOrder).where(
         PurchaseOrder.po_number.like(prefix + "%"))) or 0

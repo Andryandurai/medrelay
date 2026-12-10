@@ -1,4 +1,4 @@
-"""Impact simulator (plan 6.9, SHOULD): replay N simulated days under three policies.
+"""Impact simulator: replay N simulated days under three policies.
 
 Counterfactual replay that starts from the CURRENT database state (facilities, medicines, usable
 batches, routes, pending shipments) and runs entirely IN MEMORY (nothing is written to the DB).
@@ -20,7 +20,7 @@ Policies (facility level; the warehouse supplies every facility after the facili
   real optimiser (app.engines.redistribute.solve_medicine, hard rules: donor safety stock, shelf life,
   cold chain, distance), then max-min procurement for the remaining need.
 
-Uncertainty (depth package "impact", docs/depth/impact.md): the replay is repeated over R independent
+Uncertainty (docs/engines/impact.md): the replay is repeated over R independent
 demand replications (replication 0 = the original single run, so its KPIs are unchanged; replication r >= 1
 uses rng_for("impact", seed, date, "rep", r)). The three policies share the same demand inside a
 replication (common random numbers), so policy differences are PAIRED per replication. Reported: per policy
@@ -473,6 +473,78 @@ def _risk_level(cover_days: float, lead: float) -> str:
     return "LOW"
 
 
+@dataclass(frozen=True)
+class _Cycle:
+    """One MedRelay redistribution cycle: replay inputs and state, the day index, params, lead time and horizon."""
+    base: _Base
+    w: _World
+    t: int
+    p: EngineParams
+    lead: float
+    horizon: int
+
+
+def _near_expiry(lots: list[_Lot], mu: float, t: int) -> list[tuple[int, int]]:
+    """(batch id, units) expected to expire unused at mean daily demand mu, consuming the lots FEFO."""
+    used = 0.0
+    near: list[tuple[int, int]] = []
+    for lot in lots:  # FEFO projection: units expected to expire unused
+        dte = lot.exp - (t + 1)
+        consumed = min(max(mu * dte - used, 0.0), float(lot.qty))
+        used += consumed
+        risk = int(round(lot.qty - consumed))
+        if risk > 0:
+            near.append((lot.bid, risk))
+    return near
+
+
+def _spread_excess(lots: list[_Lot], share: dict[int, int], excess: int) -> None:
+    """Add the excess units to `share`, lot by lot in FEFO order, up to each lot's quantity."""
+    for lot in lots:  # spread the excess over lots in FEFO order
+        if excess <= 0:
+            break
+        room = lot.qty - share.get(lot.bid, 0)
+        take = min(excess, room)
+        if take > 0:
+            share[lot.bid] = share.get(lot.bid, 0) + take
+            excess -= take
+
+
+def _receivers_for(c: _Cycle, mid: int, stats: dict[int, tuple[float, float, int, str]],
+                   donors: dict[int, rd.DonorInfo]) -> list[rd.ReceiverInfo]:
+    """Facilities that are not donors and need the medicine within the horizon, in facility id order."""
+    receivers: list[rd.ReceiverInfo] = []
+    for fid, (mu, sig, oh, level) in sorted(stats.items()):
+        if fid in donors or mu <= 0:
+            continue
+        p90_h = mu * c.horizon + rd.Z90 * sig * math.sqrt(c.horizon)
+        need = rd.receiver_need(p90_h, rd.safety_stock(c.p, sig, c.lead), oh, c.w.incoming((fid, mid), c.t + c.horizon))
+        if need > 0:
+            f = c.base.facs[fid]
+            receivers.append(rd.ReceiverInfo(fid, need, mu, bool(f.has_cold_chain), bool(f.fridge_online), level))
+    return receivers
+
+
+def _move_allocations(c: _Cycle, mid: int, res: rd.SolveResult, med_routes: dict[tuple[int, int], rd.RouteInfo],
+                      trips: set[tuple[int, int]]) -> dict[tuple[int, int], int]:
+    """Take the allocated units out of the donor lots, schedule their arrival and record the trips. Returns the
+    units moved per (donor, receiver)."""
+    moved: dict[tuple[int, int], int] = defaultdict(int)
+    for a in res.allocations:
+        src = next((x for x in c.w.lots.get((a.donor_id, mid), []) if x.bid == a.batch_id), None)
+        if src is None:
+            continue
+        q = min(int(a.qty), src.qty)
+        if q <= 0:
+            continue
+        src.qty -= q
+        route = med_routes[(a.donor_id, a.receiver_id)]
+        c.w.schedule(c.t + route.transit_days, _Arrival(a.receiver_id, mid, q, src.exp))
+        moved[(a.donor_id, a.receiver_id)] += q
+        trips.add((a.donor_id, a.receiver_id))
+    return moved
+
+
 def _medrelay(base: _Base, w: _World, t: int) -> None:
     if t % CYCLE_DAYS != 0:
         return
@@ -485,6 +557,7 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
     # the transfer horizon follows the lead-time parameter (= TRANSFER_HORIZON_DAYS at the default 7 days; a
     # fixed 7 made the lead-time sensitivity inconsistent: at 3.5 days 61.2 vs 41.0 stockout days, R = 5)
     horizon = _lead_days(p)
+    cyc = _Cycle(base, w, t, p, lead, horizon)
     cover = lead + float(p.review_period_days)
     solve_params = replace(p, opt_time_limit_s=min(float(p.opt_time_limit_s), SOLVER_TIME_LIMIT_S))
     mean, sd = _forecast(base, t)
@@ -511,27 +584,12 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
             if oh <= 0 or level in rd.NON_DONOR_LEVELS or mu <= 0:
                 continue
             lots = [lot for lot in w.lots.get(key, []) if lot.exp > t + 1]
-            used = 0.0
-            near: list[tuple[int, int]] = []
-            for lot in lots:  # FEFO projection: units expected to expire unused
-                dte = lot.exp - (t + 1)
-                consumed = min(max(mu * dte - used, 0.0), float(lot.qty))
-                used += consumed
-                risk = int(round(lot.qty - consumed))
-                if risk > 0:
-                    near.append((lot.bid, risk))
+            near = _near_expiry(lots, mu, t)
             p90_cover = mu * cover + rd.Z90 * sig * math.sqrt(cover)
             shares, excess = shareable_split(oh, near, p90_cover, ss, 0)
             share = dict(shares)
             at_risk = dict(near)
-            for lot in lots:  # spread the excess over lots in FEFO order
-                if excess <= 0:
-                    break
-                room = lot.qty - share.get(lot.bid, 0)
-                take = min(excess, room)
-                if take > 0:
-                    share[lot.bid] = share.get(lot.bid, 0) + take
-                    excess -= take
+            _spread_excess(lots, share, excess)
             dbs = [rd.DonorBatch(lot.bid, fid, share[lot.bid], lot.exp - (t + 1),
                                  units_at_risk=min(at_risk.get(lot.bid, 0), share[lot.bid]),
                                  reason="NEAR_EXPIRY" if at_risk.get(lot.bid) else "EXCESS")
@@ -542,15 +600,7 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
                 donor_batches.extend(dbs)
         if not donors:
             continue
-        receivers: list[rd.ReceiverInfo] = []
-        for fid, (mu, sig, oh, level) in sorted(stats.items()):
-            if fid in donors or mu <= 0:
-                continue
-            p90_h = mu * horizon + rd.Z90 * sig * math.sqrt(horizon)
-            need = rd.receiver_need(p90_h, rd.safety_stock(p, sig, lead), oh, w.incoming((fid, mid), t + horizon))
-            if need > 0:
-                f = base.facs[fid]
-                receivers.append(rd.ReceiverInfo(fid, need, mu, bool(f.has_cold_chain), bool(f.fridge_online), level))
+        receivers = _receivers_for(cyc, mid, stats, donors)
         if not receivers:
             continue
         med_routes = {(d, r.facility_id): base.routes[(d, r.facility_id)] for d in donors for r in receivers
@@ -559,19 +609,7 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
         res = rd.solve_medicine(mi, donor_batches, donors.values(), receivers, med_routes, solve_params,
                                 method=SOLVER_METHOD, seed=seed)
         w.kpi[f"solver_{res.solver}"] += 1
-        moved: dict[tuple[int, int], int] = defaultdict(int)
-        for a in res.allocations:
-            src = next((x for x in w.lots.get((a.donor_id, mid), []) if x.bid == a.batch_id), None)
-            if src is None:
-                continue
-            q = min(int(a.qty), src.qty)
-            if q <= 0:
-                continue
-            src.qty -= q
-            route = med_routes[(a.donor_id, a.receiver_id)]
-            w.schedule(t + route.transit_days, _Arrival(a.receiver_id, mid, q, src.exp))
-            moved[(a.donor_id, a.receiver_id)] += q
-            trips.add((a.donor_id, a.receiver_id))
+        moved = _move_allocations(cyc, mid, res, med_routes, trips)
         for key in {(d, mid) for d in donors}:
             w.lots[key] = [x for x in w.lots.get(key, []) if x.qty > 0]
         w.kpi["transfers"] += len(moved)
@@ -684,10 +722,6 @@ def _run_jobs(jobs: list[Job]) -> list[dict[str, Any]]:
             for i, f in futs.items():
                 out[i] = f.result()
     return [r for r in out if r is not None]
-
-
-def _kpis(r: dict[str, Any]) -> dict[str, float]:
-    return {k: r[k] for k in KPI_KEYS}
 
 
 # ---------------------------------------------------------------- statistics
@@ -995,7 +1029,7 @@ def state_fingerprint(session: Session) -> tuple[Any, ...]:
     Besides the stock and shipments it covers the inputs an admin can change WITHOUT a new engine run:
     the engine params (PUT /settings: lead time, service level, max transfer km, ...), the medicines' VED
     class / unit cost / pack size (PATCH /medicines) and the facilities' cold-chain state. Without them a
-    cached replay computed under the old settings was served after a settings change (review finding).
+    cached replay computed under the old settings was served after a settings change.
     """
     st = get_sim_state(session)
     b = session.execute(select(func.count(), func.coalesce(func.sum(Batch.qty_on_hand), 0),
@@ -1031,6 +1065,7 @@ def cached_simulate(session: Session, days: int = DEFAULT_DAYS, replications: in
 
 
 def clear_cache() -> None:
+    """Drop every cached replay (thread-safe)."""
     with _LOCK:
         _CACHE.clear()
 

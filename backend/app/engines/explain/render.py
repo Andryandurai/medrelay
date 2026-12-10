@@ -44,10 +44,12 @@ def indian_group(n: int) -> str:
 
 
 def fmt_int(v: float | int) -> str:
+    """A number rounded to an integer, with Indian digit grouping (1,23,456)."""
     return indian_group(int(_round(v)))
 
 
 def fmt_dec(v: float | int, nd: int = 1) -> str:
+    """A number with nd decimals and Indian grouping of the whole part."""
     d = _round(v, nd)
     whole = int(d)
     frac = format(abs(d - whole), f".{nd}f")[1:] if nd else ""
@@ -56,6 +58,7 @@ def fmt_dec(v: float | int, nd: int = 1) -> str:
 
 
 def fmt_dec2(v: float | int) -> str:
+    """fmt_dec with 2 decimals."""
     return fmt_dec(v, 2)
 
 
@@ -76,6 +79,7 @@ def fmt_plain_pct(x: float) -> str:
 
 
 def fmt_inr(v: float | int) -> str:
+    """An amount in rupees, rounded: the ₹ sign and Indian digit grouping."""
     n = int(_round(v))
     return ("-₹" if n < 0 else "₹") + indian_group(abs(n))
 
@@ -174,16 +178,19 @@ GROUP_WORDS = {
 
 
 def group_word(group: str | None, lang: str = "en") -> str:
+    """Display word of a therapeutic group in the language (the key itself when unknown)."""
     g = (group or "general").lower()
     return GROUP_WORDS.get(norm_lang(lang), {}).get(g, g.replace("_", " "))
 
 
 def norm_lang(lang: str | None) -> str:
+    """A supported language code (en when missing or unknown)."""
     lang = (lang or "en").lower()
     return lang if lang in LANGS else "en"
 
 
 def plural_en(word: str, n: float | int | None = 2) -> str:
+    """The English word, pluralised unless n is 1."""
     if n is not None and abs(float(n)) == 1:
         return word
     w = word or "unit"
@@ -195,6 +202,7 @@ def plural_en(word: str, n: float | int | None = 2) -> str:
 
 
 def unit_word(unit: str | None, lang: str, n: float | int | None = 2) -> str:
+    """Display word of a stock unit: in English singular or plural by n, otherwise the translated word."""
     u = (unit or "unit").lower()
     if lang == "en":
         return plural_en(u, n)
@@ -202,10 +210,12 @@ def unit_word(unit: str | None, lang: str, n: float | int | None = 2) -> str:
 
 
 def level_word(level: str | None, lang: str) -> str:
+    """Display word of a risk level in the language."""
     return LEVEL_WORDS[norm_lang(lang)].get(level or "", (level or "").lower())
 
 
 def ved_word(ved: str | None, lang: str) -> str:
+    """Display word of a VED class in the language."""
     return VED_WORDS[norm_lang(lang)].get(ved or "", ved or "")
 
 
@@ -235,6 +245,7 @@ def localize_drivers(drivers: list[dict[str, Any]] | None, lang: str) -> list[di
 
 
 def localize_actions(actions: list[dict[str, Any]] | None, lang: str) -> list[dict[str, Any]]:
+    """Recommended actions with their labels in the language."""
     lang = norm_lang(lang)
     out = []
     for a in actions or []:
@@ -249,7 +260,7 @@ _env = Environment(
     loader=FileSystemLoader(str(TEMPLATE_DIR)),
     # Plain-text output (never HTML): React escapes on display and the PDFs escape via pdf._esc, so
     # HTML-escaping here would corrupt text such as "A & B" -> "A &amp; B".
-    autoescape=False,  # nosec B701 - plain text by design (see above)
+    autoescape=False,  # plain text by design (see above)  # nosec B701
     undefined=ChainableUndefined,
     trim_blocks=False,  # keep newlines between sentences; clean() collapses whitespace
     lstrip_blocks=True,
@@ -260,6 +271,7 @@ _env.globals.update(unit_word=unit_word, level_word=level_word, ved_word=ved_wor
 
 
 def clean(text: str | None) -> str:
+    """Text with runs of whitespace collapsed to single spaces."""
     return " ".join(str(text or "").split())
 
 

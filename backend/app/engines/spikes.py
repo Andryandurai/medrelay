@@ -1,4 +1,4 @@
-"""Pipeline step "spikes": demand-spike and outbreak signals (plan 6.8, SHOULD).
+"""Pipeline step "spikes": demand-spike and outbreak signals.
 
 Spike (per facility x medicine, last EVAL_DAYS days, versus the trailing 28 days): observed recorded
 demand above the expected P90 on 2 consecutive days (with the 2-day excess also beyond 3 sd), or a
@@ -14,9 +14,8 @@ simulator's outbreak_events (precision / recall); only those of the last EVAL_DA
 
 from __future__ import annotations
 
-import math
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -24,7 +23,11 @@ from sqlalchemy import insert, select
 from app.db.models import Facility, Medicine, OutbreakEvent, Signal
 from app.engines import scan
 from app.engines.common import rng_for
-from app.engines.forecast import Z90, ensure_forecasts
+from app.engines.forecast import Z90, History, ensure_forecasts
+from app.engines.geo import haversine_km
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 EVAL_DAYS = 60
 TRAIL_DAYS = 28
@@ -37,14 +40,6 @@ WINDOW_DAYS = 5
 MIN_FACILITIES = 3
 MATCH_GRACE_DAYS = 5
 SPIKE_ARL0 = 730.0  # per-series CUSUM: one false alarm per series every ~2 years (N(0,1) residuals)
-
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(min(1.0, a)))
 
 
 def detect_spikes(D: np.ndarray, eval_days: int = EVAL_DAYS) -> tuple[np.ndarray, np.ndarray, int]:
@@ -205,7 +200,36 @@ def _metrics_row(method: str, ev: dict[str, Any]) -> dict[str, Any]:
                                                     "n_events")}, "events": ev["events"]}
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def _outbreak_rows(keep: list[int], hist: History, medicines: dict[int, Medicine]) -> dict[tuple[int, str], list[int]]:
+    """Positions in `keep` per (facility id, outbreak-prone therapeutic group)."""
+    agg_rows: dict[tuple[int, str], list[int]] = {}
+    for r, i in enumerate(keep):
+        fid, mid = hist.keys[i]
+        group = medicines[mid].therapeutic_group or "general"
+        if group in OUTBREAK_GROUPS:
+            agg_rows.setdefault((fid, group), []).append(r)
+    return agg_rows
+
+
+def _uncovered_rule_signals(rule_sigs: list[dict[str, Any]],
+                            selected_sigs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rule signals the selected detector has not already raised (same group, a shared facility, a date
+    within MERGE_GAP_DAYS)."""
+    def covered(o: dict[str, Any]) -> bool:
+        return any(x["group"] == o["group"] and set(x["facility_ids"]) & set(o["facility_ids"])
+                   and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS for x in selected_sigs)
+
+    return [r for r in rule_sigs if not covered(r)]
+
+
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "spikes": demand-spike and outbreak signals.
+
+    Reads the demand history of the non-warehouse series. Flags per-series spikes (rule, confirmed by CUSUM),
+    detects outbreaks per facility x therapeutic group with the rule, the space-time scan and CUSUM / EWMA,
+    scores every method against the simulated outbreak ground truth and writes this run's SPIKE and OUTBREAK
+    signals. Returns each method's precision, recall and detection lag, and the detector settings.
+    """
     s = ctx.session
     bundle = ensure_forecasts(ctx)
     hist = bundle.history
@@ -257,12 +281,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     cusum_episodes = sum(len(series_runs(np.flatnonzero(cus_alarm[r]))) for r in range(cus_alarm.shape[0]))
     # Outbreaks: demand summed per facility x outbreak-prone group over the whole loaded history
     # (cheap: ~2 rows per facility), so every detector is evaluated on every simulated outbreak.
-    agg_rows: dict[tuple[int, str], list[int]] = {}
-    for r, i in enumerate(keep):
-        fid, mid = hist.keys[i]
-        group = medicines[mid].therapeutic_group or "general"
-        if group in OUTBREAK_GROUPS:
-            agg_rows.setdefault((fid, group), []).append(r)
+    agg_rows = _outbreak_rows(keep, hist, medicines)
     agg_keys = sorted(agg_rows)
     G = np.vstack([D[agg_rows[k]].sum(axis=0) for k in agg_keys]) if agg_keys else np.zeros((0, D.shape[1]))
     g_spike, _gz, g_first = detect_spikes(G, eval_days=hist.n_days)
@@ -271,7 +290,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     g_obs = np.vstack([obs[agg_rows[k]].any(axis=0) for k in agg_keys]) if agg_keys else None
     g_spike = mask_warmup(g_spike, g_first, g_first_obs)
     rule_outbreaks = find_outbreaks(g_spike, agg_keys, facilities, g_first, hist)
-    # ---- depth: scan statistic and CUSUM / EWMA on the same prospective baseline
+    # ---- detectors: scan statistic and CUSUM / EWMA on the same prospective baseline
     pools = [[r for r, k in enumerate(agg_keys) if k[1] == g] for g in OUTBREAK_GROUPS]
     base = scan.baseline(G, hist.start, g_first_obs if agg_keys else None, pools=pools, observed=g_obs)
     coords = {f.id: (f.lat, f.lon) for f in facilities.values()}
@@ -324,11 +343,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     stored_sigs = list(by_method[selected])
     stored_methods = [selected]
     if selected != "rule":
-        def covered(o: dict[str, Any]) -> bool:
-            return any(x["group"] == o["group"] and set(x["facility_ids"]) & set(o["facility_ids"])
-                       and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS for x in by_method[selected])
-
-        extra = [r for r in rule_sigs if not covered(r)]
+        extra = _uncovered_rule_signals(rule_sigs, by_method[selected])
         stored_sigs += extra
         rows_out += [{**r["_row"], "details": {**r["_row"]["details"], "method": "RULE"}} for r in extra]
         stored_methods.append("rule")
@@ -339,8 +354,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
         s.execute(insert(Signal), [{"run_id": ctx.run_id, **sig} for sig in signals])
     sel = evals[selected] if has_eval else evaluate(
         rule_outbreaks, events, hist.date_at(g_first) if g_spike.shape[1] else ctx.sim_date, hist.end)
-    ctx.cache["signals"] = signals
-    ctx.cache["signal_eval"] = {"methods": table, "selected": selected}
     return {
         "spikes": sum(1 for x in signals if x["kind"] == "SPIKE"),
         "outbreaks": sum(1 for x in signals if x["kind"] == "OUTBREAK"),

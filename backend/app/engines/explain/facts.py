@@ -1,4 +1,4 @@
-"""Facts builders (plan 6.7 "facts first, words second").
+"""Facts builders ("facts first, words second").
 
 One JSON-able dict per subject (risk / proposal / expiry / suggestion). Every number is stored as
 {"value": raw, "unit": unit, "text": formatted} so templates, the UI facts toggle and the numeric
@@ -8,6 +8,7 @@ guard all see the same figures. Facts also carry run_id, affected facility ids, 
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
@@ -30,10 +31,10 @@ from app.db.models import (
 )
 from app.engines.common import facility_label, get_sim_state, medicine_label, on_hand
 from app.engines.explain.render import FORMATTERS, VALUE_UNIT_WORDS, plural_en, ved_word
-from app.engines.params import EngineParams, load_params
+from app.engines.params import LEVEL_ORDER, EngineParams, load_params
 
 SUBJECT_TYPES = ("risk", "proposal", "expiry", "suggestion")
-LEVEL_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+LEVEL_ORDER_WITH_INFO = {**LEVEL_ORDER, "INFO": 4}  # sort key for alerts and briefing items
 H_SHORT_DAYS = 7
 H_MID_DAYS = 14
 EXPIRY_WINDOW_DAYS = 30
@@ -62,13 +63,14 @@ def qty(value: Any, unit: str, kind: str = "int") -> dict[str, Any] | None:
         fv = float(value)
     except (TypeError, ValueError):
         return None
-    if fv != fv or fv in (float("inf"), float("-inf")):
+    if not math.isfinite(fv):
         return None
     raw: int | float = int(value) if isinstance(value, int) else round(fv, 4)
     return {"value": raw, "unit": unit, "text": FORMATTERS[kind](raw)}
 
 
 def fac_info(f: Facility | None) -> dict[str, Any] | None:
+    """Facility reference stored in facts (id, name, display name, scenario label, ...), or None."""
     if f is None:
         return None
     return {"id": f.id, "name": f.name, "display_name": facility_label(f), "label": f.scenario_label,
@@ -76,6 +78,7 @@ def fac_info(f: Facility | None) -> dict[str, Any] | None:
 
 
 def med_info(m: Medicine | None) -> dict[str, Any] | None:
+    """Medicine reference stored in facts (id, name, display name, ...), or None."""
     if m is None:
         return None
     return {"id": m.id, "name": f"{m.generic_name} {m.strength}", "display_name": medicine_label(m),
@@ -109,6 +112,7 @@ def driver(key: str, label: str, q: dict[str, Any] | None, unit: str, tone: str,
 
 
 def action(type_: str, label: str, target_id: Any) -> dict[str, Any]:
+    """A recommended action: type, label and target id (as a string)."""
     return {"type": type_, "label": label, "target_id": None if target_id is None else str(target_id)}
 
 
@@ -225,6 +229,7 @@ def _transfer_brief(ctx: FactsContext, p: TransferProposal, unit: str) -> dict[s
 
 
 def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
+    """Facts for one stockout risk: stock, cover, demand trend, spike flags, drivers and actions."""
     fac, med = ctx.facs.get(r.facility_id), ctx.meds.get(r.medicine_id)
     unit = med.unit if med else "unit"
     met = ctx.metrics().get((r.facility_id, r.medicine_id))
@@ -323,6 +328,7 @@ def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
 
 
 def proposal_facts(ctx: FactsContext, p: TransferProposal) -> dict[str, Any]:
+    """Facts for one transfer proposal: quantity, batch, route, constraint checks, drivers and actions."""
     med = ctx.meds.get(p.medicine_id)
     donor, recv = ctx.facs.get(p.from_facility_id), ctx.facs.get(p.to_facility_id)
     unit = med.unit if med else "unit"
@@ -388,6 +394,7 @@ def proposal_facts(ctx: FactsContext, p: TransferProposal) -> dict[str, Any]:
 
 
 def expiry_facts(ctx: FactsContext, e: ExpiryRisk) -> dict[str, Any]:
+    """Facts for one batch at risk of expiry: days to expiry, units and value at risk, drivers and actions."""
     fac, med = ctx.facs.get(e.facility_id), ctx.meds.get(e.medicine_id)
     unit = med.unit if med else "unit"
     batch = ctx.session.get(Batch, e.batch_id)
@@ -447,6 +454,7 @@ def expiry_facts(ctx: FactsContext, e: ExpiryRisk) -> dict[str, Any]:
 
 
 def r_score(r: StockoutRisk) -> float:
+    """Sort score of a stockout risk (0 when missing)."""
     return float(r.sort_score or 0.0)
 
 
@@ -454,6 +462,7 @@ def r_score(r: StockoutRisk) -> float:
 
 
 def suggestion_facts(ctx: FactsContext, s: PurchaseSuggestion) -> dict[str, Any]:
+    """Facts for one purchase suggestion: quantities, value, priority, drivers and actions."""
     fac, med = ctx.facs.get(s.facility_id), ctx.meds.get(s.medicine_id)
     unit = med.unit if med else "unit"
     values = {
@@ -494,6 +503,7 @@ _BUILDERS: dict[str, Callable[[FactsContext, Any], dict[str, Any]]] = {
 
 
 def load_subject(session: Session, subject_type: str, subject_id: Any) -> Any:
+    """The row of a subject by type and id; raises SubjectNotFound for an unknown type, a bad or unknown id."""
     model = _MODELS.get(subject_type)
     try:
         pk = int(str(subject_id))
@@ -508,12 +518,14 @@ def load_subject(session: Session, subject_type: str, subject_id: Any) -> Any:
 
 
 def subject_facility_ids(subject_type: str, row: Any) -> set[int]:
+    """Facilities a subject concerns: donor and receiver for a proposal, otherwise its facility."""
     if subject_type == "proposal":
         return {row.from_facility_id, row.to_facility_id}
     return {row.facility_id}
 
 
 def build_facts(ctx: FactsContext, subject_type: str, row: Any) -> dict[str, Any]:
+    """Facts of one subject, built by its type's builder."""
     return _BUILDERS[subject_type](ctx, row)
 
 

@@ -1,4 +1,4 @@
-"""Pipeline step "expiry": FEFO expiry projection per batch (plan 6.3).
+"""Pipeline step "expiry": FEFO expiry projection per batch.
 
 Per facility x medicine the daily forecast P50 is projected (beyond the forecast horizon it continues
 at the mean of the last 28 forecast days) and consumed by batches in expiry order (first expiry, first
@@ -15,14 +15,18 @@ ahead of other stock) > RETURN (more than 90 days left: supplier return window) 
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import insert, select
 
 from app.db.models import Batch, ExpiryRisk, Facility, Medicine
 from app.engines.forecast import ensure_forecasts
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 PROJECTION_DAYS = 365
 RETURN_WINDOW_DAYS = 90
@@ -74,16 +78,9 @@ def decide_action(days_to_expiry: int, units_at_risk: int, qty: float, min_shelf
     return "NONE"
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
-    s = ctx.session
-    sim_date: date = ctx.sim_date
-    bundle = ensure_forecasts(ctx)
-    facilities = {f.id: f for f in s.scalars(select(Facility))}
-    medicines = {m.id: m for m in s.scalars(select(Medicine))}
-    rows = s.execute(
-        select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
-        .where(Batch.qty_on_hand > 0)
-    ).all()
+def _batches_by_series(rows: Sequence[Any], sim_date: date
+                       ) -> tuple[dict[tuple[int, int], list[dict[str, Any]]], dict[tuple[int, int], float]]:
+    """Batch dicts per (facility, medicine), and the units per series that have not expired yet."""
     by_key: dict[tuple[int, int], list[dict[str, Any]]] = {}
     usable_on_hand: dict[tuple[int, int], float] = {}
     for bid, f, m, exp, qty in rows:
@@ -93,6 +90,38 @@ def run_step(ctx: Any) -> dict[str, Any]:
             usable_on_hand[key] = usable_on_hand.get(key, 0.0) + float(qty)
         by_key.setdefault(key, []).append({"id": int(bid), "qty": float(qty), "days_to_expiry": t,
                                            "expiry_date": exp})
+    return by_key, usable_on_hand
+
+
+def _receivers_by_medicine(series_keys: Iterable[tuple[int, int]],
+                           facilities: dict[int, Facility]) -> dict[int, list[int]]:
+    """Non-warehouse facilities with a forecast, per medicine id: the possible receivers of a transfer."""
+    receivers_by_med: dict[int, list[int]] = {}
+    for (f, m) in series_keys:
+        if f in facilities and facilities[f].type != "WAREHOUSE":
+            receivers_by_med.setdefault(m, []).append(f)
+    return receivers_by_med
+
+
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "expiry": expected units lost to expiry, per batch.
+
+    Reads this run's P50 forecasts and every batch with stock, consumes each series' batches in expiry order
+    (FEFO) and writes one expiry_risk row per batch expiring within PROJECTION_DAYS: units and INR value at
+    risk and the recommended action. A transfer is suggested only when another non-warehouse facility can use
+    the units before they expire (transit and minimum shelf life on arrival, cold chain respected). The
+    projection is kept in ctx.cache["expiry"] for the surplus step. Returns the totals and actions.
+    """
+    s = ctx.session
+    sim_date: date = ctx.sim_date
+    bundle = ensure_forecasts(ctx)
+    facilities = {f.id: f for f in s.scalars(select(Facility))}
+    medicines = {m.id: m for m in s.scalars(select(Medicine))}
+    rows = s.execute(
+        select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
+        .where(Batch.qty_on_hand > 0)
+    ).all()
+    by_key, usable_on_hand = _batches_by_series(rows, sim_date)
     cum_cache: dict[tuple[int, int], np.ndarray] = {}
 
     def cum_for(key: tuple[int, int]) -> np.ndarray:
@@ -103,10 +132,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
             cum_cache[key] = c
         return c
 
-    receivers_by_med: dict[int, list[int]] = {}
-    for (f, m) in bundle.series:
-        if f in facilities and facilities[f].type != "WAREHOUSE":
-            receivers_by_med.setdefault(m, []).append(f)
+    receivers_by_med = _receivers_by_medicine(bundle.series, facilities)
 
     def can_transfer(fid: int, med: Medicine, t: int, units: int) -> bool:
         if facilities[fid].type == "WAREHOUSE":

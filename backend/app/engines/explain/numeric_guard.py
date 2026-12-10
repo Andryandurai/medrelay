@@ -1,4 +1,4 @@
-"""Numeric guard (plan 6.7): an LLM text is accepted only if every number in it appears in the facts.
+"""Numeric guard: an LLM text is accepted only if every number in it appears in the facts.
 
 Numbers are extracted from free text in English, Tamil or Hindi:
   1,234 / 1,23,456 (Indian grouping) / 1.5 / 12% / INR 500 / Rs. 500 / ₹1,23,456 / -12% (sign ignored)
@@ -204,6 +204,7 @@ def _show(d: Decimal) -> str:
 
 @dataclass
 class GuardResult:
+    """Numeric-guard verdict: accepted or not, the numbers found and those missing from the facts."""
     ok: bool
     numbers: list[str] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)

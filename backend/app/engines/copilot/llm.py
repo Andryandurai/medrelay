@@ -21,7 +21,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from typing import Any, Protocol
 
 from app.core.config import get_settings
-from app.engines.copilot import tools as T
+from app.engines.copilot import tools
 from app.engines.copilot.nlu import Catalogue, Parse, parse
 from app.engines.explain import numeric_guard
 
@@ -39,14 +39,17 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="medrelay-copilot-l
 
 
 def llm_enabled() -> bool:
-    return bool(get_settings().gemini_api_key)
+    """True when a Gemini API key is configured (tests patch this function)."""
+    return get_settings().llm_enabled
 
 
 def redact(text: str) -> str:
+    """The text with phone numbers and email addresses replaced by placeholders."""
     return _PHONE.sub("[number removed]", _EMAIL.sub("[email removed]", text or ""))
 
 
 def system_prompt(cat: Catalogue, lang: str, p: Parse) -> str:
+    """LLM system prompt: the rules, the reply language, facility and medicine ids, the parser's entities."""
     facs = "; ".join(f"{f['id']}={f['name']}" + (f" (Facility {f['label']})" if f.get("label") else "")
                      for f in cat.facilities.values())
     meds = "; ".join(f"{m['id']}={m['generic_name']} {m['strength']}" + (f" (Medicine {m['label']})"
@@ -64,6 +67,7 @@ def system_prompt(cat: Catalogue, lang: str, p: Parse) -> str:
 
 
 class Driver(Protocol):
+    """One tool-calling LLM conversation: start it with a question, then send the tool results back."""
     def start(self, system: str, question: str) -> dict[str, Any]: ...
 
     def send_results(self, results: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]: ...
@@ -81,7 +85,7 @@ class GeminiDriver:
         self.model = s.gemini_model
         self.client = genai.Client(api_key=s.gemini_api_key, http_options=types.HttpOptions(timeout=10_000))
         decls = [types.FunctionDeclaration(name=d["name"], description=d["description"], parameters=d["parameters"])
-                 for d in T.TOOL_SCHEMAS]
+                 for d in tools.TOOL_SCHEMAS]
         self.config: Any = None
         self.decls = decls
         self.contents: list[Any] = []
@@ -115,7 +119,7 @@ def make_driver() -> Driver:
 
 
 def _coerce_args(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    schema = next((d for d in T.TOOL_SCHEMAS if d["name"] == name), None)
+    schema = next((d for d in tools.TOOL_SCHEMAS if d["name"] == name), None)
     props = (schema or {}).get("parameters", {}).get("properties", {})
     out: dict[str, Any] = {}
     for k, v in (args or {}).items():
@@ -142,7 +146,7 @@ def _timed(fn: Callable[..., dict[str, Any]], *args: Any, deadline: float) -> di
     return _pool.submit(fn, *args).result(timeout=remaining)
 
 
-def converse(ctx: T.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str,
+def converse(ctx: tools.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str,
              driver_factory: Callable[[], Driver] | None = None, timeout_s: float | None = None) -> str | None:
     """Run the function-calling loop; returns the model's final text (unguarded) or None.
 
@@ -160,17 +164,17 @@ def converse(ctx: T.ToolContext, p: Parse, cat: Catalogue, question: str, lang: 
         results = []
         for c in calls:
             name = c.get("name")
-            if name not in T.TOOLS or n_calls >= MAX_CALLS:
+            if name not in tools.TOOLS or n_calls >= MAX_CALLS:
                 results.append((str(name), {"error": "unknown tool or call limit reached"}))
                 continue
             n_calls += 1
-            out = T.call(ctx, name, **_coerce_args(name, c.get("args") or {}))
+            out = tools.call(ctx, name, **_coerce_args(name, c.get("args") or {}))
             results.append((name, _for_model(out)))
         turn = _timed(driver.send_results, results, deadline=deadline)
     return None
 
 
-def guarded_answer(ctx: T.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str,
+def guarded_answer(ctx: tools.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str,
                    timeout_s: float | None = None) -> tuple[str | None, dict[str, Any]]:
     """(accepted text or None, info). Never raises."""
     info: dict[str, Any] = {"attempted": True}
@@ -200,6 +204,6 @@ def guarded_answer(ctx: T.ToolContext, p: Parse, cat: Catalogue, question: str, 
     return text, info
 
 
-def guard_facts(ctx: T.ToolContext) -> dict[str, Any]:
+def guard_facts(ctx: tools.ToolContext) -> dict[str, Any]:
     """Allowed numbers = every tool output of this question (and nothing else)."""
     return {"tools": [o["output"] for o in ctx.outputs]}

@@ -1,4 +1,4 @@
-"""Optional Gemini rewrite of a template text (plan 6.7), always behind the numeric guard.
+"""Optional Gemini rewrite of a template text, always behind the numeric guard.
 
 Only used when settings.gemini_api_key is set, never inside the pipeline, ~8 s timeout.
 Only the facts (simulated, no personal data: no user names, emails or ids) and the template text
@@ -30,7 +30,8 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="medrelay-llm")
 
 
 def llm_enabled() -> bool:
-    return bool(get_settings().gemini_api_key)
+    """True when a Gemini API key is configured (tests patch this function)."""
+    return get_settings().llm_enabled
 
 
 def _strip_private(obj: Any) -> Any:
@@ -42,6 +43,7 @@ def _strip_private(obj: Any) -> Any:
 
 
 def build_prompt(text: str, facts: dict[str, Any], lang: str) -> str:
+    """Rewrite prompt: the template text and the facts (private keys removed, at most 6,000 characters)."""
     tmpl = PROMPT_PATH.read_text(encoding="utf-8")
     facts_json = json.dumps(_strip_private(facts), ensure_ascii=False, default=str)[:6000]
     return (tmpl.replace("{language}", LANG_NAMES.get(lang, "English"))

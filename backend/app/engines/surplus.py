@@ -1,4 +1,4 @@
-"""Pipeline step "surplus": units a facility can safely share (plan 6.4).
+"""Pipeline step "surplus": units a facility can safely share.
 
     shareable = on_hand - P90 demand over (lead time + review period) - safety_stock - reserved   (>= 0)
     safety_stock = z * sigma_daily * sqrt(L)
@@ -11,7 +11,7 @@ a donor never gives away its own safety stock. P90 over the cover period is the 
 summed daily demand (normal approximation from the forecast P50 and P10-P90 spread).
 The district warehouse is excluded (DECISIONS D5).
 
-Cold-chain failure (plan 5.5): a facility whose fridge is offline cannot keep cold-chain stock, so
+Cold-chain failure: a facility whose fridge is offline cannot keep cold-chain stock, so
 every unit of a cold-chain medicine there that is not already committed is shareable (reason
 COLD_CHAIN, one row per batch with enough shelf life to move); it keeps no safety stock of it.
 """
@@ -19,7 +19,7 @@ COLD_CHAIN, one row per batch with enough shelf life to move); it keeps no safet
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import func, insert, select
@@ -28,6 +28,9 @@ from app.db.models import Batch, Facility, Medicine, Surplus, TransferProposal
 from app.engines.common import lead_time_days
 from app.engines.expiry import cumulative_demand, fefo_projection
 from app.engines.forecast import Z90, ensure_forecasts
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 COLD_CHAIN = "COLD_CHAIN"  # surplus.reason for stock evacuated from a facility whose fridge is offline
 
@@ -68,7 +71,7 @@ def p90_over(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, days: float) -> 
     return mean + Z90 * sd
 
 
-def _near_expiry_fallback(ctx: Any, bundle: Any) -> dict[tuple[int, int], list[dict[str, Any]]]:
+def _near_expiry_fallback(ctx: PipelineContext, bundle: Any) -> dict[tuple[int, int], list[dict[str, Any]]]:
     """FEFO at-risk units when the expiry step did not run in this pipeline."""
     rows = ctx.session.execute(
         select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
@@ -87,7 +90,7 @@ def _near_expiry_fallback(ctx: Any, bundle: Any) -> dict[tuple[int, int], list[d
     return out
 
 
-def _cold_chain_evacuation(ctx: Any, fac: Facility, med: Medicine, oh: float, res: float,
+def _cold_chain_evacuation(ctx: PipelineContext, fac: Facility, med: Medicine, oh: float, res: float,
                            reserved_batch: dict[int, int], rows: list[dict[str, Any]],
                            cache: dict[tuple[int, int], dict[str, Any]]) -> int:
     """Fridge offline: all uncommitted cold-chain stock with enough shelf life to move is shareable."""
@@ -119,7 +122,15 @@ def _cold_chain_evacuation(ctx: Any, fac: Facility, med: Medicine, oh: float, re
     return total
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
+    """Pipeline step "surplus": units each facility can share without risking its own demand.
+
+    Reads this run's forecasts, the expiry projection (recomputed when the expiry step did not run), usable
+    stock and APPROVED transfers out. Writes surplus rows: NEAR_EXPIRY units per batch that would expire
+    unused, EXCESS units above P90 demand over lead time + review period plus safety stock, and COLD_CHAIN
+    units at a facility whose fridge is offline. A donor never shares its safety stock and the district
+    warehouse is never a donor. Returns the units by reason.
+    """
     s = ctx.session
     p = ctx.params
     bundle = ensure_forecasts(ctx)
@@ -192,7 +203,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
         }
     if rows:
         s.execute(insert(Surplus), rows)
-    ctx.cache["surplus"] = cache
     return {
         "series": len(cache),
         "rows": len(rows),
