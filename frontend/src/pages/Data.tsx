@@ -1,4 +1,4 @@
-// Data & trust (/data, open to every signed-in role; docs/depth/trust.md + signals.md 2.6).
+// Data & trust (/data, open to every signed-in role; docs/engines/trust.md + signals.md 2.6).
 // Tabs (kept in the URL as ?tab=uploads|quality|integrity so links and the guided demo can open one directly):
 // - Uploads (upload:manage; the history and reports are also open to audit:read): CSV templates, dry-run validation
 //   report with per-row errors/warnings (downloadable), Apply, history, and the validator's error-injection check.

@@ -1,4 +1,4 @@
-// i18n: EN + Tamil UI strings (Hindi UI strings are cut, plan 0.4; explanations still accept lang=hi).
+// i18n: EN + Tamil UI strings (Hindi UI strings are cut; explanations still accept lang=hi).
 // Language is persisted in localStorage 'medrelay-lang' and mirrored to <html lang>.
 // Add strings to BOTH en and ta below; pages may add their own namespaced keys (e.g. 'expiry.*').
 import i18n from 'i18next'
@@ -30,6 +30,7 @@ void i18n.use(initReactI18next).init({
   supportedLngs: ['en', 'ta'],
   interpolation: { escapeValue: false },
   returnNull: false,
+  showSupportNotice: false,
 })
 
 i18n.on('languageChanged', (lng) => {

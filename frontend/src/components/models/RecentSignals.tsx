@@ -1,4 +1,4 @@
-// RecentSignals (Models page, depth/signals): the latest run's OUTBREAK rows (GET /signals?kind=OUTBREAK) with a
+// RecentSignals (Models page): the latest run's OUTBREAK rows (GET /signals?kind=OUTBREAK) with a
 // method badge and the details of each shape (SCAN: cluster facilities, window, observed vs expected, relative risk,
 // LLR, p-value with replications, co-elevated groups; EWMA/CUSUM: statistic vs threshold, alarm days, last alarm;
 // RULE: cluster facilities and window), then the latest SPIKE rows (max z, days, detectors). Wording is

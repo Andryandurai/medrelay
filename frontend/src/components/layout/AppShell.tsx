@@ -43,6 +43,7 @@ export function AppShell() {
       </aside>
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} side="left" width="17rem" title="MedRelay">
         <Sidebar showLogo={false} onNavigate={() => setMobileOpen(false)} />
+        {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- closes the drawer after the copilot button inside is activated (Enter and Space fire this click too) */}
         <div className="border-t border-line p-2" onClick={() => setMobileOpen(false)}>
           <CopilotLauncher variant="menu" />
         </div>

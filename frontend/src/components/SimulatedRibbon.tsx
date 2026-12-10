@@ -1,4 +1,4 @@
-// SimulatedRibbon: the fixed "SIMULATED DATA" ribbon shown on EVERY page (plan Section 12, rule 1).
+// SimulatedRibbon: the fixed "SIMULATED DATA" ribbon shown on EVERY page (simulated data only).
 // No props. Height is var(--mr-ribbon-h); layouts add that much top padding.
 import { useTranslation } from 'react-i18next'
 import { FlaskConical } from 'lucide-react'

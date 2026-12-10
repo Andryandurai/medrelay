@@ -1,4 +1,4 @@
-// Uploads tab of Data & trust (docs/depth/trust.md section 2).
+// Uploads tab of Data & trust (docs/engines/trust.md section 2).
 // - UploadCard (upload:manage): choose the kind, download its template (GET /uploads/templates/{kind}), choose or drop a
 //   CSV -> POST /uploads/{kind} (dry run) -> the validation report below (UploadReportView, with Apply).
 // - UploadHistory (upload:manage or audit:read): GET /uploads, newest first; "Open report" loads GET /uploads/{id}.
@@ -23,7 +23,7 @@ import './i18n'
 const KINDS: UploadKind[] = ['stock_count', 'consumption']
 /** Same limit as the server (backend/app/services/uploads.py MAX_BYTES). */
 const MAX_UPLOAD_MB = 2
-/** Column contract of each template (docs/depth/trust.md section 2); unmet_qty is optional. */
+/** Column contract of each template (docs/engines/trust.md section 2); unmet_qty is optional. */
 export const UPLOAD_COLUMNS: Record<UploadKind, { name: string; optional?: boolean }[]> = {
   stock_count: [
     { name: 'facility_code' },

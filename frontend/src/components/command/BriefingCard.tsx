@@ -1,7 +1,7 @@
 // BriefingCard (Command Centre): the daily AI briefing (GET /briefing?lang=<UI language>, perm briefing:read).
 // Each item shows its severity (RiskChip), title, text and a one-click action that navigates in the app.
 // Props: className. Users without briefing:read see a short note instead.
-// UI-POLISH B6: the headline is a 15 px lead block; items are quiet boxes with a rank disc; a 'Read in Tamil'
+// The headline is a 15 px lead block; items are quiet boxes with a rank disc; a 'Read in Tamil'
 // toggle (same as the WhyPanel's) re-fetches only this card in the other language; hovering or focusing an item
 // spotlights its facility on the Network Pulse map (mapFocus store).
 import { useEffect, useState } from 'react'

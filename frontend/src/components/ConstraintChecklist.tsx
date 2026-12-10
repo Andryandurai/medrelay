@@ -1,6 +1,6 @@
 // ConstraintChecklist: tick/cross list of safety checks (donor safety stock, shelf life, cold chain, ...).
 // Props: checks: {key?, label, passed, detail?}[] (API Check[] fits), loading?, title? (default "Constraint checks";
-// it is also the region name), showSummary? (default true), className, plus (UI-POLISH 4.4):
+// it is also the region name), showSummary? (default true), className, plus:
 //   verdict?: a banner first: "All N checks passed" (low tone, ShieldCheck) or "F of N checks failed" (critical,
 //             ShieldX); aria-live polite; it replaces the small summary line.
 //   checking?: the banner turns neutral with a spinner while the engine re-checks (no colour flash).

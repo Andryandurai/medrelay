@@ -18,14 +18,14 @@ import {
   Truck,
   type LucideIcon,
 } from 'lucide-react'
-import type { User } from '@/api/types'
+import type { Permission, User } from '@/api/types'
 
 export type NavItem = {
   to: string
   labelKey: string
   icon: LucideIcon
-  perm?: string
-  anyPerm?: string[]
+  perm?: Permission
+  anyPerm?: Permission[]
   end?: boolean
 }
 export type NavGroup = { key: 'see' | 'predict' | 'act' | 'learn'; items: NavItem[] }

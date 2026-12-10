@@ -1,7 +1,7 @@
 // RiskCounter: live risk counters for the Scenario Lab: CRITICAL / HIGH facility x medicine pairs (counted from
 // GET /risks) plus facilities at risk and critical medicines (GET /dashboard/summary). Each shows the change since
 // the value last moved (shared KpiCard Delta with 'since last change'). Icons and tones match the Command Centre
-// KpiRow: a risk tone only when that metric is above 0 (UI-POLISH 2.4, D3). Props: className.
+// KpiRow: a risk tone only when that metric is above 0. Props: className.
 import { useTranslation } from 'react-i18next'
 import { Building2, OctagonAlert, Pill, TriangleAlert } from 'lucide-react'
 import { useDashboardSummary, useRisks } from '@/api/hooks'

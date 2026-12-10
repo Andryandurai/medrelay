@@ -4,6 +4,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useMe } from '@/api/hooks'
+import type { Permission } from '@/api/types'
 import { useAuth, useCan } from '@/stores/auth'
 import { EmptyState } from '@/components/ui/states'
 import { Lock } from 'lucide-react'
@@ -23,7 +24,7 @@ export function RequireAuth() {
   return <Outlet />
 }
 
-export function RequirePermission({ perm, children }: { perm: string; children: ReactNode }) {
+export function RequirePermission({ perm, children }: { perm: Permission; children: ReactNode }) {
   const can = useCan(perm)
   const { t } = useTranslation()
   if (!can) return <EmptyState icon={Lock} title={t('common.noAccess')} description={perm} />

@@ -1,4 +1,4 @@
-// Plan 9.1 demo script, steps 1-8, against the REAL backend + built SPA (simulated data only):
+// Demo script, steps 1-8, against the REAL backend + built SPA (simulated data only):
 // 1 admin login via the demo card -> 2 Command Centre (A critical on X, B critical on Y, KPIs, map, briefing,
 // top risks) -> 3 A x X medicine detail (forecast, stockout ~4 days, Why drivers) -> 4 Redistribution Studio
 // (B->A for X with the constraint checklist; A->B for Y and C->B for Z) -> 5 Officer approves B->A (transfer note
@@ -64,7 +64,7 @@ function findProposal(list: Proposal[], med: Ref, from: Ref, to: Ref): Proposal 
 
 test.describe.configure({ mode: 'serial' })
 
-test('plan 9.1 demo flow, steps 1-8', async ({ page, request }) => {
+test('demo flow, steps 1-8', async ({ page, request }) => {
   test.setTimeout(420_000)
   const errors = trackConsole(page)
   await resetDemo(request)

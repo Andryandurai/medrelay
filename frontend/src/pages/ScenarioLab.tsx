@@ -1,8 +1,8 @@
-// Time Machine and Scenario Lab (/time-machine, plan 8.3 + demo script steps 6-7): current sim date, +1 day /
+// Time Machine and Scenario Lab (/time-machine, demo script steps 6-7): current sim date, +1 day /
 // +7 days / play (one day about every 2 s until paused) via POST /sim/advance with the returned events as a feed,
 // a live risk counter, scenario toggles (POST /sim/scenarios/{key}?active=), reset to Scenario 0 (POST /sim/reset,
 // confirmed), and the latest engine run with step timings plus "Recompute". Controls need sim:control.
-// UI-POLISH D3: a ChangeDigest (before/after snapshot of the dashboard KPIs, Scenario 0 pair levels and outbreak
+// A ChangeDigest (before/after snapshot of the dashboard KPIs, Scenario 0 pair levels and outbreak
 // signals) after every advance, play run or scenario toggle; an honest status line ('Simulating {date} and re-running
 // the engines…' with an indeterminate bar, then 'Engines finished in {s} s' for 4 s, from run.duration_ms); the date
 // ticks in at text-metric-xl; the clock card is the guided demo's 'clock' target.

@@ -29,5 +29,14 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
     restoreMocks: true,
+    // `npx vitest run --coverage`: line, branch and function coverage of the application code (not the tests).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.{ts,tsx}'],
+      exclude: ['src/**/*.test.*', 'src/test/**', 'src/main.tsx', 'src/**/*.d.ts'],
+      reporter: ['text-summary'],
+      // Measured 88.98 % of lines on 10 Dec 2026; the gate sits 2 points below so a drop fails the run.
+      thresholds: { lines: 86 },
+    },
   },
 })

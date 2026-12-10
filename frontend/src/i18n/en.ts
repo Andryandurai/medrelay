@@ -116,7 +116,6 @@ export const en = {
     search: 'Search',
     all: 'All',
     days: 'days',
-    beingBuilt: 'This screen is being built. Data will appear here shortly.',
     notFound: 'Page not found',
     backHome: 'Back to Command Centre',
     simulation: 'Simulation',

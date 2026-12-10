@@ -1,6 +1,6 @@
 // VedEditor: medicines with their VED class (GET /medicines); when `canEdit` (medicine:edit) each row has a V/E/D
 // select that saves immediately with PATCH /medicines/{id}. Props: canEdit.
-// UI-POLISH D5: VED names come from the shared common.ved.* keys (the same words as Medicine detail and the Studio);
+// VED names come from the shared common.ved.* keys (the same words as Medicine detail and the Studio);
 // the read-only cell is the shared VedBadge (full variant).
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'

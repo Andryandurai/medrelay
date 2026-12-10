@@ -1,7 +1,7 @@
 // KpiRow (Command Centre): facilities at risk, critical medicines, INR at expiry risk (30 days), pending approvals
 // (GET /dashboard/summary) and the simulated date with a time-machine chip (GET /sim/state; the +1 day control lives in the top bar).
 // Props: className. Numbers are never hard-coded.
-// UI-POLISH B3: neutral icon tiles except Critical medicines (critical only above 0) and Pending approvals (brand);
+// Neutral icon tiles except Critical medicines (critical only above 0) and Pending approvals (brand);
 // cards enter staggered (50 ms), remember their last value per session (no recount on revisit), and the risk /
 // neutral trend makes a changed card flash once with an inline delta. The root is the tour target 'kpis'.
 import { useTranslation } from 'react-i18next'

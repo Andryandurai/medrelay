@@ -1,4 +1,4 @@
-// Studio depth: "Alternatives considered" panel (reason chips, numbers, nearer tag, redaction, not-proven chip) and
+// Studio: "Alternatives considered" panel (reason chips, numbers, nearer tag, redaction, not-proven chip) and
 // the optimiser strip (role gate, CP-SAT vs greedy details with an honest "worse" row). Fixtures are trimmed copies
 // of real responses from the seed (GET /proposals/{id}, /proposals/solver-stats).
 import { render, screen, within } from '@testing-library/react'

@@ -1,4 +1,4 @@
-// SuggestionTable: procurement suggestions (plan 6.6), sortable, optionally grouped by VED or ABC, with RiskChip,
+// SuggestionTable: procurement suggestions, sortable, optionally grouped by VED or ABC, with RiskChip,
 // a "transfers already cover N units" hint and row selection for "Create PO" (only when `selectable`).
 // Props: items (ProcurementItem[] | undefined), loading, error, onRetry, groupBy ('none'|'ved'|'abc'),
 // selectable, selected (Set<number>), onToggle(id), onRowClick?(item), selectedId? (the row whose Why drawer is
@@ -70,6 +70,7 @@ export function SuggestionTable({
       className: 'w-12',
       cell: (r) =>
         r.status === 'IN_PO' ? null : (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the row click; the checkbox inside is the control
           <label
             className="-m-2 inline-flex size-11 cursor-pointer items-center justify-center"
             onClick={(e) => e.stopPropagation()}

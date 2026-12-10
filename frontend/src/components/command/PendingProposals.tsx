@@ -2,7 +2,7 @@
 // Each card: medicine, donor -> receiver, quantity, value, waste avoided, receiver risk, a link to the
 // Redistribution Studio and an Approve button only when proposal.allowed_actions includes "approve".
 // Props: limit? (default 6), className. Approve errors (409 failed check / 403) are shown in a toast.
-// UI-POLISH B7: the 'Transfer approved' toast keeps 'Download transfer note' and adds 'Show on map', which scrolls the
+// The 'Transfer approved' toast keeps 'Download transfer note' and adds 'Show on map', which scrolls the
 // Network Pulse into view, where the grey arc redraws in teal with its caption. Quantities use unitLabel.
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'

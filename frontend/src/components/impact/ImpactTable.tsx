@@ -1,6 +1,6 @@
 // ImpactTable: KPI x policy table for POST /sim/impact results. The best policy per KPI is marked with an icon +
 // "best" text (never colour alone); the last two columns are MedRelay's relative change vs static max-min (the strong
-// baseline) and vs the reactive policy. Depth wave: with R > 1 replications each cell is the mean over the
+// baseline) and vs the reactive policy. With R > 1 replications each cell is the mean over the
 // replications with the 90% replication range [p05–p95] beneath it.
 // Props: data (ImpactOut), className.
 import { useTranslation } from 'react-i18next'

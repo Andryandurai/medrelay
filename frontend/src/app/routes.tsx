@@ -1,4 +1,4 @@
-// Router: lazy routes for every screen (plan 8.3). Login is public; everything else sits behind RequireAuth
+// Router: lazy routes for every screen. Login is public; everything else sits behind RequireAuth
 // inside the AppShell. Audit needs audit:read, Settings needs settings:manage. /methodology ("How it works") is open
 // to every role; /data ("Data & trust") is open too (the page gates its upload/audit parts by permission; the nav
 // item shows only with upload:manage or audit:read).
@@ -36,7 +36,7 @@ export function PageFallback() {
   )
 }
 
-const s = (node: ReactNode) => <Suspense fallback={<PageFallback />}>{node}</Suspense>
+const withSuspense = (node: ReactNode) => <Suspense fallback={<PageFallback />}>{node}</Suspense>
 
 /** Route-level error boundary (render error or a lazy chunk that failed to load, e.g. after a redeploy):
  * keeps the SIMULATED DATA ribbon and offers a full reload instead of React Router's default screen. */
@@ -56,7 +56,7 @@ export function RouteError() {
 }
 
 export const router = createBrowserRouter([
-  { path: '/login', element: s(<Login />), errorElement: <RouteError /> },
+  { path: '/login', element: withSuspense(<Login />), errorElement: <RouteError /> },
   {
     element: <RequireAuth />,
     errorElement: <RouteError />,
@@ -68,25 +68,25 @@ export const router = createBrowserRouter([
             // A page that crashes shows the error inside the shell (sidebar, ribbon and top bar stay usable).
             errorElement: <PageError />,
             children: [
-              { index: true, element: s(<CommandCentre />) },
-              { path: 'facilities/:id', element: s(<Facility />) },
-              { path: 'medicine/:facilityId/:medicineId', element: s(<MedicineDetail />) },
-              { path: 'redistribution', element: s(<Redistribution />) },
-              { path: 'transfers', element: s(<Transfers />) },
-              { path: 'availability', element: s(<Availability />) },
-              { path: 'expiry', element: s(<Expiry />) },
-              { path: 'procurement', element: s(<Procurement />) },
-              { path: 'time-machine', element: s(<ScenarioLab />) },
-              { path: 'impact', element: s(<Impact />) },
-              { path: 'models', element: s(<Models />) },
-              { path: 'methodology', element: s(<Methodology />) },
-              { path: 'data', element: s(<Data />) },
-              { path: 'audit', element: s(<RequirePermission perm="audit:read">{s(<Audit />)}</RequirePermission>) },
+              { index: true, element: withSuspense(<CommandCentre />) },
+              { path: 'facilities/:id', element: withSuspense(<Facility />) },
+              { path: 'medicine/:facilityId/:medicineId', element: withSuspense(<MedicineDetail />) },
+              { path: 'redistribution', element: withSuspense(<Redistribution />) },
+              { path: 'transfers', element: withSuspense(<Transfers />) },
+              { path: 'availability', element: withSuspense(<Availability />) },
+              { path: 'expiry', element: withSuspense(<Expiry />) },
+              { path: 'procurement', element: withSuspense(<Procurement />) },
+              { path: 'time-machine', element: withSuspense(<ScenarioLab />) },
+              { path: 'impact', element: withSuspense(<Impact />) },
+              { path: 'models', element: withSuspense(<Models />) },
+              { path: 'methodology', element: withSuspense(<Methodology />) },
+              { path: 'data', element: withSuspense(<Data />) },
+              { path: 'audit', element: withSuspense(<RequirePermission perm="audit:read">{withSuspense(<Audit />)}</RequirePermission>) },
               {
                 path: 'settings',
-                element: s(<RequirePermission perm="settings:manage">{s(<Settings />)}</RequirePermission>),
+                element: withSuspense(<RequirePermission perm="settings:manage">{withSuspense(<Settings />)}</RequirePermission>),
               },
-              { path: '*', element: s(<NotFound />) },
+              { path: '*', element: withSuspense(<NotFound />) },
             ],
           },
         ],

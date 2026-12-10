@@ -1,4 +1,4 @@
-// RelayTrack (UI-POLISH C2): who acts next in a transfer's relay. Four nodes, Proposed -> Approved -> Dispatched ->
+// RelayTrack: who acts next in a transfer's relay. Four nodes, Proposed -> Approved -> Dispatched ->
 // Received (labels reuse wf.status.*): done = filled teal with a tick, current = ringed with a static dot
 // (aria-current="step"), to-do = outlined; 2px connectors (dashed while to-do). Meta under each node comes from the
 // API (approver and dates, 'Waiting for B', 'ETA ...').

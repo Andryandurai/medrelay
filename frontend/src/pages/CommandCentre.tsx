@@ -1,11 +1,11 @@
-// Command Centre (plan 8.3, the main screen): KPI row + sim date / time machine, Network Pulse map with a
+// Command Centre (the main screen): KPI row + sim date / time machine, Network Pulse map with a
 // facility drawer, AI briefing, top risks table with Why drawers, proposals awaiting approval and the activity
 // feed. Pharmacists get their own facility as the focus (pre-selected on the map, linked in the header), and
 // roles without briefing:read see their own alerts where the briefing would be.
-// UI-POLISH B4/B8/B9: facility and read-only users get a NextStepCard under the header; NETWORK users get the
+// Facility and read-only users get a NextStepCard under the header; NETWORK users get the
 // Scenario 0 card (the challenge's A/B/C x X/Y/Z table, live) right after the map/briefing row, plus a header link
 // that jumps to it; the sections enter with a short stagger (.mr-stagger, flat under reduced motion).
-// Depth surfacing: a small "Data trust" indicator in the header (GET /quality/summary; links to /data).
+// A small "Data trust" indicator in the header (GET /quality/summary; links to /data).
 import type { MouseEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'

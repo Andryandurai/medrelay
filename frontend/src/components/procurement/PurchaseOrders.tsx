@@ -170,6 +170,7 @@ export function PurchaseOrderList({
       header: <span className="sr-only">PDF</span>,
       align: 'right',
       cell: (po) => (
+        // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- only stops row activation; the PDF buttons inside are the controls
         <span onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
           <PoPdfButtons po={po} compact />
         </span>

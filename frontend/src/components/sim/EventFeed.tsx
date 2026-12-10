@@ -1,7 +1,7 @@
 // EventFeed: newest-first list of simulated days advanced in the Scenario Lab, each with the engine run status and
 // the SimEvents the backend returned (STOCKOUT, RECEIPT, EXPIRY_WRITEOFF, TRANSFER_RECEIVED, ...).
 // Props: entries (FeedEntry[], newest first), className. FeedEntry = {key, date, run_status, run_ms, events}.
-// UI-POLISH D3: type badges are translated (sim.eventType.*, sentence-case fallback for unknown types); the newest
+// Type badges are translated (sim.eventType.*, sentence-case fallback for unknown types); the newest
 // entry's events fade in with a 40 ms stagger (first 12).
 import { useTranslation } from 'react-i18next'
 import { CalendarDays, CircleX, Info, PackageCheck, PackageMinus, PackageX, Trash2, Truck, type LucideIcon } from 'lucide-react'

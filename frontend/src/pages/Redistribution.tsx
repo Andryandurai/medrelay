@@ -1,10 +1,10 @@
-// Redistribution Studio (plan 8.3): proposals list | route map | constraint checklist + actions, plus the Why panel.
+// Redistribution Studio: proposals list | route map | constraint checklist + actions, plus the Why panel.
 // Selection is synced with ?proposal=<id> (shareable, used by alerts and the Why panel links).
 // Filters: status group (default: awaiting approval), medicine (server-side), urgency (receiver risk level).
-// UI-POLISH C1/C4: the checks card is the guided demo's 'checks' target; the proposals card header explains how
+// The checks card is the guided demo's 'checks' target; the proposals card header explains how
 // priority is ranked (tooltip on hover and keyboard focus); the description adds one calm line that the simulated
 // clock never approves anything (backend D32: advancing days without approving lets new risks accumulate).
-// Depth wave (docs/depth/optim.md): a compact optimiser strip (GET /proposals/solver-stats, not for pharmacists) above
+// Optimiser (docs/engines/optim.md): a compact optimiser strip (GET /proposals/solver-stats, not for pharmacists) above
 // the grid; under the route map an "Alternatives considered" panel (the proposal detail's `alternatives`, tour target
 // tour-studio-alternatives); a Trace button on the selected proposal (GET /trace/proposal/{id}).
 import { useEffect, useId, useMemo, useState } from 'react'

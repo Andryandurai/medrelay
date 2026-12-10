@@ -1,4 +1,4 @@
-// ChangeDigest (UI-POLISH D3): the Time Machine's before/after story. ScenarioLab takes a Snapshot from the query
+// ChangeDigest: the Time Machine's before/after story. ScenarioLab takes a Snapshot from the query
 // cache BEFORE '+1 day', '+7 days', Play or a scenario toggle, and another AFTER the mutation (refetching the same
 // keys), then renders this card until the next action (or 'Clear').
 // Snapshot sources (identical keys to the Command Centre, so the cache is shared, 4.7):

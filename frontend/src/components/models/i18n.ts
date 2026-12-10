@@ -98,7 +98,7 @@ addStrings(
   },
 )
 
-// Depth wave (9 Dec): forecast rigour, backtest viewer, detector comparison, method notes. EN + Tamil.
+// Forecast rigour, backtest viewer, detector comparison, method notes. EN + Tamil.
 addStrings(
   {
     models: {

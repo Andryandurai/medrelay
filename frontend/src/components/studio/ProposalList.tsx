@@ -1,6 +1,6 @@
 // ProposalList: left pane of the Redistribution Studio. Filters (medicine / status group / urgency) and a
 // selectable list of proposals (priority = the engine's proposal score, INR waste avoided, receiver RiskChip, admin
-// badge). UI-POLISH C4: 'Priority 4,266' (whole number; hover shows how it is ranked, the Studio header has the same
+// badge). 'Priority 4,266' (whole number; hover shows how it is ranked, the Studio header has the same
 // hint for keyboard and screen-reader users), plural quantities ('16 capsules').
 // Props: proposals (Proposal[] | undefined), loading, error, onRetry, selectedId, onSelect(id),
 // medicineId / onMedicineChange, statusGroup / onStatusGroupChange, urgency / onUrgencyChange.

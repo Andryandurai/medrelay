@@ -1,4 +1,4 @@
-// TripPlan: "Today's trip plan" on the Transfers page, from GET /routing/plan (docs/depth/optim.md section 3).
+// TripPlan: "Today's trip plan" on the Transfers page, from GET /routing/plan (docs/engines/optim.md section 3).
 // Approved transfers (plus PROPOSED ones in planning mode, include_proposed=true) bundled into multi-stop van routes by
 // a pickup-and-delivery VRP (OR-Tools, a heuristic comparator, exact enumeration for small plans).
 // Shows: a planning-mode switch; solver badges ('Proven optimal' only when solver.proved_optimal is true; the time-cap
@@ -96,6 +96,7 @@ function SolverBadges({ plan }: { plan: RoutingPlanOut }) {
     <div className="flex flex-wrap items-center gap-2 text-xs">
       {s.proved_optimal === true ? (
         <Tooltip content={t('wf.trip.provenHint')} side="bottom" align="start">
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tooltip trigger: keyboard focus shows the hint */}
           <span tabIndex={0} className="inline-flex rounded-full focus-visible:outline-2">
             <Badge tone="brand" className="font-semibold">
               <ShieldCheck className="size-3.5" aria-hidden />

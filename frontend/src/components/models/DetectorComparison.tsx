@@ -1,4 +1,4 @@
-// DetectorComparison (Models page, depth/signals): GET /signals/eval as a method comparison table (precision,
+// DetectorComparison (Models page): GET /signals/eval as a method comparison table (precision,
 // recall, F1, median detection delay, false alarms per 30 days, signals) for scan, CUSUM, EWMA and the cluster
 // rule, the selected method marked (icon + text), the stored union row, and a per-outbreak timeline (delay in
 // days or 'missed') for every method. Caption: simulated ground truth, in-sample, 1 seed. Neutral colours only.

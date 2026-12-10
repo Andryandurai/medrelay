@@ -1,4 +1,4 @@
-// ExpiryHeatStrip: 13-week timeline of at-risk batches by expiry week (plan 8.3 "Expiry Radar").
+// ExpiryHeatStrip: 13-week timeline of at-risk batches by expiry week ("Expiry Radar").
 // Props: items (ExpiryRow[] from GET /expiry), startIso (sim date; the strip starts on that week's Monday),
 // weeks? (default 13), selected (ISO Monday | null), onSelect(week | null) (clicking the selected week clears it).
 // Cell intensity = INR at risk in that week relative to the busiest week (one-hue sequential ramp). Each cell is a

@@ -1,6 +1,6 @@
 // Login: brand panel + email/password form + six one-click demo cards (GET /auth/demo-accounts).
-// Plan 8.3 "Login: quick demo access". The SIMULATED DATA ribbon is shown here too.
-// UI-POLISH D2: full-bleed sticky brand panel (bg-brand-deep) with the one-shot RelayMotif and a live strip from
+// Quick demo access. The SIMULATED DATA ribbon is shown here too.
+// Full-bleed sticky brand panel (bg-brand-deep) with the one-shot RelayMotif and a live strip from
 // public GET /health (online, simulated date, explanation mode, version); a judge panel ('Start guided demo' signs in
 // as the ADMIN demo account, starts the tour and opens the Command Centre; its name never contains an account name);
 // demo cards in story order (Admin, Officer, Pharmacist B donor, Pharmacist A receiver, Warehouse, Auditor) with a
@@ -24,10 +24,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { formatDate } from '@/lib/format'
 import { demoRoleVerb, demoShortLabel, initials, useAuth } from '@/stores/auth'
 import { useTour } from '@/stores/tour'
+import { safeInternalPath } from '@/lib/safePath'
 import { cn } from '@/lib/utils'
 
 function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/'
+  const p = safeInternalPath(next)
+  return p && !p.startsWith('/login') ? p : '/'
 }
 
 const roleTint: Record<string, string> = {

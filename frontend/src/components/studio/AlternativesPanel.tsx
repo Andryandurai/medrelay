@@ -1,4 +1,4 @@
-// AlternativesPanel: "Alternatives considered" for the selected proposal (docs/depth/optim.md section 1).
+// AlternativesPanel: "Alternatives considered" for the selected proposal (docs/engines/optim.md section 1).
 // Rows come from GET /proposals/{id} (field `alternatives`, same rows as /proposals/{id}/alternatives): the other
 // facilities that held the medicine, nearest first, each with the FIRST optimiser rule it fails (reason_key) as a calm
 // neutral chip, its distance and shareable units, and for network roles the numbers behind the reason as short facts

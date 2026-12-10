@@ -1,10 +1,10 @@
-// Transfers board (plan 8.3 "Transfers tracker"): kanban Approved -> Dispatched / In transit -> Received / Closed,
+// Transfers board ("Transfers tracker"): kanban Approved -> Dispatched / In transit -> Received / Closed,
 // with Rejected / Expired / Superseded collapsed below. Dispatch and Receive follow allowed_actions; Receive opens a
 // dialog with the received quantity prefilled. Proposed items live in the Redistribution Studio (linked count).
-// UI-POLISH C3: each card shows its relay (compact RelayTrack); after a dispatch or receipt the card that moved
+// Each card shows its relay (compact RelayTrack); after a dispatch or receipt the card that moved
 // gets a brief teal wash in its new column (animate-arrive, 1200ms); empty columns say how cards arrive; the board
 // grid is the guided demo's 'transfers-board' target.
-// Depth wave (docs/depth/optim.md section 3): a second view, "Trip plan" (?view=plan), bundles approved transfers into
+// Trip plan (docs/engines/optim.md section 3): a second view, "Trip plan" (?view=plan), bundles approved transfers into
 // multi-stop van routes from GET /routing/plan (components/routing/TripPlan). The board stays the default view, so its
 // regions, articles and tour target are unchanged.
 import { useEffect, useMemo, useState } from 'react'

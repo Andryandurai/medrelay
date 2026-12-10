@@ -2,8 +2,8 @@
 // ribbon, stockout range P10-P90 (days) with the P50 date, VED, RiskChip and a "Why" button that opens the
 // WhyPanel in a drawer. Row click -> /medicine/:facilityId/:medicineId.
 // Props: limit? (default 10), facilityId? (focus filter), className.
-// Depth surfacing: next to "Why", an icon-only Trace button (GET /trace/risk/{id}); its clicks do not open the row.
-// UI-POLISH B9: the VED column uses the shared VedBadge (same look as everywhere else).
+// Next to "Why", an icon-only Trace button (GET /trace/risk/{id}); its clicks do not open the row.
+// The VED column uses the shared VedBadge (same look as everywhere else).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -45,6 +45,7 @@ export function TopRisksTable({
       cell: (r) => (
         <span className="flex max-w-[17rem] min-w-40 flex-col gap-0.5">
           <MedicineName medicine={r.medicine} className="font-medium" />
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the row click; the facility link inside is the control */}
           <span onClick={(e) => e.stopPropagation()} className="min-w-0 text-xs text-muted">
             <FacilityName facility={r.facility} />
           </span>

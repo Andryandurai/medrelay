@@ -236,7 +236,7 @@ const en = {
       reorder: 'Reorder point {{rop}} · max {{max}} · safety {{ss}}',
       lead: 'Lead time {{days}} days',
     },
-    // Depth wave (docs/depth/optim.md): Studio "Alternatives considered" + optimiser strip, Transfers trip plan.
+    // Optimiser (docs/engines/optim.md): Studio "Alternatives considered" + optimiser strip, Transfers trip plan.
     alt: {
       title: 'Alternatives considered',
       description: 'Other facilities holding this medicine, nearest first, and the first optimiser rule each one fails.',
@@ -802,5 +802,3 @@ const ta: Widen<typeof en> = {
 
 i18n.addResourceBundle('en', 'translation', en, true, true)
 i18n.addResourceBundle('ta', 'translation', ta, true, true)
-
-export const workflowStrings = { en, ta }

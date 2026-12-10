@@ -1,4 +1,4 @@
-// RelayMotif (UI-POLISH D2): the login panel's one-shot illustration of the idea. Five facility nodes, four faint
+// RelayMotif: the login panel's one-shot illustration of the idea. Five facility nodes, four faint
 // network links, and one relay arc drawn from a donor node to a receiver node (mr-draw, 1400 ms from 200 ms); nodes
 // pop in at 300 / 700 / 1100 ms and a ring pops on the receiver at 1600 ms. It plays once, never loops, carries no
 // numbers and no risk colours, and is aria-hidden (pure decoration). Under reduced motion it renders the final frame

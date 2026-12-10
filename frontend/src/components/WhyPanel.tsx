@@ -114,6 +114,7 @@ export function WhyPanel({
         </button>
         <Tooltip content={t('why.methodHint')} align="end">
           <span
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tooltip trigger: keyboard focus shows the hint
             tabIndex={0}
             className={cn(
               'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider ring-1 ring-inset',

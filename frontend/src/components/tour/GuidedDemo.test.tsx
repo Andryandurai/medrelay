@@ -68,13 +68,13 @@ describe('command palette matching', () => {
   })
 })
 
-describe('tour steps (depth wave)', () => {
+describe('tour steps', () => {
   it('has one step per counted step, including alternatives and the copilot', () => {
     expect(TOUR_STEPS).toHaveLength(TOUR_STEP_COUNT)
     const targets = TOUR_STEPS.map((s) => s.target)
     expect(targets.indexOf(TOUR_IDS.studioAlternatives)).toBe(targets.indexOf('checks') + 1)
     expect(targets[targets.length - 1]).toBe(TOUR_IDS.copilotLauncher)
-    // the depth surfaces a judge should see: what-if right after Why, Models calibration before the copilot
+    // the analysis screens a judge should see: what-if right after Why, Models calibration before the copilot
     expect(targets.indexOf(TOUR_IDS.whatif)).toBe(targets.indexOf('why') + 1)
     expect(targets.indexOf(TOUR_IDS.modelsCalibration)).toBe(targets.length - 2)
     // the alternatives step falls back to the checks card when the table is not on the page

@@ -48,6 +48,7 @@ export function TraceButton({ type, id, what, iconOnly, className }: TraceButton
         {!iconOnly && <span>{t('trace.button')}</span>}
       </button>
       {open && (
+        // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- keeps clicks inside the drawer from reaching a clickable parent row; the drawer handles its own keys
         <span className="contents" onClick={(e) => e.stopPropagation()}>
           <TraceDrawer open={open} onClose={() => setOpen(false)} type={type} id={id} title={what} />
         </span>

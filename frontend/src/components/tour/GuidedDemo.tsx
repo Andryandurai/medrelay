@@ -1,4 +1,4 @@
-// GuidedDemo: the docked, restartable 12-step judge tour (plan 8.4, UI-POLISH A4). Mounted once in AppShell.
+// GuidedDemo: the docked, restartable 12-step judge tour. Mounted once in AppShell.
 // Renders nothing unless useTour().active (it never auto-starts). On each step it navigates to the step's page,
 // waits (MutationObserver, 4 s max) for [data-tour="<target>"], scrolls it to the centre (no smooth scroll under
 // reduced motion) and marks it with the data-tour-active attribute (teal outline, index.css). There is no overlay
@@ -147,6 +147,7 @@ function TourRunner() {
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes the non-modal tour panel; its controls are buttons
     <div
       ref={panelRef}
       role="dialog"

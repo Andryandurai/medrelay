@@ -1,10 +1,10 @@
-// Facility page (plan 8.3): /facilities/:id
+// Facility page: /facilities/:id
 // Header: type, block, cold chain (+ fridge status), data-freshness badge, active scenario label, risk counts and
 // value at expiry risk (GET /facilities/{id}, /sim/state). Inventory table from GET /inventory?facility_id= with
 // CoverRibbon + RiskChip; each row opens /medicine/:facilityId/:medicineId.
-// UI-POLISH B9: numeric facts (value at risk, risk counts) use the shared metric scale (text-metric-sm); quantities
+// Numeric facts (value at risk, risk counts) use the shared metric scale (text-metric-sm); quantities
 // carry their unit via unitLabel ('40 tablets').
-// Depth surfacing: a "Data trust" card (GET /quality/summary + /quality/issues?facility_id=) under the facts: score
+// A "Data trust" card (GET /quality/summary + /quality/issues?facility_id=) under the facts: score
 // out of 100, counts by severity, plain explanation + the API's formula, the latest run's issues and an honest note.
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'

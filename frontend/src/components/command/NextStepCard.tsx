@@ -1,4 +1,4 @@
-// NextStepCard (Command Centre, UI-POLISH B8): one sentence that tells a facility or read-only user what to do next.
+// NextStepCard (Command Centre): one sentence that tells a facility or read-only user what to do next.
 // Shown only for FACILITY-scope users, or users with audit:read but not proposal:approve (Admin and Officer never
 // see it: their KPI card and approval queue already serve them). The first matching rule wins; every count and
 // value comes from the API:

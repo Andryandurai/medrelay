@@ -1,4 +1,4 @@
-// Tamil UI strings. Medicine names stay in English generic names (plan 8.4). Keep keys in sync with en.ts.
+// Tamil UI strings. Medicine names stay in English generic names. Keep keys in sync with en.ts.
 import type { Messages } from './en'
 
 export const ta: Messages = {
@@ -118,7 +118,6 @@ export const ta: Messages = {
     search: 'தேடு',
     all: 'அனைத்தும்',
     days: 'நாட்கள்',
-    beingBuilt: 'இந்தத் திரை உருவாக்கப்படுகிறது. தரவு விரைவில் இங்கே தோன்றும்.',
     notFound: 'பக்கம் கிடைக்கவில்லை',
     backHome: 'கட்டுப்பாட்டு மையத்துக்குத் திரும்பு',
     simulation: 'உருவகம்',

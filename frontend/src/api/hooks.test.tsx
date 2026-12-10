@@ -1,4 +1,4 @@
-// Depth-wave hooks: impact passes replications explicitly (number arg = fast first view, replications=1), uploads go
+// API hooks: impact passes replications explicitly (number arg = fast first view, replications=1), uploads go
 // as multipart, what-if waits for ids, and applying an upload invalidates every query.
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
@@ -12,7 +12,7 @@ function wrapper(client = makeQueryClient()) {
 
 const ok = (body: unknown) => async () => new Response(JSON.stringify(body), { status: 200 })
 
-describe('depth hooks', () => {
+describe('impact, what-if and upload hooks', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('useRunImpact: mutate(90) asks for 1 replication; params pass through', async () => {

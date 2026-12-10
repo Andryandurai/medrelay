@@ -1,4 +1,4 @@
-// Tiny SVG chart helpers shared by the Models / Impact / Methodology depth panels (no chart package needed for
+// Tiny SVG chart helpers shared by the Models / Impact / Methodology panels (no chart package needed for
 // these small, fixed-size charts). All charts draw in a viewBox and scale with `w-full h-auto`.
 
 /** Linear scale: maps [d0, d1] to [r0, r1]. */
@@ -41,7 +41,7 @@ export function niceMax(v: number): number {
 export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 /** Chart colours (tokens only; risk colours are never used for these neutral measures). */
-export const C = {
+export const CHART_COLORS = {
   brand: 'var(--mr-brand)',
   brandInk: 'var(--mr-brand-ink)',
   brandSoft: 'var(--mr-brand-soft)',

@@ -41,6 +41,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { SkeletonText } from '@/components/ui/skeleton'
 import { formatDate, formatINR, formatNumber } from '@/lib/format'
+import { safeInternalPath } from '@/lib/safePath'
 import { cn } from '@/lib/utils'
 import type { Exchange } from './history'
 
@@ -91,7 +92,7 @@ const TOOLS = new Set([
 
 /** Only in-app routes ("/medicine/2/3", "/redistribution?proposal=4"); anything else is not rendered as a link. */
 export function safeLink(link: unknown): string | null {
-  return typeof link === 'string' && link.startsWith('/') && !link.startsWith('//') ? link : null
+  return safeInternalPath(link)
 }
 
 /** True when the parser's top reading was a close call and the runner-up reading is offered as the first suggestion. */
