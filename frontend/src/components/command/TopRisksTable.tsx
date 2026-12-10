@@ -2,6 +2,7 @@
 // ribbon, stockout range P10-P90 (days) with the P50 date, VED, RiskChip and a "Why" button that opens the
 // WhyPanel in a drawer. Row click -> /medicine/:facilityId/:medicineId.
 // Props: limit? (default 10), facilityId? (focus filter), className.
+// Depth surfacing: next to "Why", an icon-only Trace button (GET /trace/risk/{id}); its clicks do not open the row.
 // UI-POLISH B9: the VED column uses the shared VedBadge (same look as everywhere else).
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,6 +16,7 @@ import { FacilityName, MedicineName, VedBadge } from '@/components/EntityName'
 import { RiskChip, levelRank } from '@/components/RiskChip'
 import { SectionCard } from '@/components/SectionCard'
 import { WhyPanel } from '@/components/WhyPanel'
+import { TraceButton } from '@/components/trace'
 import { Button, buttonClasses } from '@/components/ui/button'
 import { Drawer } from '@/components/ui/dialog'
 import { EmptyState } from '@/components/ui/states'
@@ -97,18 +99,21 @@ export function TopRisksTable({
       header: <span className="sr-only">{t('command.col.why')}</span>,
       align: 'right',
       cell: (r) => (
-        <Button
-          variant="ghost"
-          size="sm"
-          aria-label={`${t('actions.why')} ${r.medicine.name} · ${r.facility.name}`}
-          onClick={(e) => {
-            e.stopPropagation()
-            setWhy(r)
-          }}
-        >
-          <HelpCircle className="size-4" aria-hidden />
-          {t('actions.why')}
-        </Button>
+        <span className="inline-flex items-center justify-end gap-0.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-label={`${t('actions.why')} ${r.medicine.name} · ${r.facility.name}`}
+            onClick={(e) => {
+              e.stopPropagation()
+              setWhy(r)
+            }}
+          >
+            <HelpCircle className="size-4" aria-hidden />
+            {t('actions.why')}
+          </Button>
+          <TraceButton type="risk" id={r.id} iconOnly what={`${r.facility.name} × ${r.medicine.display_name || r.medicine.name}`} className="-my-1" />
+        </span>
       ),
     },
   ]

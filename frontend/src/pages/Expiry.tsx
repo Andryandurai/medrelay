@@ -4,6 +4,8 @@
 // UI-POLISH D4: the page opens on the answer: with no ?item, the highest-value at-risk batch is selected once (on the
 // first data) so its Why is visible; KPI cards are neutral; the selected row uses the DataTable's teal edge; rows
 // stay on one line (lot no-wrap, facility truncated with a title); the sections enter with mr-stagger.
+// Depth surfacing: every row ends with an icon-only Trace button (GET /trace/expiry/{row id}); the Why card of the
+// selected row has a labelled Trace button too. Trace clicks do not select the row.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -19,6 +21,7 @@ import { KpiCard } from '@/components/KpiCard'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionCard } from '@/components/SectionCard'
 import { WhyPanel } from '@/components/WhyPanel'
+import { TraceButton } from '@/components/trace'
 import { Button } from '@/components/ui/button'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -88,6 +91,9 @@ export default function Expiry() {
   const selected = rows.find((r) => r.id === selectedId) ?? null
   const batchesAtRisk = (data?.items ?? []).filter((r) => r.units_at_risk > 0).length
 
+  const traceWhat = (r: ExpiryRow) =>
+    `${t('expiry.lot')} ${r.lot_no} · ${r.medicine.display_name || r.medicine.name} · ${r.facility.name}`
+
   const columns: Column<ExpiryRow>[] = [
     {
       key: 'medicine',
@@ -156,6 +162,12 @@ export default function Expiry() {
       header: t('expiry.action'),
       cell: (r) => <ActionBadge action={r.action} medicine={r.medicine} />,
       sortValue: (r) => r.action,
+    },
+    {
+      key: 'trace',
+      header: <span className="sr-only">{t('trace.button')}</span>,
+      cell: (r) => <TraceButton type="expiry" id={r.id} iconOnly what={traceWhat(r)} className="-my-2" />,
+      align: 'right',
     },
   ]
 
@@ -314,7 +326,11 @@ export default function Expiry() {
               />
             </SectionCard>
 
-            <SectionCard title={t('expiry.whyTitle')} className="xl:sticky xl:top-20 xl:self-start">
+            <SectionCard
+              title={t('expiry.whyTitle')}
+              className="xl:sticky xl:top-20 xl:self-start"
+              actions={selected ? <TraceButton type="expiry" id={selected.id} what={traceWhat(selected)} /> : undefined}
+            >
               {selected ? (
                 <div className="space-y-3">
                   <div className="flex flex-wrap items-center gap-2 text-sm">

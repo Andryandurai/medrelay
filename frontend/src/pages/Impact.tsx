@@ -1,19 +1,26 @@
-// Impact (plan 8.3, demo step 8): POST /sim/impact?days= replays simulated days under three policies (reactive,
-// static max-min, MedRelay). Shows per-KPI comparison bars (Recharts small multiples) and a KPI table, always
-// labelled "Simulated outcome on simulated data". A 404 means the simulator is not deployed yet: friendly state.
-// UI-POLISH D1: ImpactHeadline states the result first; the simulation label is a neutral chip (never a risk
-// colour) that stays visible while the run is pending; 'Run again' keeps the last result on screen at half opacity
-// next to the spinner line (skeletons only on the first run).
+// Impact (plan 8.3, demo step 8; depth/impact): POST /sim/impact replays simulated days under three policies
+// (reactive, static max-min, MedRelay). Flow: a fast single replay first (replications=1, ~1 s); then, when the user
+// presses "Show uncertainty", 20 demand replications ("Computing 20 replications…"; CPU-heavy on a small server, so it
+// never starts on its own), after which the view upgrades in place: means with 90% replication ranges, the paired comparison vs BOTH baselines (win share, sign test), cost-effectiveness and the
+// forecasting-vs-transfers attribution. The sensitivity tornado is on demand (button; sensitivity=true, slower).
+// The headline compares MedRelay with static max-min (the strong baseline) first and reactive (the weak one) second.
+// Always labelled "Simulated outcome on simulated data" (a neutral chip, visible while running). A 404/405/501 means
+// the simulator is not deployed: friendly state. 'Run again' keeps the last result on screen at half opacity.
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { BarChart3, FlaskConical, Hammer, Play, RotateCcw } from 'lucide-react'
+import { BarChart3, FlaskConical, Hammer, Play, RotateCcw, SlidersHorizontal } from 'lucide-react'
 import '@/components/impact/i18n'
-import { useRunImpact } from '@/api/hooks'
+import { qk, useImpact, useRunImpact } from '@/api/hooks'
 import type { ImpactOut } from '@/api/types'
 import { isApiError } from '@/api/client'
+import { AttributionWaterfall, CostEffectiveness, SensitivityTornado } from '@/components/impact/DepthPanels'
 import { ImpactCharts } from '@/components/impact/ImpactCharts'
 import { ImpactHeadline } from '@/components/impact/ImpactHeadline'
 import { ImpactTable } from '@/components/impact/ImpactTable'
+import { replicationCount } from '@/components/impact/kpis'
+import { UncertaintyPanel } from '@/components/impact/UncertaintyPanel'
+import { MethodNotes } from '@/components/models/MethodNotes'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionCard } from '@/components/SectionCard'
 import { Button } from '@/components/ui/button'
@@ -25,6 +32,7 @@ import { cn } from '@/lib/utils'
 import { useCan } from '@/stores/auth'
 
 const DAY_OPTIONS = [30, 60, 90]
+const REPLICATIONS = 20
 
 function SimulationLabel({ text }: { text: string }) {
   return (
@@ -41,11 +49,12 @@ function SimulationLabel({ text }: { text: string }) {
 export default function Impact() {
   const { t, i18n } = useTranslation()
   const canRun = useCan('impact:run')
+  const qc = useQueryClient()
   const impact = useRunImpact()
   const [days, setDays] = useState(90)
   const started = useRef(false)
 
-  // Demo step 8: open the page and see 90 days side by side. Auto-run once when allowed.
+  // Demo step 8: open the page and see 90 days side by side. Auto-run once (fast: 1 replication) when allowed.
   useEffect(() => {
     if (canRun && !started.current) {
       started.current = true
@@ -53,16 +62,51 @@ export default function Impact() {
     }
   }, [canRun, impact])
 
-  // Keep the last successful result: a re-run resets the mutation's data, but the old charts stay (dimmed).
+  // Keep the last successful single replay: a re-run resets the mutation's data, but the old view stays (dimmed).
   const [last, setLast] = useState<ImpactOut | null>(null)
   if (impact.data && impact.data !== last) setLast(impact.data)
-  const data = impact.data ?? last ?? undefined
+  const single = impact.data ?? last ?? undefined
+  const runDays = single?.days
+
+  // Then, on request, 20 replications for the same horizon (cached server-side by state after the first call). Once
+  // asked in this visit, later re-runs upgrade too.
+  const [wantReps, setWantReps] = useState(false)
+  const reps = useImpact(runDays ? { days: runDays, replications: REPLICATIONS } : undefined, {
+    enabled: canRun && !!runDays && !impact.isPending && wantReps,
+  })
+  // Only a current result for the replay on screen: same horizon and start date, not invalidated by a later workflow
+  // action or day advance, and not being refetched (the computing note shows over the single replay instead). Plain
+  // age is fine: the server caches by state, so an unchanged state gives the same numbers.
+  const invalidated =
+    reps.isStale && !!runDays && !!qc.getQueryState(qk.impact(runDays, REPLICATIONS, false))?.isInvalidated
+  const repData =
+    reps.data && reps.data.days === runDays && reps.data.start_date === single?.start_date && !invalidated && !reps.isFetching
+      ? reps.data
+      : undefined
+  const data = repData ?? single
+  const upgrading = !!single && !repData && reps.isFetching
+  const upgradeFailed = wantReps && !!single && !repData && reps.isError && !reps.isFetching
+  const canAskReps = canRun && !!single && !repData && !reps.isFetching && !impact.isPending && !upgradeFailed
+
+  // Sensitivity (tornado): only on request, for the shown horizon.
+  const [sensFor, setSensFor] = useState<number | null>(null)
+  const sens = useImpact(runDays ? { days: runDays, replications: REPLICATIONS, sensitivity: true } : undefined, {
+    enabled: canRun && !!runDays && sensFor === runDays,
+  })
+  // Same rule as the replications: never show a sensitivity run of an earlier state as current.
+  const sensInvalidated =
+    sens.isStale && !!runDays && !!qc.getQueryState(qk.impact(runDays, REPLICATIONS, true))?.isInvalidated
+  const sensData =
+    sens.data && sens.data.days === runDays && sens.data.start_date === single?.start_date && !sensInvalidated && !sens.isFetching
+      ? sens.data.sensitivity
+      : undefined
+
   const rerunning = impact.isPending && !!data
   // 405 too: until the route exists, the server's SPA fallback answers POST /sim/impact with 405.
-  const notAvailable =
-    isApiError(impact.error) && [404, 405, 501].includes(impact.error.status)
+  const notAvailable = isApiError(impact.error) && [404, 405, 501].includes(impact.error.status)
   // The API's label is English; the Tamil UI shows the same caveat in Tamil (same meaning, impact.label).
   const label = (i18n.language !== 'ta' && data?.label) || t('impact.label')
+  const n = replicationCount(data)
 
   return (
     <>
@@ -92,7 +136,11 @@ export default function Impact() {
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SimulationLabel text={label} />
-        {data && <span className="text-sm text-muted tabular-nums">{t('impact.seed', { seed: data.seed, days: data.days })}</span>}
+        {data && (
+          <span className="text-sm text-muted tabular-nums">
+            {t('impact.seed', { seed: data.seed, days: data.days })} · {n > 1 ? t('impact.reps', { n }) : t('impact.rep0')}
+          </span>
+        )}
       </div>
 
       {!canRun && !data && (
@@ -104,7 +152,7 @@ export default function Impact() {
       {rerunning && (
         <p className="mb-3 flex items-center gap-2 text-sm text-muted" role="status">
           <Spinner size={16} />
-          {t('impact.running', { days: impact.variables ?? days })}
+          {t('impact.running', { days: typeof impact.variables === 'number' ? impact.variables : days })}
         </p>
       )}
 
@@ -112,7 +160,7 @@ export default function Impact() {
         <div className="space-y-5" aria-busy="true">
           <p className="flex items-center gap-2 text-sm text-muted" role="status">
             <Spinner size={16} />
-            {t('impact.running', { days: impact.variables ?? days })}
+            {t('impact.running', { days: typeof impact.variables === 'number' ? impact.variables : days })}
           </p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {Array.from({ length: 6 }, (_, i) => (
@@ -136,7 +184,7 @@ export default function Impact() {
             }
           />
         </div>
-      ) : impact.isError && !impact.isPending ? (
+      ) : impact.isError && !impact.isPending && !data ? (
         <div className="rounded-xl border border-line bg-surface">
           <ErrorState error={impact.error} onRetry={canRun ? () => impact.mutate(days) : undefined} />
         </div>
@@ -150,12 +198,94 @@ export default function Impact() {
           aria-busy={rerunning || undefined}
         >
           <ImpactHeadline data={data} />
+
+          {upgrading && (
+            <p className="flex items-center gap-2 text-sm text-muted" role="status">
+              <Spinner size={16} />
+              {t('impact.computing')}
+            </p>
+          )}
+          {canAskReps && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-muted">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setWantReps(true)
+                  if (wantReps) void reps.refetch()
+                }}
+              >
+                <BarChart3 className="size-4" aria-hidden />
+                {t('impact.showReps', { n: REPLICATIONS })}
+              </Button>
+              <span>{t('impact.showRepsHint', { n: REPLICATIONS })}</span>
+            </div>
+          )}
+          {upgradeFailed && (
+            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-muted" role="note">
+              {t('impact.upgradeFailed')}
+              <Button variant="outline" size="sm" onClick={() => reps.refetch()}>
+                <RotateCcw className="size-4" aria-hidden />
+                {t('impact.retryReps')}
+              </Button>
+            </div>
+          )}
+
+          <SectionCard title={t('impact.unc.title')} description={t('impact.unc.hint')}>
+            <UncertaintyPanel data={data} pending={upgrading} />
+          </SectionCard>
+
           <SectionCard title={t('impact.comparison')} description={t('impact.comparisonHint')}>
-            <ImpactCharts policies={data.policies} />
+            <ImpactCharts data={data} />
           </SectionCard>
+
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <SectionCard title={t('impact.ce.title')} description={t('impact.ce.hint')}>
+              <CostEffectiveness data={data} />
+            </SectionCard>
+            <SectionCard title={t('impact.attr.title')} description={t('impact.attr.hint')}>
+              <AttributionWaterfall data={data} />
+            </SectionCard>
+          </div>
+
+          <SectionCard
+            title={t('impact.sens.title')}
+            description={t('impact.sens.hint')}
+            icon={SlidersHorizontal}
+            actions={
+              canRun && !sensData ? (
+                <Button
+                  variant="outline"
+                  onClick={() => (sens.isError ? sens.refetch() : setSensFor(runDays ?? null))}
+                  loading={sens.isFetching}
+                  disabled={!runDays}
+                >
+                  <SlidersHorizontal className="size-4" aria-hidden />
+                  {t('impact.sens.run')}
+                </Button>
+              ) : undefined
+            }
+          >
+            {sensData ? (
+              <SensitivityTornado s={sensData} />
+            ) : sens.isFetching ? (
+              <p className="flex items-center gap-2 text-sm text-muted" role="status">
+                <Spinner size={16} />
+                {t('impact.sens.running')}
+              </p>
+            ) : sens.isError ? (
+              <p className="text-sm text-muted" role="note">
+                {t('impact.sens.error')}
+              </p>
+            ) : (
+              <p className="text-sm text-muted">{t('impact.sens.hint')}</p>
+            )}
+          </SectionCard>
+
           <SectionCard title={t('impact.table')} description={label} bodyClassName="p-0">
-            <ImpactTable policies={data.policies} />
+            <ImpactTable data={data} />
           </SectionCard>
+
+          <MethodNotes notes={[t('impact.notes.crn'), t('impact.notes.horizon'), t('impact.notes.proxy'), t('impact.notes.sim')]} />
         </div>
       )}
     </>

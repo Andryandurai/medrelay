@@ -1,5 +1,7 @@
-// Guided demo steps (plan 8.4, UI-POLISH A4): route + data-tour target + copy keys (tour.s1..s8 in en.ts/ta.ts).
-// The copy has no numbers: every number the judge reads comes from the page itself.
+// Guided demo steps (plan 8.4, UI-POLISH A4): route + data-tour target + copy keys (tour.s1..s8, tour.alternatives,
+// tour.copilot in en.ts/ta.ts). The copy has no numbers: every number the judge reads comes from the page itself.
+// Depth wave: 12 steps (what-if after Why, Models calibration before the copilot). Page agents place the TOUR_IDS below as data-tour attributes (data-tour={TOUR_IDS.x}); a
+// missing target never blocks the tour (the runner waits 4 s, tries the fallback, then shows a note).
 // route(ctx) builds the page URL from the resolved Scenario 0 context; when something is missing it returns the
 // page without the ids, and `needs` tells the runner to show the panel without a highlight.
 import type { QueryClient } from '@tanstack/react-query'
@@ -8,6 +10,26 @@ import { qk } from '@/api/hooks'
 import type { FacilitySummary, Medicine, Proposal } from '@/api/types'
 
 export type TourCtx = { facilityA: number | null; medicineX: number | null; proposalBA: number | null }
+
+/** data-tour ids for the depth wave. Use the constant, not the string. */
+export const TOUR_IDS = {
+  /** Studio proposal detail: the "Alternatives considered" table (tour step 6). Owner: Studio page. */
+  studioAlternatives: 'tour-studio-alternatives',
+  /** Top-bar "Ask MedRelay" button (tour step 10). Owner: shared (CopilotLauncher). */
+  copilotLauncher: 'tour-copilot-launcher',
+  /** Models page: the calibration chart (tour step 11). Owner: Models page. */
+  modelsCalibration: 'tour-models-calibration',
+  /** Medicine detail: the what-if panel (tour step 5). Owner: Medicine page. */
+  whatif: 'tour-whatif',
+  /** Medicine detail: the backtest panel (reserved). Owner: Medicine page. */
+  forecastBacktest: 'tour-forecast-backtest',
+  /** Impact page: the uncertainty / paired panel (reserved). Owner: Impact page. */
+  impactUncertainty: 'tour-impact-uncertainty',
+  /** How it works page: the engine cards (reserved). Owner: Methodology page. */
+  methodology: 'tour-methodology',
+  /** Data & trust page: the audit-chain verify card (reserved). Owner: Data page. */
+  auditVerify: 'tour-audit-verify',
+} as const
 
 export type TourStep = {
   /** data-tour target id (the owner page sets data-tour="<id>"). */
@@ -33,10 +55,26 @@ export const TOUR_STEPS: TourStep[] = [
   { target: 'network-pulse', route: () => '/', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body' },
   { target: 'forecast', route: medicineRoute, needs: ['facilityA', 'medicineX'], titleKey: 'tour.s3.title', bodyKey: 'tour.s3.body' },
   { target: 'why', route: medicineRoute, needs: ['facilityA', 'medicineX'], titleKey: 'tour.s4.title', bodyKey: 'tour.s4.body' },
+  { target: TOUR_IDS.whatif, route: medicineRoute, needs: ['facilityA', 'medicineX'], titleKey: 'tour.whatif.title', bodyKey: 'tour.whatif.body' },
   { target: 'checks', route: studioRoute, needs: ['proposalBA'], titleKey: 'tour.s5.title', bodyKey: 'tour.s5.body' },
+  {
+    target: TOUR_IDS.studioAlternatives,
+    fallback: 'checks',
+    route: studioRoute,
+    needs: ['proposalBA'],
+    titleKey: 'tour.alternatives.title',
+    bodyKey: 'tour.alternatives.body',
+  },
   { target: 'approve', route: studioRoute, needs: ['proposalBA'], titleKey: 'tour.s6.title', bodyKey: 'tour.s6.body' },
   { target: 'transfers-board', route: () => '/transfers', titleKey: 'tour.s7.title', bodyKey: 'tour.s7.body' },
   { target: 'clock', route: () => '/time-machine', titleKey: 'tour.s8.title', bodyKey: 'tour.s8.body' },
+  { target: TOUR_IDS.modelsCalibration, route: () => '/models', titleKey: 'tour.models.title', bodyKey: 'tour.models.body' },
+  {
+    target: TOUR_IDS.copilotLauncher,
+    route: () => '/models',
+    titleKey: 'tour.copilot.title',
+    bodyKey: 'tour.copilot.body',
+  },
 ]
 
 /**

@@ -1,11 +1,13 @@
 // Audit log (perm audit:read; the route is already guarded): filter by entity and user (sent to GET /audit), plus a
-// free-text search on the loaded rows; each row expands to a before/after view.
+// free-text search on the loaded rows; each row expands to a before/after view. The strip at the top shows the
+// hash-chain verification (GET /audit/verify) with a link to checkpoints and receipts on /data?tab=integrity.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScrollText } from 'lucide-react'
 import '@/components/admin/i18n'
 import { useAudit } from '@/api/hooks'
 import { AuditTable } from '@/components/admin/AuditTable'
+import { AuditIntegrityStrip } from '@/components/data/AuditIntegrity'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionCard } from '@/components/SectionCard'
 import { Input } from '@/components/ui/input'
@@ -54,6 +56,7 @@ export default function Audit() {
   return (
     <>
       <PageHeader title={t('nav.audit')} icon={ScrollText} description={t('audit.description')} />
+      <AuditIntegrityStrip />
       <SectionCard
         title={t('nav.audit')}
         description={

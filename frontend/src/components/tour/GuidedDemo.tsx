@@ -1,4 +1,4 @@
-// GuidedDemo: the docked, restartable 8-step judge tour (plan 8.4, UI-POLISH A4). Mounted once in AppShell.
+// GuidedDemo: the docked, restartable 12-step judge tour (plan 8.4, UI-POLISH A4). Mounted once in AppShell.
 // Renders nothing unless useTour().active (it never auto-starts). On each step it navigates to the step's page,
 // waits (MutationObserver, 4 s max) for [data-tour="<target>"], scrolls it to the centre (no smooth scroll under
 // reduced motion) and marks it with the data-tour-active attribute (teal outline, index.css). There is no overlay
@@ -65,7 +65,11 @@ function TourRunner() {
   const qc = useQueryClient()
   const [ctx, setCtx] = useState<TourCtx | null>(null)
   const [missing, setMissing] = useState(false)
+  // Wide screens: dock the panel bottom-right for a step whose target it would cover less there (e.g. the forecast
+  // chart, whose stock-out gap sits bottom-left).
+  const [dockRight, setDockRight] = useState(false)
   const titleRef = useRef<HTMLHeadingElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
   const s = TOUR_STEPS[Math.min(step, TOUR_STEPS.length - 1)]
   const last = step >= TOUR_STEP_COUNT - 1
 
@@ -86,6 +90,7 @@ function TourRunner() {
     const signal = { cancelled: false }
     clearActive()
     setMissing(false)
+    setDockRight(false)
     const route = s.route(ctx)
     const here = locRef.current.pathname + locRef.current.search
     if (here !== route) navigate(route)
@@ -100,7 +105,25 @@ function TourRunner() {
         setMissing(true)
         return
       }
-      el.scrollIntoView?.({ block: 'center', behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+      // A target that fits between the sticky top bar and the docked panel starts just below the bar, so the panel
+      // never covers it (e.g. the Scenario 0 table's last row); a tall one (e.g. the Studio's "Alternatives
+      // considered" list) starts there too, so its title stays in view. Anything else is centred.
+      const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth'
+      const rect = el.getBoundingClientRect()
+      const barBottom = document.querySelector('header.sticky')?.getBoundingClientRect().bottom ?? 0
+      const panelTop = panelRef.current?.getBoundingClientRect().top ?? window.innerHeight
+      const fitsAbovePanel = rect.height > 0 && rect.height <= panelTop - barBottom - 24
+      if (rect.height > window.innerHeight * 0.6 || fitsAbovePanel) {
+        window.scrollTo?.({ top: Math.max(0, rect.top + window.scrollY - barBottom - 12), behavior })
+      } else {
+        el.scrollIntoView?.({ block: 'center', behavior })
+      }
+      const w = panelRef.current?.getBoundingClientRect().width ?? 0
+      if (window.innerWidth >= 1024 && w > 0 && !fitsAbovePanel) {
+        const overlapX = (x0: number) => Math.max(0, Math.min(x0 + w, rect.right) - Math.max(x0, rect.left))
+        const leftX = collapsed ? 88 : 256 // lg:left-[5.5rem] / lg:left-[16rem]
+        setDockRight(overlapX(window.innerWidth - 16 - w) < overlapX(leftX))
+      }
       el.setAttribute('data-tour-active', '')
     })
     return () => {
@@ -125,6 +148,7 @@ function TourRunner() {
 
   return (
     <div
+      ref={panelRef}
       role="dialog"
       aria-modal="false"
       aria-labelledby="mr-tour-title"
@@ -136,7 +160,7 @@ function TourRunner() {
       }}
       className={cn(
         'fixed bottom-4 left-4 z-[45] w-[min(24rem,calc(100vw-2rem))] animate-slide-up rounded-xl border border-line-strong bg-surface p-4 shadow-pop',
-        collapsed ? 'lg:left-[5.5rem]' : 'lg:left-[16rem]',
+        dockRight ? 'lg:right-4 lg:left-auto' : collapsed ? 'lg:left-[5.5rem]' : 'lg:left-[16rem]',
       )}
     >
       <div className="flex items-start gap-2">

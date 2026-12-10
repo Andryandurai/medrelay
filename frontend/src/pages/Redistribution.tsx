@@ -4,6 +4,9 @@
 // UI-POLISH C1/C4: the checks card is the guided demo's 'checks' target; the proposals card header explains how
 // priority is ranked (tooltip on hover and keyboard focus); the description adds one calm line that the simulated
 // clock never approves anything (backend D32: advancing days without approving lets new risks accumulate).
+// Depth wave (docs/depth/optim.md): a compact optimiser strip (GET /proposals/solver-stats, not for pharmacists) above
+// the grid; under the route map an "Alternatives considered" panel (the proposal detail's `alternatives`, tour target
+// tour-studio-alternatives); a Trace button on the selected proposal (GET /trace/proposal/{id}).
 import { useEffect, useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -15,10 +18,13 @@ import { PageHeader } from '@/components/PageHeader'
 import { levelRank, RiskChip } from '@/components/RiskChip'
 import { SectionCard } from '@/components/SectionCard'
 import { WhyPanel } from '@/components/WhyPanel'
+import { AlternativesPanel } from '@/components/studio/AlternativesPanel'
 import { ProposalActions } from '@/components/studio/ProposalActions'
 import { ProposalFilters, ProposalList } from '@/components/studio/ProposalList'
 import { RouteMap } from '@/components/studio/RouteMap'
 import { STATUS_GROUPS, type StatusGroupKey } from '@/components/studio/shared'
+import { SolverStrip } from '@/components/studio/SolverStrip'
+import { TraceButton } from '@/components/trace'
 import { SkeletonText } from '@/components/ui/skeleton'
 import { Tooltip } from '@/components/ui/tooltip'
 import { EmptyState, ErrorState } from '@/components/ui/states'
@@ -79,6 +85,7 @@ export default function Redistribution() {
         icon={ArrowLeftRight}
         description={`${t('wf.studio.description')} ${t('wf.studio.clockNote')}`}
       />
+      <SolverStrip className="mb-4" />
       <div className="grid gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)_minmax(0,24rem)]">
         <SectionCard
           title={t('wf.studio.proposals')}
@@ -150,10 +157,29 @@ export default function Redistribution() {
             <div id="studio-detail" className="flex min-w-0 scroll-mt-12 flex-col gap-4 lg:col-start-2 xl:col-start-2 xl:row-start-1">
               <SectionCard
                 title={<MedicineName medicine={proposal.medicine} showMeta />}
-                actions={<RiskChip level={proposal.receiver_level} />}
+                actions={
+                  <>
+                    <TraceButton
+                      type="proposal"
+                      id={proposal.id}
+                      what={`${proposal.from_facility.name} → ${proposal.to_facility.name}`}
+                    />
+                    <RiskChip level={proposal.receiver_level} />
+                  </>
+                }
               >
                 <RouteMap proposal={proposal} />
               </SectionCard>
+              {!detail.error && (
+                <AlternativesPanel
+                  key={proposal.id}
+                  proposal={
+                    detail.data?.id === proposal.id
+                      ? { ...detail.data, alternatives: detail.data.alternatives ?? [] }
+                      : { ...proposal, alternatives: undefined }
+                  }
+                />
+              )}
               <SectionCard title={t('why.title')}>
                 <WhyPanel subject_type="proposal" subject_id={proposal.id} />
               </SectionCard>

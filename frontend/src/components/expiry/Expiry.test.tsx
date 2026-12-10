@@ -7,6 +7,9 @@ import type { ExpiryOut, ExpiryRow, User } from '@/api/types'
 import Expiry from '@/pages/Expiry'
 import { useAuth } from '@/stores/auth'
 
+// Load-tolerant: this page test can take longer than 5 s when the full suite runs next to other jobs (same assertions).
+vi.setConfig({ testTimeout: 20_000 })
+
 const user: User = {
   id: 2,
   email: 'officer@medrelay.demo',

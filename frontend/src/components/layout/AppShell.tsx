@@ -1,7 +1,7 @@
 // AppShell: SIMULATED DATA ribbon + collapsible left sidebar (drawer under 1024 px) + top bar + page outlet.
 // Pages render inside <main id="main">; they should start with <PageHeader/>. Each page fades in (animate-page-in,
 // keyed on the pathname only, so ?query changes do not re-animate) while the shell stays still. Also mounts the
-// guided demo panel (GuidedDemo) and the Ctrl K command palette once.
+// guided demo panel (GuidedDemo), the Ctrl K command palette and the copilot host (Ctrl / drawer) once.
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { SimulatedRibbon } from '../SimulatedRibbon'
 import { Drawer } from '../ui/dialog'
 import { GuidedDemo } from '../tour/GuidedDemo'
+import { CopilotHost, CopilotLauncher } from '../copilot/CopilotLauncher'
 import { CommandPalette } from './CommandPalette'
 import { Sidebar } from './Sidebar'
 import { LanguageSwitch, ThemeToggle, TopBar } from './TopBar'
@@ -42,6 +43,9 @@ export function AppShell() {
       </aside>
       <Drawer open={mobileOpen} onClose={() => setMobileOpen(false)} side="left" width="17rem" title="MedRelay">
         <Sidebar showLogo={false} onNavigate={() => setMobileOpen(false)} />
+        <div className="border-t border-line p-2" onClick={() => setMobileOpen(false)}>
+          <CopilotLauncher variant="menu" />
+        </div>
         <div className="flex items-center gap-2 border-t border-line p-4 sm:hidden">
           <LanguageSwitch />
           <ThemeToggle />
@@ -57,6 +61,7 @@ export function AppShell() {
       </div>
       <GuidedDemo />
       <CommandPalette />
+      <CopilotHost />
     </div>
   )
 }

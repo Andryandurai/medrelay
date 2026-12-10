@@ -207,7 +207,8 @@ large and positive (below).
 ### `GET /api/v1/proposals/solver-stats`
 
 Roles: ADMIN, OFFICER, AUDITOR, WAREHOUSE. PHARMACIST gets 403 and an unauthenticated call gets 401. It
-returns the latest run's optimise-step statistics. The route is declared before `/{proposal_id}`.
+returns the latest run's optimise-step statistics. The route is declared before `/{proposal_id}`. The example below
+is from the pre-merge seed; the merged seed's totals are in the seed note under "Optimiser transparency".
 
 ```json
 {
@@ -338,6 +339,12 @@ times were measured while other agents were running test suites on the same mach
 
 **Optimiser transparency (14 medicines with donors and receivers):**
 
+> **Seed note (10 Dec).** The table and bullets below were measured on the pre-merge seed of the `depth/optim`
+> branch. On the merged seed (`main`, all six depth packages) the same comparison covers **16 medicines**:
+> objective **121,521 vs 137,297 (CP-SAT 11.49 % lower)**, unmet units **392 vs 391 (CP-SAT one unit worse)**,
+> waste units 7 vs 5, trips 31 vs 48, trip cost ₹25,896 vs ₹40,407. The Studio's solver strip and the
+> How it works page show the current run's values live, so read the figures below as one measured example.
+
 | | CP-SAT | Greedy (same instances) |
 |---|---|---|
 | Objective (sum) | **116,432** | 135,186 (CP-SAT is 13.87% lower) |
@@ -350,7 +357,8 @@ times were measured while other agents were running test suites on the same mach
   variables and 794 constraints in total. Median solve time is 10 ms.
 * CP-SAT improves 11 medicines, ties 3 and is never worse. Improvement per medicine runs from 0% to 79.8%.
 * The objective trade-off is visible in the numbers: CP-SAT accepts **5 more expiring units** (weight 10 each) to
-  save **14 trips** and **₹14,034** of trip cost, while still covering 17 more units of need.
+  save **14 trips** and **₹14,034** of trip cost, while still covering 17 more units of need (pre-merge seed; on
+  the merged seed CP-SAT saves 17 trips and ₹14,511 but leaves one more unit unmet, 392 vs 391).
 
 **Alternatives (35 proposals):** 175 rows, and every proposal has 5. By reason: NO_SURPLUS 99,
 HIGHER_COST 58, OWN_RISK 17, SAFETY_STOCK 1. Route and shelf-life reasons do not occur on a normal seed day

@@ -1,6 +1,8 @@
 // Fetch wrapper for /api/v1: JSON in/out, Bearer token from the auth store, 401 -> logout,
 // errors thrown as ApiError(status, detail), and a blob download helper for PDFs.
 // The auth store registers itself through setAuthBridge() (avoids an import cycle).
+// Multipart uploads (POST /uploads/{kind}) go through api.postForm(path, formData): no JSON content type, the
+// browser sets the multipart boundary.
 
 export const API_BASE = '/api/v1'
 
@@ -65,6 +67,8 @@ function detailFrom(body: unknown, fallback: string): string {
 export type RequestOptions = {
   query?: Query
   body?: unknown
+  /** multipart/form-data body (file uploads); takes precedence over `body`. */
+  form?: FormData
   signal?: AbortSignal
   /** Send the Bearer token (default true). */
   auth?: boolean
@@ -72,7 +76,7 @@ export type RequestOptions = {
 
 async function send(method: string, path: string, opts: RequestOptions = {}, accept = 'application/json') {
   const headers: Record<string, string> = { Accept: accept }
-  if (opts.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (opts.body !== undefined && !opts.form) headers['Content-Type'] = 'application/json'
   const token = opts.auth === false ? null : bridge.getToken()
   if (token) headers.Authorization = `Bearer ${token}`
   let res: Response
@@ -80,7 +84,7 @@ async function send(method: string, path: string, opts: RequestOptions = {}, acc
     res = await fetch(buildUrl(path, opts.query), {
       method,
       headers,
-      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      body: opts.form ?? (opts.body !== undefined ? JSON.stringify(opts.body) : undefined),
       signal: opts.signal,
     })
   } catch (e) {
@@ -114,6 +118,8 @@ export const api = {
   put: <T>(path: string, body?: unknown, query?: Query) => request<T>('PUT', path, { body, query }),
   patch: <T>(path: string, body?: unknown, query?: Query) => request<T>('PATCH', path, { body, query }),
   del: <T>(path: string, query?: Query) => request<T>('DELETE', path, { query }),
+  /** POST multipart/form-data (e.g. a CSV under the field name "file"). */
+  postForm: <T>(path: string, form: FormData, query?: Query) => request<T>('POST', path, { form, query }),
 }
 
 /** Fetch a file (e.g. a PDF) with auth and return it as a Blob. */

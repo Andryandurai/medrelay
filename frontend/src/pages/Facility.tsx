@@ -4,6 +4,8 @@
 // CoverRibbon + RiskChip; each row opens /medicine/:facilityId/:medicineId.
 // UI-POLISH B9: numeric facts (value at risk, risk counts) use the shared metric scale (text-metric-sm); quantities
 // carry their unit via unitLabel ('40 tablets').
+// Depth surfacing: a "Data trust" card (GET /quality/summary + /quality/issues?facility_id=) under the facts: score
+// out of 100, counts by severity, plain explanation + the API's formula, the latest run's issues and an honest note.
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -12,6 +14,7 @@ import { useFacility, useInventory, useSimState } from '@/api/hooks'
 import type { InventoryRow, Level } from '@/api/types'
 import { LEVELS } from '@/api/types'
 import '@/components/command/strings'
+import { FacilityDataTrust } from '@/components/command/DataTrust'
 import { CoverRibbon } from '@/components/CoverRibbon'
 import { DataTable, type Column } from '@/components/DataTable'
 import { MedicineName } from '@/components/EntityName'
@@ -234,6 +237,8 @@ export default function Facility() {
           )}
         </section>
       )}
+
+      <FacilityDataTrust facilityId={fid} />
 
       <SectionCard
         title={t('facilityPage.inventoryTitle')}

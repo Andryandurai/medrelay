@@ -1,5 +1,6 @@
 // FacilityDrawer (Command Centre map): a side drawer for one facility with its type, cold chain, value at risk,
 // risk counts and its top risks (GET /risks?facility_id=&limit=5), plus a link to /facilities/:id.
+// Depth surfacing: the facility's data trust score and issue count (GET /quality/summary, cached) in the facts.
 // Props: facility (FacilitySummary | null; null = closed), onClose.
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
@@ -15,6 +16,7 @@ import { Drawer } from '@/components/ui/dialog'
 import { SkeletonText } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/ui/states'
 import { formatDayRange, formatINR, formatNumber } from '@/lib/format'
+import { FacilityTrustFact } from './DataTrust'
 import './strings'
 
 export function FacilityDrawer({ facility, onClose }: { facility: FacilitySummary | null; onClose: () => void }) {
@@ -88,6 +90,7 @@ export function FacilityDrawer({ facility, onClose }: { facility: FacilitySummar
                 {facility.freshness === 'STALE' ? t('facilityPage.stale') : t('facilityPage.fresh')}
               </dd>
             </div>
+            <FacilityTrustFact facilityId={facility.id} />
           </dl>
 
           <div>

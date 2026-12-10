@@ -8,6 +8,7 @@ except the method descriptions and references (plan Section 16).
 from __future__ import annotations
 
 import statistics
+from datetime import timedelta
 from typing import Any
 
 from fastapi import APIRouter, Depends
@@ -147,19 +148,30 @@ def _forecasting(db: Session, run_id: str | None, step: dict[str, Any], params: 
         }
     return {
         "key": "forecasting", "name": "Demand forecasting",
-        "technique": "Syntetos-Boylan demand classification (ADI / CV^2) -> Holt-Winters (weekly) for smooth/erratic "
-                     "series, Croston-SBA or TSB for intermittent/lumpy ones; quantile bands from backtest residuals",
+        "technique": "Syntetos-Boylan classes (ADI / CV^2) gate a per-series choice among ETS (Holt-Winters weekly), "
+                     "simple exponential smoothing, 28-day moving average and seasonal naive (smooth/erratic) or "
+                     "Croston-SBA and TSB (intermittent/lumpy); the class default is kept unless another model is "
+                     "at least 5% better on the rolling-origin folds; P10/P90 come from standardised backtest errors plus "
+                     "one-sided split-conformal offsets per class and model",
         "formulas": [
             "ADI = days / non-zero days;  CV^2 = (sd / mean of non-zero demand)^2;  cut-offs ADI 1.32, CV^2 0.49",
             "Croston-SBA: z_t = z + a(y - z), p_t = p + a(q - p) on demand events; forecast = (1 - a/2) z / p",
             "TSB: probability updated every day: pi_t = pi + b(1[y>0] - pi); forecast = pi * z",
+            "selection score = mean pinball loss of P10, P50, P90 over the folds; switch model only if >= 5% lower",
             "MASE = MAE / MAE(seasonal-naive, in-sample);  WAPE = sum|e| / sum y",
-            "P10/P90 = P50 + empirical residual quantiles of the rolling-origin backtest, widened by sqrt(h)",
+            "P_tau = clamp(P50 + (Q_tau(z) * sqrt(max(P50, 1)) + delta_tau * scale) * max(1, sqrt((k+1)/14))), "
+            "z = (y - yhat) / sqrt(max(yhat, 1)); delta_tau = one-sided split-conformal offset learned on earlier "
+            "origins only (P50 not shifted)",
         ],
         "assumptions": ["Scenario and seasonal multipliers reach the model only through history (no look-ahead)",
                         "smoothing parameters picked per series from a small grid by one-step SSE (decision D17)",
+                        "bands are validated for the 14-day backtest horizon and widened by sqrt(horizon) beyond it",
                         "warehouse demand = aggregate of facility demand"],
-        "validation": ["rolling-origin backtest per series (folds x horizon above)", "share of series beating seasonal-naive",
+        "validation": ["rolling-origin backtest per series (folds x horizon above)",
+                       "pinball loss and CRPS; calibration by quantile and lead day",
+                       "share of series beating seasonal-naive; Diebold-Mariano vs seasonal naive (indicative, "
+                       "roughly a 10% test)",
+                       "nested (leak-free) evaluation of the per-series selection against the class rule (see Models)",
                        "P90 coverage (ideal 0.90)"],
         "live": live,
     }
@@ -265,18 +277,50 @@ def _procurement(db: Session, run_id: str | None, step: dict[str, Any], params: 
     }
 
 
-def _signals(step: dict[str, Any]) -> dict[str, Any]:
+def _signals(step: dict[str, Any], run: EngineRun | None) -> dict[str, Any]:
+    """Spikes use the per-series D20 rule; the outbreak signal is the best of four detectors (GET /signals/eval).
+    The live numbers say which method they belong to: the selected detector's scores, the scores of the OUTBREAK
+    rows actually stored (selected detector + the cluster rule's rows it does not cover), and both windows."""
     summ = step.get("summary") or {}
+    selected = summ.get("method")
+    stored = summ.get("stored_eval") or {}
+    n_events = summ.get("n_events")
+    sel_txt = f" (latest run: {str(selected).upper()})" if selected else ""
     return {
         "key": "signals", "name": "Demand spikes and outbreak signal",
-        "technique": "Per-series spike rule + spatial clustering of spiking facilities",
+        "technique": "Per-series spike rule (D20) for spikes; the outbreak signal is chosen from four detectors "
+                     "(space-time scan, CUSUM, EWMA, D20 cluster rule) scored on the simulator's ground truth, "
+                     f"highest F1 selected{sel_txt}; stored OUTBREAK rows = the selected detector plus the cluster "
+                     "rule's rows it does not cover",
         "formulas": ["spike: issues > P90 two days running, or z > 3 that also beats the trailing 28-day max (D20)",
-                     "outbreak: >= 3 facilities within 15 km of the cluster centroid spiking on fever/diarrhoea "
-                     "medicines in the same 5-day window"],
-        "assumptions": ["minimum excess max(3 units, 50% of mean) to cut false alarms"],
-        "validation": ["precision and recall against the simulator's ground-truth outbreak events"],
-        "live": {k: summ.get(k) for k in ("spikes", "outbreaks", "precision", "recall", "n_events", "n_signals",
-                                          "eval_days")},
+                     "cluster rule (D20): >= 3 facilities within 15 km of the cluster centroid spiking on "
+                     "fever/diarrhoea medicines in the same 5-day window",
+                     "CUSUM: S_t = max(0, S_{t-1} + z_t - k), k = 0.5; alarm when S_t > h, then reset",
+                     "EWMA: E_t = max(0, (1 - lambda) E_{t-1} + lambda z_t), lambda = 0.2; alarm when E_t > h, "
+                     "then reset",
+                     "z_t = standardised residual against a prospective baseline; h calibrated by simulation to "
+                     "0.5 false alarms per 30 days network-wide",
+                     "scan: LLR = C ln(C/E) - (C - E) maximised over circular zones (<= 15 km) and 2-7 day windows; "
+                     "Monte Carlo p-value from 199 replications",
+                     "selection: highest F1, then precision, then shorter detection lag"],
+        "assumptions": ["minimum excess max(3 units, 50% of mean) to cut false alarms",
+                        "residual tails are heavier than normal, so thresholds come from simulation, not Gaussian "
+                        "tables"],
+        "validation": ["precision, recall, F1, detection lag and false alarms per 30 days against the simulator's "
+                       "ground-truth outbreak events",
+                       f"in-sample: one seed, {n_events if n_events is not None else 'n'} outbreaks, and the same "
+                       "ground truth picks the method; the scan's null is slightly anti-conservative"],
+        "live": {
+            "spikes": summ.get("spikes"), "outbreaks": summ.get("outbreaks"),
+            "spike_window_days": summ.get("eval_days"),
+            "selected": selected, "selected_precision": summ.get("precision"),
+            "selected_recall": summ.get("recall"), "selected_n_signals": summ.get("n_signals"),
+            "n_events": n_events, "stored_methods": summ.get("stored_methods"),
+            "stored_precision": stored.get("precision"), "stored_recall": stored.get("recall"),
+            "stored_false_alarms": stored.get("false_alarms"),
+            "outbreak_eval_start": summ.get("outbreak_eval_start"),
+            "outbreak_eval_end": (run.sim_date - timedelta(days=1)).isoformat() if run is not None else None,
+        },
     }
 
 
@@ -362,7 +406,7 @@ def methodology(_user: User = Depends(get_current_user), db: Session = Depends(g
             _expiry(db, run_id, steps.get("expiry", {})),
             _optimisation(db, run_id, steps.get("optimise", {}), params),
             _procurement(db, run_id, steps.get("procure", {}), params),
-            _signals(steps.get("spikes", {})),
+            _signals(steps.get("spikes", {}), run),
             _explanations(db, steps.get("explain", {})),
             _impact(),
             _governance(db),

@@ -1,11 +1,14 @@
-// AuditTable: audit log rows (GET /audit) with a per-row before/after expander (AuditDiff).
-// Props: rows (AuditOut[]), className. Newest first as returned by the API.
+// AuditTable: audit log rows (GET /audit) with a per-row expander: the before/after view (AuditDiff) and the row's
+// hash-chain entry (ChainEntryPanel: prev/stored/recomputed hash + canonical payload, fetched on expand).
+// Props: rows (AuditOut[]), className. Newest first as returned by the API. Times are naive UTC from the API (utcTs).
 import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import type { AuditOut } from '@/api/types'
 import { Badge } from '@/components/ui/badge'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { ChainEntryPanel } from '@/components/data/ChainEntry'
+import { utcTs } from '@/components/data/time'
 import { cn } from '@/lib/utils'
 import { AuditDiff } from './AuditDiff'
 
@@ -67,7 +70,7 @@ export function AuditTable({ rows, className }: { rows: AuditOut[]; className?: 
                       {expanded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
                     </button>
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted">{formatDateTime(r.ts, i18n.language)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted">{formatDateTime(utcTs(r.ts), i18n.language)}</td>
                   <td className="px-3 py-2 whitespace-nowrap tabular-nums">{formatDate(r.sim_date, i18n.language)}</td>
                   <td className="px-3 py-2">{r.user_name ?? <span className="text-subtle">{t('audit.system')}</span>}</td>
                   <td className="px-3 py-2">
@@ -88,6 +91,7 @@ export function AuditTable({ rows, className }: { rows: AuditOut[]; className?: 
                     <td />
                     <td id={panelId} colSpan={6} className="px-3 pt-1 pb-4">
                       <AuditDiff before={r.before} after={r.after} />
+                      <ChainEntryPanel auditId={r.id} />
                     </td>
                   </tr>
                 )}

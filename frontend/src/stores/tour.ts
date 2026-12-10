@@ -6,7 +6,7 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 
-export const TOUR_STEP_COUNT = 8
+export const TOUR_STEP_COUNT = 12 // = TOUR_STEPS.length (components/tour/steps.ts)
 
 export type TourState = {
   active: boolean

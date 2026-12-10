@@ -3,8 +3,8 @@
 import { useTranslation } from 'react-i18next'
 import { NavLink } from 'react-router-dom'
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { BrandIcon, NAV } from '@/app/nav'
-import { useAuth, hasPermission } from '@/stores/auth'
+import { BrandIcon, canSeeNavItem, NAV } from '@/app/nav'
+import { useAuth } from '@/stores/auth'
 import { cn } from '@/lib/utils'
 
 export function Logo({ collapsed }: { collapsed?: boolean }) {
@@ -42,7 +42,7 @@ export function Sidebar({
       )}
       <nav aria-label={t('nav.main')} className="flex-1 overflow-y-auto px-2 py-3">
         {NAV.map((g) => {
-          const items = g.items.filter((i) => !i.perm || hasPermission(user, i.perm))
+          const items = g.items.filter((i) => canSeeNavItem(user, i))
           if (!items.length) return null
           return (
             <div key={g.key} className="mb-4">

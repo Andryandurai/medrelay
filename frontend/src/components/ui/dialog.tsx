@@ -4,6 +4,7 @@
 // Drawer props: open, onClose, title, side? (right|left|bottom), width? (css), children, footer?, className.
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -53,11 +54,12 @@ export function useModal(open: boolean, onClose: () => void) {
 }
 
 function CloseButton({ onClose }: { onClose: () => void }) {
+  const { t } = useTranslation()
   return (
     <button
       type="button"
       onClick={onClose}
-      aria-label="Close"
+      aria-label={t('common.close')}
       className="inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
     >
       <X className="size-5" aria-hidden />
@@ -134,12 +136,14 @@ export function Drawer({ open, onClose, title, side = 'right', width = '28rem', 
   const panelRef = useModal(open, onClose)
   const titleId = useId()
   if (!open) return null
+  // Side drawers start below the fixed SIMULATED DATA ribbon (z-70), so their title and close button stay visible.
+  const below = 'top-[var(--mr-ribbon-h)] h-[calc(100%_-_var(--mr-ribbon-h))]'
   const pos =
     side === 'left'
-      ? 'left-0 top-0 h-full animate-slide-in-left border-r'
+      ? `left-0 ${below} animate-slide-in-left border-r`
       : side === 'bottom'
         ? 'bottom-0 left-0 max-h-[85vh] w-full animate-slide-up rounded-t-2xl border-t'
-        : 'right-0 top-0 h-full animate-slide-in-right border-l'
+        : `right-0 ${below} animate-slide-in-right border-l`
   return createPortal(
     <div className="fixed inset-0 z-50">
       <div className="absolute inset-0 animate-fade-in bg-overlay" onClick={onClose} aria-hidden />

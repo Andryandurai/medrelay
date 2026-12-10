@@ -70,8 +70,17 @@ describe('Impact page', () => {
     renderPage()
     const headline = await screen.findByRole('region', { name: 'With MedRelay, over 90 simulated days' })
     expect(headline).toHaveAttribute('data-tour', 'impact-headline')
-    expect(screen.getByText('90% fewer stock-out days. 40 reactive · 20 max–min · 4 MedRelay')).toBeInTheDocument()
-    expect(screen.getByText('90% fewer unmet units. 400 reactive · 200 max–min · 40 MedRelay')).toBeInTheDocument()
+    // Strong baseline (static max-min) first, then the weak one (reactive), then all three values.
+    expect(
+      screen.getByText(
+        '80% fewer stock-out days than static max-min, the strong baseline. Reactive ordering (weak baseline): 90% fewer. 40 reactive · 20 max–min · 4 MedRelay',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        '80% fewer unmet units than static max-min, the strong baseline. Reactive ordering (weak baseline): 90% fewer. 400 reactive · 200 max–min · 40 MedRelay',
+      ),
+    ).toBeInTheDocument()
     // Equal value wasted: no invented % change, only the three values.
     expect(headline).not.toHaveTextContent('less value wasted')
     expect(headline).toHaveTextContent('same seed (42)')

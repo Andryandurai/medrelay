@@ -4,6 +4,9 @@
 // model card, FEFO batches table and recommended actions. Every number comes from the API.
 // UI-POLISH B9: stat tiles use the shared metric scale (text-metric-sm); the h1 shows the full medicine name
 // ('Medicine X · ...'); the forecast and Why cards are guided-demo targets ('forecast', 'why').
+// Depth surfacing: a Trace button next to the risk chip (GET /trace/risk/{id}) and on the forecast card
+// (GET /trace/forecast/{f}:{m}); the What-if panel (GET /whatif/risk, data-tour 'tour-whatif') under the forecast;
+// the backtest card (GET /models/backtest, data-tour 'tour-forecast-backtest') with a link to the Models viewer.
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -21,6 +24,9 @@ import { ForecastChart } from '@/components/forecast/ForecastChart'
 import { stockoutDateP50 } from '@/components/forecast/forecastData'
 import { ModelCard } from '@/components/forecast/ModelCard'
 import { RecommendedActions } from '@/components/forecast/RecommendedActions'
+import { BacktestCard } from '@/components/forecast/BacktestCard'
+import { TraceButton } from '@/components/trace'
+import { WhatIfPanel } from '@/components/whatif/WhatIfPanel'
 import { Button } from '@/components/ui/button'
 import { Skeleton, SkeletonText } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
@@ -51,6 +57,7 @@ export default function MedicineDetail() {
   const riskId = risk?.id ?? null
   const stockoutDate = f ? stockoutDateP50(f) : (risk?.stockout_date_p50 ?? null)
   const lang = i18n.language
+  const what = f ? `${f.facility.name} × ${f.medicine.display_name || f.medicine.name}` : undefined
 
   if (!valid) {
     return (
@@ -92,7 +99,17 @@ export default function MedicineDetail() {
             t('nav.medicine')
           )
         }
-        actions={f || risk ? <RiskChip level={risk?.level ?? null} /> : undefined}
+        actions={
+          f || risk ? (
+            <>
+              {/* Own wrapper (no layout effect): the chip stays a block whose whole text is the level (e2e checks it). */}
+              <div className="contents">
+                <RiskChip level={risk?.level ?? null} />
+              </div>
+              {riskId !== null && <TraceButton type="risk" id={riskId} what={what} />}
+            </>
+          ) : undefined
+        }
       />
 
       {fq.isError ? (
@@ -142,7 +159,13 @@ export default function MedicineDetail() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
-            <SectionCard tourId="forecast" title={t('forecast.chartTitle')} icon={ChartLine} description={t('forecast.chartDesc')}>
+            <SectionCard
+              tourId="forecast"
+              title={t('forecast.chartTitle')}
+              icon={ChartLine}
+              description={t('forecast.chartDesc')}
+              actions={f ? <TraceButton type="forecast" id={`${fid}:${mid}`} what={what} /> : undefined}
+            >
               {fq.isLoading && !f ? (
                 <Skeleton className="h-[480px] w-full" />
               ) : f && (f.history.length || f.forecast.length || f.projected_stock.length) ? (
@@ -175,10 +198,16 @@ export default function MedicineDetail() {
             </SectionCard>
           </div>
 
+          {/* Mounted once the forecast is in: a 403 (another facility's series) then sends no extra requests. */}
+          {f && <WhatIfPanel facilityId={fid} medicineId={mid} unit={f.medicine.unit} />}
+
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
-            <SectionCard title={t('forecast.batchesTitle')} icon={Boxes} description={t('forecast.batchesDesc')} bodyClassName="p-0">
-              <BatchesTable batches={f?.batches} loading={fq.isLoading} />
-            </SectionCard>
+            <div className="min-w-0 space-y-5">
+              <SectionCard title={t('forecast.batchesTitle')} icon={Boxes} description={t('forecast.batchesDesc')} bodyClassName="p-0">
+                <BatchesTable batches={f?.batches} loading={fq.isLoading} />
+              </SectionCard>
+              {f && <BacktestCard facilityId={fid} medicineId={mid} />}
+            </div>
 
             <div className="space-y-5">
               <SectionCard title={t('forecast.actionsTitle')} icon={ListChecks}>

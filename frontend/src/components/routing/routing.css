@@ -1,0 +1,15 @@
+/* Trip plan map (components/routing/TripMap.tsx) on top of the shared NetworkMap classes.
+   Stop-number badges can hold several numbers ("2·3" when a van stops twice at one facility), so they grow to
+   the right of the dot instead of being clipped to 18 px (Leaflet sets the icon width inline, hence !important).
+   Cold-chain vans draw their route dotted (shape, not colour, is the cue; the legend says so). The dash period
+   (2 + 5 = 7 px) divides the 28 px dash-flow offset, so the reduced-motion-safe flow loop stays seamless. */
+.mr-trip-map .mr-map-letter {
+  width: auto !important;
+  min-width: 18px;
+  padding: 0 4px;
+  white-space: nowrap;
+}
+.mr-trip-map--cold .mr-arc {
+  stroke-dasharray: 2 5;
+  stroke-width: 4;
+}

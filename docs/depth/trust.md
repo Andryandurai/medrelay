@@ -320,6 +320,14 @@ Response:
 
 Live numbers on the seed (latest run `seed`):
 
+> **Seed note (10 Dec).** This table and the review bullets below were measured on the `depth/trust` branch seed,
+> before the six depth packages were merged. On the merged seed (`main`) the page shows, for example: forecasting
+> chosen per series (SMOOTH series also use the 28-day moving average and simple exponential smoothing) with mean
+> P90 coverage **0.908** after calibration; risk levels CRITICAL 8, HIGH 11, MEDIUM 17, LOW 212; **16 medicines and
+> 33 proposals**; CP-SAT **121,521 vs greedy 137,297 (11.5 % lower)**, 31 vs 48 trips, unmet need **392 vs 391**
+> (CP-SAT one unit worse) and waste 7 vs 5 units; outbreak signal **EWMA selected** (precision 0.92, recall 1.00;
+> stored EWMA + rule rows 0.85 / 1.00, in-sample on 5 outbreaks). The page always reads the latest run.
+
 | engine | live numbers |
 |---|---|
 | data | 13 facilities (1 warehouse, 1 district hospital, 3 CHC, 8 PHC); 20 medicines (11 V / 4 E / 5 D, 2 cold-chain); 156 routes; 1,821 batches (344 with stock, 33,355 units); 51,179 ledger rows; 83,220 consumption rows over 365 days |
@@ -386,7 +394,7 @@ A second agent reviewed this package by trying to break it. Each finding below w
 * `ts` keeps its microseconds through SQLite, and the JSON normalisation is stable.
 * `params_at_run` is correct because `SETTINGS_UPDATE` stores the full parameter set as `before`, and both timestamps are naive UTC.
 * Uploads have RBAC; reads are limited to 2 MB + 1 byte.
-* The `/methodology` CP-SAT vs greedy figure: (135,186 − 116,432) / 135,186 = 13.9 %.
+* The `/methodology` CP-SAT vs greedy figure: (135,186 − 116,432) / 135,186 = 13.9 % on the pre-merge seed; on the merged seed (137,297 − 121,521) / 137,297 = 11.5 %.
 * The outlier split is consistent: (110 × 0.818 + 118 × 0) / 228 = 39.5 % at 5×, and (110 × 1.0 + 118 × 0.593) / 228 = 79.0 % at 10×.
 
 **Still open:**

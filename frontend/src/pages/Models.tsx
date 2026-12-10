@@ -1,24 +1,36 @@
-// Models (plan 8.3 "Learn"): forecast accuracy summary (share beating seasonal-naive, median MASE, WAPE, P90
-// coverage), the by-class breakdown, the per-series table, spike/outbreak precision and recall with recent signals,
-// and the engine run history with step timings. Data: GET /models/metrics and GET /engine/runs.
-import { useMemo, useState } from 'react'
+// Models (plan 8.3 "Learn", depth wave): forecast quality told as a story a technical judge can check, and the
+// outbreak detectors compared on one ground truth. Data: GET /models/metrics (tiles, calibration, FVA, model
+// selection, nested selection evaluation, per-series table), GET /models/backtest/{f}/{m} (backtest viewer,
+// default Facility A x Medicine X or the pharmacist's own facility), GET /signals/eval (detector comparison),
+// GET /signals (recent signals with scan / EWMA / rule details) and GET /engine/runs (run history).
+// Honest negatives (selection ties the class rule; DM is roughly a 10% test; scan look-ahead fixed; scan null
+// slightly anti-conservative; in-sample ground truth) are shown as calm Method notes. The calibration chart carries
+// data-tour 'tour-models-calibration'. Every number comes from the API; all data is simulated.
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Activity, BrainCircuit, CircleCheck, CircleX, Gauge, Percent, Target, Trophy } from 'lucide-react'
+import { useLocation, useSearchParams } from 'react-router-dom'
+import { Activity, BrainCircuit, CircleCheck, CircleX, FlaskConical, Gauge, LineChart, Sigma, Sparkles, Target } from 'lucide-react'
 import '@/components/models/i18n'
-import { useModelMetrics } from '@/api/hooks'
+import { useModelMetrics, useSignalsEval } from '@/api/hooks'
 import type { ModelSeries } from '@/api/types'
 import { DataTable, type Column } from '@/components/DataTable'
 import { FacilityName, MedicineName } from '@/components/EntityName'
 import { KpiCard } from '@/components/KpiCard'
+import { BacktestViewer, type SeriesKey } from '@/components/models/BacktestViewer'
+import { CalibrationPanel } from '@/components/models/CalibrationPanel'
+import { DetectorComparison } from '@/components/models/DetectorComparison'
+import { FvaHistogram, ModelSelectionBars, NestedSelection } from '@/components/models/ForecastQuality'
+import { MethodNotes } from '@/components/models/MethodNotes'
+import { RecentSignals } from '@/components/models/RecentSignals'
 import { RunHistory } from '@/components/models/RunHistory'
-import { SignalsPanel } from '@/components/models/SignalsPanel'
 import { PageHeader } from '@/components/PageHeader'
 import { SectionCard } from '@/components/SectionCard'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { SkeletonText } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
-import { formatNumber, formatPercent } from '@/lib/format'
+import { formatNumber, formatPercent, formatSignedPercent } from '@/lib/format'
+import { prefersReducedMotion } from '@/lib/utils'
 
 function Share({ value }: { value: number | null | undefined }) {
   const pct = typeof value === 'number' ? Math.max(0, Math.min(1, value)) : 0
@@ -32,12 +44,41 @@ function Share({ value }: { value: number | null | undefined }) {
   )
 }
 
+/** Default backtest series: Facility A x Medicine X when visible, else a labelled series, else the first. */
+function defaultSeries(series: ModelSeries[]): SeriesKey | null {
+  const pick =
+    series.find((s) => s.facility.label === 'A' && s.medicine.label === 'X') ??
+    series.find((s) => s.facility.label && s.medicine.label) ??
+    series.find((s) => s.medicine.label) ??
+    series[0]
+  return pick ? { facilityId: pick.facility.id, medicineId: pick.medicine.id } : null
+}
+
 export default function Models() {
   const { t } = useTranslation()
   const q = useModelMetrics()
   const m = q.data
+  const det = useSignalsEval()
   const [search, setSearch] = useState('')
   const [cls, setCls] = useState('')
+  const [picked, setPicked] = useState<SeriesKey | null>(null)
+  // Deep link from the medicine detail backtest card: /models?facility_id=F&medicine_id=M#backtest preselects that
+  // series (only when it is in the caller's scoped series list) and scrolls to the viewer once the data is in.
+  const [params] = useSearchParams()
+  const { hash } = useLocation()
+  const linked = useMemo<SeriesKey | null>(() => {
+    const facilityId = Number(params.get('facility_id'))
+    const medicineId = Number(params.get('medicine_id'))
+    if (!m || !facilityId || !medicineId) return null
+    return m.series.some((s) => s.facility.id === facilityId && s.medicine.id === medicineId) ? { facilityId, medicineId } : null
+  }, [m, params])
+  const selected = picked ?? linked ?? (m ? defaultSeries(m.series) : null)
+  const scrolled = useRef(false)
+  useEffect(() => {
+    if (hash !== '#backtest' || !m || scrolled.current) return
+    scrolled.current = true
+    requestAnimationFrame(() => document.getElementById('backtest')?.scrollIntoView?.({ behavior: 'auto', block: 'start' }))
+  }, [hash, m])
 
   const classes = useMemo(() => Object.entries(m?.by_class ?? {}).sort((a, b) => b[1].n - a[1].n), [m])
   const series = useMemo(() => {
@@ -50,6 +91,11 @@ export default function Models() {
           (r.medicine.display_name || r.medicine.name).toLowerCase().includes(s)),
     )
   }, [m, search, cls])
+
+  const openInViewer = (r: ModelSeries) => {
+    setPicked({ facilityId: r.facility.id, medicineId: r.medicine.id })
+    document.getElementById('backtest')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+  }
 
   const columns: Column<ModelSeries>[] = [
     {
@@ -67,19 +113,26 @@ export default function Models() {
       className: 'max-w-52',
     },
     { key: 'class', header: t('models.class'), cell: (r) => r.demand_class, sortValue: (r) => r.demand_class },
-    { key: 'model', header: t('models.model'), cell: (r) => <span className="text-xs">{r.model}</span>, sortValue: (r) => r.model },
+    { key: 'model', header: t('models.model'), cell: (r) => <span className="text-xs whitespace-nowrap">{r.model}</span>, sortValue: (r) => r.model },
+    {
+      key: 'fva',
+      header: t('models.table.fva'),
+      cell: (r) => <span className="tabular-nums">{formatSignedPercent(r.fva_pct, 1)}</span>,
+      sortValue: (r) => r.fva_pct ?? -1e9,
+      align: 'right',
+    },
+    {
+      key: 'pinball',
+      header: t('models.table.pinball'),
+      cell: (r) => <span className="tabular-nums">{formatNumber(r.pinball_mean, 3)}</span>,
+      sortValue: (r) => r.pinball_mean ?? 1e9,
+      align: 'right',
+    },
     {
       key: 'mase',
       header: t('models.mase'),
       cell: (r) => <span className="tabular-nums">{formatNumber(r.mase, 2)}</span>,
       sortValue: (r) => r.mase,
-      align: 'right',
-    },
-    {
-      key: 'wape',
-      header: t('models.wapeCol'),
-      cell: (r) => <span className="tabular-nums">{formatPercent(r.wape)}</span>,
-      sortValue: (r) => r.wape,
       align: 'right',
     },
     {
@@ -94,7 +147,7 @@ export default function Models() {
       header: t('models.beats'),
       cell: (r) =>
         r.beats_naive ? (
-          <span className="inline-flex items-center gap-1 text-low-fg">
+          <span className="inline-flex items-center gap-1 text-brand-ink">
             <CircleCheck className="size-4" aria-hidden />
             {t('models.yes')}
           </span>
@@ -110,7 +163,15 @@ export default function Models() {
 
   return (
     <>
-      <PageHeader title={t('nav.models')} icon={BrainCircuit} description={t('models.description')} />
+      <PageHeader title={t('nav.models')} icon={BrainCircuit} description={t('models.depthDescription')} />
+
+      <p
+        role="note"
+        className="mb-4 inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-surface-2 px-2.5 py-1 text-xs font-semibold text-muted"
+      >
+        <FlaskConical className="size-3.5" aria-hidden />
+        {t('models.simulatedNote')}
+      </p>
 
       {q.isError ? (
         <div className="rounded-xl border border-line bg-surface">
@@ -120,38 +181,53 @@ export default function Models() {
         <div className="space-y-5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <KpiCard
-              label={t('models.beatsNaive')}
-              value={m?.share_beating_naive}
-              format={(n) => formatPercent(n)}
-              hint={m ? t('models.beatsNaiveHint', { n: m.n_series }) : undefined}
-              icon={Trophy}
+              label={t('models.tiles.fva')}
+              value={m?.fva?.median ?? null}
+              format={(n) => formatSignedPercent(n, 1)}
+              hint={m?.fva ? t('models.tiles.fvaHint', { n: m.fva.n, pos: formatPercent(m.fva.share_positive, 1) }) : undefined}
+              icon={Sparkles}
               loading={q.isLoading}
             />
             <KpiCard
-              label={t('models.medianMase')}
-              value={m?.median_mase}
-              format={(n) => formatNumber(n, 2)}
-              hint={t('models.medianMaseHint')}
-              icon={Gauge}
-              loading={q.isLoading}
-            />
-            <KpiCard
-              label={t('models.wape')}
-              value={m?.mean_wape}
-              format={(n) => formatPercent(n)}
-              hint={t('models.wapeHint')}
-              icon={Percent}
-              loading={q.isLoading}
-            />
-            <KpiCard
-              label={t('models.coverage')}
-              value={m?.mean_p90_coverage}
-              format={(n) => formatPercent(n)}
-              hint={t('models.coverageHint')}
+              label={t('models.tiles.pinball')}
+              value={m?.mean_pinball ?? null}
+              format={(n) => formatNumber(n, 4)}
+              hint={m ? t('models.tiles.pinballHint', { before: formatNumber(m.mean_pinball_before, 4) }) : undefined}
               icon={Target}
               loading={q.isLoading}
             />
+            <KpiCard
+              label={t('models.tiles.crps')}
+              value={m?.mean_crps ?? null}
+              format={(n) => formatNumber(n, 3)}
+              hint={t('models.tiles.crpsHint')}
+              icon={LineChart}
+              loading={q.isLoading}
+            />
+            <KpiCard
+              label={t('models.tiles.significant')}
+              value={m?.fva?.share_significant ?? null}
+              format={(n) => formatPercent(n, 1)}
+              hint={t('models.tiles.significantHint')}
+              icon={Sigma}
+              loading={q.isLoading}
+            />
           </div>
+
+          {m && (
+            <ul className="flex flex-wrap gap-2 text-xs text-muted" aria-label={t('models.byClass')}>
+              {[
+                t('models.strip.mase', { v: formatNumber(m.median_mase, 3) }),
+                t('models.strip.beats', { v: formatPercent(m.share_beating_naive, 1) }),
+                t('models.strip.wape', { v: formatPercent(m.mean_wape, 1) }),
+                t('models.strip.p90', { v: formatPercent(m.mean_p90_coverage, 1) }),
+              ].map((s) => (
+                <li key={s} className="rounded-full border border-line bg-surface px-2.5 py-1 tabular-nums">
+                  {s}
+                </li>
+              ))}
+            </ul>
+          )}
 
           {m && m.n_series === 0 && (
             <div className="rounded-xl border border-line bg-surface">
@@ -160,54 +236,102 @@ export default function Models() {
           )}
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <SectionCard title={t('models.byClass')} description={t('models.byClassHint')} bodyClassName="p-0">
+            <SectionCard title={t('models.cal.title')} description={t('models.cal.hint')} icon={Gauge}>
               {q.isLoading ? (
-                <SkeletonText lines={4} className="p-4" />
-              ) : classes.length === 0 ? (
-                <EmptyState compact title={t('common.empty')} />
+                <SkeletonText lines={6} />
+              ) : m?.calibration ? (
+                <CalibrationPanel calibration={m.calibration} />
               ) : (
-                <div className="relative overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <caption className="sr-only">{t('models.byClass')}</caption>
-                    <thead className="bg-surface-2/70 text-xs text-muted">
-                      <tr>
-                        <th scope="col" className="px-3 py-2.5 text-left font-semibold">
-                          {t('models.class')}
-                        </th>
-                        <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                          {t('models.n')}
-                        </th>
-                        <th scope="col" className="px-3 py-2.5 text-right font-semibold">
-                          {t('models.medianMase')}
-                        </th>
-                        <th scope="col" className="px-3 py-2.5 text-left font-semibold">
-                          {t('models.share')}
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {classes.map(([name, c]) => (
-                        <tr key={name} className="border-t border-line">
-                          <th scope="row" className="px-3 py-2.5 text-left font-medium">
-                            {name}
-                          </th>
-                          <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(c.n)}</td>
-                          <td className="px-3 py-2.5 text-right tabular-nums">{formatNumber(c.median_mase, 2)}</td>
-                          <td className="px-3 py-2.5">
-                            <Share value={c.share_beating_naive} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <EmptyState compact title={t('common.empty')} />
+              )}
+            </SectionCard>
+            <SectionCard title={t('models.fva.title')} description={t('models.fva.hint')}>
+              {q.isLoading ? <SkeletonText lines={6} /> : m ? <FvaHistogram series={m.series} fva={m.fva} /> : null}
+            </SectionCard>
+          </div>
+
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <SectionCard title={t('models.sel.title')} description={m ? t('models.sel.hint', { n: m.n_series }) : undefined}>
+              {q.isLoading ? (
+                <SkeletonText lines={5} />
+              ) : (
+                <div className="space-y-5">
+                  {m?.model_selection && <ModelSelectionBars counts={m.model_selection} />}
+                  {classes.length > 0 && (
+                    <div className="relative overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <caption className="mb-1 text-left text-xs font-semibold text-muted">{t('models.byClass')}</caption>
+                        <thead className="bg-surface-2/70 text-xs text-muted">
+                          <tr>
+                            <th scope="col" className="px-3 py-2 text-left font-semibold">
+                              {t('models.class')}
+                            </th>
+                            <th scope="col" className="px-3 py-2 text-right font-semibold">
+                              {t('models.n')}
+                            </th>
+                            <th scope="col" className="px-3 py-2 text-right font-semibold">
+                              {t('models.medianMase')}
+                            </th>
+                            <th scope="col" className="px-3 py-2 text-left font-semibold">
+                              {t('models.share')}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {classes.map(([name, c]) => (
+                            <tr key={name} className="border-t border-line">
+                              <th scope="row" className="px-3 py-2 text-left font-medium">
+                                {name}
+                              </th>
+                              <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.n)}</td>
+                              <td className="px-3 py-2 text-right tabular-nums">{formatNumber(c.median_mase, 2)}</td>
+                              <td className="px-3 py-2">
+                                <Share value={c.share_beating_naive} />
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
                 </div>
               )}
             </SectionCard>
-
-            <SectionCard title={t('models.spikes')} description={t('models.spikesHint')} icon={Activity}>
-              {q.isLoading ? <SkeletonText lines={5} /> : m && <SignalsPanel evalData={m.spike_eval} signals={m.signals} />}
+            <SectionCard title={t('models.nested.title')} description={t('models.nested.hint')}>
+              {q.isLoading ? (
+                <SkeletonText lines={5} />
+              ) : m?.selection_eval ? (
+                <NestedSelection evalData={m.selection_eval} />
+              ) : (
+                <EmptyState compact title={t('common.empty')} />
+              )}
             </SectionCard>
           </div>
+
+          <SectionCard id="backtest" title={t('models.bt.title')} description={t('models.bt.hint')} className="scroll-mt-20">
+            {q.isLoading ? <SkeletonText lines={6} /> : m ? <BacktestViewer series={m.series} value={selected} onChange={setPicked} /> : null}
+          </SectionCard>
+
+          <MethodNotes notes={[t('models.notes.selection'), t('models.notes.dm'), t('models.notes.inSample')]} />
+
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[3fr_2fr]">
+            <SectionCard title={t('models.det.title')} icon={Activity}>
+              {det.isLoading ? (
+                <SkeletonText lines={6} />
+              ) : det.isError ? (
+                <ErrorState compact error={det.error} onRetry={() => det.refetch()} />
+              ) : det.data && det.data.methods.length ? (
+                <DetectorComparison data={det.data} />
+              ) : (
+                <EmptyState compact icon={Activity} title={t('models.det.empty')} />
+              )}
+            </SectionCard>
+            <SectionCard title={t('models.sig.title')}>
+              <RecentSignals />
+            </SectionCard>
+          </div>
+
+          <MethodNotes notes={[t('models.notes.lookahead'), t('models.notes.null'), t('models.notes.labels'), t('models.notes.demand')]} />
 
           <SectionCard
             title={t('models.series')}
@@ -236,18 +360,18 @@ export default function Models() {
               </>
             }
           >
-            <div className="max-h-[32rem] overflow-y-auto">
-              <DataTable
-                columns={columns}
-                rows={m ? series : undefined}
-                rowKey={(r) => `${r.facility.id}-${r.medicine.id}`}
-                loading={q.isLoading}
-                initialSort={{ key: 'mase', dir: 'desc' }}
-                caption={t('models.series')}
-                stickyHeader
-                dense
-              />
-            </div>
+            <DataTable
+              columns={columns}
+              rows={m ? series : undefined}
+              rowKey={(r) => `${r.facility.id}-${r.medicine.id}`}
+              loading={q.isLoading}
+              initialSort={{ key: 'fva', dir: 'asc' }}
+              caption={`${t('models.series')}. ${t('models.table.open')}`}
+              onRowClick={openInViewer}
+              selectedKey={selected ? `${selected.facilityId}-${selected.medicineId}` : null}
+              stickyHeader
+              dense
+            />
           </SectionCard>
 
           <SectionCard title={t('models.runs')} description={t('models.runsHint')} bodyClassName="p-0">

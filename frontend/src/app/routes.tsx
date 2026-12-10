@@ -1,5 +1,7 @@
 // Router: lazy routes for every screen (plan 8.3). Login is public; everything else sits behind RequireAuth
-// inside the AppShell. Audit needs audit:read, Settings needs settings:manage.
+// inside the AppShell. Audit needs audit:read, Settings needs settings:manage. /methodology ("How it works") is open
+// to every role; /data ("Data & trust") is open too (the page gates its upload/audit parts by permission; the nav
+// item shows only with upload:manage or audit:read).
 import { lazy, Suspense, type ReactNode } from 'react'
 import { createBrowserRouter, RouterProvider, useRouteError } from 'react-router-dom'
 import { AppShell } from '@/components/layout/AppShell'
@@ -22,6 +24,8 @@ const Impact = lazy(() => import('@/pages/Impact'))
 const Models = lazy(() => import('@/pages/Models'))
 const Audit = lazy(() => import('@/pages/Audit'))
 const Settings = lazy(() => import('@/pages/Settings'))
+const Methodology = lazy(() => import('@/pages/Methodology'))
+const Data = lazy(() => import('@/pages/Data'))
 const NotFound = lazy(() => import('@/pages/NotFound'))
 
 export function PageFallback() {
@@ -75,6 +79,8 @@ export const router = createBrowserRouter([
               { path: 'time-machine', element: s(<ScenarioLab />) },
               { path: 'impact', element: s(<Impact />) },
               { path: 'models', element: s(<Models />) },
+              { path: 'methodology', element: s(<Methodology />) },
+              { path: 'data', element: s(<Data />) },
               { path: 'audit', element: s(<RequirePermission perm="audit:read">{s(<Audit />)}</RequirePermission>) },
               {
                 path: 'settings',

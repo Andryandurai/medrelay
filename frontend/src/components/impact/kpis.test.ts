@@ -36,6 +36,8 @@ describe('impact KPI helpers', () => {
     expect(formatKpi('value_wasted_inr', 123456)).toBe('₹1,23,456')
     expect(formatKpi('service_level', 0.985)).toBe('98.5%')
     expect(formatKpi('service_level', 98.5)).toBe('98.5%')
+    // two decimals: a 99.97% replication never reads as 100%
+    expect(formatKpi('service_level', 0.9997)).toBe('99.97%')
     expect(formatKpi('stockout_days', 1200)).toBe('1,200')
     expect(formatKpi('stockout_days', null)).toBe('—')
   })

@@ -23,8 +23,10 @@ export function serviceShare(v: number): number {
 export function formatKpi(key: KpiKey, v: number | null | undefined, compact = false): string {
   if (typeof v !== 'number' || !Number.isFinite(v)) return '—'
   if (key === 'value_wasted_inr' || key === 'transport_cost_inr') return formatINR(v, { compact })
-  if (key === 'service_level') return formatPercent(serviceShare(v), 1)
-  return formatNumber(v)
+  // Two decimals: replication ranges such as 99.90%–99.97% must not round up to a 100% that no replication reached.
+  if (key === 'service_level') return formatPercent(serviceShare(v), 2)
+  // Counts: integers for a single replay; means and paired differences over replications keep up to 2 decimals.
+  return formatNumber(v, 2)
 }
 
 /** Keys of the policies with the best value for a KPI (empty for neutral KPIs or ties across all). */
@@ -43,4 +45,37 @@ export function changeVsReactive(policies: ImpactOut['policies'], key: KpiKey): 
   const mr = policies.find((p) => p.key === 'MEDRELAY')?.kpis[key]
   if (typeof base !== 'number' || typeof mr !== 'number' || base === 0) return null
   return (mr - base) / Math.abs(base)
+}
+
+/** Number of demand replications behind a result (1 when the field is absent). */
+export function replicationCount(data: Pick<ImpactOut, 'replications'> | null | undefined): number {
+  const n = data?.replications?.count
+  return typeof n === 'number' && n > 0 ? n : 1
+}
+
+/**
+ * The value the page shows for a policy x KPI: the mean over the replications when R > 1 (uncertainty[p][k].mean),
+ * otherwise replication 0 (policies[].kpis[k]).
+ */
+export function kpiValue(data: ImpactOut, policy: string, key: KpiKey): number | null {
+  if (replicationCount(data) > 1) {
+    const m = data.uncertainty?.[policy as keyof NonNullable<ImpactOut['uncertainty']>]?.[key]?.mean
+    if (typeof m === 'number' && Number.isFinite(m)) return m
+  }
+  const v = data.policies.find((p) => p.key === policy)?.kpis[key]
+  return typeof v === 'number' && Number.isFinite(v) ? v : null
+}
+
+/** Relative change of MedRelay vs a baseline policy (-0.6 = 60% fewer); null when the baseline is 0 or missing. */
+export function changeVs(data: ImpactOut, key: KpiKey, baseline: 'REACTIVE' | 'STATIC_MAXMIN'): number | null {
+  const base = kpiValue(data, baseline, key)
+  const mr = kpiValue(data, 'MEDRELAY', key)
+  if (base === null || mr === null || base === 0) return null
+  return (mr - base) / Math.abs(base)
+}
+
+/** Paired stats MedRelay minus baseline for a KPI, only when there is more than one replication. */
+export function pairedFor(data: ImpactOut, key: KpiKey, baseline: 'REACTIVE' | 'STATIC_MAXMIN') {
+  if (replicationCount(data) < 2) return null
+  return data.paired?.[`MEDRELAY_vs_${baseline}`]?.[key] ?? null
 }

@@ -6,6 +6,7 @@ import { useDashboardSummary } from '@/api/hooks'
 import { SectionCard } from '@/components/SectionCard'
 import { SkeletonText } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
+import { utcTs } from '@/components/data/time'
 import { formatDateTime, formatShortDate } from '@/lib/format'
 import './strings'
 
@@ -35,7 +36,7 @@ export function ActivityFeed({ limit = 12, className }: { limit?: number; classN
                   <span className="font-medium">{a.kind === 'ENGINE' ? t('command.engine') : t('command.audit')}</span>
                   {' · '}
                   <span className="tabular-nums">{formatShortDate(a.sim_date, i18n.language)}</span>
-                  <span className="sr-only"> ({formatDateTime(a.ts, i18n.language)})</span>
+                  <span className="sr-only"> ({formatDateTime(utcTs(a.ts), i18n.language)})</span>
                 </p>
               </li>
             )

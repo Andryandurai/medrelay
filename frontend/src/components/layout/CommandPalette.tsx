@@ -8,16 +8,19 @@
 // at most 8 per group and 30 in all. An empty query shows the last 5 picks (localStorage 'mr-palette-recent').
 // A11y: combobox input + listbox with options (aria-activedescendant); ↑/↓ wrap, Home/End, Enter runs, Esc closes
 // and returns focus.
+// Copilot: any typed query also offers a last group "Ask" with 'Ask MedRelay: "<query>"', which opens the copilot
+// drawer with that question (useCopilot.openWith); the empty palette lists "Ask MedRelay a question" under Actions.
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { create } from 'zustand'
-import { Building2, CalendarClock, Languages, Moon, Pill, PlayCircle, Search, Sun } from 'lucide-react'
+import { Building2, CalendarClock, Languages, MessageSquareText, Moon, Pill, PlayCircle, Search, Sun } from 'lucide-react'
 import { useFacilities, useMedicines } from '@/api/hooks'
-import { NAV } from '@/app/nav'
+import { canSeeNavItem, NAV } from '@/app/nav'
 import i18n, { setLanguage } from '@/i18n'
-import { hasPermission, useAuth } from '@/stores/auth'
+import { useAuth } from '@/stores/auth'
+import { useCopilot } from '@/stores/copilot'
 import { useTour } from '@/stores/tour'
 import { useUi } from '@/stores/ui'
 import { cn } from '@/lib/utils'
@@ -33,7 +36,7 @@ const RECENT_KEY = 'mr-palette-recent'
 
 type Item = {
   id: string
-  group: 'recent' | 'scenario0' | 'pages' | 'facilities' | 'medicines' | 'actions'
+  group: 'recent' | 'scenario0' | 'pages' | 'facilities' | 'medicines' | 'actions' | 'ask'
   label: string
   sub?: ReactNode
   keywords: string
@@ -142,7 +145,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
     // Pages
     for (const g of NAV)
       for (const n of g.items) {
-        if (n.perm && !hasPermission(user, n.perm)) continue
+        if (!canSeeNavItem(user, n)) continue
         items.push({
           id: `page:${n.to}`,
           group: 'pages',
@@ -181,6 +184,14 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
       })
     // Actions (no mutations)
     items.push(
+      {
+        id: 'act:ask',
+        group: 'actions',
+        label: t('copilotLauncher.paletteOpen'),
+        keywords: `${en('copilotLauncher.paletteOpen')} copilot ask question help`,
+        icon: <MessageSquareText className="size-4" aria-hidden />,
+        run: () => useCopilot.getState().openWith(),
+      },
       {
         id: 'act:tour',
         group: 'actions',
@@ -241,8 +252,18 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
         .slice(0, 8)
       out.push(...scored.map((x) => x.i))
     }
-    return out.slice(0, 30)
-  }, [all, query])
+    // Last: ask the copilot the typed text (never displaces the best page/entity match at the top).
+    const ask: Item = {
+      id: 'ask:query',
+      group: 'ask',
+      label: t('copilotLauncher.paletteAsk', { q: q.slice(0, 120) }),
+      sub: t('copilotLauncher.paletteAskSub'),
+      keywords: '',
+      icon: <MessageSquareText className="size-4" aria-hidden />,
+      run: () => useCopilot.getState().openWith(q),
+    }
+    return [...out.slice(0, 29), ask]
+  }, [all, query, t])
 
   useEffect(() => setActive(0), [query])
   useEffect(() => {
@@ -252,7 +273,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
 
   const run = (item: Item | undefined) => {
     if (!item) return
-    pushRecent(item.id)
+    if (item.group !== 'ask') pushRecent(item.id)
     onClose()
     item.run()
   }

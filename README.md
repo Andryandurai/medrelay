@@ -57,7 +57,8 @@ MedRelay is built around one loop: **See → Predict → Decide → Explain → 
 - **Plan procurement after transfers** with a max–min policy and safety stock z·σ·√L, prioritised V → E → D and ABC
   under a budget.
 - **Explain with facts first:** a facts object → templates (English/Tamil) → an optional Gemini rewrite behind a
-  numeric guard that rejects any number not present in the facts.
+  numeric guard that rejects any number not present in the facts (a membership check: it does not prove which fact a
+  number belongs to, so cards and tables are always built from the data directly).
 - **Human in the loop:** engines only propose. Officers/admins approve (with a value threshold), pharmacists dispatch
   and receive, and every transition is written to a tamper-evident, hash-chained audit log.
 
@@ -88,8 +89,11 @@ flowchart LR
    flood, a cold-chain failure or a data gap; an impact simulator replays 90 days under three policies (reactive
    ordering, static max–min, MedRelay) with identical demand.
 5. **Interface.** Command Centre (KPIs, Network Pulse map, AI briefing), Medicine detail (forecast band, stockout
-   marker, "Why" panel), Redistribution Studio (checklist, approve/reject), Transfers board, Expiry Radar, Procurement
-   planner, Time Machine & Scenario Lab, Impact, Models, Audit — in English or Tamil, light or dark.
+   marker, "Why" panel, what-if sliders, backtest), Redistribution Studio (checklist, alternatives considered,
+   approve/reject), Transfers board and trip plan, Expiry Radar, Procurement planner, Time Machine & Scenario Lab,
+   Impact (with 20-replication intervals on request), Models (calibration, outbreak detectors), How it works (every
+   engine with live numbers), Data & trust (uploads, data quality, audit-chain verification), Audit, and the
+   **Ask MedRelay** copilot (Ctrl + /) — in English or Tamil, light or dark.
 
 **Try it in 3 minutes:** open the live demo → *Start guided demo*, or sign in as **Admin** → Facility A is critical on
 Medicine X (stockout in ~4 days) → open it to see the forecast and *Why* → Redistribution Studio shows **B → A** using
@@ -125,20 +129,21 @@ B's soon-expiring batch, with every constraint ticked → switch to **Officer** 
 | **Code quality** | Layered, modular backend (`api/` routers · `engines/` pipeline steps with one `run_step(ctx)` contract · `services/` workflow · `sim/` simulator · `db/` models · `core/` config, auth, middleware); **mypy: 0 errors in 89 files**, **ruff: 0 findings**, bandit: no high/medium issues in application code; strict TypeScript; a shared UI design system; every design decision recorded | [`docs/params/code-quality.md`](docs/params/code-quality.md), [`docs/DECISIONS.md`](docs/DECISIONS.md), [`docs/API.md`](docs/API.md) |
 | **Security** | argon2 password hashing; JWT (HS256 with exp/iss/aud checks; a random secret if none is configured); **login rate limiting** (429 + Retry-After); role-based permissions **and** facility scoping on every endpoint; **Content-Security-Policy** with hashed inline script (0 violations in a real browser) plus security headers; 3 MB body limit; errors never leak internals; non-root container; demo accounts only in demo mode; validated CSV uploads; hash-chained audit log with verification; LLM numeric guard and no personal data sent to any provider. Scans: pip-audit **0 known vulnerabilities**, secrets scan of the full history clean | [`docs/params/security.md`](docs/params/security.md) (threat model), `scripts/security_scan.ps1`, `backend/app/core/` |
 | **Efficiency** | Vectorised NumPy Monte Carlo; CP-SAT with time limits and a greedy fallback; database and engine outputs pre-computed at image build; SQL indexes and trimmed payloads (e.g. the risk list decoded JSON **941 KB → 23 KB**); gzip (e.g. `/risks` **143 KB → 10 KB** on the wire); immutable caching of hashed assets; lazy-loaded map and charts | [`docs/params/efficiency.md`](docs/params/efficiency.md), `scripts/bench_api.py` |
-| **Testing** | **1,299 backend tests** (unit, property-based with Hypothesis, API, engine integration, Scenario 0 end to end, an **access-control matrix of 73 routes × 7 principals**, the plan's named tests); backend coverage **96.6 % of lines, 89.7 % of branches**; **88 frontend component tests** (Vitest); **9 Playwright end-to-end tests** in a real browser (demo script, role permissions, every page); live smoke test; **CI** on every push (ruff, mypy, bandit, pytest + coverage gate, frontend type-check, tests and build) | [`docs/params/testing.md`](docs/params/testing.md), `.github/workflows/ci.yml`, `e2e/tests/`, `scripts/smoke.py` |
+| **Testing** | **1,303 backend tests** (unit, property-based with Hypothesis, API, engine integration, Scenario 0 end to end, an **access-control matrix of 73 routes × 7 principals**, the plan's named tests); backend coverage **96.6 % of lines, 89.7 % of branches**; **163 frontend component tests** (Vitest); **22 Playwright end-to-end tests** in a real browser (demo script, role permissions, every page, the depth screens in English, Tamil, dark mode and at phone width); live smoke test; **CI** on every push (ruff, mypy, bandit, pytest + coverage gate, frontend type-check, tests and build) | [`docs/params/testing.md`](docs/params/testing.md), `.github/workflows/ci.yml`, `e2e/tests/`, `scripts/smoke.py` |
 | **Accessibility** | WCAG 2.2 AA contrast for the colour tokens; risk shown by icon + text, never colour alone; keyboard use with visible focus; reduced-motion fallbacks for every animation; text summaries for charts; 44 px touch targets; English and Tamil | `frontend/src/index.css`, [`docs/UI-POLISH.md`](docs/UI-POLISH.md) |
 
 ## Technical depth (measured on the simulated seed; methods and limitations in [`docs/depth/`](docs/depth/))
 
 | Engine | Technique | Result |
 |---|---|---|
-| Forecasting | Candidate models per series, rolling-origin backtests, pinball loss / CRPS, split-conformal calibration | Forecasts beat seasonal naïve by a median **21.9 %** (92 % of series positive); P90 coverage calibrated **0.889 → 0.907**. Honest negative: per-series model selection does not beat a simpler per-class rule on this data |
+| Forecasting | Per-series choice among six models gated by demand class (class default kept unless another is ≥ 5 % better), rolling-origin backtests, pinball loss / CRPS, one-sided split-conformal calibration, Diebold-Mariano test | On unseen days (walk-forward holdout): beats seasonal naïve by a median **21.5 %** (92 % of series positive); P90 coverage **0.884 → 0.900** with calibration. Honest negatives: per-series selection only ties a simpler per-class rule; the significance test is indicative (about a 10 % test at nominal 5 %) |
 | Stockout risk | 1,000-path Monte Carlo, incoming stock included | Probability + date range (P10–P90) per facility × medicine |
-| Redistribution | OR-Tools CP-SAT with greedy baseline; "alternatives considered" with binding reasons | Every proposal explains why other donors were not chosen |
+| Redistribution | OR-Tools CP-SAT with greedy baseline on the same data; "alternatives considered" with binding reasons | CP-SAT objective **11.5 % lower** than greedy (31 vs 48 trips), but not better on everything: 392 vs 391 units unmet, 7 vs 5 units of waste |
 | Trip bundling | OR-Tools pickup-and-delivery vehicle routing | Multi-stop trips with savings vs one trip per transfer |
-| Outbreak signal | Kulldorff space-time scan statistic + CUSUM/EWMA, evaluated against simulated ground truth | Precision / recall / detection delay in `docs/depth/signals.md` (look-ahead removed in review) |
-| Impact | 90-day counterfactual replay, 3 policies, same demand; replications with 90 % intervals | Stockout days: reactive 635 · static max–min 30 · **MedRelay 12** (one replication; intervals in `docs/depth/impact.md`) |
-| Copilot | Read-only tools, rule-based EN/Tamil understanding, optional guarded Gemini | Honest blind-test intent accuracy 0.68, entity F1 0.99 (`docs/depth/copilot.md`) |
+| Outbreak signal | Four detectors (Kulldorff space-time scan, CUSUM, EWMA, cluster rule) scored on simulated ground truth; best F1 selected | **EWMA** selected: precision 0.92, recall 1.00; stored rows (EWMA + rule) 0.85 / 1.00. In-sample (one seed, 5 outbreaks); the scan's null is slightly anti-conservative (look-ahead removed in review) |
+| Impact | 90-day counterfactual replay, 3 policies, same demand (common random numbers), 20 replications | vs static max–min: **−18.25 stockout days** (95 % CI −20.4 to −16.1), better in 20 of 20 replications, at about **₹3,258 of transport per stockout day avoided** (the baselines spend nothing on transport). The gain comes from transfers; the forecast step alone is slightly worse at 90 days |
+| Copilot | Read-only tools, rule-based EN/Tamil understanding, optional guarded Gemini | Intent accuracy **0.978** on questions phrased like the examples, but only **0.68** on blind paraphrases; 2 of 6 blind clinical paraphrases refused (keyword detector) |
+| Audit trust | SHA-256 hash-chained audit log + HMAC-signed checkpoint receipt kept outside the system | Any edited or deleted row breaks verification at that id; a full rewrite by someone with database access is caught only with the receipt |
 
 ## Demo accounts (password `Demo@12345`, demo mode only)
 

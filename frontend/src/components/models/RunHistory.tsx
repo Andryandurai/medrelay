@@ -8,6 +8,7 @@ import { useEngineRuns } from '@/api/hooks'
 import { EngineRunSteps, formatMs, RunStatusBadge } from '@/components/sim/EngineRunSteps'
 import { SkeletonTable } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
+import { utcTs } from '@/components/data/time'
 import { formatDate, formatDateTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -43,7 +44,7 @@ export function RunHistory({ limit = 20, className }: { limit?: number; classNam
               <RunStatusBadge status={r.status} />
               <span className="font-medium tabular-nums">{formatDate(r.sim_date, i18n.language)}</span>
               <span className="hidden truncate text-muted sm:block">
-                {r.trigger} · {formatDateTime(r.started_at, i18n.language)}
+                {r.trigger} · {formatDateTime(utcTs(r.started_at), i18n.language)}
               </span>
               <span className="text-right tabular-nums text-muted">{formatMs(r.duration_ms)}</span>
               <span className="hidden text-xs text-subtle sm:block">{t('run.version', { v: r.engine_version })}</span>

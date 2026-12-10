@@ -6,15 +6,19 @@
 // back to shortPolicyName). UI-POLISH D1: charts are grouped as 'Outcomes' (measures with a better direction, each
 // caption showing MedRelay's change vs reactive) and 'Effort it took' (transfers, transport cost); bars grow chart by
 // chart (700 ms, begin 300 + 90 x index ms) and are static under reduced motion.
-// Props: policies (ImpactOut["policies"]), className.
+// Depth wave: with R > 1 replications each bar is the mean over the replications and a whisker (drawn by the value
+// label, scaled from the bar's own px-per-unit; Recharts' ErrorBar hid the bar layer in Edge) spans the 90%
+// replication range (uncertainty p05..p95); the value label sits after the whisker. The caption shows
+// MedRelay's change vs BOTH baselines (static max-min first: the strong baseline).
+// Props: data (ImpactOut), className.
 import { useTranslation } from 'react-i18next'
 import { Bar, BarChart, Cell, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { ImpactOut } from '@/api/types'
 import { formatSignedPercent } from '@/lib/format'
 import { cn, prefersReducedMotion } from '@/lib/utils'
-import { changeVsReactive, formatKpi, IMPACT_KPIS, serviceShare, type KpiKey } from './kpis'
+import { changeVs, formatKpi, IMPACT_KPIS, kpiValue, replicationCount, serviceShare, type KpiKey } from './kpis'
 
-type Row = { key: string; name: string; short: string; value: number; label: string }
+type Row = { key: string; name: string; short: string; value: number; label: string; range?: string; lo?: number; hi?: number }
 
 /** Axis label: the policy name without its parenthesised description ("Reactive (order when empty, ...)" ->
  * "Reactive"), so three rows fit a small chart; the tooltip and the table keep the full name. */
@@ -30,39 +34,56 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
     <div className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-pop">
       <p className="font-semibold">{r.name}</p>
       <p className="tabular-nums text-muted">{r.label}</p>
+      {r.range && <p className="tabular-nums text-subtle">{r.range}</p>}
     </div>
   )
 }
 
 const BASELINE_FILL = 'color-mix(in srgb, var(--mr-subtle) 38%, var(--mr-surface))'
 
-function KpiChart({ kpi, policies, index }: { kpi: KpiKey; policies: ImpactOut['policies']; index: number }) {
+function KpiChart({ kpi, data, index }: { kpi: KpiKey; data: ImpactOut; index: number }) {
   const { t } = useTranslation()
+  const policies = data.policies
   const better = IMPACT_KPIS.find((k) => k.key === kpi)?.better ?? 'neutral'
-  const pct = better === 'neutral' ? null : changeVsReactive(policies, kpi)
-  // Teal only for an improvement (2.4); a worse or equal result stays muted, so colour never flatters.
-  const improved = pct !== null && (better === 'lower' ? pct < 0 : pct > 0)
+  const strong = better === 'neutral' ? null : changeVs(data, kpi, 'STATIC_MAXMIN')
+  const weak = better === 'neutral' ? null : changeVs(data, kpi, 'REACTIVE')
+  // Teal only for an improvement over the strong baseline (2.4); a worse or equal result stays muted.
+  const improved = strong !== null && (better === 'lower' ? strong < 0 : strong > 0)
   const animate = !prefersReducedMotion()
+  const withReps = replicationCount(data) > 1
+  const pct = (v: number) => (kpi === 'service_level' ? serviceShare(v) * 100 : v)
   const rows: Row[] = policies.map((p) => {
-    const raw = p.kpis[kpi]
-    const value = kpi === 'service_level' ? serviceShare(raw) * 100 : raw
+    const raw = kpiValue(data, p.key, kpi) ?? p.kpis[kpi]
+    const value = pct(raw)
+    const u = withReps ? data.uncertainty?.[p.key]?.[kpi] : undefined
+    const lo = u && Number.isFinite(u.p05) ? pct(u.p05) : null
+    const hi = u && Number.isFinite(u.p95) ? pct(u.p95) : null
     return {
       key: p.key,
       name: p.name,
       short: t(`impact.short.${p.key}`, { defaultValue: shortPolicyName(p.name) }),
       value: Number.isFinite(value) ? value : 0,
       label: formatKpi(kpi, raw, true),
+      ...(lo !== null && hi !== null
+        ? {
+            lo,
+            hi,
+            range: `${formatKpi(kpi, u?.p05, true)} – ${formatKpi(kpi, u?.p95, true)}`,
+          }
+        : {}),
     }
   })
   const title = t(`impact.kpi.${kpi}`)
-  const summary = rows.map((r) => `${r.name} ${r.label}`).join(', ')
+  const summary = rows.map((r) => `${r.name} ${r.label}${r.range ? ` (${r.range})` : ''}`).join(', ')
   return (
     <figure className="min-w-0 rounded-lg border border-line p-3">
-      <figcaption className="mb-1 flex items-baseline justify-between gap-2 text-sm font-semibold">
+      <figcaption className="mb-1 flex flex-wrap items-baseline justify-between gap-x-2 text-sm font-semibold">
         <span>{title}</span>
-        {pct !== null && (
+        {strong !== null && (
           <span className={cn('text-xs font-semibold tabular-nums', improved ? 'text-brand-ink' : 'text-muted')}>
-            {t('impact.vsReactivePct', { pct: formatSignedPercent(pct * 100) })}
+            {weak !== null
+              ? t('impact.vsBoth', { strong: formatSignedPercent(strong * 100), weak: formatSignedPercent(weak * 100) })
+              : formatSignedPercent(strong * 100)}
           </span>
         )}
       </figcaption>
@@ -70,7 +91,7 @@ function KpiChart({ kpi, policies, index }: { kpi: KpiKey; policies: ImpactOut['
       <div className="h-32" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} layout="vertical" margin={{ top: 2, right: 64, bottom: 2, left: 0 }} barCategoryGap={10}>
-            <XAxis type="number" hide domain={[0, 'dataMax']} />
+            <XAxis type="number" hide domain={[0, Math.max(1e-9, ...rows.map((r) => Math.max(r.value, r.hi ?? 0)))]} />
             <YAxis
               type="category"
               dataKey="short"
@@ -113,11 +134,25 @@ function ValueLabel(props: {
   rows: Row[]
 }) {
   const { rows, index = 0, value } = props
-  const x = Number(props.x ?? 0) + Number(props.width ?? 0) + 6
+  const row = rows[index]
+  const x0 = Number(props.x ?? 0)
+  const w = Number(props.width ?? 0)
   const y = Number(props.y ?? 0) + Number(props.height ?? 0) / 2
-  const mr = rows[index]?.key === 'MEDRELAY'
+  // Whisker p05..p95 in the bar's own scale (px per unit = width / value); skipped for zero-length bars.
+  const ppu = row && row.value > 0 && w > 0 ? w / row.value : 0
+  const whisker = row?.lo !== undefined && row?.hi !== undefined && ppu > 0 ? [x0 + row.lo * ppu, x0 + row.hi * ppu] : null
+  const x = Math.max(x0 + w, whisker ? whisker[1] : 0) + 6
+  const mr = row?.key === 'MEDRELAY'
   return (
-    <text
+    <g>
+      {whisker && (
+        <g stroke="var(--mr-ink)" strokeWidth={1.5}>
+          <line x1={whisker[0]} x2={whisker[1]} y1={y} y2={y} />
+          <line x1={whisker[0]} x2={whisker[0]} y1={y - 4} y2={y + 4} />
+          <line x1={whisker[1]} x2={whisker[1]} y1={y - 4} y2={y + 4} />
+        </g>
+      )}
+      <text
       x={x}
       y={y}
       dominantBaseline="central"
@@ -130,6 +165,7 @@ function ValueLabel(props: {
     >
       {value}
     </text>
+    </g>
   )
 }
 
@@ -141,16 +177,18 @@ const GROUPS: { id: 'outcomes' | 'effort'; keys: KpiKey[] }[] = [
 /** Chart index across both groups: drives the bar-growth stagger. */
 const CHART_ORDER = GROUPS.flatMap((g) => g.keys)
 
-export function ImpactCharts({ policies, className }: { policies: ImpactOut['policies']; className?: string }) {
+export function ImpactCharts({ data, className }: { data: ImpactOut; className?: string }) {
   const { t } = useTranslation()
+  const n = replicationCount(data)
   return (
     <div className={cn('space-y-5', className)}>
+      <p className="text-xs text-muted">{n > 1 ? t('impact.bars.reps', { n }) : t('impact.bars.rep0')}</p>
       {GROUPS.map((g) => (
         <div key={g.id}>
           <h3 className="mb-2 text-xs font-semibold tracking-wider text-subtle uppercase">{t(`impact.group.${g.id}`)}</h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {g.keys.map((k) => (
-              <KpiChart key={k} kpi={k} policies={policies} index={CHART_ORDER.indexOf(k)} />
+              <KpiChart key={k} kpi={k} data={data} index={CHART_ORDER.indexOf(k)} />
             ))}
           </div>
         </div>

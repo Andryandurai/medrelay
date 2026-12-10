@@ -1,15 +1,17 @@
 // TopBar: mobile menu button, sim-date chip (GET /sim/state) + "+1 day" (sim:control), command-palette trigger
-// (Ctrl K), Help (guided demo + palette), language switch, dark-mode toggle, alerts bell, user menu.
+// (Ctrl K), "Ask MedRelay" copilot launcher (md+, Ctrl /), Help (guided demo + palette), language switch, dark-mode
+// toggle, alerts bell, user menu.
 // A thin indeterminate "Engines running" bar sits on the bottom edge while any sim/engine mutation runs
 // (mutation keys ['sim', ...] and ['engine', ...] in api/hooks.ts). Props: onOpenMenu (opens the mobile nav drawer).
 import { useIsMutating } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { CalendarDays, CircleHelp, Menu, Moon, PlayCircle, Search, Sun } from 'lucide-react'
+import { CalendarDays, CircleHelp, Menu, MessageSquareText, Moon, PlayCircle, Search, Sun } from 'lucide-react'
 import { useSimAdvance, useSimState } from '@/api/hooks'
 import { LANGS, setLanguage, type UiLang } from '@/i18n'
 import { formatDate, formatShortDate } from '@/lib/format'
 import { useCan } from '@/stores/auth'
+import { useCopilot } from '@/stores/copilot'
 import { useTour } from '@/stores/tour'
 import { useUi } from '@/stores/ui'
 import { cn } from '@/lib/utils'
@@ -17,6 +19,7 @@ import { Button } from '../ui/button'
 import { Skeleton } from '../ui/skeleton'
 import { toast } from '../ui/toast'
 import { Popover } from '../ui/popover'
+import { CopilotLauncher } from '../copilot/CopilotLauncher'
 import { AlertsBell } from './AlertsBell'
 import { usePalette } from './CommandPalette'
 import { UserMenu } from './UserMenu'
@@ -125,11 +128,13 @@ export function ThemeToggle() {
   )
 }
 
-/** Help: start the guided demo, or open the command palette. The button is the tour's focus-return target. */
+/** Help: start the guided demo, ask the copilot, or open the command palette. The button is the tour's focus-return
+ * target. */
 export function HelpMenu() {
   const { t } = useTranslation()
   const start = useTour((s) => s.start)
   const openPalette = usePalette((s) => s.setOpen)
+  const openCopilot = useCopilot((s) => s.openWith)
   return (
     <Popover
       label={t('topbar.help')}
@@ -172,6 +177,19 @@ export function HelpMenu() {
             >
               <Search className="size-4 text-muted" aria-hidden />
               {t('topbar.searchJump')}
+            </button>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="flex min-h-11 w-full items-center gap-3 px-4 text-left text-sm hover:bg-surface-2"
+              onClick={() => {
+                close()
+                openCopilot()
+              }}
+            >
+              <MessageSquareText className="size-4 text-muted" aria-hidden />
+              {t('copilotLauncher.title')}
             </button>
           </li>
         </ul>
@@ -227,6 +245,7 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
           demo, and Help's "Search and jump" opens the same palette. */}
       <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
         <PaletteTrigger />
+        <CopilotLauncher />
         <div className="hidden items-center gap-1 sm:flex sm:gap-2">
           <HelpMenu />
           <LanguageSwitch />
