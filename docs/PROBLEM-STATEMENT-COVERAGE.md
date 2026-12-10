@@ -1,9 +1,9 @@
 # MedRelay against the problem statement: an executable traceability matrix
 
 Challenge: **"Essential Medicine Stockouts Before They Happen"**. This page maps every line of the
-problem statement (as broken down in `docs/MedRelay-Plan.pdf` Section 3, pages 7-8, and the five core
-features of Section 2.2) to what MedRelay does, where it is implemented, where a judge sees it, the
-test that proves it, and the number that test measured on the seeded demo network.
+problem statement (its problem lines and its five core features) to what MedRelay does, where it is
+implemented, where a judge sees it, the test that proves it, and the number that test measured on the
+seeded demo network.
 
 **All data is simulated.** Facilities, people, stock and consumption are fictional ("Kaveri Valley
 District (simulated)"). Every number below was measured by the checks in
