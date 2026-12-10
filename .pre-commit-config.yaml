@@ -1,0 +1,31 @@
+# Pre-commit hooks that run the same pinned tools as CI. They only check; no hook rewrites a file.
+# Set up once: `pip install pre-commit` and `pre-commit install`, then commit from a shell where the backend
+# virtualenv is active (ruff comes from backend/requirements-dev.txt) and `npm ci` has run in frontend/.
+# Run everything by hand with `pre-commit run --all-files`.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: ruff check (backend)
+        entry: python -m ruff check
+        language: system
+        types: [python]
+        files: ^backend/app/
+      - id: ruff-format
+        name: ruff format --check (backend)
+        entry: python -m ruff format --check
+        language: system
+        types: [python]
+        files: ^backend/app/
+      - id: eslint
+        name: eslint (frontend)
+        entry: npm --prefix frontend run lint
+        language: system
+        files: ^frontend/
+        pass_filenames: false
+      - id: prettier
+        name: prettier --check (frontend and e2e)
+        entry: npm --prefix frontend run format:check
+        language: system
+        files: ^(frontend|e2e)/
+        pass_filenames: false

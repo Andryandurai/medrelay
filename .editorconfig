@@ -1,0 +1,22 @@
+# Editor settings shared by every contributor (https://editorconfig.org).
+# They match the formatters: Prettier (.prettierrc.json) for the frontend, ruff (backend/pyproject.toml) for Python.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = 120
+
+[*.{ts,tsx,js,cjs,mjs,json,css,html,yml,yaml}]
+indent_style = space
+indent_size = 2
+
+[*.{py,toml,ps1}]
+indent_style = space
+indent_size = 4
+
+# Markdown line breaks and Jinja2 text templates can depend on trailing spaces.
+[*.{md,j2}]
+trim_trailing_whitespace = false
