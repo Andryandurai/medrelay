@@ -3,6 +3,22 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 07:02 — Judging-parameter work merged; README rewritten for the official rubric
+- Replayed `params/security`, `params/quality`, `params/testing`, `params/problem` onto `main` (each built and
+  adversarially reviewed; commit messages without co-author trailers; the private plan PDF never included). Kept
+  the security package's `create_app()` restructure and re-added HEAD support to health and the app route.
+- Security: per-process random JWT secret when unset, iss/aud checks, login rate limit (429), CSP with hashed
+  inline script (0 violations in a real browser), security headers, 3 MB body limit, generic 500s, non-root image,
+  scans (pip-audit 0 known vulnerabilities; secrets scan clean) — `docs/params/security.md`.
+- Code quality + efficiency: mypy 0 errors (89 files), ruff 0, bandit clean in app code, refactors with
+  byte-identical engine outputs, indexes, trimmed payloads, gzip/caching — `docs/params/{code-quality,efficiency}.md`.
+- Testing: RBAC matrix (73 routes × 7 principals), plan Section 13 named tests, coverage 96.6 % lines / 89.7 %
+  branches, CI workflow — `docs/params/testing.md`.
+- Problem statement: executable traceability matrix (20 MET / 1 PARTIAL; 13/13 checks) — `docs/PROBLEM-STATEMENT-COVERAGE.md`.
+- Full backend suite on merged main: **1,295 passed**, 2 xfailed (documented gaps), 2 load-sensitive timing tests deselected.
+- README rewritten: chosen vertical, root challenge/user needs/objectives, approach and logic, how it works,
+  assumptions, evaluation focus areas with evidence, live demo link.
+
 ## 10 Dec 06:19 — Published: https://github.com/Andryandurai/medrelay (public)
 - User's go-ahead to publish, without the private implementation plan PDF: the PDF is untracked locally (kept, ignored)
   and removed from **every** published commit (filtered history: 102 commits; GitHub returns Not Found for it).
