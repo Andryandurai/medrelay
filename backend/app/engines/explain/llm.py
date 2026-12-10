@@ -30,6 +30,7 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="medrelay-llm")
 
 
 def llm_enabled() -> bool:
+    """True when a Gemini API key is configured (tests patch this function)."""
     return get_settings().llm_enabled
 
 
@@ -42,6 +43,7 @@ def _strip_private(obj: Any) -> Any:
 
 
 def build_prompt(text: str, facts: dict[str, Any], lang: str) -> str:
+    """Rewrite prompt: the template text and the facts (private keys removed, at most 6,000 characters)."""
     tmpl = PROMPT_PATH.read_text(encoding="utf-8")
     facts_json = json.dumps(_strip_private(facts), ensure_ascii=False, default=str)[:6000]
     return (tmpl.replace("{language}", LANG_NAMES.get(lang, "English"))

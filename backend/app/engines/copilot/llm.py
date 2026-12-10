@@ -39,14 +39,17 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="medrelay-copilot-l
 
 
 def llm_enabled() -> bool:
+    """True when a Gemini API key is configured (tests patch this function)."""
     return get_settings().llm_enabled
 
 
 def redact(text: str) -> str:
+    """The text with phone numbers and email addresses replaced by placeholders."""
     return _PHONE.sub("[number removed]", _EMAIL.sub("[email removed]", text or ""))
 
 
 def system_prompt(cat: Catalogue, lang: str, p: Parse) -> str:
+    """LLM system prompt: the rules, the reply language, facility and medicine ids, the parser's entities."""
     facs = "; ".join(f"{f['id']}={f['name']}" + (f" (Facility {f['label']})" if f.get("label") else "")
                      for f in cat.facilities.values())
     meds = "; ".join(f"{m['id']}={m['generic_name']} {m['strength']}" + (f" (Medicine {m['label']})"

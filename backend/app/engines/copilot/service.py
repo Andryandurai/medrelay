@@ -26,6 +26,9 @@ def _norm_lang(lang: str | None) -> str:
 
 def ask(session: Session, user: User | None, question: str, lang: str = "en", log_question: bool = True,
         allow_llm: bool = True) -> dict[str, Any]:
+    """Answer one question for this user: rules planner, numeric guard, optional guarded LLM rewrite, and a
+    CopilotLog row. Returns the CopilotAnswer dict (docs/engines/copilot.md).
+    """
     t0 = time.perf_counter()
     lang = _norm_lang(lang)
     question = (question or "").strip()[:MAX_QUESTION_CHARS]

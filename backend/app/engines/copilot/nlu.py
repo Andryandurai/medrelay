@@ -44,6 +44,7 @@ SHORT_ALIAS = 5  # single-word aliases up to this many letters (phonetic key) ge
 
 
 def normalise(text: str) -> str:
+    """NFC, case-folded text with typographic quotes and dashes made plain and zero-width joiners removed."""
     s = unicodedata.normalize("NFC", text or "").casefold()
     s = (s.replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-")
          .replace("‌", "").replace("‍", ""))
@@ -59,10 +60,12 @@ class Token:
 
 
 def tokenize(norm: str) -> list[Token]:
+    """Tokens of a normalised question, with their character spans."""
     return [Token(m.group(0), m.start(), m.end()) for m in TOKEN_RE.finditer(norm)]
 
 
 def is_tamil(s: str) -> bool:
+    """True when the text contains Tamil script."""
     return bool(_TAMIL_RE.search(s))
 
 
@@ -97,6 +100,7 @@ def osa_distance(a: str, b: str) -> int:
 
 
 def max_edits(n: int) -> int:
+    """Typo tolerance for a token of n characters: 0 up to 3, then 1, 2 and at most 3 edits."""
     return 0 if n <= 3 else 1 if n <= 5 else 2 if n <= 8 else 3
 
 
@@ -483,6 +487,7 @@ def _num(token: str) -> int | None:
 
 
 def extract_horizon(norm: str) -> int | None:
+    """Horizon in days named by a time cue in the question, or None."""
     for rx, val in lexicon.TIME_CUES:
         m = rx.search(norm)
         if not m:
@@ -499,6 +504,7 @@ def extract_horizon(norm: str) -> int | None:
 
 
 def extract_budget(norm: str) -> float | None:
+    """Budget in INR named in the question, or None."""
     for m in lexicon.BUDGET_RE.finditer(norm):
         raw = m.group(1) or m.group(2)
         if not raw:
@@ -516,6 +522,7 @@ def extract_budget(norm: str) -> float | None:
 
 
 def extract_level(norm: str) -> str | None:
+    """Risk level named in the question (first matching cue), or None."""
     for rx, level in lexicon.LEVEL_CUES:
         if rx.search(norm):
             return level
@@ -523,6 +530,7 @@ def extract_level(norm: str) -> str | None:
 
 
 def extract_statuses(norm: str) -> tuple[str, ...] | None:
+    """Transfer statuses named in the question, or None."""
     for rx, sts in lexicon.STATUS_CUES:
         if rx.search(norm):
             return sts
@@ -530,6 +538,7 @@ def extract_statuses(norm: str) -> tuple[str, ...] | None:
 
 
 def extract_ids(norm: str) -> dict[str, int]:
+    """Record ids written in the question, by kind."""
     out: dict[str, int] = {}
     for rx, kind in lexicon.ID_CUES:
         m = rx.search(norm)
@@ -565,6 +574,7 @@ def is_clinical(norm: str, toks: list[Token], mentions: list[Mention]) -> bool:
 
 
 def score_intents(norm: str, p: Parse) -> dict[str, float]:
+    """Score of every intent from the weighted cues that match the question and the parsed entities."""
     scores = dict.fromkeys(lexicon.INTENT_CUES, 0.0)
     for intent, cues in lexicon.INTENT_CUES.items():
         for rx, w in cues:
@@ -584,6 +594,7 @@ def score_intents(norm: str, p: Parse) -> dict[str, float]:
 
 
 def classify(norm: str, p: Parse) -> tuple[str, dict[str, float], float]:
+    """Intent, scores and confidence; a clinical question is always 'clinical'."""
     if p.clinical:
         return "clinical", {}, 1.0
     scores = score_intents(norm, p)
@@ -601,6 +612,9 @@ def classify(norm: str, p: Parse) -> tuple[str, dict[str, float], float]:
 
 
 def parse(question: str, cat: Catalogue, lang: str = "en") -> Parse:
+    """Parse a question: normalise, tokenize, find facilities and medicines, extract filters, flag clinical
+    questions and classify the intent.
+    """
     q = (question or "").strip()
     norm = normalise(q)
     toks = tokenize(norm)

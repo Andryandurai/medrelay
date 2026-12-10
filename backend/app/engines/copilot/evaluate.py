@@ -16,6 +16,7 @@ from app.engines.copilot.nlu import Catalogue, parse
 
 
 def gold_pairs(ent: dict[str, Any]) -> set[tuple[str, str]]:
+    """The (slot, value) pairs of a labelled case's expected entities, normalised for comparison."""
     out: set[tuple[str, str]] = set()
     for k, v in (ent or {}).items():
         vals = v if isinstance(v, list | tuple) else [v]

@@ -28,6 +28,7 @@ def phrase(lang: str, key: str, **kw: Any) -> str:
 
 
 def num(v: float | int | None) -> str:
+    """A number as text: '-' for None, a decimal as needed, otherwise an integer with Indian digit grouping."""
     if v is None:
         return "-"
     if isinstance(v, float) and not v.is_integer():
@@ -36,6 +37,7 @@ def num(v: float | int | None) -> str:
 
 
 def field(label: str, value: Any) -> dict[str, Any]:
+    """One label / value row of an answer card."""
     return {"label": label, "value": value}
 
 
@@ -154,6 +156,7 @@ def _suggest_from_risks(a: Answer, key: str) -> None:
 
 
 def handle_clinical(a: Answer) -> None:
+    """Clinical question: the refusal sentence, then supply-only follow-ups for a named medicine."""
     a.say("clinical")
     for m in a.p.medicines[:1]:
         name = a.cat.medicine_ref(m.ids[0])["name"]
@@ -163,6 +166,7 @@ def handle_clinical(a: Answer) -> None:
 
 
 def handle_help(a: Answer) -> None:
+    """Help: what the copilot can answer, with four suggested questions."""
     a.say("help")
     for k in ("s_crit", "s_brief", "s_expiry", "s_proc"):
         a.suggest(k)
@@ -336,6 +340,7 @@ def handle_availability(a: Answer) -> None:
 
 
 def handle_proposals(a: Answer) -> None:
+    """Transfer-proposals answer for the named medicine and facilities, with proposal cards."""
     p, ctx = a.p, a.ctx
     mid = p.medicine_ids()[0] if p.medicines else None
     frm = p.facility_ids("from")
@@ -377,6 +382,7 @@ def handle_proposals(a: Answer) -> None:
 
 
 def handle_expiry(a: Answer) -> None:
+    """Expiry answer: batches at risk of expiring at the named (or the user's own) facility."""
     p, ctx = a.p, a.ctx
     fid = p.facility_ids()[0] if p.facilities else a.own_fid()
     mid = p.medicine_ids()[0] if p.medicines else None
@@ -404,6 +410,7 @@ def handle_expiry(a: Answer) -> None:
 
 
 def handle_procurement(a: Answer) -> None:
+    """Procurement answer: purchase suggestions against the named (or default) budget."""
     p, ctx = a.p, a.ctx
     fid = p.facility_ids()[0] if p.facilities else None
     out = tools.call(ctx, "procurement_summary", budget_inr=p.budget_inr, facility_id=fid)
@@ -442,6 +449,7 @@ _ACTION_LINKS = {"OPEN_PROCUREMENT": "/procurement", "OPEN_EXPIRY": "/expiry"}
 
 
 def handle_briefing(a: Answer) -> None:
+    """Briefing answer: the district briefing, or a facility summary for roles without briefing access."""
     ctx = a.ctx
     out = tools.call(ctx, "district_briefing")
     if out.get("denied") == "permission":
@@ -511,6 +519,7 @@ def _locate_subject(a: Answer) -> tuple[str, int, str] | None:
 
 
 def handle_explain(a: Answer) -> None:
+    """Explain answer: locate the subject (proposal, risk or expiry) and return its explanation."""
     p, ctx = a.p, a.ctx
     subject: tuple[str, int, str] | None = None
     for kind in ("proposal", "risk", "expiry"):
@@ -539,6 +548,7 @@ def handle_explain(a: Answer) -> None:
 
 
 def handle_search(a: Answer) -> None:
+    """Medicine search answer: catalogue matches for the medicines named in the question."""
     p, ctx = a.p, a.ctx
     ids = [i for m in p.medicines + p.ambiguous for i in m.ids]
     args: dict[str, Any] = {}
@@ -606,6 +616,7 @@ def _alternative_question(a: Answer, intent: str) -> str | None:
 
 
 def answer(ctx: ToolContext, p: Parse, cat: Catalogue) -> Answer:
+    """Build the rules answer: run the handler of the parsed intent; on a close call, suggest the other reading."""
     a = Answer(ctx, p, cat)
     HANDLERS[p.intent](a)
     alt = runner_up(p)
