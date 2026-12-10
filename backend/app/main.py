@@ -137,7 +137,10 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
                           docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json")
     index_html = (static / "index.html").read_text(encoding="utf-8") if static is not None else None
     application.state.csp = install_http_hardening(application, get_settings(), index_html)
-    application.add_api_route(f"{API_PREFIX}/health", health, methods=["GET", "HEAD"], tags=["meta"])
+    application.add_api_route(f"{API_PREFIX}/health", health, methods=["GET"], tags=["meta"])
+    # HEAD (uptime probes) is a separate, unlisted route: one route with both methods gives the two operations
+    # the same OpenAPI operationId.
+    application.add_api_route(f"{API_PREFIX}/health", health, methods=["HEAD"], include_in_schema=False)
     for router in _load_routers():
         application.include_router(router, prefix=API_PREFIX)
     _mount_spa(application, static)
