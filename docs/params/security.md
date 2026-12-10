@@ -10,6 +10,15 @@ unset `JWT_SECRET` fell back to a secret published in the repo, login had no att
 unknown emails 50× faster than wrong passwords, request bodies were unbounded (except the 2 MB upload
 check after reading), nothing was compressed or cache-controlled, and the container ran as root.
 
+**Independent adversarial review** (9 Dec 23:35 to 00:50 IST, resumed 10 Dec 06:05 to 06:45 IST,
+[section 11](#11-independent-adversarial-review)): every measurement and scan below was re-run by a second agent,
+22 attack tests were added, and five real defects were fixed: parallel requests could get past the login limit
+(24 of 30 guesses went through, limit 10); parallel argon2 checks had no memory bound (+1.2 GiB peak for 20 at
+once, too much for a 512 MB host); every blocked guess at a demo account still ran a full argon2 check, so the
+limiter did not bound that work; any SPA URL starting with `/redoc` (e.g. `/redoc-x`) was served under the relaxed
+API-docs CSP, which allows inline scripts; and behind a proxy only the first `X-Forwarded-For` header line was
+read, so a client's own line could choose its per-IP key.
+
 ## 1. Scorecard
 
 | Control | Result (measured) | Code | Test / evidence |
@@ -17,9 +26,10 @@ check after reading), nothing was compressed or cache-controlled, and the contai
 | Every API endpoint authenticated | **65 / 65** non-public `/api/v1` operations return 401 to anonymous **and** forged-token callers (68 operations; 3 public on purpose: health, login, demo cards) | `app/core/rbac.py` | `params_security/test_auth_coverage.py` walks the real route table |
 | JWT | HS256 pinned; `sub`, `iat`, `exp`, `iss`, `aud` required and verified; `alg:none`, HS512, tampered, foreign-key, public-dev-key, expired, wrong/missing iss/aud, malformed: **all rejected** (21 cases) | `app/core/security.py` | `test_jwt_and_secret.py` |
 | No public signing key | `JWT_SECRET` unset or a committed placeholder → random 384-bit per-process secret + warning; secret never logged (`repr=False`) | `app/core/config.py` | `test_jwt_and_secret.py` |
-| Login brute force | 10 failures / 5 min per client IP **and** per email → **429 + Retry-After** (live: 10× 401 then 429, `retry-after: 288`) | `app/core/ratelimit.py`, `app/api/v1/auth.py` | `test_login_rate_limit.py` (11 tests) |
+| Login brute force | 10 failures / 5 min per client IP **and** per email → **429 + Retry-After** (live: 10× 401 then 429, `retry-after: 288`). Holds under parallel requests: 30 wrong passwords sent at once → exactly **10× 401 + 20× 429** (before the review fix: 24× 401). A remote client cannot choose its per-IP key: socket peer, or the proxy-appended `X-Forwarded-For` entry read across all header lines (review fix; callers on the same machine: section 7, item 3) | `app/core/ratelimit.py`, `app/api/v1/auth.py` | `test_login_rate_limit.py` (11 tests), `test_review_adversarial.py` |
 | No account enumeration | same status + body for unknown email and wrong password; timing equalised (below) | `app/api/v1/auth.py` | `test_unknown_email_and_wrong_password_look_identical` |
-| Security headers + CSP | on every response (API, SPA, assets, 404, 413, 500); real SPA in Edge: **15 routes, 0 CSP violations, 0 console errors, every map-tile request OK** (2 runs: 12/12 and 16/16) | `app/core/middleware.py` | `test_headers_csp_cache.py` + `csp_browser_check.mjs` |
+| Memory under parallel logins | at most 2 argon2 hashes at once (each needs 64 MiB): 20 parallel checks raise the process peak by **65 MiB** (before the review fix: **1,218 MiB**); wall time unchanged (1.3 to 1.6 s) | `app/core/security.py` | `test_parallel_password_checks_are_capped` + section 11 |
+| Security headers + CSP | on every response (API, SPA, assets, 404, 413, 500); real SPA in Edge: **15 routes, 0 CSP violations, 0 console errors, every map-tile request OK** (2 runs: 12/12 and 16/16); review re-run 10 Dec on the main tree's newer SPA build (06:03, adds `/methodology`, `/data`): **17 routes, 0 violations, 0 console errors, 16/16 tiles**. The relaxed docs CSP applies to exactly `/api/v1/docs` and `/redoc` (review fix) | `app/core/middleware.py` | `test_headers_csp_cache.py` + `csp_browser_check.mjs` + `test_docs_policy_only_on_the_docs_pages` |
 | Inline script allowed by hash only | `script-src 'self' 'sha256-n4Pw…qhM='` computed at startup from the built `index.html` (no `'unsafe-inline'` / `'unsafe-eval'` for scripts) | `app/core/middleware.py` | `test_spa_csp_contains_the_hash_of_the_inline_script` |
 | Request size | bodies > 3 MB → **413** (declared length and chunked streams; uploads included) | `app/core/middleware.py` | `test_limits_errors_gzip.py` |
 | Error hygiene | unhandled exception → `{"detail": "Internal error"}`, no stack trace; full trace in the server log | `app/core/middleware.py` | `test_unhandled_error_returns_a_generic_500` |
@@ -27,7 +37,7 @@ check after reading), nothing was compressed or cache-controlled, and the contai
 | Efficiency: gzip | `/risks` 142,822 → 9,787 B (**−93 %**), `/models/metrics` 177,889 → 13,183 B (−93 %), main JS 505,355 → 160,443 B | `app/core/middleware.py` | `test_large_json_is_gzipped` |
 | Efficiency: caching | `/assets/*` `public, max-age=31536000, immutable`; `index.html` `no-cache` | `app/main.py` | `test_hashed_assets_are_immutable_and_index_is_revalidated` |
 | Container | non-root uid 1000, read-only app dir, writable `/tmp` only, HEALTHCHECK via urllib, no compiler/Node in the runtime stage, `$PORT` (default 8080) | `Dockerfile`, `.dockerignore` | review (not built locally, see 7) |
-| Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history | `scripts/security_scan.ps1` | section 5 |
+| Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history (reviewer re-run 23:51 IST: same gates, 406 files, 110 commits) | `scripts/security_scan.ps1` | section 5 |
 | Tests | `params_security`: **57 passed**; full backend suite **604 passed / 0 failed / 0 skipped**; existing Playwright e2e against the hardened server (CSP on): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/params_security/`, `e2e/tests/` | |
 
 ## 2. Threat model
@@ -67,21 +77,36 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
   replaces that value, the empty string and the `.env.example` placeholder with `secrets.token_urlsafe(48)`
   (once per process), logs one warning, and keeps the secret out of `repr` (also `gemini_api_key`). Secrets
   shorter than 32 characters are kept but warned about. `scripts/deploy.ps1` already generates a random
-  `JWT_SECRET` for Cloud Run; on Hugging Face Spaces set it as a Space secret.
+  `JWT_SECRET` for Cloud Run, and the main tree's `render.yaml` (the live host) generates one on Render
+  (`generateValue: true`); on Hugging Face Spaces set it as a Space secret.
 
 ### 3.2 Brute-force protection: `backend/app/core/ratelimit.py`, `backend/app/api/v1/auth.py`
 - `SlidingWindowLimiter`: per key a deque of failure times; blocked once a key holds `LOGIN_MAX_FAILURES`
   (10) failures in `LOGIN_WINDOW_SECONDS` (300); `Retry-After` = seconds until the oldest counted failure
   leaves the window (rounded up, never 0 while blocked). Thread-safe, at most 10,000 keys (LRU eviction);
   emptied at every server start (`lifespan`), which also keeps test clients independent.
+- **Atomic check and count** (review fix): `login` calls `acquire()`, which checks the limit and records the
+  attempt in one locked step *before* the slow argon2 check; a right password gives the attempt back with
+  `undo()`. Before, the check and the recording of a failure were separate steps around a ~0.5 s password
+  check, so requests sent together all passed the check: 30 parallel wrong passwords → 24 checked (limit 10).
+- **Bounded argon2 memory** (review fix, `app/core/security.py`): every hash or verification takes 64 MiB, so at
+  most `MAX_PARALLEL_HASHES` (2) run at once and further logins wait for a slot. Measured with
+  `GetProcessMemoryInfo` in one process, 20 threads verifying at the same moment: peak working set +1,218 MiB
+  before, +65 MiB after, wall time 1.32 to 1.47 s before and 1.34 to 1.57 s after (argon2 already uses 4 lanes,
+  so more parallel hashes gave no extra throughput). Render's free instance has 512 MB.
 - Keys: `ip:<client>` and `email:<normalised email>` (unknown emails too, so lockout behaviour does not reveal
   which accounts exist). While blocked, the password is **not checked** (no guessing oracle) and 429 is
   returned. A success clears the account's failures but not the IP's (an attacker cannot reset their IP
   budget by signing in to their own account).
 - **Demo stays one-click**: in `DEMO_MODE`, a demo account presented with its *published* password still
   signs in during a lockout, so someone else's failures cannot lock judges out (there is no secret to guess).
+  While blocked, the password is first compared with the published one (`hmac.compare_digest` on bytes); only
+  that password goes on to argon2 (review fix: before, every blocked guess at a demo account ran argon2).
 - **Client IP**: socket peer by default; with `FORWARDED_FOR_HOPS=n` (n trusted proxies) the n-th address
   from the right of `X-Forwarded-For`, which a client cannot spoof (the image sets 1: one platform proxy).
+  Several `X-Forwarded-For` header lines are read as one list in order (RFC 9110 5.3). Review fix: only the first
+  line was read, so if a proxy adds its own line, the client's forged line chose the key (10 forged addresses = 10
+  fresh budgets; now the 11th attempt gets 429).
 - **Enumeration**: unknown email and wrong password give the same 401 body; unknown emails pay one argon2
   verification against a dummy hash. Measured medians (15 requests each, loaded machine):
 
@@ -112,7 +137,7 @@ Every response (including 404/413/500 and static files) carries `X-Content-Type-
 |---|---|
 | SPA | `default-src 'self'; script-src 'self' 'sha256-<hash of the inline pre-paint script>'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://tile.openstreetmap.org; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'` |
 | JSON API | `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (+ `Cache-Control: no-store`) |
-| Swagger UI `/api/v1/docs`, ReDoc `/redoc` | FastAPI's pages: jsDelivr bundles + their inline bootstrap script (`'unsafe-inline'` on these two static pages only) |
+| Swagger UI `/api/v1/docs`, ReDoc `/redoc` | FastAPI's pages: jsDelivr bundles + their inline bootstrap script (`'unsafe-inline'` on these two static pages only, matched exactly: `/redoc-x` or `/redoc/x` gets the SPA policy) |
 
 - **Script hash**: `inline_script_hashes()` reads the built `index.html` at startup, hashes every inline
   `<script>` body after the same CRLF→LF normalisation the browser's HTML parser applies, and adds
@@ -238,7 +263,10 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 3. **In-memory rate limiter**: per process, cleared on restart; N instances would allow N× the attempts. Its
    per-IP key depends on `FORWARDED_FOR_HOPS` matching the real proxy chain: too low and all users share the
    proxy's address (one attacker can make others hit 429 — except demo logins), too high and the IP can be
-   spoofed; the per-email limit holds in both cases.
+   spoofed; the per-email limit holds in both cases. Found in the review: uvicorn's own `--proxy-headers`
+   (on by default, trusts `127.0.0.1` only) replaces the peer address with `X-Forwarded-For` for callers on the
+   same machine, so a **local** caller can choose its per-IP key (measured: a spoofed header got 401 instead of
+   429 on 127.0.0.1). Remote callers are not trusted by uvicorn, and the per-email limit is unaffected.
 4. **Auto-generated secret**: without `JWT_SECRET`, every restart signs everyone out and invalidates older
    audit receipts. Set `JWT_SECRET` (32+ random characters) in the platform's secret store.
 5. **Tokens**: bearer token in `localStorage` (readable by any script that runs in the page — mitigated by the
@@ -250,10 +278,28 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
    attacker-controlled input next to a secret, and the token is only in the login response.
 8. **Container not built locally**: the Docker Desktop engine was not running on this machine, so the image
    was not built or run here (only its HEALTHCHECK command was exercised); the first platform build is its
-   first execution.
+   first execution. The review checked the one non-root risk it could check without Docker: the seed is
+   written in rollback-journal mode (`seed_demo` ends with `journal_mode=DELETE`; header bytes 18-19 = 1, no
+   `-wal`/`-shm` files), so uid 1000 can read `/app/seed.db` (`a+r`) and the "Reset demo" backup can open it
+   with `mode=ro` without creating files in the read-only `/app`. A WAL-mode seed would have failed there.
+   WSL was not usable either (its disk is on a drive that is not attached), so uid 1000 was not executed.
 9. **Scans are point-in-time** (9 Dec 2026); advisories appear daily — rerun `scripts/security_scan.ps1`.
 10. Not in scope: WAF/DDoS protection (platform), MFA, password policy/rotation (demo accounts only), malware
     scanning of uploads (CSV text only, parsed with the standard library, never executed or stored as files).
+11. **Hosting** (checked 10 Dec 06:10 in the main tree: `render.yaml` and `docs/DEPLOYMENT.md`): **one Render
+    Docker web service serves the SPA and the API from the same URL**, built from this `Dockerfile`. So the CSP,
+    headers and caching rules above apply as built, and no CORS is needed. `render.yaml` generates `JWT_SECRET`
+    (`generateValue: true`), so item 4 does not apply there. Render sets `PORT`, which the image honours, and the
+    free instance has 512 MB, which is why argon2 is capped (3.2). After the first deploy, check that
+    `FORWARDED_FOR_HOPS=1` matches Render's proxy chain (item 3). (An earlier note in this file assumed the SPA
+    would be on Vercel; the main tree no longer plans that. If it ever moves there with a rewrite to Render, the
+    document headers would come from Vercel: copy the policy into `vercel.json`, printed from `backend/` with
+    `python -c "from pathlib import Path; from app.core.middleware import spa_csp, inline_script_hashes; print(spa_csp(inline_script_hashes(Path('../frontend/dist/index.html').read_text('utf-8'))))"`,
+    and count Vercel's hop in `FORWARDED_FOR_HOPS`.)
+12. **Argon2 cap trades memory for latency**: logins beyond `MAX_PARALLEL_HASHES` wait for a slot while holding
+    one of the worker threads that run sync endpoints (AnyIO's default limit is 40). Correct-password logins are not
+    rate limited, and the demo password is public, so a flood of demo sign-ins slows other requests down instead
+    of exhausting memory. Not measured under load; a platform-level request limit would bound it.
 
 ## 8. How to reproduce
 
@@ -273,6 +319,9 @@ $env:DATABASE_URL="sqlite:///$($env:TEMP -replace '\\','/')/mr/work.db"; $env:SE
 .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8201   # leave running
 # second terminal, repo root:
 node backend\app\tests\params_security\csp_browser_check.mjs    # MEDRELAY_URL to override; exit 1 on any finding
+# another SPA build (e.g. a newer frontend/dist copied elsewhere): start the server with $env:STATIC_DIR="<that dist>";
+# the CSP hash follows its index.html. The route list includes '/methodology' and '/data' (added by the review for
+# the newer frontend; an older build shows its 404 page there). E2E_DIR=<repo>\e2e if the script is run from a copy.
 
 # gzip sizes (second terminal; $T = access_token from POST /api/v1/auth/login)
 curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: identity" -H "Authorization: Bearer $T" http://127.0.0.1:8201/api/v1/risks
@@ -301,6 +350,113 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 | `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script |
 | `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O` |
 | `frontend/package.json` | `i18next` 25.10.10: GHSA-6jcc-5g8w-32mx (moderate, prod); `vitest` 3.2.7 → `tinypool` / `@vitest/mocker` advisories (critical, dev only) | upgrade i18next to 27.x and vitest to 5.x after checking the release notes |
-| deployment (Hugging Face Spaces) | the image listens on `$PORT` (default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`) | set `app_port: 8080` in the Space README; add `JWT_SECRET` as a Space secret; check the `X-Forwarded-For` chain once deployed |
+| deployment (main tree: one Render Docker service from `render.yaml`; Hugging Face Spaces was the earlier plan) | the image listens on `$PORT` (Render sets it; default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`); `render.yaml` already generates `JWT_SECRET` | after the first deploy, compare a login's `X-Forwarded-For` chain with `FORWARDED_FOR_HOPS` and set it to match (section 7, items 3 and 11). On Hugging Face Spaces instead: `app_port: 8080`, and allow `frame-ancestors https://huggingface.co` (the Space page embeds the app in an iframe, which `frame-ancestors 'none'` + `X-Frame-Options: DENY` refuse) |
 | `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names |
 | `e2e/tests/demo-flow.spec.ts` | every run rewrites tracked `docs/screenshots/*.png` | write to `test-results/` unless a flag asks for doc screenshots |
+| integration and publishing (integrator) | this branch starts at `574c525`, before the private plan PDF was untracked: `docs/MedRelay-Plan.pdf` is in this branch's tree and in its history (`3ccdedc`). The public GitHub repository has a filtered history without it (main-tree changelog, 10 Dec 06:19) | never push this branch as it is; merge it into the local main (the merge keeps the PDF deleted: a trial `git merge-tree` against `189680b` was clean) and publish through the same filtered path, or cherry-pick its commits onto the published history |
+
+## 11. Independent adversarial review
+
+A second agent reviewed this package on 9 Dec from 23:35 to 00:50 IST, in the same worktree and branch, starting
+at `cd70724`. It tried to break each claim, re-ran each measurement and scan itself, and fixed what was really
+broken at the root. That pass was interrupted before it committed; the review was resumed on 10 Dec at 06:05 IST,
+which kept its changes after checking them, then added a second pass (11.4). The attacks are tests in
+`backend/app/tests/params_security/test_review_adversarial.py` (22 tests: 20 from the first pass, 2 from the second).
+
+### 11.1 Attacks tried
+
+| Attack | Before the review | After |
+|---|---|---|
+| 30 wrong passwords for one account at the same moment (threads behind a barrier, in process) | **24× 401** with a limit of 10. **Defect**: check-then-act race (the check and the recording of a failure were separate steps around a ~0.5 s argon2 check) | at most 10× 401, the rest 429, whatever the timing: `acquire()` checks and counts in one locked step (3 repeated runs pass) |
+| The same burst live: 30 parallel `curl` to 127.0.0.1:8211, two different accounts | not measured live before the fix (the in-process test above is the before figure) | **10× 401 + 20× 429**, both times |
+| 40 threads calling `acquire()` together (unit) | (new method) | exactly 3 admitted when the limit is 3 |
+| Email variants (upper case, padded, title case, swapped case, tabs) from 10 different IPs | one counter: the 11th attempt gets 429 | unchanged |
+| Invented `X-Forwarded-For`, `X-Real-IP` and `Forwarded` on every request (default `FORWARDED_FOR_HOPS=0`) | ignored in the app: one per-IP budget | unchanged. Live from 127.0.0.1, uvicorn itself trusts the header (section 7, item 3) |
+| Lock out the one-click demo login: a stranger used up the shared IP budget on other emails | the demo card (any case) still signs in; a wrong demo password gets 429 | unchanged |
+| Demo exemption with `DEMO_MODE=false` | demo login 403; after 10 failures 429, no exemption | unchanged |
+| Flood a demo account with wrong passwords once it is blocked (5 guesses, including a Tamil and an empty one) | all 429, but **each ran a full argon2 check** (5 of 5). **Defect**: the limiter did not bound this work | 0 argon2 checks for the 5 guesses (the published password is compared first, in constant time on bytes); the published password still signs in (1 check) |
+| Security headers on 401 (missing or forged token), 404, 405, 422 (missing fields, broken JSON), 413 and 429 | all carry the API CSP, `nosniff`, `X-Frame-Options`, `no-store` and `Referrer-Policy` | unchanged |
+| 500 on a non-API path, with a token in the exception text | generic body, no token, strict headers | unchanged |
+| `/index.html`, and a client route with `If-None-Match`; an old hashed asset that no longer exists | `no-cache` plus the CSP script hash; the 404 for the missing asset has no `immutable` | unchanged |
+| Bearer token or signing secret in the log (a 500 with `Authorization`, a forged token) | neither appears; `repr(Settings)` hides the secret | unchanged |
+| 16 parallel password checks (instrumented hasher) | no limit | at most 2 at once |
+| 20 parallel argon2 verifications with real hashes, peak working set of the process | **+1,218 MiB**. **Defect** on a 512 MB host | **+65 MiB** (`MAX_PARALLEL_HASHES = 2`; method in 3.2) |
+
+### 11.2 Measurements re-run by the reviewer
+
+- **CSP in a real browser** (`csp_browser_check.mjs`, installed Edge, backend on 127.0.0.1:8211 with a fresh seed
+  built from this worktree in 25 s): two runs, each 15 routes, **0 CSP violations, 0 console errors, 0 page errors**,
+  tile responses 12 OK and 0 failed, 8 tiles on the Command Centre. Strict variant without
+  `style-src-attr 'unsafe-inline'` (port 8212): **3 violations** (`/` 1, `/redistribution` 2), all from
+  `NetworkMap-*.js`, plus 4 console messages (one late message is logged on `/availability`). The builder's
+  claim holds.
+- **gzip**: the same sizes as section 4, within 1 byte (`/models/metrics` 13,182, `/forecasts/2/3` 2,335).
+- **Caching**: the same headers as section 4; a missing asset's 404 has no `Cache-Control`.
+- **PDF**: `GET /transfers/16/note.pdf` with `Accept-Encoding: gzip` returns no `Content-Encoding`,
+  `application/pdf`, 4,477 bytes starting with `%PDF-1.4`. The identity download has the same length; the bytes
+  differ only in the PDF `/ID` trailer, which reportlab generates on each render.
+- **Live brute force**: the 11th attempt gets 429 with `retry-after: 289`, plus the CSP and `no-store`. A demo login
+  with the published password while both keys were blocked: 200.
+- **Scans**: `scripts/security_scan.ps1` re-run at 23:51 IST, exit 0, 59 s. bandit: the same 10 findings; pip-audit:
+  54 packages, 0 vulnerabilities (JSON report checked); npm: the same counts; secrets: 0 high-confidence matches in
+  406 files and 110 commits (other branches have grown since). The masked generic values are test fixtures and the
+  scanner's own regex patterns.
+- **Server log** (539 lines covering all of the above): 0 JWTs (`eyJ`); the only line that mentions the secret is
+  the startup warning, which has no value in it.
+- **Seed readable by uid 1000**: rollback-journal mode confirmed (section 7, item 8).
+
+### 11.3 Not done by the reviewer, and limits
+
+- The Docker image was not built (the engine was not running, again at 06:20 on 10 Dec; the WSL disk is missing).
+- The first pass's CSP sweep covers the frontend at `574c525`; the second pass ran it on a newer main-tree build
+  (11.4). Other agents are still changing the frontend, so rerun `csp_browser_check.mjs` after merging.
+- The existing Playwright e2e suite was not re-run by the reviewer (the builder's 9/9 stands as reported).
+
+### 11.4 Second pass (10 Dec, 06:05 to 06:45 IST)
+
+Started from the first pass's uncommitted changes: read them, re-ran them (`params_security` 77 passed in 52 s,
+ruff and mypy clean), kept all of them. Then:
+
+| Attack | Before | After |
+|---|---|---|
+| Open `/redoc-x`, `/redocument`, `/redoc.evil` or `/redoc/x` (the SPA answers any client route) | the SPA was served under the **API-docs CSP**: `script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net`. **Defect**: `security_headers()` chose that policy with a bare prefix match (`path.startswith(("/api/v1/docs", "/redoc"))`), so any XSS sink in the SPA would have been exploitable on those URLs. `/api/v1/docsx` (a 404) also lost `no-store` | the SPA policy (hash-only scripts); `/api/v1/docsx` gets the API policy and `no-store`; `/api/v1/docs` and `/redoc` keep the docs policy. Fix: `is_docs_path()` matches the two paths exactly (`app/core/middleware.py`) |
+| Behind one proxy (`FORWARDED_FOR_HOPS=1`), send your own `X-Forwarded-For` line with a new address each time, while the proxy appends its own line | each forged first line became the per-IP key (measured with `client_ip()`: two lines `203.0.113.66` then `198.51.100.9` gave `203.0.113.66`), so 10 forged addresses gave 10 fresh budgets. **Defect**: `request.headers.get()` returns only the first line | all lines are read as one list (`getlist`, RFC 9110 5.3): the proxy's address is the key, and the 11th attempt gets 429, the same as with one comma-joined line. Fix in `app/core/ratelimit.py` |
+
+Re-measured live (worktree code on 127.0.0.1:8221, fresh seed built in 2 min, no `JWT_SECRET`):
+
+- **CSP in a real browser on the newer SPA**: the main tree's `frontend/dist` (built 06:03 on 10 Dec by other agents;
+  it adds `/methodology` and `/data`) was copied to a scratch folder and served by this worktree's backend. The sweep
+  (`csp_browser_check.mjs` with those 2 routes added) covered 17 routes (the login page with the demo one-click,
+  15 pages, a 404 page):
+  **0 CSP violations, 0 console errors, 0 page errors**, tile responses 16 OK / 0 failed, 8 tiles on the Command
+  Centre. So the policy still fits the frontend as it is being changed.
+- **Brute force**: 12 sequential wrong passwords: 10× 401, then 429 with `retry-after: 290`, the API CSP,
+  `X-Frame-Options: DENY` and `no-store`; then the admin demo card's login while the IP was blocked: 200.
+- **gzip** (bytes on the wire, identity → gzip): `/risks` 142,822 → 9,787; `/models/metrics` 177,889 → 13,183;
+  `/proposals` 95,980 → 7,575; `/forecasts/2/3` 16,996 → 2,337; `/routing/plan` 1,648 → 711 (section 4: the same
+  within 1 byte).
+- **PDF**: `/transfers/16/note.pdf` with `Accept-Encoding: gzip`: `application/pdf`, no `Content-Encoding`, starts
+  with `%PDF-1.4`, 4,480 bytes, the same length as the identity download.
+- **Caching**: `/` `no-cache` + the SPA CSP; a hashed asset `public, max-age=31536000, immutable`; a missing asset
+  404 without `Cache-Control`.
+- **413**: a 3.2 MB JSON body, declared and chunked: 413 both.
+- **Server log** (296 lines covering all of the above): 0 JWTs (`eyJ`); the only line mentioning the secret is the
+  startup warning, with no value in it.
+- **Scans** (`scripts/security_scan.ps1`, 06:16 to 06:17 IST, exit 0, 103 s): bandit 10 findings (LOW 9, HIGH 1
+  reviewed), 0 open HIGH/MEDIUM; pip-audit 54 packages, 0 vulnerabilities (`requirements.txt` is a full
+  `uv pip compile` lock: the installed runtime dependency closure has no unpinned package, so `--no-deps` misses
+  nothing; the venv's own pip/setuptools are not audited); npm frontend prod 1 moderate (dev
+  included: 2 critical, 2 moderate), e2e 0; secrets 0 high-confidence in 406 files and 114 commits. The `AIza…`
+  values in the generic list were checked: a 14-character fake in a test and the scanners' own regex patterns.
+- **Docker**: still not built (engine not running at 06:20).
+
+Checked by reading the code and found sound (no change): email case/whitespace and Unicode variants either share the account's key
+or cannot sign in to it (the lookup is exact after `strip().lower()`); the 500 handler adds its own headers because
+it runs outside the middleware stack; gzip skips `text/event-stream` (Starlette default) and PDFs; `client_ip()`
+falls back to the socket peer when the chain is shorter than `FORWARDED_FOR_HOPS`; no route sets its own CSP or
+framing header (only the intended static `Cache-Control`), so the middleware's values always apply; the one CSV
+export (upload templates) can only contain lot numbers that passed the upload check, which strips cells and rejects
+a leading `= + - @` (spreadsheet formula injection); the SPA in both trees has no `dangerouslySetInnerHTML`, and
+the Leaflet `divIcon` labels go through `escapeHtml`. Noted, not changed: FastAPI
+serves Swagger's OAuth2 redirect page at `/docs/oauth2-redirect` (its default, independent of `docs_url`) under the
+SPA policy, so its inline script would be blocked; MedRelay has no OAuth flow, so nothing uses it.

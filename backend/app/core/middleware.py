@@ -107,15 +107,22 @@ def is_https(scope: Scope) -> bool:
     return proto.split(",")[0].strip().lower() == "https"
 
 
+def is_docs_path(path: str) -> bool:
+    """Exactly the two docs pages. Not a prefix match: that gave the relaxed docs policy ('unsafe-inline' scripts)
+    to any SPA URL such as /redoc-x."""
+    return path in DOCS_PATHS
+
+
 def security_headers(path: str, https: bool, spa_policy: str) -> list[tuple[str, str]]:
-    if path.startswith(DOCS_PATHS):
+    docs = is_docs_path(path)
+    if docs:
         csp = DOCS_CSP
     elif path.startswith("/api/"):
         csp = API_CSP
     else:
         csp = spa_policy
     out = [*COMMON_HEADERS, ("Content-Security-Policy", csp)]
-    if path.startswith("/api/") and not path.startswith(DOCS_PATHS):
+    if path.startswith("/api/") and not docs:
         out.append(("Cache-Control", "no-store"))  # API data is per-user; no shared or browser caching
     if https:
         out.append(HSTS)

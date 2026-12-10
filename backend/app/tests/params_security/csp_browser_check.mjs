@@ -36,7 +36,7 @@ const A = facilities.find((f) => f.label === 'A')
 const X = medicines.find((m) => m.label === 'X')
 
 const routes = ['/', '/availability', '/expiry', '/time-machine', '/redistribution', '/transfers', '/procurement',
-  '/impact', '/models', '/audit', '/settings', `/facilities/${A.id}`, `/medicine/${A.id}/${X.id}`, '/no-such-page']
+  '/impact', '/models', '/methodology', '/data', '/audit', '/settings', `/facilities/${A.id}`, `/medicine/${A.id}/${X.id}`, '/no-such-page']
 
 const browser = await chromium.launch({ channel: 'msedge', headless: true }) // fresh temporary profile
 const context = await browser.newContext({ viewport: { width: 1366, height: 900 }, locale: 'en-IN' })

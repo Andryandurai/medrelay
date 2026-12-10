@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hmac
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
@@ -46,14 +48,19 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> dic
     keys = (f"ip:{client_ip(request)}", f"email:{email}")
     limiter = login_limiter()
     u = db.scalars(select(User).where(User.email == email)).first()
-    retry = limiter.retry_after(*keys)
+    # Check and count in one step, BEFORE the slow password check: parallel requests cannot all pass the check.
+    retry, stamp = limiter.acquire(*keys)
     if retry:
         public_demo = u is not None and u.is_demo and st.demo_mode
-        if not (public_demo and u is not None and verify_password(body.password, u.password_hash)):
+        # The published password is compared first (constant time, bytes: any characters), so blocked guesses
+        # cost no argon2 work (64 MiB each); only that password goes on to the real check.
+        published = hmac.compare_digest(body.password.encode(), DEMO_PASSWORD.encode())
+        if not (public_demo and published and u is not None and verify_password(body.password, u.password_hash)):
             raise HTTPException(429, TOO_MANY, headers={"Retry-After": str(retry)})
     elif not verify_password_or_dummy(body.password, u.password_hash if u else None):
-        limiter.hit(*keys)
-        raise HTTPException(401, LOGIN_FAILED)
+        raise HTTPException(401, LOGIN_FAILED)  # the attempt counted by acquire() stays: a failure
+    elif stamp is not None:
+        limiter.undo(stamp, *keys)  # right password: the attempt was not a failure
     if u is None:  # not reachable: both checks above pass only for an existing user (narrows the type)
         raise HTTPException(401, LOGIN_FAILED)
     if u.is_demo and not st.demo_mode:

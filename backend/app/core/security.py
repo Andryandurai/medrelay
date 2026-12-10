@@ -7,6 +7,7 @@ Settings.jwt_secret, which is replaced by a random per-process secret when unset
 
 from __future__ import annotations
 
+import threading
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -20,17 +21,23 @@ _ph = PasswordHasher()  # argon2id with the library's RFC 9106 low-memory defaul
 ALGO = "HS256"
 REQUIRED_CLAIMS = ("sub", "iat", "exp", "iss", "aud")
 _dummy_hash: str | None = None
+# Every argon2id hash or verification allocates memory_cost (64 MiB). Measured: 20 parallel verifications raise
+# the process peak by ~1.2 GiB, enough to kill a 512 MB container. Beyond this many at once, callers wait.
+MAX_PARALLEL_HASHES = 2
+_hash_slots = threading.BoundedSemaphore(MAX_PARALLEL_HASHES)
 
 
 def hash_password(plain: str) -> str:
-    return _ph.hash(plain)
+    with _hash_slots:
+        return _ph.hash(plain)
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    try:
-        return _ph.verify(hashed, plain)
-    except (VerifyMismatchError, VerificationError, InvalidHashError):
-        return False
+    with _hash_slots:
+        try:
+            return _ph.verify(hashed, plain)
+        except (VerifyMismatchError, VerificationError, InvalidHashError):
+            return False
 
 
 def verify_password_or_dummy(plain: str, hashed: str | None) -> bool:
@@ -39,7 +46,7 @@ def verify_password_or_dummy(plain: str, hashed: str | None) -> bool:
     global _dummy_hash
     if hashed is None:
         if _dummy_hash is None:
-            _dummy_hash = _ph.hash("medrelay-timing-equaliser")
+            _dummy_hash = hash_password("medrelay-timing-equaliser")
         verify_password(plain, _dummy_hash)
         return False
     return verify_password(plain, hashed)

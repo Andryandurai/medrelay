@@ -43,31 +43,60 @@ class SlidingWindowLimiter:
             return None
         return dq
 
+    def _wait(self, keys: tuple[str, ...], now: float) -> int:
+        wait = 0.0
+        for key in keys:
+            dq = self._trim(key, now)
+            if dq is not None and len(dq) >= self.max_events:
+                # the failure that has to leave the window before one more attempt is allowed
+                oldest_counted = dq[len(dq) - self.max_events]
+                wait = max(wait, oldest_counted + self.window_s - now)
+        return max(1, math.ceil(wait)) if wait > 0 else 0
+
+    def _record(self, keys: tuple[str, ...], now: float) -> None:
+        for key in keys:
+            dq = self._trim(key, now)
+            if dq is None:
+                dq = self._events[key] = deque(maxlen=self.max_events * 2)
+            dq.append(now)
+            self._events.move_to_end(key)
+        while len(self._events) > self.max_keys:  # bounded memory: drop the least recently failed key
+            self._events.popitem(last=False)
+
     def retry_after(self, *keys: str) -> int:
         """Seconds until every key is below the limit again (0 = allowed now)."""
         now = self._clock()
-        wait = 0.0
+        with self._lock:
+            return self._wait(keys, now)
+
+    def acquire(self, *keys: str) -> tuple[int, float | None]:
+        """Atomic check-and-count for one attempt. Blocked: (retry_after, None) and nothing is recorded.
+        Allowed: (0, stamp) after recording the attempt for every key; it counts as a failure unless
+        undo(stamp, ...) removes it. Counting before the slow password check closes the check-then-act race in
+        which a burst of parallel requests all passed a separate check before the first failure was recorded."""
+        now = self._clock()
+        with self._lock:
+            wait = self._wait(keys, now)
+            if wait:
+                return wait, None
+            self._record(keys, now)
+            return 0, now
+
+    def undo(self, stamp: float, *keys: str) -> None:
+        """Remove one attempt recorded by acquire(): it was not a failure (e.g. the password was right)."""
         with self._lock:
             for key in keys:
-                dq = self._trim(key, now)
-                if dq is not None and len(dq) >= self.max_events:
-                    # the failure that has to leave the window before one more attempt is allowed
-                    oldest_counted = dq[len(dq) - self.max_events]
-                    wait = max(wait, oldest_counted + self.window_s - now)
-        return max(1, math.ceil(wait)) if wait > 0 else 0
+                dq = self._events.get(key)
+                if dq is not None and stamp in dq:
+                    dq.remove(stamp)
+                    if not dq:
+                        del self._events[key]
 
     def hit(self, *keys: str) -> None:
         """Record one failure for each key."""
         now = self._clock()
         with self._lock:
-            for key in keys:
-                dq = self._trim(key, now)
-                if dq is None:
-                    dq = self._events[key] = deque(maxlen=self.max_events * 2)
-                dq.append(now)
-                self._events.move_to_end(key)
-            while len(self._events) > self.max_keys:  # bounded memory: drop the least recently failed key
-                self._events.popitem(last=False)
+            self._record(keys, now)
 
     def reset(self, *keys: str) -> None:
         with self._lock:
@@ -97,10 +126,13 @@ def login_limiter() -> SlidingWindowLimiter:
 def client_ip(request: Request) -> str:
     """The caller's address. With FORWARDED_FOR_HOPS=n (n trusted proxies in front of the app) it is the n-th
     address from the right of X-Forwarded-For, i.e. the one our own proxy appended (client-supplied entries
-    on the left cannot spoof it); otherwise the socket peer."""
+    on the left cannot spoof it); otherwise the socket peer. Several X-Forwarded-For header lines form one list
+    in order (RFC 9110 5.3): reading only the first line would let a client's own line win over the line a
+    proxy appended."""
     hops = get_settings().forwarded_for_hops
     if hops > 0:
-        parts = [p.strip() for p in request.headers.get("x-forwarded-for", "").split(",") if p.strip()]
+        chain = ",".join(request.headers.getlist("x-forwarded-for"))
+        parts = [p.strip() for p in chain.split(",") if p.strip()]
         if len(parts) >= hops:
             return parts[-hops]
     return request.client.host if request.client else "unknown"
