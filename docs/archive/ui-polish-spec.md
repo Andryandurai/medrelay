@@ -1,3 +1,6 @@
+> Historical record: the interface specification written before the UI polish of 9 Dec 2026. The current
+> accessibility facts and tests are in [`docs/ACCESSIBILITY.md`](../ACCESSIBILITY.md).
+
 # MedRelay UI polish spec
 
 Merged from three read-only critiques (hero moments and motion; visual system; judge demo storytelling) on
