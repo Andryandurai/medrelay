@@ -7,7 +7,6 @@ import string
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from app.engines.copilot.evaluate import evaluate
 from app.engines.copilot.nlu import (
     Catalogue,
     extract_budget,
@@ -18,6 +17,7 @@ from app.engines.copilot.nlu import (
     phonetic,
 )
 from app.tests.copilot.evalset import DEV, HELDOUT
+from app.tests.copilot.harness import evaluate
 
 _words = st.text(alphabet=string.ascii_lowercase, max_size=9)
 
@@ -201,8 +201,8 @@ def test_single_edit_typo_robustness(cp_session) -> None:
 
 def test_end_to_end_tool_routing_and_grounding(cp_session) -> None:
     """Full rules path as an officer: the right tool is called with the right facility/medicine ids."""
-    from app.engines.copilot.evaluate import evaluate_end_to_end
     from app.tests.copilot.conftest import user
+    from app.tests.copilot.harness import evaluate_end_to_end
 
     off = user(cp_session, "officer")
     dev = evaluate_end_to_end(cp_session, off, DEV)

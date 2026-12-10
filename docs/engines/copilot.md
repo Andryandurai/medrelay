@@ -36,8 +36,8 @@ question ─► normalise/tokenise ─► labels + alias matching (DB catalogue)
 ```
 
 Code: `backend/app/engines/copilot/` (`lexicon.py`, `nlu.py`, `tools.py`, `answer.py`, `phrases.py`,
-`llm.py`, `service.py`, `evaluate.py`, `__init__.py`), router `backend/app/api/v1/copilot.py`, tests
-`backend/app/tests/copilot/`.
+`llm.py`, `service.py`, `__init__.py`), router `backend/app/api/v1/copilot.py`, tests
+`backend/app/tests/copilot/` (the evaluation harness is `harness.py` there).
 
 ## 2. Method
 
@@ -359,7 +359,7 @@ Every error, as measured:
 
 Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/copilot -q` (74 tests: 43 by
 the builder, 31 added by the review in `test_adversarial_inputs.py`). The metrics come from
-`app.engines.copilot.evaluate.evaluate` / `evaluate_end_to_end` on the labelled sets.
+`app.tests.copilot.harness.evaluate` / `evaluate_end_to_end` on the labelled sets.
 
 ### 5.4 Adversarial review (9 Dec, 21:30-22:00 IST, independent reviewer)
 The reviewer read the code, re-ran the measurements and tried to break the copilot with new questions.

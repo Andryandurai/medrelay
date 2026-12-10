@@ -16,11 +16,11 @@ from app.engines import copilot
 from app.engines.copilot import llm as copilot_llm
 from app.engines.copilot import tools as T
 from app.engines.copilot.answer import answer
-from app.engines.copilot.evaluate import evaluate
 from app.engines.copilot.nlu import Catalogue, extract_budget, normalise, parse
 from app.tests.conftest import login
 from app.tests.copilot.conftest import fac, med, user
 from app.tests.copilot.evalset import DEV, HELDOUT, REVIEW
+from app.tests.copilot.harness import evaluate
 from app.tests.copilot.test_copilot_api import FakeDriver, _enable_llm
 
 

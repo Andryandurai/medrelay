@@ -1,4 +1,4 @@
-"""Evaluation of the copilot NLU on a labelled question set: intent accuracy and entity micro P/R/F1.
+"""Test harness: evaluation of the copilot NLU on a labelled question set (intent accuracy, entity micro P/R/F1).
 
 A case is {"q": question, "lang": "en"|"ta", "intent": expected intent, "ent": {type: value or [values]}}.
 Entities are compared as (type, value) pairs using codes (facility / medicine codes, not database ids):
@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from typing import Any
 
+from app.engines import copilot
 from app.engines.copilot.nlu import Catalogue, parse
 
 
@@ -21,9 +22,7 @@ def gold_pairs(ent: dict[str, Any]) -> set[tuple[str, str]]:
     for k, v in (ent or {}).items():
         vals = v if isinstance(v, list | tuple) else [v]
         for x in vals:
-            if k == "budget_inr":
-                x = int(float(x))
-            out.add((k, str(x)))
+            out.add((k, str(int(float(x))) if k == "budget_inr" else str(x)))
     return out
 
 
@@ -118,8 +117,6 @@ def evaluate_end_to_end(session: Any, user: Any, cases: list[dict[str, Any]]) ->
                with a clarifying question fetch no data by design and are not counted).
     guard:     the numeric guard accepted the final text.
     """
-    from app.engines import copilot  # local import: avoids a cycle at package import
-
     cat = Catalogue.from_session(session)
     fac_ids = {f["code"]: fid for fid, f in cat.facilities.items()}
     med_ids = {m["code"]: mid for mid, m in cat.medicines.items()}
