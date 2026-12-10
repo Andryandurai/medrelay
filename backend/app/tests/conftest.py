@@ -6,7 +6,9 @@ backend/data/*.db (several processes may run tests concurrently).
 
 from __future__ import annotations
 
+import atexit
 import os
+import shutil
 import tempfile
 from collections.abc import Iterator
 
@@ -24,6 +26,18 @@ from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 from app.db.demo_accounts import DEMO_PASSWORD  # noqa: E402
 from app.db.models import Base  # noqa: E402
 from app.db.session import get_db, make_engine  # noqa: E402
+
+
+def _remove_tmp() -> None:
+    """Delete the per-run temp folder at exit (close the app engine first: Windows keeps open files)."""
+    from app.db import session
+
+    if session._engine is not None:
+        session._engine.dispose()
+    shutil.rmtree(_TMP, ignore_errors=True)  # a file still held open must not fail the run
+
+
+atexit.register(_remove_tmp)
 
 
 @pytest.fixture
