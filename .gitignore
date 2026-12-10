@@ -32,3 +32,6 @@ tmp/
 
 # local-only submission kit (LinkedIn post, form checklist)
 submission/
+
+# private implementation plan (kept locally, not published)
+docs/MedRelay-Plan.pdf

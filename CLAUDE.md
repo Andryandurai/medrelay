@@ -1,7 +1,7 @@
 # MedRelay — rules for every session
 
 **Goal:** AI medicine-supply intelligence platform (predict stockouts, expiry, propose transfers for
-human approval, plan procurement, explain why). Spec: `docs/MedRelay-Plan.pdf` (refer to its section
+human approval, plan procurement, explain why). Spec: the implementation plan `docs/MedRelay-Plan.pdf` (local only, not published; refer to its section
 numbers). API contract: `docs/API.md`. Progress: `docs/PROGRESS.md`. Decisions: `docs/DECISIONS.md`.
 
 **Deadline:** **10 Dec 2026, 17:00 IST** (event page "Ending Date 10/12/2026 05:00 PM IST"). Target: deployed + public repo by ~14:00, submitted by ~16:30.

@@ -107,7 +107,7 @@ bundling · Hindi UI strings · PostgreSQL · email/WhatsApp notifications · su
 
 India NLEM 2022 (medicine catalogue); USAID | DELIVER *Logistics Handbook* (max–min inventory control);
 Hyndman & Athanasopoulos, *Forecasting: Principles and Practice*; Google OR-Tools CP-SAT; WHO good
-storage and distribution practices. Full list in `docs/MedRelay-Plan.pdf` Section 16.
+storage and distribution practices.
 
 ## License
 
