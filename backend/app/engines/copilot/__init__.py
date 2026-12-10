@@ -48,7 +48,7 @@ def ask(session: Session, user: User | None, question: str, lang: str = "en", lo
     method = "RULES"
     verdict = numeric_guard.check(text, copilot_llm.guard_facts(ctx))
     if not verdict.ok:  # a template bug: never show an unsupported number
-        log.error("copilot rules text failed the numeric guard (%s): %s", verdict.unknown, question)
+        log.error("copilot rules text failed the numeric guard (%s) for intent %s", verdict.unknown, p.intent)
         text = t(lang, "help")
         verdict = numeric_guard.check(text, {})
     llm_info: dict[str, Any] = {"attempted": False}
