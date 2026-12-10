@@ -7,7 +7,6 @@ so the map looks plausible, but no facility corresponds to a real one.
 
 from __future__ import annotations
 
-import math
 from dataclasses import dataclass
 from datetime import date
 
@@ -15,6 +14,7 @@ from sqlalchemy import insert, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Facility, Route, Vehicle
+from app.engines.geo import haversine_km
 from app.engines.params import EngineParams
 
 DISTRICT_NAME = "Kaveri Valley District (simulated)"
@@ -73,15 +73,6 @@ VEHICLE_SPECS: tuple[tuple[str, str, bool, int], ...] = (
     ("VAN-01", "WH-01", False, 8_000),
     ("VAN-02", "DH-01", False, 6_000),
 )
-
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp = p2 - p1
-    dl = math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(a))
 
 
 def facility_cold_chain_ok(f: Facility) -> bool:
