@@ -34,10 +34,10 @@ from app.db.models import (
 from app.engines.common import get_sim_date
 from app.engines.explain import SubjectNotFound, build_briefing, get_explanation
 from app.engines.explain.render import fmt_inr, fmt_int, fmt_pct, level_word, unit_word, ved_word
+from app.engines.params import LEVEL_ORDER
 from app.engines.pipeline import latest_run_id
 
 LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
-LEVEL_RANK = {lv: i for i, lv in enumerate(LEVELS)}
 OPEN_STATUSES = ("PROPOSED", "APPROVED", "DISPATCHED", "IN_TRANSIT")
 DEFAULT_LIMIT = 8
 
@@ -162,7 +162,7 @@ def get_risk(ctx: ToolContext, facility_id: int | None = None, medicine_id: int 
         rows = [r for r in rows if float(getattr(r, attr)) >= 0.5]
     elif fid is None or medicine_id is None:
         rows = [r for r in rows if r.level in ("CRITICAL", "HIGH")]  # lists: actionable rows by default
-    rows.sort(key=lambda r: (LEVEL_RANK.get(r.level, 9), -float(r.sort_score or 0), r.id))
+    rows.sort(key=lambda r: (LEVEL_ORDER.get(r.level, 9), -float(r.sort_score or 0), r.id))
     items = []
     for r in rows[:limit]:
         dp50 = None if r.days_p50 is None else int(round(r.days_p50))
@@ -213,7 +213,7 @@ def list_proposals(ctx: ToolContext, status: list[str] | str | None = None, medi
                                                    StockoutRisk.level).where(StockoutRisk.run_id == ctx.run_id)):
             levels[(f, m)] = lv
     rows.sort(key=lambda p: (OPEN_STATUSES.index(p.status) if p.status in OPEN_STATUSES else 9,
-                             LEVEL_RANK.get(levels.get((p.to_facility_id, p.medicine_id), ""), 9),
+                             LEVEL_ORDER.get(levels.get((p.to_facility_id, p.medicine_id), ""), 9),
                              -float(p.score or 0), p.id))
     items = [{
         "proposal_id": p.id, "medicine": ctx.med(p.medicine_id), "from_facility": ctx.fac(p.from_facility_id),

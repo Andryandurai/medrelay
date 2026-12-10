@@ -48,6 +48,9 @@ class EngineParams:
 
 
 VED_WEIGHT = {"V": 3.0, "E": 2.0, "D": 1.0}
+# Stockout-risk levels, most severe first. Two scales, never interchangeable:
+LEVEL_SEVERITY = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}  # weight: higher = worse
+LEVEL_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}  # sort key: 0 = most severe first
 
 
 def load_params(session: Session | None = None) -> EngineParams:

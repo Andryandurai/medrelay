@@ -31,10 +31,10 @@ from app.db.models import (
 )
 from app.engines.common import facility_label, get_sim_state, medicine_label, on_hand
 from app.engines.explain.render import FORMATTERS, VALUE_UNIT_WORDS, plural_en, ved_word
-from app.engines.params import EngineParams, load_params
+from app.engines.params import LEVEL_ORDER, EngineParams, load_params
 
 SUBJECT_TYPES = ("risk", "proposal", "expiry", "suggestion")
-LEVEL_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
+LEVEL_ORDER_WITH_INFO = {**LEVEL_ORDER, "INFO": 4}  # sort key for alerts and briefing items
 H_SHORT_DAYS = 7
 H_MID_DAYS = 14
 EXPIRY_WINDOW_DAYS = 30

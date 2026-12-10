@@ -39,11 +39,10 @@ from app.db.models import (
     User,
 )
 from app.engines.common import get_sim_date, lead_time_days
-from app.engines.params import EngineParams, load_params
+from app.engines.params import LEVEL_ORDER, EngineParams, load_params
 
 VED_RANK = {"V": 0, "E": 1, "D": 2}
 ABC_RANK = {"A": 0, "B": 1, "C": 2}
-LEVEL_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 
 class ProcurementError(Exception):
@@ -98,7 +97,7 @@ def policy(*, mean_daily: float, sd_daily: float, lead_days: float, review_days:
 
 
 def priority_key(ved: str | None, abc: str | None, level: str | None, value: float) -> tuple[int, int, int, float]:
-    return (VED_RANK.get(ved or "", 3), ABC_RANK.get(abc or "", 3), LEVEL_RANK.get(level or "", 4), -float(value))
+    return (VED_RANK.get(ved or "", 3), ABC_RANK.get(abc or "", 3), LEVEL_ORDER.get(level or "", 4), -float(value))
 
 
 def fill_budget(values_in_priority_order: list[float], budget: float) -> list[bool]:

@@ -24,9 +24,9 @@ from sqlalchemy import insert, select
 from app.db.models import Batch, Facility, IncomingShipment, Medicine, StockoutRisk, TransferProposal
 from app.engines.common import lead_time_days, rng_for
 from app.engines.forecast import Z90, ensure_forecasts
-from app.engines.params import VED_WEIGHT
+from app.engines.params import LEVEL_SEVERITY, VED_WEIGHT
 
-LEVEL_RANK = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
+LEVEL_RANK = LEVEL_SEVERITY  # severity weight (higher = worse); the what-if router reads this name
 COVER_WINDOW_DAYS = 14  # daily_p50 = mean forecast P50 over the next 14 days
 
 
@@ -143,7 +143,7 @@ def assess(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, batches: list[tupl
 
 
 def sort_score(level: str, p7: float, p14: float, p30: float, ved_class: str) -> float:
-    urgency = LEVEL_RANK[level] + (p7 + p14 + p30) / 3.0
+    urgency = LEVEL_SEVERITY[level] + (p7 + p14 + p30) / 3.0
     return VED_WEIGHT.get(ved_class, 1.0) * urgency
 
 
@@ -210,7 +210,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     lt_cache: dict[tuple[int, int], float] = {}
     rows: list[dict[str, Any]] = []
     out: dict[tuple[int, int], dict[str, Any]] = {}
-    counts = dict.fromkeys(LEVEL_RANK, 0)
+    counts = dict.fromkeys(LEVEL_SEVERITY, 0)
     for key, fc in bundle.series.items():
         fid, mid = key
         fac, med = facilities.get(fid), medicines.get(mid)

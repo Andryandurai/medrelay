@@ -68,11 +68,10 @@ from app.db.models import (
     TransferProposal,
 )
 from app.engines.geo import haversine_km
-from app.engines.params import VED_WEIGHT, EngineParams
+from app.engines.params import LEVEL_SEVERITY, VED_WEIGHT, EngineParams
 
 log = logging.getLogger("medrelay.redistribute")
 
-LEVEL_RANK = {"CRITICAL": 3, "HIGH": 2, "MEDIUM": 1, "LOW": 0}
 NON_DONOR_LEVELS = frozenset({"CRITICAL", "HIGH"})
 OBJ_SCALE = 10  # objective coefficients are multiplied by this and rounded to integers for CP-SAT
 Z90 = 1.2816  # standard-normal 90th percentile (fallback when no daily forecast rows exist)
@@ -496,7 +495,7 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         un = m.new_int_var(0, r.need, f"unmet_{j}")
         m.add(un >= r.need - sum(xs))
         unmet_vars[j] = un
-        terms.append((w_unmet + LEVEL_RANK.get(r.level or "", 0)) * un)  # level = tie-breaker only
+        terms.append((w_unmet + LEVEL_SEVERITY.get(r.level or "", 0)) * un)  # level = tie-breaker only
     w_waste = round(OBJ_SCALE * params.opt_beta)
     w_evac = round(OBJ_SCALE * evacuation_weight(med, params))
     for bi, xs in by_batch.items():
@@ -550,7 +549,7 @@ def _solve_greedy(med: MedInfo, batches: list[DonorBatch], receivers: list[Recei
     """Needs by urgency x VED (then size); donors near-expiry first, then distance."""
     w = ved_weight(med.ved_class)
     order = sorted(range(len(receivers)),
-                   key=lambda j: (-(LEVEL_RANK.get(receivers[j].level or "", 0) + 1) * w, -receivers[j].need,
+                   key=lambda j: (-(LEVEL_SEVERITY.get(receivers[j].level or "", 0) + 1) * w, -receivers[j].need,
                                   receivers[j].facility_id))
     left_b = {bi: b.shareable for bi, b in enumerate(batches)}
     left_d = dict(donor_cap)
@@ -1383,7 +1382,7 @@ def _write_proposals(session: Session, run_id: str, sim_date: date, mi: MedInfo,
         tot_b[a.batch_id] += a.qty
         trips[(a.donor_id, a.receiver_id)] += 1
     covered_left = {fid: r.need for fid, r in recv.items()}
-    order = sorted(res.allocations, key=lambda a: (-LEVEL_RANK.get(recv[a.receiver_id].level or "", 0),
+    order = sorted(res.allocations, key=lambda a: (-LEVEL_SEVERITY.get(recv[a.receiver_id].level or "", 0),
                                                    a.receiver_id, dbs[a.batch_id].days_to_expiry, a.batch_id))
     out: list[TransferProposal] = []
     for a in order:

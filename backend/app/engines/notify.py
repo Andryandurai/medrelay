@@ -18,7 +18,12 @@ from sqlalchemy import select
 
 from app.db.models import Alert, ExpiryRisk, Facility, Medicine, Signal, StockoutRisk
 from app.engines.common import facility_label, medicine_label
-from app.engines.explain.facts import EXPIRY_WINDOW_DAYS, LEVEL_RANK, SIGNAL_RECENT_DAYS, _signal_facility_ids
+from app.engines.explain.facts import (
+    EXPIRY_WINDOW_DAYS,
+    LEVEL_ORDER_WITH_INFO,
+    SIGNAL_RECENT_DAYS,
+    _signal_facility_ids,
+)
 from app.engines.explain.render import fmt_dec, fmt_inr, fmt_int, fmt_pct, group_word, plural_en
 
 AUTO_TYPES = ("STOCKOUT_RISK", "EXPIRY", "SPIKE", "OUTBREAK", "DATA_GAP")
@@ -45,7 +50,7 @@ def _candidates(ctx: Any) -> list[dict[str, Any]]:
 
     risks = sorted(s.scalars(select(StockoutRisk).where(StockoutRisk.run_id == ctx.run_id,
                                                          StockoutRisk.level.in_(("CRITICAL", "HIGH")))),
-                   key=lambda r: (LEVEL_RANK.get(r.level, 9), -float(r.sort_score or 0), r.id))
+                   key=lambda r: (LEVEL_ORDER_WITH_INFO.get(r.level, 9), -float(r.sort_score or 0), r.id))
     for r in risks[:MAX_RISK_ALERTS]:
         fac, med, unit = names(r.facility_id, r.medicine_id)
         p = {"facility": fac, "medicine": med, "level": r.level, "on_hand": fmt_int(r.on_hand),

@@ -29,7 +29,7 @@ from app.db.models import (
 from app.engines.explain import llm
 from app.engines.explain.facts import (
     EXPIRY_WINDOW_DAYS,
-    LEVEL_RANK,
+    LEVEL_ORDER_WITH_INFO,
     SIGNAL_RECENT_DAYS,
     SUBJECT_TYPES,
     FactsContext,
@@ -79,7 +79,7 @@ def _text_col(lang: str) -> str:
 
 
 def _risk_order(r: StockoutRisk) -> tuple[int, float, int]:
-    return (LEVEL_RANK.get(r.level, 9), -float(r.sort_score or 0.0), r.id)
+    return (LEVEL_ORDER_WITH_INFO.get(r.level, 9), -float(r.sort_score or 0.0), r.id)
 
 
 def run_step(ctx: Any) -> dict[str, Any]:
@@ -273,7 +273,7 @@ def _pick(cands: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Up to 5 items: the top 3 risks and the top outbreak signal first, then the most severe of the rest
     (ties prefer expiry/procurement items for variety); finally sorted by severity."""
     def sev(c: dict[str, Any]) -> int:
-        return LEVEL_RANK.get(c["severity"], 9)
+        return LEVEL_ORDER_WITH_INFO.get(c["severity"], 9)
 
     risks = [c for c in cands if c["kind"] == "risk"]
     outbreaks = [c for c in cands if c["kind"] == "outbreak"]
