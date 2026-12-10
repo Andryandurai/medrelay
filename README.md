@@ -147,6 +147,12 @@ B's soon-expiring batch, with every constraint ticked → switch to **Officer** 
 
 ## Demo accounts (password `Demo@12345`, demo mode only)
 
+The password is public on purpose, so that anyone can try the demo: the six people are fictional and all data is
+simulated. The accounts work only while `DEMO_MODE=true`; with `DEMO_MODE=false`, demo sign-in is refused (403) and
+the demo-cards endpoint returns 404. The token signing key (`JWT_SECRET`) comes from the platform's secret store (on
+Render it is generated). Security model: [`docs/evaluation/security.md`](docs/evaluation/security.md); reporting a
+vulnerability: [`SECURITY.md`](SECURITY.md).
+
 | Login | Persona | Shows |
 |---|---|---|
 | admin@medrelay.demo | Dr. Kavya Raman, District Drug Officer | Everything; approvals above threshold; time machine; scenario lab; impact; audit |
@@ -185,7 +191,8 @@ docs/          problem-statement coverage, evaluation evidence (evaluation/), en
 ```
 
 How the code is organised, the layers and the extension contracts: [`ARCHITECTURE.md`](ARCHITECTURE.md). Setup,
-commands, product rules and quality gates for changes: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+commands, product rules and quality gates for changes: [`CONTRIBUTING.md`](CONTRIBUTING.md). Reporting a
+vulnerability: [`SECURITY.md`](SECURITY.md).
 
 ## Limitations and future work
 
