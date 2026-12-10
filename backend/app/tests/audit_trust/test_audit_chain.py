@@ -62,7 +62,8 @@ TAMPER = [
 def test_altering_any_field_breaks_verify_at_that_id(db_session: Session, column: str, value: str) -> None:
     rows = _five(db_session)
     target = rows[2].id
-    db_session.execute(text(f"UPDATE audit_log SET {column} = {value} WHERE id = :i"), {"i": target})  # noqa: S608
+    # column and value come from the TAMPER table above, never from a request (tests are outside the bandit scan)
+    db_session.execute(text(f"UPDATE audit_log SET {column} = {value} WHERE id = :i"), {"i": target})
     db_session.commit()
     db_session.expire_all()
     out = verify_chain(db_session)

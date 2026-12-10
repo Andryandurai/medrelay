@@ -112,7 +112,7 @@ def _clean_login_limiter() -> Iterator[None]:
 def params_seed(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Scenario-0 seed built once per session by the real seed CLI (deterministic: settings.sim_seed)."""
     out = tmp_path_factory.mktemp("params-seed") / "seed.db"
-    proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
+    proc = subprocess.run(  # fixed argv, no shell
         [sys.executable, "-m", "app.db.seed_demo", "--out", str(out)],
         cwd=BACKEND_DIR, capture_output=True, text=True, timeout=1200, env=dict(os.environ), check=False,
     )
