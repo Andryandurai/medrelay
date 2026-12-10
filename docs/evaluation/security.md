@@ -76,9 +76,9 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
   token and forge audit checkpoints (their HMAC key is derived from the same secret). Now `Settings`
   replaces that value, the empty string and the `.env.example` placeholder with `secrets.token_urlsafe(48)`
   (once per process), logs one warning, and keeps the secret out of `repr` (also `gemini_api_key`). Secrets
-  shorter than 32 characters are kept but warned about. `scripts/deploy.ps1` already generates a random
-  `JWT_SECRET` for Cloud Run, and the main tree's `render.yaml` (the live host) generates one on Render
-  (`generateValue: true`); on Hugging Face Spaces set it as a Space secret.
+  shorter than 32 characters are kept but warned about. `render.yaml` (the live host) generates a random
+  `JWT_SECRET` on Render (`generateValue: true`); on any other host, set it in the platform's secret store
+  (`docs/DEPLOYMENT.md`).
 
 ### 3.2 Brute-force protection: `backend/app/core/ratelimit.py`, `backend/app/api/v1/auth.py`
 - `SlidingWindowLimiter`: per key a deque of failure times; blocked once a key holds `LOGIN_MAX_FAILURES`
@@ -197,7 +197,7 @@ GET/POST/PUT/PATCH/DELETE and headers to Authorization/Content-Type/Accept-Langu
 ### 3.9 Container: `Dockerfile`, `.dockerignore`
 Three stages; the runtime stage is `python:3.11-slim` + a copied virtualenv + the app + the SPA build + the
 seed. No compiler or Node toolchain is installed in it (wheels only; Node exists only in the discarded `web`
-stage). Runs as `USER 1000` (Hugging Face Spaces requirement); `/app` is root-owned and read-only for that
+stage). Runs as the unprivileged `USER 1000`; `/app` is root-owned and read-only for that
 user (`chmod -R a+rX,go-w`); the only writes go to `/tmp` (working DB copy, WAL files). `HEALTHCHECK` uses
 `python -c "urllib.request.urlopen('http://127.0.0.1:$PORT/api/v1/health')"`; `$PORT` is honoured (default
 8080). The exact HEALTHCHECK command was run locally against this backend: exit 0 while the server is up,
@@ -362,7 +362,7 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 | `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script |
 | `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O` |
 | `frontend/package.json` | `i18next` 25.10.10: GHSA-6jcc-5g8w-32mx (moderate, prod); `vitest` 3.2.7 → `tinypool` / `@vitest/mocker` advisories (critical, dev only) | upgrade i18next to 27.x and vitest to 5.x after checking the release notes |
-| deployment (main tree: one Render Docker service from `render.yaml`; Hugging Face Spaces was the earlier plan) | the image listens on `$PORT` (Render sets it; default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`); `render.yaml` already generates `JWT_SECRET` | after the first deploy, compare a login's `X-Forwarded-For` chain with `FORWARDED_FOR_HOPS` and set it to match (section 7, items 3 and 11). On Hugging Face Spaces instead: `app_port: 8080`, and allow `frame-ancestors https://huggingface.co` (the Space page embeds the app in an iframe, which `frame-ancestors 'none'` + `X-Frame-Options: DENY` refuse) |
+| deployment (one Render Docker service from `render.yaml`) | the image listens on `$PORT` (Render sets it; default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`); `render.yaml` already generates `JWT_SECRET` | after the first deploy, compare a login's `X-Forwarded-For` chain with `FORWARDED_FOR_HOPS` and set it to match (section 7, items 3 and 11) |
 | `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names |
 | `e2e/tests/demo-flow.spec.ts` | every run rewrites tracked `docs/screenshots/*.png` | write to `test-results/` unless a flag asks for doc screenshots |
 | integration and publishing (integrator) | this branch starts at `574c525`, before the private plan PDF was untracked: `docs/MedRelay-Plan.pdf` is in this branch's tree and in its history (`3ccdedc`). The public GitHub repository has a filtered history without it (main-tree changelog, 10 Dec 06:19) | never push this branch as it is; merge it into the local main (the merge keeps the PDF deleted: a trial `git merge-tree` against `189680b` was clean) and publish through the same filtered path, or cherry-pick its commits onto the published history |

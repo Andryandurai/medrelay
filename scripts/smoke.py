@@ -1,6 +1,6 @@
-"""Smoke test against a running MedRelay (plan Section 14.4).
+"""Smoke test against a running MedRelay deployment.
 
-Usage:  python scripts/smoke.py https://medrelay-xxxx.a.run.app
+Usage:  python scripts/smoke.py https://<your-app>.onrender.com
 Exit code 0 when every check passes. Leaves the demo reset to the seed (Scenario 0).
 """
 

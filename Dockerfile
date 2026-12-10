@@ -1,9 +1,9 @@
-# MedRelay: one container (plan 14.2).
+# MedRelay: one container serving the React SPA and the FastAPI API at one URL.
 #   web     builds the React SPA (Node; discarded)
 #   deps    installs the pinned Python wheels into /opt/venv (discarded except the venv)
 #   runtime python:3.11-slim + the venv + the app + the SPA build + a pre-computed seed database.
-# The runtime image has no compiler or Node toolchain, runs as an unprivileged user with uid 1000 (a Hugging
-# Face Spaces requirement; also fine for Cloud Run), and writes only to /tmp (working DB copy, PDFs).
+# The runtime image has no compiler or Node toolchain, runs as the unprivileged uid 1000, and writes only to
+# /tmp (working DB copy, PDFs).
 
 FROM node:24-slim AS web
 WORKDIR /web
