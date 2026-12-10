@@ -81,7 +81,7 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> dic
         raise HTTPException(403, "Demo accounts are disabled")
     limiter.reset(keys[1])  # a successful sign-in clears that account's failures (not the IP's)
     token = create_token(u.id, u.role)
-    return {"access_token": token, "token_type": "bearer", "user": user_out(db, u)}  # OAuth2 token type, not a password
+    return {"access_token": token, "token_type": "bearer", "user": user_out(db, u)}  # OAuth2 token type, not a password  # nosec B105
 
 
 @router.get("/me")
