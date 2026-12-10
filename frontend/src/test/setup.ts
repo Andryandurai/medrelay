@@ -7,6 +7,7 @@ import '@/i18n'
 afterEach(() => {
   cleanup()
   localStorage.clear()
+  sessionStorage.clear()
 })
 
 if (!window.matchMedia) {
