@@ -14,7 +14,6 @@ simulator's outbreak_events (precision / recall); only those of the last EVAL_DA
 
 from __future__ import annotations
 
-import math
 from datetime import date, timedelta
 from typing import Any
 
@@ -25,6 +24,7 @@ from app.db.models import Facility, Medicine, OutbreakEvent, Signal
 from app.engines import scan
 from app.engines.common import rng_for
 from app.engines.forecast import Z90, History, ensure_forecasts
+from app.engines.geo import haversine_km
 
 EVAL_DAYS = 60
 TRAIL_DAYS = 28
@@ -37,14 +37,6 @@ WINDOW_DAYS = 5
 MIN_FACILITIES = 3
 MATCH_GRACE_DAYS = 5
 SPIKE_ARL0 = 730.0  # per-series CUSUM: one false alarm per series every ~2 years (N(0,1) residuals)
-
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    r = 6371.0
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * r * math.asin(math.sqrt(min(1.0, a)))
 
 
 def detect_spikes(D: np.ndarray, eval_days: int = EVAL_DAYS) -> tuple[np.ndarray, np.ndarray, int]:

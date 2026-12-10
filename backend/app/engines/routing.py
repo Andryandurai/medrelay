@@ -44,6 +44,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
+from app.engines.geo import haversine_km
+
 log = logging.getLogger("medrelay.routing")
 
 SERVICE_MIN = 15.0  # loading / unloading / paperwork per stop
@@ -773,7 +775,6 @@ def plan_for_db(session: Any, *, include_proposed: bool = False, method: str = "
     from app.db.models import Route, TransferProposal, Vehicle
     from app.engines.common import get_sim_date
     from app.engines.params import load_params
-    from app.engines.redistribute import haversine_km
 
     params = load_params(session)
     facs, meds = load_refs(session)

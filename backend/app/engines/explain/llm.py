@@ -30,7 +30,7 @@ _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="medrelay-llm")
 
 
 def llm_enabled() -> bool:
-    return bool(get_settings().gemini_api_key)
+    return get_settings().llm_enabled
 
 
 def _strip_private(obj: Any) -> Any:

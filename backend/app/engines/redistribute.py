@@ -67,6 +67,7 @@ from app.db.models import (
     Surplus,
     TransferProposal,
 )
+from app.engines.geo import haversine_km
 from app.engines.params import VED_WEIGHT, EngineParams
 
 log = logging.getLogger("medrelay.redistribute")
@@ -254,13 +255,6 @@ def proposal_score(med: MedInfo, covered: float, waste_units: float, trip_cost: 
                + evacuation_weight(med, params) * float(evacuated_units)
                - (params.opt_gamma * trip_cost + params.opt_delta) * trip_share)
     return round(benefit, 1)
-
-
-def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
-    p1, p2 = math.radians(lat1), math.radians(lat2)
-    dp, dl = p2 - p1, math.radians(lon2 - lon1)
-    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
-    return 2 * 6371.0 * math.asin(math.sqrt(min(1.0, a)))
 
 
 def route_feasible(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams) -> bool:
