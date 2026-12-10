@@ -11,6 +11,7 @@ import {
   formatPercent,
   formatRelativeDays,
   formatQty,
+  formatTooltipValue,
   unitLabel,
 } from './format'
 
@@ -28,6 +29,15 @@ describe('format helpers', () => {
     expect(formatNumber(3.14159, 2)).toBe('3.14')
     expect(formatNumber(undefined)).toBe(DASH)
     expect(formatNumber(Number.NaN)).toBe(DASH)
+  })
+  it('formats chart tooltip values: numbers, [low, high] bands and the rest', () => {
+    expect(formatTooltipValue(1234.4)).toBe('1,234')
+    expect(formatTooltipValue(3.14159, 2)).toBe('3.14')
+    expect(formatTooltipValue([1.234, 5.678], 2)).toBe('1.23–5.68')
+    expect(formatTooltipValue([12, 30])).toBe('12–30')
+    expect(formatTooltipValue('n/a')).toBe('n/a')
+    expect(formatTooltipValue(null)).toBe(DASH)
+    expect(formatTooltipValue(undefined)).toBe(DASH)
   })
   it('formats days', () => {
     expect(formatDays(4.24)).toBe('4.2 days')

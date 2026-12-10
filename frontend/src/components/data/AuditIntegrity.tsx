@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Check, Copy, Download, FileCheck2, RefreshCw, ShieldAlert, ShieldCheck, Stamp, X } from 'lucide-react'
 import { downloadReceipt, useAuditVerify, useSignCheckpoint, useVerifyAudit } from '@/api/hooks'
-import type { AuditCheckpointOut, AuditProblem, AuditReceipt, AuditVerifyOut } from '@/api/types'
+import type { AuditCheckpointOut, AuditReceipt, AuditVerifyOut } from '@/api/types'
 import { SectionCard } from '@/components/SectionCard'
 import { TOUR_IDS } from '@/components/tour/steps'
 import { Badge } from '@/components/ui/badge'
@@ -20,7 +20,7 @@ import { ErrorState } from '@/components/ui/states'
 import { toast } from '@/components/ui/toast'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { MethodNotes, copyText, shortHash } from './MethodNotes'
+import { DataTrustMethodNotes, copyText, shortHash } from './MethodNotes'
 import './i18n'
 
 const KNOWN_KINDS = [
@@ -34,20 +34,11 @@ const KNOWN_KINDS = [
   'RECEIPT_FORGED',
 ]
 
-function useKindLabel() {
+/** Label for an audit-chain problem kind (unknown kinds show as sent). */
+function useIntegrityKindLabel() {
   const { t } = useTranslation()
   return (kind: string | null | undefined) =>
     kind ? (KNOWN_KINDS.includes(kind) ? t(`dataTrust.integrity.kind.${kind}`) : kind) : ''
-}
-
-/** Problem rows come back as {audit_id, kind, detail}; older docs used {id, message}. Read both. */
-function problemId(p: AuditProblem): number | null {
-  const v = (p.audit_id ?? p.id) as unknown
-  return typeof v === 'number' ? v : null
-}
-function problemText(p: AuditProblem): string {
-  const v = (p.detail ?? p.message) as unknown
-  return typeof v === 'string' ? v : ''
 }
 
 export function IntegrityBadge({
@@ -136,7 +127,7 @@ export function AuditIntegrityStrip({ className }: { className?: string }) {
   const { t, i18n } = useTranslation()
   const q = useAuditVerify()
   const verify = useVerifyAudit()
-  const kindLabel = useKindLabel()
+  const kindLabel = useIntegrityKindLabel()
   const data = q.data
   return (
     <section
@@ -286,7 +277,7 @@ function ReceiptVerifier() {
   const verify = useVerifyAudit()
   const [fileError, setFileError] = useState<string | null>(null)
   const [fileName, setFileName] = useState<string | null>(null)
-  const kindLabel = useKindLabel()
+  const kindLabel = useIntegrityKindLabel()
   const onFile = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -370,7 +361,7 @@ export function AuditIntegrityCard({ className }: { className?: string }) {
   const q = useAuditVerify()
   const verify = useVerifyAudit()
   const sign = useSignCheckpoint()
-  const kindLabel = useKindLabel()
+  const kindLabel = useIntegrityKindLabel()
   const [receipt, setReceipt] = useState<AuditCheckpointOut | null>(null)
   const receiptRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -461,27 +452,24 @@ export function AuditIntegrityCard({ className }: { className?: string }) {
             <div>
               <h3 className="text-sm font-semibold">{t('dataTrust.integrity.problems')}</h3>
               <ul className="mt-2 divide-y divide-line rounded-lg border border-line">
-                {problems.slice(0, 8).map((p, i) => {
-                  const id = problemId(p)
-                  return (
-                    <li
-                      key={`${p.kind}-${id ?? i}`}
-                      className="flex flex-wrap items-baseline gap-x-2 px-3 py-2 text-sm"
-                    >
-                      <X className="size-4 shrink-0 self-center text-critical-fg" aria-hidden />
-                      {id != null && (
-                        <span className="font-medium tabular-nums">{t('dataTrust.integrity.entry', { id })}</span>
-                      )}
-                      <span className="font-medium">{kindLabel(p.kind)}</span>
-                      {problemText(p) && <span className="text-muted">{problemText(p)}</span>}
-                      {Array.isArray(p.range) && (
-                        <span className="text-xs text-subtle tabular-nums">
-                          {t('dataTrust.integrity.range', { from: p.range[0], to: p.range[1] })}
-                        </span>
-                      )}
-                    </li>
-                  )
-                })}
+                {problems.slice(0, 8).map((p) => (
+                  <li
+                    key={`${p.kind}-${p.audit_id}`}
+                    className="flex flex-wrap items-baseline gap-x-2 px-3 py-2 text-sm"
+                  >
+                    <X className="size-4 shrink-0 self-center text-critical-fg" aria-hidden />
+                    <span className="font-medium tabular-nums">
+                      {t('dataTrust.integrity.entry', { id: p.audit_id })}
+                    </span>
+                    <span className="font-medium">{kindLabel(p.kind)}</span>
+                    {p.detail && <span className="text-muted">{p.detail}</span>}
+                    {p.range && (
+                      <span className="text-xs text-subtle tabular-nums">
+                        {t('dataTrust.integrity.range', { from: p.range[0], to: p.range[1] })}
+                      </span>
+                    )}
+                  </li>
+                ))}
               </ul>
               {(data?.problems_total ?? problems.length) > Math.min(8, problems.length) && (
                 <p className="mt-1 text-xs text-subtle">
@@ -521,7 +509,7 @@ export function AuditIntegrityCard({ className }: { className?: string }) {
             </div>
             <ReceiptVerifier />
           </div>
-          <MethodNotes
+          <DataTrustMethodNotes
             items={[
               t('dataTrust.notes.chainLimit'),
               t('dataTrust.notes.chainTail'),

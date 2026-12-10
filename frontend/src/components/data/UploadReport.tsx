@@ -25,7 +25,8 @@ const PAGE = 100
 const NO_ROWS: Row[] = []
 const ACTIONS = ['ADJUST', 'NEW_BATCH', 'NO_CHANGE', 'IGNORED_DUPLICATE', 'INSERT', 'REPLACE']
 
-function signed(n: number | null): string {
+/** A unit count with a "+" on gains: 12 -> "+12", -3 -> "-3"; null -> a dash. */
+function signedCount(n: number | null): string {
   if (n === null) return DASH
   return `${n > 0 ? '+' : ''}${formatNumber(n)}`
 }
@@ -160,7 +161,7 @@ function EffectCell({ kind, row }: { kind: string; row: Row }) {
               book: formatNumber(book),
               now: formatNumber(now),
               next: formatNumber(next),
-              variance: signed(num(e.variance)),
+              variance: signedCount(num(e.variance)),
             })}
           </span>
         )}
@@ -380,7 +381,7 @@ export function UploadReportView({
         <Tile label={t('dataTrust.report.rowsError')} value={formatNumber(report.rows_error)} />
         {stock ? (
           <>
-            <Tile label={t('dataTrust.report.netUnits')} value={signed(num(s.net_adjustment_units))} />
+            <Tile label={t('dataTrust.report.netUnits')} value={signedCount(num(s.net_adjustment_units))} />
             <Tile label={t('dataTrust.report.absUnits')} value={formatNumber(num(s.abs_adjustment_units))} />
             <Tile label={t('dataTrust.report.value')} value={formatINR(num(s.value_adjustment_inr), { decimals: 2 })} />
             <Tile label={t('dataTrust.report.newBatches')} value={formatNumber(num(s.new_batches))} />
@@ -408,7 +409,7 @@ export function UploadReportView({
             {stock
               ? t('dataTrust.report.appliedStock', {
                   ledger: formatNumber(num(applied.ledger_rows)),
-                  units: signed(num(applied.net_units)),
+                  units: signedCount(num(applied.net_units)),
                   batches: formatNumber(num(applied.new_batches)),
                   value: formatINR(num(applied.value_inr), { decimals: 2 }),
                 })
@@ -593,7 +594,7 @@ export function UploadReportView({
           {stock
             ? t('dataTrust.report.applyStock', {
                 rows: formatNumber(report.rows_ok),
-                units: signed(num(s.net_adjustment_units)),
+                units: signedCount(num(s.net_adjustment_units)),
                 batches: formatNumber(num(s.new_batches)),
               })
             : t('dataTrust.report.applyConsumption', {

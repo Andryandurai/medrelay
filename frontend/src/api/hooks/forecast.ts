@@ -1,7 +1,7 @@
-// Forecasts and model quality: metrics, backtests, and per-series evaluation.
+// Forecasts and model quality: metrics and backtests.
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../client'
-import type { BacktestOut, ForecastOut, ModelsEvalFilters, ModelsEvalOut, ModelsOut } from '../types'
+import type { BacktestOut, ForecastOut, ModelsOut } from '../types'
 import { isId, queryDefaults, type QueryOpts } from './options'
 import { qk } from './queryKeys'
 
@@ -27,13 +27,4 @@ export const useModelBacktest = (facilityId: number | undefined, medicineId: num
     queryFn: () => api.get<BacktestOut>(`/models/backtest/${facilityId}/${medicineId}`),
     staleTime: 5 * 60_000,
     ...queryDefaults(opts, isId(facilityId) && isId(medicineId)),
-  })
-
-/** GET /models/eval: per-series quality (limit 1..1000, default 100). Pharmacists are pinned to their facility. */
-export const useModelEval = (filters: ModelsEvalFilters = {}, opts?: QueryOpts) =>
-  useQuery({
-    queryKey: qk.modelEval(filters),
-    queryFn: () => api.get<ModelsEvalOut>('/models/eval', filters),
-    staleTime: 5 * 60_000,
-    ...queryDefaults(opts),
   })

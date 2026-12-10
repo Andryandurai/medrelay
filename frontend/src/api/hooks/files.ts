@@ -8,8 +8,6 @@ export function downloadTransferNote(id: number) {
   return downloadFile(`/transfers/${id}/note.pdf`, `MedRelay-transfer-${id}.pdf`)
 }
 
-export const useDownloadTransferNote = () => useMutation({ mutationFn: (id: number) => downloadTransferNote(id) })
-
 /** Saves a PO PDF. Pass the PO id (and optionally its pdf_url). */
 export function downloadPurchaseOrderPdf(id: number, pdfUrl?: string) {
   return downloadFile(pdfUrl || `/procurement/po/${id}.pdf`, `MedRelay-PO-${id}.pdf`)
@@ -19,9 +17,6 @@ export function downloadPurchaseOrderPdf(id: number, pdfUrl?: string) {
 export function previewPurchaseOrderPdf(id: number, pdfUrl?: string) {
   return openFileInNewTab(pdfUrl || `/procurement/po/${id}.pdf`)
 }
-
-export const useDownloadPurchaseOrderPdf = () =>
-  useMutation({ mutationFn: ({ id, pdfUrl }: { id: number; pdfUrl?: string }) => downloadPurchaseOrderPdf(id, pdfUrl) })
 
 /** Saves a checkpoint receipt as JSON (head_id, head_hash, mac, algorithm). */
 export function downloadReceipt(receipt: AuditCheckpointOut | AuditReceipt) {

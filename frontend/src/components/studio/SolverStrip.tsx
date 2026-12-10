@@ -19,7 +19,8 @@ import './i18n'
 
 const SOLVER_ROLES = new Set(['ADMIN', 'OFFICER', 'AUDITOR', 'WAREHOUSE'])
 
-export function formatMs(ms: number | null | undefined): string {
+/** Solver timings: "0.4 ms" below 10 ms, "412 ms" below 1 s, else "1.2 s". */
+export function formatSolverDuration(ms: number | null | undefined): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—'
   return ms < 1000 ? `${formatNumber(ms, ms < 10 ? 1 : 0)} ms` : `${formatNumber(ms / 1000, 1)} s`
 }
@@ -156,7 +157,7 @@ function Details({ s }: { s: SolverStatsOut }) {
             })}
           </li>
         )}
-        {typeof s.step_ms === 'number' && <li>{t('wf.solver.step', { ms: formatMs(s.step_ms) })}</li>}
+        {typeof s.step_ms === 'number' && <li>{t('wf.solver.step', { ms: formatSolverDuration(s.step_ms) })}</li>}
         {tot.greedy_medicines > 0 && <li>{t('wf.solver.fallback', { count: tot.greedy_medicines })}</li>}
       </ul>
       <p className="text-xs text-subtle">
@@ -232,7 +233,9 @@ export function SolverStrip({ className }: { className?: string }) {
         <span aria-hidden className="text-subtle">
           ·
         </span>
-        <span className="text-muted tabular-nums">{t('wf.solver.solve', { ms: formatMs(tot.solve_ms) })}</span>
+        <span className="text-muted tabular-nums">
+          {t('wf.solver.solve', { ms: formatSolverDuration(tot.solve_ms) })}
+        </span>
         <span className="ml-auto flex items-center gap-1">
           <button
             type="button"

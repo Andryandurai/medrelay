@@ -1,14 +1,7 @@
-// Transfer proposals: list, detail, live constraint check, workflow actions, alternatives, and solver statistics.
+// Transfer proposals: list, detail, live constraint check, workflow actions, and solver statistics.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '../client'
-import type {
-  CheckOut,
-  Proposal,
-  ProposalAlternative,
-  ProposalCreateIn,
-  ProposalFilters,
-  SolverStatsOut,
-} from '../types'
+import type { CheckOut, Proposal, ProposalCreateIn, ProposalFilters, SolverStatsOut } from '../types'
 import { isId, queryDefaults, type QueryOpts } from './options'
 import { qk } from './queryKeys'
 import { useWorkflowMutation } from './invalidation'
@@ -55,14 +48,6 @@ export const useRejectProposal = () =>
 /** mutate({ medicine_id, from_facility_id, to_facility_id, qty }) (source USER). */
 export const useCreateProposal = () =>
   useWorkflowMutation((body: ProposalCreateIn) => api.post<Proposal>('/proposals', body))
-
-/** GET /proposals/{id}/alternatives: donors not chosen, and why (redacted rows for pharmacists). */
-export const useProposalAlternatives = (id: number | undefined, opts?: QueryOpts) =>
-  useQuery({
-    queryKey: qk.proposalAlternatives(id ?? -1),
-    queryFn: () => api.get<ProposalAlternative[]>(`/proposals/${id}/alternatives`),
-    ...queryDefaults(opts, isId(id)),
-  })
 
 /** GET /proposals/solver-stats (ADMIN, OFFICER, AUDITOR, WAREHOUSE; pharmacists 403): CP-SAT vs greedy. */
 export const useSolverStats = (opts?: QueryOpts) =>

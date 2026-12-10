@@ -16,7 +16,8 @@ import { EmptyState, ErrorState } from '@/components/ui/states'
 import { formatDate, formatNumber } from '@/lib/format'
 import { isNum } from './svg'
 
-function pText(p: number) {
+/** A p-value with up to 4 decimals (scientific below 0.001). */
+function pValue4dp(p: number) {
   return p < 0.001 ? p.toExponential(1) : formatNumber(p, 4)
 }
 
@@ -76,8 +77,8 @@ function OutbreakRow({ s }: { s: SignalRow }) {
         {isNum(d.p_value) && (
           <Detail>
             {isNum(d.n_replications)
-              ? t('models.sig.pReps', { p: pText(d.p_value), n: d.n_replications })
-              : t('models.sig.p', { p: pText(d.p_value) })}
+              ? t('models.sig.pReps', { p: pValue4dp(d.p_value), n: d.n_replications })
+              : t('models.sig.p', { p: pValue4dp(d.p_value) })}
           </Detail>
         )}
         {isNum(d.statistic) && isNum(d.threshold) && (

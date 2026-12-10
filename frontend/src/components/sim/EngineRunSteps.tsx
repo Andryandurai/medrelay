@@ -27,7 +27,7 @@ export function RunStatusBadge({ status }: { status: EngineRun['status'] | strin
 }
 
 /** "1,234 ms" below 10 s, else "12.3 s". */
-export function formatMs(ms: number | null | undefined): string {
+export function formatRunDuration(ms: number | null | undefined): string {
   if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—'
   return ms < 10_000 ? `${formatNumber(Math.round(ms))} ms` : `${formatNumber(ms / 1000, 1)} s`
 }
@@ -58,7 +58,7 @@ export function RunMeta({ run, className }: { run: EngineRun; className?: string
       </div>
       <div>
         <dt className="text-xs text-subtle">{t('run.duration')}</dt>
-        <dd className="mt-0.5 font-medium tabular-nums">{formatMs(run.duration_ms)}</dd>
+        <dd className="mt-0.5 font-medium tabular-nums">{formatRunDuration(run.duration_ms)}</dd>
       </div>
     </dl>
   )
@@ -68,7 +68,7 @@ export function EngineRunSteps({ run, className }: { run: EngineRun; className?:
   const { t } = useTranslation()
   const steps = run.steps ?? []
   const max = Math.max(1, ...steps.map((s) => s.ms || 0))
-  const summary = steps.map((s) => `${s.name} ${formatMs(s.ms)} ${t(`run.${s.status}`)}`).join(', ')
+  const summary = steps.map((s) => `${s.name} ${formatRunDuration(s.ms)} ${t(`run.${s.status}`)}`).join(', ')
   return (
     <div className={className}>
       <p className="sr-only">{t('run.stepsAria', { summary })}</p>
@@ -94,7 +94,7 @@ export function EngineRunSteps({ run, className }: { run: EngineRun; className?:
                 />
               </span>
               <span className="w-20 text-right text-xs tabular-nums text-muted">
-                {s.status === 'ok' ? formatMs(s.ms) : t(`run.${s.status}`)}
+                {s.status === 'ok' ? formatRunDuration(s.ms) : t(`run.${s.status}`)}
               </span>
               {s.error && (
                 <span className="col-span-3 pl-6 text-xs break-words text-critical-fg" role="note">

@@ -15,7 +15,8 @@ import { pairedFor, replicationCount, type KpiKey } from './kpis'
 const KPIS: KpiKey[] = ['stockout_days', 'unmet_units', 'units_expired', 'value_wasted_inr', 'transport_cost_inr']
 const BASELINES = ['STATIC_MAXMIN', 'REACTIVE'] as const
 
-function pText(p: number | null | undefined) {
+/** A p-value with 3 decimals (scientific below 0.001); a dash when missing. */
+function pValue3dp(p: number | null | undefined) {
   if (typeof p !== 'number' || !Number.isFinite(p)) return '—'
   return p < 0.001 ? p.toExponential(1) : p.toFixed(3)
 }
@@ -85,7 +86,7 @@ export function UncertaintyPanel({ data, pending }: { data: ImpactOut; pending: 
                         <td className="px-3 py-2 text-right tabular-nums">
                           {p.win_share === null ? '—' : t('impact.unc.winsOf', { w: Math.round(p.win_share * n), n })}
                         </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-muted">{pText(p.sign_test_p)}</td>
+                        <td className="px-3 py-2 text-right tabular-nums text-muted">{pValue3dp(p.sign_test_p)}</td>
                       </tr>
                     )
                   })}

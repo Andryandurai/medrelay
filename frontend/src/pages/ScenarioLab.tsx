@@ -27,18 +27,12 @@ import { Skeleton, SkeletonText } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { toast } from '@/components/ui/toast'
 import { useCan } from '@/stores/auth'
-import { formatDate, formatNumber, formatShortDate, parseIsoDate } from '@/lib/format'
+import { formatDate, formatNumber, formatShortDate } from '@/lib/format'
+import { addDaysIso } from '@/components/forecast/dates'
 
 const PLAY_INTERVAL_MS = 2000
 const MAX_FEED = 40
 const FINISHED_MS = 4000
-
-function addDaysIso(iso: string, days: number): string {
-  const d = parseIsoDate(iso)
-  if (Number.isNaN(d.getTime())) return iso
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
-}
 
 export default function ScenarioLab() {
   const { t, i18n } = useTranslation()

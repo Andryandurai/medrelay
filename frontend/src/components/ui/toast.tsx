@@ -71,7 +71,7 @@ function ToastCard({ t, dismiss }: { t: ToastItem; dismiss: (id: number) => void
   useEffect(() => {
     arm()
     return clear
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- arm once per toast (`arm` is rebuilt each render); hover and focus re-arm it
   }, [t.id])
   const tone = t.tone ?? 'info'
   const Icon = icons[tone]

@@ -138,7 +138,8 @@ export function signedPts(d: number | null | undefined): string | null {
   return `${v > 0 ? '+' : '−'}${formatNumber(Math.abs(v), 1)}`
 }
 
-function signed(d: number | null | undefined, decimals = 0): string {
+/** A what-if change, rounded first: "+3", "−1.25" (true minus), "0" when it rounds to nothing. */
+function signedDelta(d: number | null | undefined, decimals = 0): string {
   if (typeof d !== 'number' || !Number.isFinite(d)) return '—'
   const r = Number(d.toFixed(decimals))
   if (r === 0) return '0'
@@ -265,7 +266,10 @@ export function WhatIfPanel({
             s: daysCell(scen, 'days_p50'),
             c:
               typeof base.days_p50 === 'number' && typeof scen.days_p50 === 'number' ? (
-                <Change text={signed(scen.days_p50 - base.days_p50)} dir={Math.sign(scen.days_p50 - base.days_p50)} />
+                <Change
+                  text={signedDelta(scen.days_p50 - base.days_p50)}
+                  dir={Math.sign(scen.days_p50 - base.days_p50)}
+                />
               ) : (
                 ''
               ),
@@ -277,7 +281,7 @@ export function WhatIfPanel({
             s: formatNumber(scen.daily_p50, 2),
             c: (
               <Change
-                text={signed(scen.daily_p50 - base.daily_p50, 2)}
+                text={signedDelta(scen.daily_p50 - base.daily_p50, 2)}
                 dir={Math.sign(Math.round((scen.daily_p50 - base.daily_p50) * 100))}
               />
             ),
@@ -294,7 +298,7 @@ export function WhatIfPanel({
             label: t('whatif.onHandRow'),
             b: formatNumber(base.on_hand),
             s: formatNumber(scen.on_hand),
-            c: <Change text={signed(scen.on_hand - base.on_hand)} dir={Math.sign(scen.on_hand - base.on_hand)} />,
+            c: <Change text={signedDelta(scen.on_hand - base.on_hand)} dir={Math.sign(scen.on_hand - base.on_hand)} />,
           },
           {
             key: 'incoming',
@@ -303,7 +307,7 @@ export function WhatIfPanel({
             s: formatNumber(scen.incoming_qty),
             c: (
               <Change
-                text={signed(scen.incoming_qty - base.incoming_qty)}
+                text={signedDelta(scen.incoming_qty - base.incoming_qty)}
                 dir={Math.sign(scen.incoming_qty - base.incoming_qty)}
               />
             ),
@@ -421,7 +425,7 @@ export function WhatIfPanel({
               label={t('whatif.onHand')}
               hint={t('whatif.onHandHint')}
               value={onHand}
-              display={`${signed(onHand)} ${units(onHand)}`}
+              display={`${signedDelta(onHand)} ${units(onHand)}`}
               disabled={!base}
               step={step}
               min={-(base?.on_hand ?? 0)}
@@ -447,7 +451,7 @@ export function WhatIfPanel({
               label={t('whatif.incoming')}
               hint={t('whatif.incomingHint')}
               value={incoming}
-              display={`${signed(incoming)} ${units(incoming)}`}
+              display={`${signedDelta(incoming)} ${units(incoming)}`}
               disabled={!base}
               step={step * 5}
               min={-(base?.incoming_qty ?? 0)}

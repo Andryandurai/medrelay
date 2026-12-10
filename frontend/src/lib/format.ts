@@ -26,6 +26,13 @@ export function formatNumber(n: Num, decimals = 0): string {
   return nf(decimals).format(n)
 }
 
+/** A chart tooltip value: a number, or a [low, high] band as "low–high"; anything else as text. */
+export function formatTooltipValue(v: unknown, decimals = 0): string {
+  if (Array.isArray(v)) return `${formatNumber(Number(v[0]), decimals)}–${formatNumber(Number(v[1]), decimals)}`
+  if (typeof v === 'number') return formatNumber(v, decimals)
+  return v === null || v === undefined ? DASH : String(v)
+}
+
 /**
  * INR with Indian grouping: 1234567 -> "₹12,34,567".
  * compact: 1234567 -> "₹12.3 L", 23400000 -> "₹2.3 Cr", 45600 -> "₹45,600".

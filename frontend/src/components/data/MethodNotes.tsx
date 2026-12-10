@@ -1,4 +1,4 @@
-// MethodNotes: a calm "Method notes" box for documented caveats and honest negatives (neutral chrome, no risk
+// DataTrustMethodNotes: a calm "Method notes" box for documented caveats and honest negatives (neutral chrome, no risk
 // colours). Props: items (one note per entry), title? (defaults to "Method notes"), className.
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -6,7 +6,7 @@ import { NotebookText } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import './i18n'
 
-export function MethodNotes({
+export function DataTrustMethodNotes({
   items,
   title,
   className,

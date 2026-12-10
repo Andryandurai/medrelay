@@ -15,7 +15,7 @@ import { Select } from '@/components/ui/select'
 import { SkeletonTable, SkeletonText } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { formatDate, formatNumber } from '@/lib/format'
-import { MethodNotes } from './MethodNotes'
+import { DataTrustMethodNotes } from './MethodNotes'
 import './i18n'
 
 const SEVERITIES: QualitySeverity[] = ['HIGH', 'MEDIUM', 'LOW']
@@ -70,7 +70,8 @@ export function SeverityChip({ severity }: { severity: string }) {
   )
 }
 
-function useKindLabel() {
+/** Label for a data-quality issue kind (unknown kinds show as sent). */
+function useQualityKindLabel() {
   const { t } = useTranslation()
   return (kind: string) => (KINDS.includes(kind) ? t(`dataTrust.quality.kind.${kind}`) : kind)
 }
@@ -189,7 +190,7 @@ function StaleFacilities() {
 
 function IssuesTable() {
   const { t, i18n } = useTranslation()
-  const kindLabel = useKindLabel()
+  const kindLabel = useQualityKindLabel()
   const summary = useQualitySummary()
   const [severity, setSeverity] = useState('')
   const [kind, setKind] = useState('')
@@ -312,7 +313,7 @@ function IssuesTable() {
 
 function SummaryStrip() {
   const { t } = useTranslation()
-  const kindLabel = useKindLabel()
+  const kindLabel = useQualityKindLabel()
   const q = useQualitySummary()
   if (q.isError) return <ErrorState compact error={q.error} onRetry={() => q.refetch()} />
   if (!q.data) return <SkeletonText lines={2} />
@@ -360,7 +361,7 @@ export function QualityPanel() {
       <SectionCard title={t('dataTrust.quality.stale')} description={t('dataTrust.quality.staleHint')} icon={Clock3}>
         <StaleFacilities />
       </SectionCard>
-      <MethodNotes
+      <DataTrustMethodNotes
         items={[t('dataTrust.notes.qualitySeed'), t('dataTrust.notes.qualityCap'), t('dataTrust.notes.qualityStale')]}
       />
     </div>

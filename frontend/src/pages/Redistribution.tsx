@@ -72,7 +72,7 @@ export default function Redistribution() {
     if (selectedId !== undefined || !proposals.length) return
     if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches)
       select(proposals[0].id, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `select` is rebuilt each render; re-run only when the selection or list changes
   }, [selectedId, proposals])
 
   const fromList = proposals.find((p) => p.id === selectedId) ?? list.data?.find((p) => p.id === selectedId)

@@ -15,7 +15,7 @@ import { EmptyState, ErrorState } from '@/components/ui/states'
 import { toast } from '@/components/ui/toast'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { MethodNotes } from './MethodNotes'
+import { DataTrustMethodNotes } from './MethodNotes'
 import { StatusChip, UploadReportView } from './UploadReport'
 import { utcTs } from './time'
 import './i18n'
@@ -308,7 +308,7 @@ export function UploadsPanel({ canManage, canRecompute }: { canManage: boolean; 
       )}
       {selectedId !== null && <ReportCard id={selectedId} canManage={canManage} canRecompute={canRecompute} />}
       <UploadHistory selectedId={selectedId} onSelect={select} />
-      <MethodNotes
+      <DataTrustMethodNotes
         items={[
           t('dataTrust.notes.uploadsDryRun'),
           t('dataTrust.notes.uploadsSemantics'),

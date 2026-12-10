@@ -40,7 +40,7 @@ import { Tooltip } from '@/components/ui/tooltip'
 import { formatINR, formatKm, formatMinutes, formatNumber, formatQty } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAuth } from '@/stores/auth'
-import { formatMs } from '@/components/studio/SolverStrip'
+import { formatSolverDuration } from '@/components/studio/SolverStrip'
 import { TripMap } from './TripMap'
 import '@/components/studio/i18n'
 
@@ -123,7 +123,9 @@ function SolverBadges({ plan }: { plan: RoutingPlanOut }) {
         </Badge>
       )}
       {s.heuristic_skipped === true && <Badge tone="outline">{t('wf.trip.heuristicSkipped')}</Badge>}
-      <span className="text-muted tabular-nums">{t('wf.trip.plannedIn', { ms: formatMs(s.total_ms ?? s.ms) })}</span>
+      <span className="text-muted tabular-nums">
+        {t('wf.trip.plannedIn', { ms: formatSolverDuration(s.total_ms ?? s.ms) })}
+      </span>
       <Badge tone="neutral">{t('wf.trip.simulated')}</Badge>
     </div>
   )
@@ -334,7 +336,7 @@ function StopList({ r }: { r: VehicleRoute }) {
   )
 }
 
-function MethodNotes({ plan }: { plan: RoutingPlanOut }) {
+function TripPlanMethodNotes({ plan }: { plan: RoutingPlanOut }) {
   const { t } = useTranslation()
   const s = plan.solver
   const p = plan.params ?? {}
@@ -536,7 +538,7 @@ export function TripPlan() {
           </ul>
         </SectionCard>
       )}
-      <MethodNotes plan={data} />
+      <TripPlanMethodNotes plan={data} />
     </div>
   )
 }

@@ -14,10 +14,8 @@ export type AuditOut = {
   reason: string | null
 }
 
-export type AuditProblem = { id?: number; kind: string; message?: string; range?: [number, number] } & Record<
-  string,
-  unknown
->
+/** One problem row of GET /audit/verify (built by verify_chain in backend/app/services/audit.py). */
+export type AuditProblem = { audit_id: number; kind: string; detail: string; range?: [number, number] }
 
 export type AuditReceipt = { head_id: number; head_hash: string; mac: string }
 

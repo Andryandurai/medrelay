@@ -130,7 +130,7 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
         <div>
           <h3 className="text-sm font-semibold">{t('models.det.timeline')}</h3>
           <p className="mb-2 text-xs text-muted">{t('models.det.timelineHint')}</p>
-          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard-scroll target */}
           <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t('models.det.timeline')}>
             <table className="w-full text-sm">
               <caption className="sr-only">{t('models.det.timeline')}</caption>

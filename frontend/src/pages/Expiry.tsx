@@ -84,7 +84,7 @@ export default function Expiry() {
     defaulted.current = true
     const top = [...atRiskItems].sort((a, b) => b.value_at_risk_inr - a.value_at_risk_inr)[0]
     if (top) setParam('item', String(top.id))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- one-time default (ref guard); `setParam` is rebuilt each render
   }, [data, atRiskItems])
 
   const startIso = sim.data?.current_sim_date ?? data?.items[0]?.expiry_date ?? null

@@ -16,7 +16,7 @@ import {
   YAxis,
 } from 'recharts'
 import type { BacktestFold } from '@/api/types'
-import { formatDate, formatNumber, formatShortDate } from '@/lib/format'
+import { formatDate, formatShortDate, formatTooltipValue } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useChartColors } from './useChartColors'
 import './backtestStrings'
@@ -45,12 +45,6 @@ export function buildFoldRows(folds: BacktestFold[] | null | undefined): Row[] {
     })
   }
   return rows.sort((a, b) => a.date.localeCompare(b.date))
-}
-
-function fmt(v: unknown): string {
-  if (Array.isArray(v)) return `${formatNumber(Number(v[0]), 2)}–${formatNumber(Number(v[1]), 2)}`
-  if (typeof v === 'number') return formatNumber(v, 2)
-  return v === null || v === undefined ? '—' : String(v)
 }
 
 export function BacktestFoldsChart({ folds, className }: { folds: BacktestFold[]; className?: string }) {
@@ -130,7 +124,7 @@ export function BacktestFoldsChart({ folds, className }: { folds: BacktestFold[]
               }}
               labelStyle={{ color: c.ink, fontWeight: 600 }}
               labelFormatter={(d) => formatDate(String(d), lang)}
-              formatter={(v, name) => [fmt(v), name]}
+              formatter={(v, name) => [formatTooltipValue(v, 2), name]}
             />
             <Area
               dataKey="band"

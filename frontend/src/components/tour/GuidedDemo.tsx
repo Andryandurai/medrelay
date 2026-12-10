@@ -129,7 +129,7 @@ function TourRunner() {
     return () => {
       signal.cancelled = true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per step: `s` comes from `step`; a route or sidebar change must not restart it
   }, [step, ctx])
 
   // Focus the title on every step (no scroll: the panel is fixed).

@@ -20,7 +20,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/states'
 import { formatDate, formatShortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { formatMs, RunStatusBadge } from './EngineRunSteps'
+import { formatRunDuration, RunStatusBadge } from './EngineRunSteps'
 
 export type FeedEntry = {
   key: string
@@ -76,7 +76,7 @@ export function EventFeed({ entries, className }: { entries: FeedEntry[]; classN
               {e.run_status && (
                 <span className="flex items-center gap-1.5 text-xs text-muted">
                   <RunStatusBadge status={e.run_status} />
-                  <span className="tabular-nums">{formatMs(e.run_ms)}</span>
+                  <span className="tabular-nums">{formatRunDuration(e.run_ms)}</span>
                 </span>
               )}
             </div>

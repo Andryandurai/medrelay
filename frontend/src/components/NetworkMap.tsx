@@ -147,7 +147,7 @@ function FitBounds({ points }: { points: LatLngTuple[] }) {
     // the user clicks another nav link) makes Leaflet read the removed map pane ("_leaflet_pos" of undefined).
     if (points.length === 1) map.setView(points[0], 11, { animate: false })
     else map.fitBounds(latLngBounds(points), { padding: [28, 28], maxZoom: 12, animate: false })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the value of `points` (a new array each render)
   }, [map, key])
   return null
 }
@@ -336,7 +336,7 @@ export function NetworkMap({
     })
     const first = landed.find((a) => a.caption)
     captionFor.current = first ? String(first.id) : null
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `statusKey` is the value of `arcs`; `phase` is read, not watched
   }, [memoryKey, arcsReady, statusKey])
 
   const drawingRef = useRef(drawing)

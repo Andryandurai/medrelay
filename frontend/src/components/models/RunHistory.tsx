@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import '@/components/sim/i18n'
 import { useEngineRuns } from '@/api/hooks'
-import { EngineRunSteps, formatMs, RunStatusBadge } from '@/components/sim/EngineRunSteps'
+import { EngineRunSteps, formatRunDuration, RunStatusBadge } from '@/components/sim/EngineRunSteps'
 import { SkeletonTable } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { utcTs } from '@/components/data/time'
@@ -46,7 +46,7 @@ export function RunHistory({ limit = 20, className }: { limit?: number; classNam
               <span className="hidden truncate text-muted sm:block">
                 {r.trigger} · {formatDateTime(utcTs(r.started_at), i18n.language)}
               </span>
-              <span className="text-right tabular-nums text-muted">{formatMs(r.duration_ms)}</span>
+              <span className="text-right tabular-nums text-muted">{formatRunDuration(r.duration_ms)}</span>
               <span className="hidden text-xs text-subtle sm:block">{t('run.version', { v: r.engine_version })}</span>
             </button>
             {expanded && (

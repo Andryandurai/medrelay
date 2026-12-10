@@ -18,7 +18,7 @@ import {
 } from 'recharts'
 import type { WhatIfOut } from '@/api/types'
 import { useChartColors } from '@/components/forecast/useChartColors'
-import { formatDate, formatNumber, formatShortDate } from '@/lib/format'
+import { formatDate, formatNumber, formatShortDate, formatTooltipValue } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import './i18n'
 
@@ -51,12 +51,6 @@ export function buildWhatIfRows(data: WhatIfOut): Row[] {
     r.sP50 = p.p50
   }
   return [...map.values()].sort((a, b) => a.date.localeCompare(b.date))
-}
-
-function fmt(v: unknown): string {
-  if (Array.isArray(v)) return `${formatNumber(Number(v[0]))}–${formatNumber(Number(v[1]))}`
-  if (typeof v === 'number') return formatNumber(v)
-  return v === null || v === undefined ? '—' : String(v)
 }
 
 /** Legend swatch: a faint band with its P50 line across the middle (dashed for the baseline). */
@@ -149,7 +143,7 @@ export function WhatIfStockChart({
               }}
               labelStyle={{ color: c.ink, fontWeight: 600 }}
               labelFormatter={(d) => formatDate(String(d), lang)}
-              formatter={(v, name) => [fmt(v), name]}
+              formatter={(v, name) => [formatTooltipValue(v), name]}
             />
             <Area
               dataKey="bBand"

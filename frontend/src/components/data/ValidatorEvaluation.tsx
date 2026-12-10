@@ -14,7 +14,7 @@ import { SkeletonText } from '@/components/ui/skeleton'
 import { ErrorState } from '@/components/ui/states'
 import { formatDate, formatNumber, formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { MethodNotes, num } from './MethodNotes'
+import { DataTrustMethodNotes, num } from './MethodNotes'
 import './i18n'
 
 /** "10x_mean" -> 10 (sort key) and "10×" (label). */
@@ -205,7 +205,7 @@ export function ValidatorEvaluation() {
             </table>
           </div>
           <Sweep ev={ev} />
-          <MethodNotes
+          <DataTrustMethodNotes
             items={[
               t('dataTrust.notes.evalDeterministic'),
               t('dataTrust.notes.evalStream', { stream: ev.rng_stream, date: formatDate(ev.sim_date, i18n.language) }),

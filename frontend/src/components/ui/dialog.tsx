@@ -182,7 +182,7 @@ export function Drawer({
         </div>
         {focusableBody ? (
           // A scrolling body with no focusable content is a keyboard-scroll target (WCAG 2.1.1).
-          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard-scroll target (WCAG 2.1.1)
           <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-labelledby={titleId}>
             {children}
           </div>

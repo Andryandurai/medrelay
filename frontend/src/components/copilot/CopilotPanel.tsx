@@ -115,7 +115,7 @@ function ScopeNote() {
   )
 }
 
-function MethodNotes() {
+function CopilotMethodNotes() {
   const { t, i18n } = useTranslation()
   const sim = useSimState()
   const llm = sim.data?.llm_enabled
@@ -338,7 +338,7 @@ export function CopilotPanel({ initialQuestion, onClose }: CopilotPanelProps) {
     <div className="flex min-h-full flex-col">
       <div className="flex-1 space-y-4 p-4">
         <ScopeNote />
-        <MethodNotes />
+        <CopilotMethodNotes />
         {items.length === 0 ? (
           <Examples lang={lang} busy={busy} onAsk={askFromChip} />
         ) : (

@@ -237,7 +237,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
       },
     )
     return items
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `en` is rebuilt each render from `isTa`; `navigate` and the store actions are stable
   }, [facilities.data, medicines.data, user, theme, isTa, t])
 
   const shown = useMemo<Item[]>(() => {
@@ -278,7 +278,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
   useEffect(() => setActive(0), [query])
   useEffect(() => {
     document.getElementById(optId(active))?.scrollIntoView?.({ block: 'nearest' })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `optId` is rebuilt each render from the stable `listId`
   }, [active])
 
   const run = (item: Item | undefined) => {
