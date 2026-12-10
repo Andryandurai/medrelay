@@ -24,10 +24,12 @@ import { Spinner } from '@/components/ui/spinner'
 import { formatDate } from '@/lib/format'
 import { demoRoleVerb, demoShortLabel, initials, useAuth } from '@/stores/auth'
 import { useTour } from '@/stores/tour'
+import { safeInternalPath } from '@/lib/safePath'
 import { cn } from '@/lib/utils'
 
 function safeNext(next: string | null): string {
-  return next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/login') ? next : '/'
+  const p = safeInternalPath(next)
+  return p && !p.startsWith('/login') ? p : '/'
 }
 
 const roleTint: Record<string, string> = {
