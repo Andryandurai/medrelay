@@ -67,12 +67,20 @@ export function AuditTable({ rows, className }: { rows: AuditOut[]; className?: 
                       onClick={() => toggle(r.id)}
                       className="inline-flex size-11 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
                     >
-                      {expanded ? <ChevronDown className="size-4" aria-hidden /> : <ChevronRight className="size-4" aria-hidden />}
+                      {expanded ? (
+                        <ChevronDown className="size-4" aria-hidden />
+                      ) : (
+                        <ChevronRight className="size-4" aria-hidden />
+                      )}
                     </button>
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted">{formatDateTime(utcTs(r.ts), i18n.language)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap tabular-nums text-muted">
+                    {formatDateTime(utcTs(r.ts), i18n.language)}
+                  </td>
                   <td className="px-3 py-2 whitespace-nowrap tabular-nums">{formatDate(r.sim_date, i18n.language)}</td>
-                  <td className="px-3 py-2">{r.user_name ?? <span className="text-subtle">{t('audit.system')}</span>}</td>
+                  <td className="px-3 py-2">
+                    {r.user_name ?? <span className="text-subtle">{t('audit.system')}</span>}
+                  </td>
                   <td className="px-3 py-2">
                     <Badge tone="neutral" className="font-mono text-[11px] font-semibold">
                       {r.action}

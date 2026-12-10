@@ -135,7 +135,8 @@ addStrings(
         quantile: 'Quantile',
         perfect: 'Perfect calibration',
         leadAxis: 'Days ahead',
-        leadHint: 'Observed P10 and P90 coverage for each day ahead (1–14), all classes. Dashed lines: nominal 10% and 90%.',
+        leadHint:
+          'Observed P10 and P90 coverage for each day ahead (1–14), all classes. Dashed lines: nominal 10% and 90%.',
         aria: '{{q}}: nominal {{nominal}}, observed {{before}} before and {{after}} after calibration.',
         leadAria: 'P90 coverage by lead day ranges from {{min}} to {{max}}; P10 coverage from {{min10}} to {{max10}}.',
         noteIntermittent:
@@ -148,7 +149,8 @@ addStrings(
         hint: 'FVA % = 100 × (1 − model pinball ÷ seasonal-naive pinball). Right of 0: the model beats naive.',
         axis: 'FVA %',
         series: 'series',
-        summary: 'Median {{median}} · positive for {{pos}} · significantly better for {{sig}} · naive significantly better for {{neg}}',
+        summary:
+          'Median {{median}} · positive for {{pos}} · significantly better for {{sig}} · naive significantly better for {{neg}}',
         aria: 'Histogram of forecast value added over {{n}} series: {{bins}}.',
       },
       sel: {
@@ -166,8 +168,7 @@ addStrings(
           seasonal_naive: 'Seasonal naive',
         },
         vsProd: '{{pct}} vs production',
-        note:
-          'Honest result: the production rule ties the simple class rule ({{prod}} vs {{rule}}); it does not beat it. Picking the best of all six models per series is worse ({{unc}}): with 56 backtest days per series, small differences are noise. That is why a challenger must be 5% better.',
+        note: 'Honest result: the production rule ties the simple class rule ({{prod}} vs {{rule}}); it does not beat it. Picking the best of all six models per series is worse ({{unc}}): with 56 backtest days per series, small differences are noise. That is why a challenger must be 5% better.',
       },
       bt: {
         title: 'Backtest viewer',
@@ -213,8 +214,7 @@ addStrings(
           yes: 'Yes',
           no: 'No',
         },
-        rule:
-          'Rule: within its demand-class pool, a candidate replaces the class default (Holt-Winters for smooth or erratic series, Croston-SBA for intermittent or lumpy ones) only if its pinball loss is at least 5% lower. TSB must beat Croston-SBA by 5% too.',
+        rule: 'Rule: within its demand-class pool, a candidate replaces the class default (Holt-Winters for smooth or erratic series, Croston-SBA for intermittent or lumpy ones) only if its pinball loss is at least 5% lower. TSB must beat Croston-SBA by 5% too.',
         bestDiffers:
           'Here {{best}} has the lowest in-sample loss of all six, but it is outside the class pool or under the 5% margin, so {{selected}} was kept.',
       },
@@ -248,7 +248,8 @@ addStrings(
         labels:
           'The method is selected with the simulator’s ground-truth labels. A real deployment has no labels and would fix the method in advance.',
         dm: 'The significance test (Diebold-Mariano) on overlapping 14-day folds behaves like roughly a 10% test, so “significant” is indicative.',
-        selection: 'Per-series model selection ties the simple class rule in a fair (nested) test; it does not beat it.',
+        selection:
+          'Per-series model selection ties the simple class rule in a fair (nested) test; it does not beat it.',
         inSample:
           'Fold metrics of the selected model are slightly optimistic because the folds chose it. A walk-forward check on unseen days confirmed the calibration gain, smaller for smooth series.',
         demand: 'Signals mean demand rising together. They are not diagnoses.',
@@ -316,7 +317,8 @@ addStrings(
         quantile: 'அளவு',
         perfect: 'சரியான அளவுத்திருத்தம்',
         leadAxis: 'முன்கூட்டிய நாட்கள்',
-        leadHint: 'ஒவ்வொரு முன்கூட்டிய நாளுக்கும் (1–14) கவனித்த P10, P90 உள்ளடக்கம், அனைத்து வகைகள். கோடிட்ட கோடுகள்: பெயரளவு 10%, 90%.',
+        leadHint:
+          'ஒவ்வொரு முன்கூட்டிய நாளுக்கும் (1–14) கவனித்த P10, P90 உள்ளடக்கம், அனைத்து வகைகள். கோடிட்ட கோடுகள்: பெயரளவு 10%, 90%.',
         aria: '{{q}}: பெயரளவு {{nominal}}, அளவுத்திருத்தத்திற்கு முன் {{before}}, பின் {{after}}.',
         leadAria: 'முன்கூட்டிய நாள்படி P90 உள்ளடக்கம் {{min}} முதல் {{max}} வரை; P10 உள்ளடக்கம் {{min10}} முதல் {{max10}} வரை.',
         noteIntermittent:
@@ -329,7 +331,8 @@ addStrings(
         hint: 'FVA % = 100 × (1 − மாதிரி pinball ÷ பருவ-எளிய pinball). 0 க்கு வலப்புறம்: மாதிரி எளிய முறையை விஞ்சுகிறது.',
         axis: 'FVA %',
         series: 'தொடர்கள்',
-        summary: 'இடைநிலை {{median}} · {{pos}} இல் நேர்மறை · {{sig}} இல் குறிப்பிடத்தக்க அளவில் சிறந்தது · {{neg}} இல் எளிய முறை குறிப்பிடத்தக்க அளவில் சிறந்தது',
+        summary:
+          'இடைநிலை {{median}} · {{pos}} இல் நேர்மறை · {{sig}} இல் குறிப்பிடத்தக்க அளவில் சிறந்தது · {{neg}} இல் எளிய முறை குறிப்பிடத்தக்க அளவில் சிறந்தது',
         aria: '{{n}} தொடர்களின் கணிப்புக் கூடுதல் மதிப்பு வரைபடம்: {{bins}}.',
       },
       sel: {
@@ -347,8 +350,7 @@ addStrings(
           seasonal_naive: 'பருவ-எளிய முறை',
         },
         vsProd: 'நடைமுறையுடன் ஒப்பிட {{pct}}',
-        note:
-          'நேர்மையான முடிவு: நடைமுறை விதி எளிய வகை விதிக்குச் சமமாக உள்ளது ({{prod}} எதிர் {{rule}}); அதை விஞ்சவில்லை. ஒவ்வொரு தொடருக்கும் ஆறில் சிறந்ததைத் தேர்வது மோசமானது ({{unc}}): ஒரு தொடருக்கு 56 பின்-சோதனை நாட்கள் மட்டுமே என்பதால் சிறு வேறுபாடுகள் இரைச்சல். அதனால்தான் போட்டியாளர் 5% சிறந்ததாக இருக்க வேண்டும்.',
+        note: 'நேர்மையான முடிவு: நடைமுறை விதி எளிய வகை விதிக்குச் சமமாக உள்ளது ({{prod}} எதிர் {{rule}}); அதை விஞ்சவில்லை. ஒவ்வொரு தொடருக்கும் ஆறில் சிறந்ததைத் தேர்வது மோசமானது ({{unc}}): ஒரு தொடருக்கு 56 பின்-சோதனை நாட்கள் மட்டுமே என்பதால் சிறு வேறுபாடுகள் இரைச்சல். அதனால்தான் போட்டியாளர் 5% சிறந்ததாக இருக்க வேண்டும்.',
       },
       bt: {
         title: 'பின்-சோதனைப் பார்வையாளர்',
@@ -394,8 +396,7 @@ addStrings(
           yes: 'ஆம்',
           no: 'இல்லை',
         },
-        rule:
-          'விதி: தன் தேவை-வகைக் குழுவுக்குள், ஒரு போட்டி மாதிரி வகையின் இயல்பு மாதிரியை (சீரான அல்லது ஒழுங்கற்ற தொடர்களுக்கு Holt-Winters, இடைவிட்ட அல்லது கட்டியான தொடர்களுக்கு Croston-SBA) அதன் pinball இழப்பு குறைந்தது 5% குறைவாக இருந்தால் மட்டுமே மாற்றும். TSB உம் Croston-SBA ஐ 5% விஞ்ச வேண்டும்.',
+        rule: 'விதி: தன் தேவை-வகைக் குழுவுக்குள், ஒரு போட்டி மாதிரி வகையின் இயல்பு மாதிரியை (சீரான அல்லது ஒழுங்கற்ற தொடர்களுக்கு Holt-Winters, இடைவிட்ட அல்லது கட்டியான தொடர்களுக்கு Croston-SBA) அதன் pinball இழப்பு குறைந்தது 5% குறைவாக இருந்தால் மட்டுமே மாற்றும். TSB உம் Croston-SBA ஐ 5% விஞ்ச வேண்டும்.',
         bestDiffers:
           'இங்கே {{best}} ஆறிலும் குறைந்த மாதிரிக்குள்-இழப்பைக் கொண்டுள்ளது, ஆனால் அது வகைக் குழுவுக்கு வெளியே அல்லது 5% இடைவெளிக்குக் கீழ் உள்ளது, எனவே {{selected}} வைக்கப்பட்டது.',
       },

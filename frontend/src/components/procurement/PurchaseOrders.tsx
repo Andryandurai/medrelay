@@ -114,7 +114,8 @@ export function PoDialog({ po, onClose }: { po: PurchaseOrderOut | null; onClose
                     <FacilityName facility={l.facility} link={false} />
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">
-                    {formatQty(l.qty, l.medicine.unit)} <span className="text-xs text-muted">({t('wf.studio.packs', { count: l.packs })})</span>
+                    {formatQty(l.qty, l.medicine.unit)}{' '}
+                    <span className="text-xs text-muted">({t('wf.studio.packs', { count: l.packs })})</span>
                   </td>
                   <td className="px-3 py-2 text-right tabular-nums">{formatINR(l.value_inr)}</td>
                 </tr>
@@ -189,7 +190,14 @@ export function PurchaseOrderList({
       selectedKey={selectedId}
       initialSort={{ key: 'created', dir: 'desc' }}
       caption={t('wf.procurement.pos')}
-      empty={<EmptyState compact icon={FileText} title={t('wf.procurement.posEmpty')} description={t('wf.procurement.posEmptyHint')} />}
+      empty={
+        <EmptyState
+          compact
+          icon={FileText}
+          title={t('wf.procurement.posEmpty')}
+          description={t('wf.procurement.posEmptyHint')}
+        />
+      }
     />
   )
 }

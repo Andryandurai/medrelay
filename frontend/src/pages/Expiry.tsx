@@ -106,7 +106,10 @@ export default function Expiry() {
       key: 'facility',
       header: t('expiry.facility'),
       cell: (r) => (
-        <span className="block max-w-56 truncate" title={r.facility.label ? `${r.facility.label} · ${r.facility.name}` : r.facility.name}>
+        <span
+          className="block max-w-56 truncate"
+          title={r.facility.label ? `${r.facility.label} · ${r.facility.name}` : r.facility.name}
+        >
           <FacilityName facility={r.facility} />
         </span>
       ),

@@ -45,7 +45,12 @@ function state(date: string, active: string[] = []): SimStateOut {
     demo_mode: true,
     llm_enabled: false,
     scenarios: [
-      { key: 'fever_outbreak', name: 'Fever outbreak', description: 'More fever cases', active: active.includes('fever_outbreak') },
+      {
+        key: 'fever_outbreak',
+        name: 'Fever outbreak',
+        description: 'More fever cases',
+        active: active.includes('fever_outbreak'),
+      },
       { key: 'flood', name: 'Flood', description: 'Roads cut', active: false },
     ],
   }
@@ -61,16 +66,28 @@ function mockApi() {
     const json = (b: unknown) => new Response(JSON.stringify(b), { status: 200 })
     if (method === 'POST' && url.includes('/sim/advance')) {
       date = '2026-12-10'
-      return json({ state: state(date), run, events: [{ date, type: 'STOCKOUT', message: 'Facility C ran out of Medicine Y' }] })
+      return json({
+        state: state(date),
+        run,
+        events: [{ date, type: 'STOCKOUT', message: 'Facility C ran out of Medicine Y' }],
+      })
     }
-    if (method === 'POST' && url.includes('/sim/scenarios/fever_outbreak')) return json({ state: state(date, ['fever_outbreak']), run })
+    if (method === 'POST' && url.includes('/sim/scenarios/fever_outbreak'))
+      return json({ state: state(date, ['fever_outbreak']), run })
     if (url.includes('/sim/state')) return json(state(date))
     if (url.includes('/engine/runs')) return json([run])
     if (url.includes('/dashboard/summary'))
       return json({
         sim_date: date,
         run_id: 'run-1',
-        kpis: { facilities_at_risk: 3, critical_medicines: 2, expiry_value_30d_inr: 0, pending_approvals: 0, units_at_risk_30d: 0, in_transit: 0 },
+        kpis: {
+          facilities_at_risk: 3,
+          critical_medicines: 2,
+          expiry_value_30d_inr: 0,
+          pending_approvals: 0,
+          units_at_risk_30d: 0,
+          in_transit: 0,
+        },
         activity: [],
       })
     if (url.includes('/risks')) return json([{ level: 'CRITICAL' }, { level: 'CRITICAL' }, { level: 'HIGH' }])
@@ -108,7 +125,9 @@ describe('Scenario Lab', () => {
     expect(sw).toHaveAttribute('aria-checked', 'false')
     await userEvent.click(sw)
     await waitFor(() =>
-      expect(calls.some((c) => c.startsWith('POST') && c.includes('/sim/scenarios/fever_outbreak?active=true'))).toBe(true),
+      expect(calls.some((c) => c.startsWith('POST') && c.includes('/sim/scenarios/fever_outbreak?active=true'))).toBe(
+        true,
+      ),
     )
 
     // Live risk counter: 2 critical pairs from /risks.
@@ -132,7 +151,16 @@ describe('Scenario Lab', () => {
     useAuth.setState({ token: 't', user: admin })
     let after = false
     const facA = { id: 1, code: 'FA', name: 'Facility Alpha PHC', label: 'A' }
-    const medX = { id: 7, code: 'MX', name: 'Amoxicillin', display_name: 'Medicine X · Amoxicillin 500 mg', label: 'X', ved_class: 'V', cold_chain: false, unit: 'capsule' }
+    const medX = {
+      id: 7,
+      code: 'MX',
+      name: 'Amoxicillin',
+      display_name: 'Medicine X · Amoxicillin 500 mg',
+      label: 'X',
+      ved_class: 'V',
+      cold_chain: false,
+      unit: 'capsule',
+    }
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input)
       const method = init?.method ?? 'GET'
@@ -146,12 +174,31 @@ describe('Scenario Lab', () => {
       if (url.includes('/engine/runs')) return json([run])
       if (url.includes('/facilities')) return json([facA])
       if (url.includes('/inventory'))
-        return json([{ facility: facA, medicine: medX, on_hand: 16, batches: [], daily_p50: 4, days_of_cover: 4, lead_time_days: 7, risk_level: after ? 'CRITICAL' : 'HIGH', idle: false }])
+        return json([
+          {
+            facility: facA,
+            medicine: medX,
+            on_hand: 16,
+            batches: [],
+            daily_p50: 4,
+            days_of_cover: 4,
+            lead_time_days: 7,
+            risk_level: after ? 'CRITICAL' : 'HIGH',
+            idle: false,
+          },
+        ])
       if (url.includes('/dashboard/summary'))
         return json({
           sim_date: date,
           run_id: 'run-1',
-          kpis: { facilities_at_risk: after ? 5 : 3, critical_medicines: after ? 4 : 2, expiry_value_30d_inr: 0, pending_approvals: 2, units_at_risk_30d: 0, in_transit: 0 },
+          kpis: {
+            facilities_at_risk: after ? 5 : 3,
+            critical_medicines: after ? 4 : 2,
+            expiry_value_30d_inr: 0,
+            pending_approvals: 2,
+            units_at_risk_30d: 0,
+            in_transit: 0,
+          },
           activity: [],
         })
       return json([])

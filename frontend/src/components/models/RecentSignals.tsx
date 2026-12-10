@@ -60,7 +60,10 @@ function OutbreakRow({ s }: { s: SignalRow }) {
       <ul className="flex flex-wrap gap-1.5 text-xs text-muted">
         {d.window_start && d.window_end && (
           <Detail>
-            {t('models.sig.window', { from: formatDate(d.window_start, i18n.language), to: formatDate(d.window_end, i18n.language) })}
+            {t('models.sig.window', {
+              from: formatDate(d.window_start, i18n.language),
+              to: formatDate(d.window_end, i18n.language),
+            })}
           </Detail>
         )}
         {isNum(d.observed) && isNum(d.expected) && (
@@ -84,7 +87,9 @@ function OutbreakRow({ s }: { s: SignalRow }) {
           <Detail>{t('models.sig.alarms', { n: d.alarm_days, date: formatDate(d.last_alarm, i18n.language) })}</Detail>
         )}
         {Array.isArray(d.co_elevated_groups) && d.co_elevated_groups.length > 0 && (
-          <Detail>{t('models.sig.coElevated', { groups: d.co_elevated_groups.map((g) => String(g)).join(', ') })}</Detail>
+          <Detail>
+            {t('models.sig.coElevated', { groups: d.co_elevated_groups.map((g) => String(g)).join(', ') })}
+          </Detail>
         )}
       </ul>
     </li>

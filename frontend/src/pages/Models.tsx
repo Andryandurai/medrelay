@@ -9,7 +9,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { Activity, BrainCircuit, CircleCheck, CircleX, FlaskConical, Gauge, LineChart, Sigma, Sparkles, Target } from 'lucide-react'
+import {
+  Activity,
+  BrainCircuit,
+  CircleCheck,
+  CircleX,
+  FlaskConical,
+  Gauge,
+  LineChart,
+  Sigma,
+  Sparkles,
+  Target,
+} from 'lucide-react'
 import '@/components/models/i18n'
 import { useModelMetrics, useSignalsEval } from '@/api/hooks'
 import type { ModelSeries } from '@/api/types'
@@ -70,14 +81,18 @@ export default function Models() {
     const facilityId = Number(params.get('facility_id'))
     const medicineId = Number(params.get('medicine_id'))
     if (!m || !facilityId || !medicineId) return null
-    return m.series.some((s) => s.facility.id === facilityId && s.medicine.id === medicineId) ? { facilityId, medicineId } : null
+    return m.series.some((s) => s.facility.id === facilityId && s.medicine.id === medicineId)
+      ? { facilityId, medicineId }
+      : null
   }, [m, params])
   const selected = picked ?? linked ?? (m ? defaultSeries(m.series) : null)
   const scrolled = useRef(false)
   useEffect(() => {
     if (hash !== '#backtest' || !m || scrolled.current) return
     scrolled.current = true
-    requestAnimationFrame(() => document.getElementById('backtest')?.scrollIntoView?.({ behavior: 'auto', block: 'start' }))
+    requestAnimationFrame(() =>
+      document.getElementById('backtest')?.scrollIntoView?.({ behavior: 'auto', block: 'start' }),
+    )
   }, [hash, m])
 
   const classes = useMemo(() => Object.entries(m?.by_class ?? {}).sort((a, b) => b[1].n - a[1].n), [m])
@@ -94,7 +109,9 @@ export default function Models() {
 
   const openInViewer = (r: ModelSeries) => {
     setPicked({ facilityId: r.facility.id, medicineId: r.medicine.id })
-    document.getElementById('backtest')?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    document
+      .getElementById('backtest')
+      ?.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' })
   }
 
   const columns: Column<ModelSeries>[] = [
@@ -113,7 +130,12 @@ export default function Models() {
       className: 'max-w-52',
     },
     { key: 'class', header: t('models.class'), cell: (r) => r.demand_class, sortValue: (r) => r.demand_class },
-    { key: 'model', header: t('models.model'), cell: (r) => <span className="text-xs whitespace-nowrap">{r.model}</span>, sortValue: (r) => r.model },
+    {
+      key: 'model',
+      header: t('models.model'),
+      cell: (r) => <span className="text-xs whitespace-nowrap">{r.model}</span>,
+      sortValue: (r) => r.model,
+    },
     {
       key: 'fva',
       header: t('models.table.fva'),
@@ -184,7 +206,11 @@ export default function Models() {
               label={t('models.tiles.fva')}
               value={m?.fva?.median ?? null}
               format={(n) => formatSignedPercent(n, 1)}
-              hint={m?.fva ? t('models.tiles.fvaHint', { n: m.fva.n, pos: formatPercent(m.fva.share_positive, 1) }) : undefined}
+              hint={
+                m?.fva
+                  ? t('models.tiles.fvaHint', { n: m.fva.n, pos: formatPercent(m.fva.share_positive, 1) })
+                  : undefined
+              }
               icon={Sparkles}
               loading={q.isLoading}
             />
@@ -251,7 +277,10 @@ export default function Models() {
           </div>
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-            <SectionCard title={t('models.sel.title')} description={m ? t('models.sel.hint', { n: m.n_series }) : undefined}>
+            <SectionCard
+              title={t('models.sel.title')}
+              description={m ? t('models.sel.hint', { n: m.n_series }) : undefined}
+            >
               {q.isLoading ? (
                 <SkeletonText lines={5} />
               ) : (
@@ -260,7 +289,9 @@ export default function Models() {
                   {classes.length > 0 && (
                     <div className="relative overflow-x-auto">
                       <table className="w-full text-sm">
-                        <caption className="mb-1 text-left text-xs font-semibold text-muted">{t('models.byClass')}</caption>
+                        <caption className="mb-1 text-left text-xs font-semibold text-muted">
+                          {t('models.byClass')}
+                        </caption>
                         <thead className="bg-surface-2/70 text-xs text-muted">
                           <tr>
                             <th scope="col" className="px-3 py-2 text-left font-semibold">
@@ -308,8 +339,17 @@ export default function Models() {
             </SectionCard>
           </div>
 
-          <SectionCard id="backtest" title={t('models.bt.title')} description={t('models.bt.hint')} className="scroll-mt-20">
-            {q.isLoading ? <SkeletonText lines={6} /> : m ? <BacktestViewer series={m.series} value={selected} onChange={setPicked} /> : null}
+          <SectionCard
+            id="backtest"
+            title={t('models.bt.title')}
+            description={t('models.bt.hint')}
+            className="scroll-mt-20"
+          >
+            {q.isLoading ? (
+              <SkeletonText lines={6} />
+            ) : m ? (
+              <BacktestViewer series={m.series} value={selected} onChange={setPicked} />
+            ) : null}
           </SectionCard>
 
           <MethodNotes notes={[t('models.notes.selection'), t('models.notes.dm'), t('models.notes.inSample')]} />
@@ -331,12 +371,21 @@ export default function Models() {
             </SectionCard>
           </div>
 
-          <MethodNotes notes={[t('models.notes.lookahead'), t('models.notes.null'), t('models.notes.labels'), t('models.notes.demand')]} />
+          <MethodNotes
+            notes={[
+              t('models.notes.lookahead'),
+              t('models.notes.null'),
+              t('models.notes.labels'),
+              t('models.notes.demand'),
+            ]}
+          />
 
           <SectionCard
             title={t('models.series')}
             description={
-              m ? `${t('models.seriesHint')} ${t('models.shown', { shown: series.length, total: m.series.length })}` : t('models.seriesHint')
+              m
+                ? `${t('models.seriesHint')} ${t('models.shown', { shown: series.length, total: m.series.length })}`
+                : t('models.seriesHint')
             }
             bodyClassName="p-0"
             actions={

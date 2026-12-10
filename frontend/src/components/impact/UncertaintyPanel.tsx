@@ -26,25 +26,42 @@ export function UncertaintyPanel({ data, pending }: { data: ImpactOut; pending: 
   return (
     <div data-tour={TOUR_IDS.impactUncertainty} className="space-y-4">
       {n < 2 ? (
-        <p className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-sm text-muted" role="status">
+        <p
+          className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong px-3 py-3 text-sm text-muted"
+          role="status"
+        >
           {pending && <Hourglass className="size-4" aria-hidden />}
           {t('impact.unc.pending')}
         </p>
       ) : (
         BASELINES.map((b) => (
           <div key={b} className="space-y-1.5">
-            <h3 className={cn('text-sm font-semibold', b === 'STATIC_MAXMIN' && 'text-ink')}>{t(`impact.unc.vs.${b}`)}</h3>
+            <h3 className={cn('text-sm font-semibold', b === 'STATIC_MAXMIN' && 'text-ink')}>
+              {t(`impact.unc.vs.${b}`)}
+            </h3>
             <div className="relative overflow-x-auto rounded-lg border border-line">
               <table className="w-full text-sm">
                 <caption className="sr-only">{t(`impact.unc.vs.${b}`)}</caption>
                 <thead className="bg-surface-2/70 text-xs text-muted">
                   <tr>
-                    <th scope="col" className="px-3 py-2 text-left font-semibold">{t('impact.unc.measure')}</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">{t('impact.unc.diff')}</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">{t('impact.unc.ci')}</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">{t('impact.unc.range')}</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">{t('impact.unc.wins')}</th>
-                    <th scope="col" className="px-3 py-2 text-right font-semibold">{t('impact.unc.sign')}</th>
+                    <th scope="col" className="px-3 py-2 text-left font-semibold">
+                      {t('impact.unc.measure')}
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-semibold">
+                      {t('impact.unc.diff')}
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-semibold">
+                      {t('impact.unc.ci')}
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-semibold">
+                      {t('impact.unc.range')}
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-semibold">
+                      {t('impact.unc.wins')}
+                    </th>
+                    <th scope="col" className="px-3 py-2 text-right font-semibold">
+                      {t('impact.unc.sign')}
+                    </th>
                   </tr>
                 </thead>
                 <tbody>

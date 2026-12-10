@@ -69,7 +69,10 @@ export default function Procurement() {
   const sliderMax = niceCeil(Math.max((defaultBudget ?? data?.budget_inr ?? 0) * 2, data?.total_required_inr ?? 0))
   const step = Math.max(1000, sliderMax / 200)
 
-  const selectable = useMemo(() => new Set((data?.items ?? []).filter((i) => i.status !== 'IN_PO').map((i) => i.id)), [data])
+  const selectable = useMemo(
+    () => new Set((data?.items ?? []).filter((i) => i.status !== 'IN_PO').map((i) => i.id)),
+    [data],
+  )
   const selectedIds = [...selected].filter((id) => selectable.has(id))
   const fundedIds = (data?.items ?? []).filter((i) => i.budget_ok && i.status !== 'IN_PO').map((i) => i.id)
 
@@ -101,7 +104,12 @@ export default function Procurement() {
       <PageHeader title={t('nav.procurement')} icon={ShoppingCart} description={t('wf.procurement.description')} />
 
       <div className="mb-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-        <SectionCard title={t('wf.procurement.budget')} icon={Wallet} description={t('wf.procurement.budgetHint')} bodyClassName="space-y-3">
+        <SectionCard
+          title={t('wf.procurement.budget')}
+          icon={Wallet}
+          description={t('wf.procurement.budgetHint')}
+          bodyClassName="space-y-3"
+        >
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-0 flex-1">
               <Label htmlFor="po-budget">{t('wf.procurement.budget')} (INR)</Label>
@@ -200,7 +208,10 @@ export default function Procurement() {
               value={facilityId ?? ''}
               onChange={(e) => setFacilityId(e.target.value ? Number(e.target.value) : undefined)}
               placeholder={t('wf.procurement.allFacilities')}
-              options={(facilities.data ?? []).map((f) => ({ value: f.id, label: f.label ? `${f.label} · ${f.name}` : f.name }))}
+              options={(facilities.data ?? []).map((f) => ({
+                value: f.id,
+                label: f.label ? `${f.label} · ${f.name}` : f.name,
+              }))}
               className="w-52"
             />
             <Select
@@ -222,7 +233,12 @@ export default function Procurement() {
             <span className="text-sm text-muted" aria-live="polite">
               {t('wf.procurement.selected', { count: selectedIds.length })}
             </span>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set(fundedIds))} disabled={!fundedIds.length}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setSelected(new Set(fundedIds))}
+              disabled={!fundedIds.length}
+            >
               {t('wf.procurement.selectFunded')}
             </Button>
             <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())} disabled={!selectedIds.length}>
@@ -239,7 +255,11 @@ export default function Procurement() {
             {t('wf.procurement.readOnly')}
           </p>
         )}
-        <div className={sugg.isPlaceholderData ? 'opacity-70 transition-opacity duration-150' : 'transition-opacity duration-150'}>
+        <div
+          className={
+            sugg.isPlaceholderData ? 'opacity-70 transition-opacity duration-150' : 'transition-opacity duration-150'
+          }
+        >
           <SuggestionTable
             items={data?.items}
             loading={sugg.isLoading || settings.isLoading}

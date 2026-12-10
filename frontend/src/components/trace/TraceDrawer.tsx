@@ -90,7 +90,10 @@ function StepBars({ steps }: { steps: { name: string; status: string; ms: number
         <li key={s.name} className="grid grid-cols-[6.5rem_minmax(0,1fr)_4.5rem] items-center gap-2 text-xs">
           <span className={cn('truncate font-medium', s.status !== 'ok' && 'text-subtle')}>{s.name}</span>
           <span className="h-2 rounded-full bg-surface-2" aria-hidden>
-            <span className="block h-2 rounded-full bg-brand/70" style={{ width: `${Math.max(2, ((s.ms ?? 0) / max) * 100)}%` }} />
+            <span
+              className="block h-2 rounded-full bg-brand/70"
+              style={{ width: `${Math.max(2, ((s.ms ?? 0) / max) * 100)}%` }}
+            />
           </span>
           <span className="text-right text-muted tabular-nums">
             {s.ms == null ? s.status : t('trace.ms', { ms: formatNumber(s.ms, s.ms < 10 ? 1 : 0) })}
@@ -113,7 +116,10 @@ function IssuedStrip({ days }: { days: { date: string; issued: number; unmet: nu
       <div role="img" aria-label={label} className="flex h-10 items-end gap-0.5">
         {days.map((d) => (
           <span key={d.date} className="flex flex-1 flex-col justify-end" title={`${d.date}: ${d.issued}`}>
-            <span className="block rounded-sm bg-brand/60" style={{ height: `${Math.max(2, (d.issued / max) * 40)}px` }} />
+            <span
+              className="block rounded-sm bg-brand/60"
+              style={{ height: `${Math.max(2, (d.issued / max) * 40)}px` }}
+            />
           </span>
         ))}
       </div>
@@ -157,7 +163,11 @@ function SeriesCard({ s }: { s: TraceSeries }) {
             [t('trace.p90'), fmtValue('p90_coverage', f.backtest.p90_coverage)],
             [
               t('trace.backtest'),
-              f.backtest.beats_naive == null ? '—' : f.backtest.beats_naive ? t('trace.beatsNaive') : t('trace.notBeatsNaive'),
+              f.backtest.beats_naive == null
+                ? '—'
+                : f.backtest.beats_naive
+                  ? t('trace.beatsNaive')
+                  : t('trace.notBeatsNaive'),
             ],
             ...(f.evaluation?.fva_pct != null
               ? ([[t('trace.fva'), `${formatNumber(f.evaluation.fva_pct, 1)}%`]] as [ReactNode, ReactNode][])
@@ -165,7 +175,9 @@ function SeriesCard({ s }: { s: TraceSeries }) {
           ]}
         />
       )}
-      {f?.classification_rule && <p className="mt-2 font-mono text-[11px] leading-5 text-muted">{f.classification_rule}</p>}
+      {f?.classification_rule && (
+        <p className="mt-2 font-mono text-[11px] leading-5 text-muted">{f.classification_rule}</p>
+      )}
       <div className="mt-3">
         <p className="text-xs font-semibold text-muted">{t('trace.history')}</p>
         <p className="text-sm tabular-nums">
@@ -182,7 +194,9 @@ function SeriesCard({ s }: { s: TraceSeries }) {
       <div className="mt-3 grid gap-3 sm:grid-cols-2">
         {(['at_run', 'current'] as const).map((k) => (
           <div key={k} className="min-w-0">
-            <p className="mb-1 text-xs font-semibold text-muted">{k === 'at_run' ? t('trace.batchesAtRun') : t('trace.batchesNow')}</p>
+            <p className="mb-1 text-xs font-semibold text-muted">
+              {k === 'at_run' ? t('trace.batchesAtRun') : t('trace.batchesNow')}
+            </p>
             {s.batches[k].length === 0 ? (
               <p className="text-xs text-subtle">{t('trace.noBatches')}</p>
             ) : (
@@ -219,10 +233,16 @@ function SeriesCard({ s }: { s: TraceSeries }) {
         <p
           className={cn(
             'mt-3 flex items-start gap-2 rounded-lg px-2.5 py-2 text-xs',
-            sc.changed_since_run ? 'border border-line-strong bg-surface-2 font-medium text-ink' : 'bg-surface-2 text-muted',
+            sc.changed_since_run
+              ? 'border border-line-strong bg-surface-2 font-medium text-ink'
+              : 'bg-surface-2 text-muted',
           )}
         >
-          {sc.changed_since_run ? <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden /> : <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />}
+          {sc.changed_since_run ? (
+            <AlertTriangle className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          ) : (
+            <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+          )}
           {sc.changed_since_run
             ? t('trace.stockMoved', { run: formatNumber(sc.on_hand_at_run), now: formatNumber(sc.usable_on_hand_now) })
             : t('trace.stockSame')}
@@ -245,7 +265,9 @@ function TraceBody({ data }: { data: TraceOut }) {
   const em = data.explanation_method
   return (
     <>
-      <p className="border-b border-line bg-surface-2 px-4 py-2 text-xs font-medium text-muted">{t('trace.simulated')}</p>
+      <p className="border-b border-line bg-surface-2 px-4 py-2 text-xs font-medium text-muted">
+        {t('trace.simulated')}
+      </p>
       <Section title={t('trace.values')}>
         <KeyValues rows={Object.entries(data.subject.values).map(([k, v]) => [humanKey(k), fmtValue(k, v)])} />
       </Section>
@@ -254,16 +276,26 @@ function TraceBody({ data }: { data: TraceOut }) {
           <>
             <KeyValues
               rows={[
-                [t('trace.runId'), <code key="id" className="font-mono text-xs">{run.id}</code>],
+                [
+                  t('trace.runId'),
+                  <code key="id" className="font-mono text-xs">
+                    {run.id}
+                  </code>,
+                ],
                 [t('trace.simDate'), formatDate(run.sim_date, lang)],
                 [t('trace.ranAt'), formatDateTime(utcTs(run.started_at), lang)],
                 [t('trace.trigger'), run.trigger],
                 [t('trace.version'), run.engine_version],
-                [t('trace.duration'), run.duration_ms == null ? '—' : t('trace.ms', { ms: formatNumber(run.duration_ms) })],
+                [
+                  t('trace.duration'),
+                  run.duration_ms == null ? '—' : t('trace.ms', { ms: formatNumber(run.duration_ms) }),
+                ],
               ]}
             />
             <p className="mt-2">
-              <Badge tone={run.is_latest ? 'brand' : 'outline'}>{run.is_latest ? t('trace.latest') : t('trace.older')}</Badge>
+              <Badge tone={run.is_latest ? 'brand' : 'outline'}>
+                {run.is_latest ? t('trace.latest') : t('trace.older')}
+              </Badge>
             </p>
             {run.steps.length > 0 && (
               <div className="mt-3">
@@ -280,7 +312,9 @@ function TraceBody({ data }: { data: TraceOut }) {
         <p className="mb-1 text-xs font-semibold text-muted">{t('trace.params')}</p>
         <KeyValues
           rows={Object.entries(data.inputs.params).map(([k, v]) => [
-            <code key="k" className="font-mono text-xs">{k}</code>,
+            <code key="k" className="font-mono text-xs">
+              {k}
+            </code>,
             fmtValue(k, v),
             changed.has(k) ? (
               <Badge key="c" tone="outline" className="ml-2">
@@ -311,10 +345,19 @@ function TraceBody({ data }: { data: TraceOut }) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="font-medium">{l.step}</span>
-                <span className="text-muted"> · {l.status}{l.ms != null ? ` · ${t('trace.ms', { ms: formatNumber(l.ms, l.ms < 10 ? 1 : 0) })}` : ''}</span>
+                <span className="text-muted">
+                  {' '}
+                  · {l.status}
+                  {l.ms != null ? ` · ${t('trace.ms', { ms: formatNumber(l.ms, l.ms < 10 ? 1 : 0) })}` : ''}
+                </span>
                 <span className="block text-xs text-muted">
                   {l.produced}
-                  {l.table ? <> → <code className="font-mono">{l.table}</code></> : null}
+                  {l.table ? (
+                    <>
+                      {' '}
+                      → <code className="font-mono">{l.table}</code>
+                    </>
+                  ) : null}
                 </span>
               </span>
             </li>
@@ -338,11 +381,18 @@ function TraceBody({ data }: { data: TraceOut }) {
         <Section title={t('trace.alternatives')}>
           <ul className="space-y-2">
             {data.alternatives_considered.map((a, i) => (
-              <li key={i} className={cn('rounded-lg border border-line p-2.5 text-sm', a.redacted && 'bg-surface-2 text-muted')}>
+              <li
+                key={i}
+                className={cn('rounded-lg border border-line p-2.5 text-sm', a.redacted && 'bg-surface-2 text-muted')}
+              >
                 <span className="flex flex-wrap items-center gap-2">
                   <Badge tone="outline">{a.reason_key}</Badge>
-                  {a.distance_km != null && <span className="text-xs text-muted tabular-nums">{formatNumber(a.distance_km, 1)} km</span>}
-                  {a.available_units != null && <span className="text-xs text-muted tabular-nums">{formatNumber(a.available_units)} u</span>}
+                  {a.distance_km != null && (
+                    <span className="text-xs text-muted tabular-nums">{formatNumber(a.distance_km, 1)} km</span>
+                  )}
+                  {a.available_units != null && (
+                    <span className="text-xs text-muted tabular-nums">{formatNumber(a.available_units)} u</span>
+                  )}
                 </span>
                 <span className="mt-1 block text-xs">{a.redacted ? t('trace.redactedRow') : a.reason}</span>
               </li>
@@ -384,7 +434,13 @@ export function TraceDrawer({ open, onClose, type, id, title }: TraceDrawerProps
   const { t } = useTranslation()
   const q = useTrace(type, id, { enabled: open })
   return (
-    <Drawer open={open} onClose={onClose} side="right" width="34rem" title={`${t('trace.title')} · ${t(`trace.subject.${type}`)}`}>
+    <Drawer
+      open={open}
+      onClose={onClose}
+      side="right"
+      width="34rem"
+      title={`${t('trace.title')} · ${t(`trace.subject.${type}`)}`}
+    >
       {title && <p className="border-b border-line px-4 py-2 text-sm font-medium">{title}</p>}
       {q.isLoading ? (
         <div className="space-y-3 p-4" aria-busy="true" aria-label={t('common.loading')}>

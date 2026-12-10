@@ -80,7 +80,9 @@ export function SuggestionTable({
               className="size-4.5 cursor-pointer accent-[var(--mr-brand)]"
               checked={selected.has(r.id)}
               onChange={() => onToggle(r.id)}
-              aria-label={t('wf.procurement.select', { name: `${r.medicine.display_name || r.medicine.name} · ${r.facility.name}` })}
+              aria-label={t('wf.procurement.select', {
+                name: `${r.medicine.display_name || r.medicine.name} · ${r.facility.name}`,
+              })}
             />
           </label>
         ),
@@ -103,7 +105,10 @@ export function SuggestionTable({
       header: t('wf.procurement.ved'),
       align: 'center',
       cell: (r) => (
-        <Badge tone="outline" title={t(`wf.procurement.vedName.${r.medicine.ved_class}`, { defaultValue: r.medicine.ved_class })}>
+        <Badge
+          tone="outline"
+          title={t(`wf.procurement.vedName.${r.medicine.ved_class}`, { defaultValue: r.medicine.ved_class })}
+        >
           {r.medicine.ved_class}
         </Badge>
       ),
@@ -172,7 +177,13 @@ export function SuggestionTable({
     },
   )
 
-  const empty = <EmptyState icon={ShoppingCart} title={t('wf.procurement.emptyTitle')} description={t('wf.procurement.emptyHint')} />
+  const empty = (
+    <EmptyState
+      icon={ShoppingCart}
+      title={t('wf.procurement.emptyTitle')}
+      description={t('wf.procurement.emptyHint')}
+    />
+  )
   if (!items || error || items.length === 0 || groupBy === 'none')
     return (
       <DataTable

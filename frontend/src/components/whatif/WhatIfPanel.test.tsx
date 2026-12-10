@@ -52,7 +52,15 @@ function response(url: URL): WhatIfOut {
   let scenario = state({})
   if (m === 1.5) scenario = state({ daily_p50: 1.8167, p_stockout_7d: 0.963, p_stockout_14d: 1, days_p50: 3 })
   if (add === 19)
-    scenario = state({ on_hand: 24, p_stockout_7d: 0.01, p_stockout_14d: 0.05, p_stockout_30d: 0.3, days_p50: null, days_p90: null, level: 'MEDIUM' })
+    scenario = state({
+      on_hand: 24,
+      p_stockout_7d: 0.01,
+      p_stockout_14d: 0.05,
+      p_stockout_30d: 0.3,
+      days_p50: null,
+      days_p90: null,
+      level: 'MEDIUM',
+    })
   return {
     label: 'What-if on simulated data (stock planning support, not a prediction and not clinical advice)',
     run_id: 'r1',
@@ -72,7 +80,11 @@ function response(url: URL): WhatIfOut {
     baseline,
     scenario,
     delta: {},
-    units_for_target: { target: 'P(stockout within 14 days) <= 0.05', baseline_extra_units: 19, scenario_extra_units: add === 19 ? 0 : 19 },
+    units_for_target: {
+      target: 'P(stockout within 14 days) <= 0.05',
+      baseline_extra_units: 19,
+      scenario_extra_units: add === 19 ? 0 : 19,
+    },
     stored: { level: 'CRITICAL', p_stockout_14d: 0.999 },
     method: 'Risk-engine Monte Carlo re-run for one series.',
   }

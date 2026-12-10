@@ -83,7 +83,19 @@ export function formatSignedPercent(pct: Num, decimals = 0): string {
 
 /** Count units that take a plural "s" in English (Tamil and mass units such as "ml" are unchanged). */
 // 'inhaler' is the seed's unit for salbutamol ("7 inhalers").
-const COUNT_UNITS = new Set(['tablet', 'capsule', 'ampoule', 'vial', 'sachet', 'bottle', 'tube', 'strip', 'pack', 'dose', 'inhaler'])
+const COUNT_UNITS = new Set([
+  'tablet',
+  'capsule',
+  'ampoule',
+  'vial',
+  'sachet',
+  'bottle',
+  'tube',
+  'strip',
+  'pack',
+  'dose',
+  'inhaler',
+])
 
 /**
  * Unit word for a count, in the UI language (default: the current <html lang>, which i18n mirrors):
@@ -119,7 +131,12 @@ export function formatDate(iso: string | null | undefined, lang?: string): strin
   if (!iso) return DASH
   const d = parseIsoDate(iso)
   if (Number.isNaN(d.getTime())) return iso
-  return new Intl.DateTimeFormat(localeFor(lang), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(d)
+  return new Intl.DateTimeFormat(localeFor(lang), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(d)
 }
 
 /** "2026-12-09" -> "9 Dec". */

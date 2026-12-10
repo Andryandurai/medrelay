@@ -25,7 +25,13 @@ export function attributionCaption(
   fc: { ci95_low?: number | null; ci95_high?: number | null } | undefined,
   diff: number,
   n: number,
-): 'captionWorse' | 'captionBetter' | 'captionNone' | 'captionWorseSingle' | 'captionBetterSingle' | 'captionSameSingle' {
+):
+  | 'captionWorse'
+  | 'captionBetter'
+  | 'captionNone'
+  | 'captionWorseSingle'
+  | 'captionBetterSingle'
+  | 'captionSameSingle' {
   if (n > 1 && isNum(fc?.ci95_low) && isNum(fc?.ci95_high)) {
     return fc.ci95_low > 0 ? 'captionWorse' : fc.ci95_high < 0 ? 'captionBetter' : 'captionNone'
   }
@@ -58,13 +64,17 @@ export function CostEffectiveness({ data }: { data: ImpactOut }) {
                   : t('impact.ce.single')}
               </p>
               {isNum(unit?.estimate) && (
-                <p className="mt-1 text-xs text-subtle tabular-nums">{t('impact.ce.perUnit', { v: formatINR(unit.estimate) })}</p>
+                <p className="mt-1 text-xs text-subtle tabular-nums">
+                  {t('impact.ce.perUnit', { v: formatINR(unit.estimate) })}
+                </p>
               )}
             </div>
           )
         })}
       </div>
-      {isNum(waste) && <p className="text-xs text-muted">{t('impact.ce.waste', { v: formatINR(waste, { decimals: 0 }) })}</p>}
+      {isNum(waste) && (
+        <p className="text-xs text-muted">{t('impact.ce.waste', { v: formatINR(waste, { decimals: 0 }) })}</p>
+      )}
     </div>
   )
 }
@@ -73,7 +83,10 @@ export function AttributionWaterfall({ data }: { data: ImpactOut }) {
   const { t } = useTranslation()
   const a = data.attribution?.stockout_days
   const n = replicationCount(data)
-  const start = n > 1 ? data.uncertainty?.STATIC_MAXMIN?.stockout_days?.mean : data.policies.find((p) => p.key === 'STATIC_MAXMIN')?.kpis.stockout_days
+  const start =
+    n > 1
+      ? data.uncertainty?.STATIC_MAXMIN?.stockout_days?.mean
+      : data.policies.find((p) => p.key === 'STATIC_MAXMIN')?.kpis.stockout_days
   const f = a?.forecasting?.diff_mean
   const tr = a?.transfers?.diff_mean
   if (!isNum(start) || !isNum(f) || !isNum(tr)) return <p className="text-sm text-muted">{t('impact.unc.none')}</p>
@@ -92,14 +105,26 @@ export function AttributionWaterfall({ data }: { data: ImpactOut }) {
   const y = scale(0, max, H - m.b, m.t)
   const band = (W - m.l - m.r) / steps.length
   const bw = Math.min(56, band * 0.55)
-  const aria = t('impact.attr.aria', { start: formatNumber(start, 1), f: signed(f), tr: signed(tr), end: formatNumber(end, 1) })
+  const aria = t('impact.attr.aria', {
+    start: formatNumber(start, 1),
+    f: signed(f),
+    tr: signed(tr),
+    end: formatNumber(end, 1),
+  })
   return (
     <div className="space-y-2">
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={aria}>
         {[0, max / 2, max].map((v, i) => (
           <g key={i}>
             <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
-            <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={CHART_COLORS.muted}>
+            <text
+              x={m.l - 6}
+              y={y(v)}
+              textAnchor="end"
+              dominantBaseline="central"
+              fontSize={10}
+              fill={CHART_COLORS.muted}
+            >
               {formatNumber(v)}
             </text>
           </g>
@@ -109,16 +134,46 @@ export function AttributionWaterfall({ data }: { data: ImpactOut }) {
           const top = y(Math.max(s.from, s.to))
           const h = Math.max(2, Math.abs(y(s.from) - y(s.to)))
           const worse = s.kind === 'delta' && s.to > s.from
-          const fill = s.key === 'end' ? CHART_COLORS.brand : s.kind === 'total' ? CHART_COLORS.baseline : worse ? CHART_COLORS.baseline : CHART_COLORS.brandSoft
+          const fill =
+            s.key === 'end'
+              ? CHART_COLORS.brand
+              : s.kind === 'total'
+                ? CHART_COLORS.baseline
+                : worse
+                  ? CHART_COLORS.baseline
+                  : CHART_COLORS.brandSoft
           const stroke = s.kind === 'delta' ? (worse ? CHART_COLORS.muted : CHART_COLORS.brand) : 'none'
           const value = s.kind === 'total' ? formatNumber(s.to, 1) : signed(s.to - s.from)
           return (
             <g key={s.key}>
-              <rect x={cx - bw / 2} y={top} width={bw} height={h} rx={3} fill={fill} stroke={stroke} strokeDasharray={worse ? '3 2' : undefined} />
+              <rect
+                x={cx - bw / 2}
+                y={top}
+                width={bw}
+                height={h}
+                rx={3}
+                fill={fill}
+                stroke={stroke}
+                strokeDasharray={worse ? '3 2' : undefined}
+              />
               {i < steps.length - 1 && (
-                <line x1={cx + bw / 2} x2={cx + band - bw / 2} y1={y(s.to)} y2={y(s.to)} stroke={CHART_COLORS.lineStrong} strokeDasharray="2 2" />
+                <line
+                  x1={cx + bw / 2}
+                  x2={cx + band - bw / 2}
+                  y1={y(s.to)}
+                  y2={y(s.to)}
+                  stroke={CHART_COLORS.lineStrong}
+                  strokeDasharray="2 2"
+                />
               )}
-              <text x={cx} y={top - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={s.key === 'end' ? CHART_COLORS.brandInk : CHART_COLORS.ink}>
+              <text
+                x={cx}
+                y={top - 6}
+                textAnchor="middle"
+                fontSize={11}
+                fontWeight={700}
+                fill={s.key === 'end' ? CHART_COLORS.brandInk : CHART_COLORS.ink}
+              >
                 {value}
               </text>
               <text x={cx} y={H - m.b + 14} textAnchor="middle" fontSize={10} fill={CHART_COLORS.muted}>
@@ -140,7 +195,8 @@ export function AttributionWaterfall({ data }: { data: ImpactOut }) {
 
 function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr' | 'gap'; base: number }) {
   const { t } = useTranslation()
-  const d = (r: SensitivityRow, end: 'low' | 'high') => (mode === 'mr' ? r[end].delta_medrelay_stockout_days : r[end].delta_gap_stockout_days)
+  const d = (r: SensitivityRow, end: 'low' | 'high') =>
+    mode === 'mr' ? r[end].delta_medrelay_stockout_days : r[end].delta_gap_stockout_days
   const ext = Math.max(1, ...rows.flatMap((r) => [Math.abs(d(r, 'low')), Math.abs(d(r, 'high'))])) * 1.15
   const W = 720
   const rowH = 46
@@ -154,7 +210,19 @@ function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr'
       role="img"
       aria-label={t(mode === 'mr' ? 'impact.sens.medrelay' : 'impact.sens.gap')}
     >
-      {rows.map((_, i) => (i % 2 === 0 ? <rect key={`bg${i}`} x={0} y={m.t + i * rowH} width={W} height={rowH} fill={CHART_COLORS.line} fillOpacity={0.25} /> : null))}
+      {rows.map((_, i) =>
+        i % 2 === 0 ? (
+          <rect
+            key={`bg${i}`}
+            x={0}
+            y={m.t + i * rowH}
+            width={W}
+            height={rowH}
+            fill={CHART_COLORS.line}
+            fillOpacity={0.25}
+          />
+        ) : null,
+      )}
       <line x1={x(0)} x2={x(0)} y1={m.t} y2={H - m.b} stroke={CHART_COLORS.ink} />
       {[-ext, 0, ext].map((v, i) => (
         <text key={i} x={x(v)} y={H - m.b + 15} textAnchor="middle" fontSize={11} fill={CHART_COLORS.muted}>
@@ -168,7 +236,14 @@ function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr'
         const top = m.t + i * rowH
         return (
           <g key={r.parameter}>
-            <text x={m.l - 10} y={top + rowH / 2 - 6} textAnchor="end" fontSize={12} fontWeight={600} fill={CHART_COLORS.ink}>
+            <text
+              x={m.l - 10}
+              y={top + rowH / 2 - 6}
+              textAnchor="end"
+              fontSize={12}
+              fontWeight={600}
+              fill={CHART_COLORS.ink}
+            >
               {r.label.length > 38 ? `${r.label.slice(0, 37)}…` : r.label}
             </text>
             <text x={m.l - 10} y={top + rowH / 2 + 10} textAnchor="end" fontSize={11} fill={CHART_COLORS.muted}>
@@ -181,7 +256,14 @@ function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr'
               const cy = top + 8 + j * 16 + 6
               return (
                 <g key={e}>
-                  <rect x={x0} y={cy - 6} width={w} height={12} rx={2} fill={e === 'high' ? CHART_COLORS.brand : CHART_COLORS.baseline} />
+                  <rect
+                    x={x0}
+                    y={cy - 6}
+                    width={w}
+                    height={12}
+                    rx={2}
+                    fill={e === 'high' ? CHART_COLORS.brand : CHART_COLORS.baseline}
+                  />
                   <text
                     x={v >= 0 ? x0 + w + 5 : x0 - 5}
                     y={cy}
@@ -228,7 +310,11 @@ export function SensitivityTornado({ s }: { s: ImpactSensitivity }) {
       <div id={`sens-panel-${mode}`} role="tabpanel" aria-labelledby={`sens-${mode}`}>
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <li className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: CHART_COLORS.baseline }} aria-hidden />
+            <span
+              className="inline-block h-2.5 w-4 rounded-sm"
+              style={{ background: CHART_COLORS.baseline }}
+              aria-hidden
+            />
             {t('impact.sens.low')}
           </li>
           <li className="inline-flex items-center gap-1.5">
@@ -237,7 +323,11 @@ export function SensitivityTornado({ s }: { s: ImpactSensitivity }) {
           </li>
           <li>{t('impact.sens.reps', { n: s.replications })}</li>
         </ul>
-        <TornadoChart rows={rows} mode={mode} base={mode === 'mr' ? s.baseline.medrelay_stockout_days : s.baseline.gap_stockout_days} />
+        <TornadoChart
+          rows={rows}
+          mode={mode}
+          base={mode === 'mr' ? s.baseline.medrelay_stockout_days : s.baseline.gap_stockout_days}
+        />
         <ul className="sr-only">
           {rows.map((r) => (
             <li key={r.parameter}>

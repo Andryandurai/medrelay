@@ -84,7 +84,11 @@ function UploadCard({ onUploaded }: { onUploaded: (id: number) => void }) {
     <SectionCard title={t('dataTrust.uploads.title')} description={t('dataTrust.uploads.hint')} icon={UploadIcon}>
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
         <div className="space-y-3">
-          <div role="group" aria-label={t('dataTrust.uploads.kindLabel')} className="inline-flex rounded-lg bg-surface-2 p-1">
+          <div
+            role="group"
+            aria-label={t('dataTrust.uploads.kindLabel')}
+            className="inline-flex rounded-lg bg-surface-2 p-1"
+          >
             {KINDS.map((k) => (
               <button
                 key={k}
@@ -108,7 +112,9 @@ function UploadCard({ onUploaded }: { onUploaded: (id: number) => void }) {
                 <li key={c.name}>
                   <code className="rounded bg-surface-2 px-1.5 py-0.5 font-mono text-xs text-ink">
                     {c.name}
-                    {c.optional && <span className="ml-1 font-sans text-subtle">({t('dataTrust.uploads.optional')})</span>}
+                    {c.optional && (
+                      <span className="ml-1 font-sans text-subtle">({t('dataTrust.uploads.optional')})</span>
+                    )}
                   </code>
                 </li>
               ))}
@@ -151,7 +157,9 @@ function UploadCard({ onUploaded }: { onUploaded: (id: number) => void }) {
             <>
               <FileUp className="size-7 text-brand-ink" aria-hidden />
               <span className="text-sm font-semibold text-ink">
-                {dragging ? t('dataTrust.uploads.dropActive') : t('dataTrust.uploads.drop', { kind: t(`dataTrust.uploads.kind.${kind}`) })}
+                {dragging
+                  ? t('dataTrust.uploads.dropActive')
+                  : t('dataTrust.uploads.drop', { kind: t(`dataTrust.uploads.kind.${kind}`) })}
               </span>
               <span className="text-xs text-muted">{t('dataTrust.uploads.dropHint')}</span>
             </>
@@ -189,7 +197,12 @@ function UploadHistory({ selectedId, onSelect }: { selectedId: number | null; on
       ) : q.isLoading || !q.data ? (
         <SkeletonTable rows={4} cols={6} />
       ) : q.data.length === 0 ? (
-        <EmptyState compact icon={History} title={t('dataTrust.history.empty')} description={t('dataTrust.history.emptyHint')} />
+        <EmptyState
+          compact
+          icon={History}
+          title={t('dataTrust.history.empty')}
+          description={t('dataTrust.history.emptyHint')}
+        />
       ) : (
         <div className="max-h-[28rem] overflow-auto">
           <table className="w-full border-collapse text-sm">

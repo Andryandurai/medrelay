@@ -187,7 +187,10 @@ export function TransferCard({
           <FileDown className="size-4" aria-hidden />
           PDF
         </Button>
-        <Link to={`/redistribution?proposal=${p.id}&status=all`} className={buttonClasses('ghost', 'sm', 'ml-auto text-brand-ink')}>
+        <Link
+          to={`/redistribution?proposal=${p.id}&status=all`}
+          className={buttonClasses('ghost', 'sm', 'ml-auto text-brand-ink')}
+        >
           {t('wf.transfers.details')}
           <ExternalLink className="size-3.5" aria-hidden />
         </Link>

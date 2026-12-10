@@ -36,7 +36,11 @@ export function useExplanation(
 export function useBriefing(lang?: Lang, opts?: QueryOpts) {
   const uiLang = useLang()
   const l = lang ?? uiLang
-  return useQuery({ queryKey: qk.briefing(l), queryFn: () => api.get<BriefingOut>('/briefing', { lang: l }), ...queryDefaults(opts) })
+  return useQuery({
+    queryKey: qk.briefing(l),
+    queryFn: () => api.get<BriefingOut>('/briefing', { lang: l }),
+    ...queryDefaults(opts),
+  })
 }
 
 export const useAlerts = (filters: AlertFilters = { limit: 50 }, opts?: QueryOpts) =>
@@ -56,4 +60,8 @@ export function useMarkAlertRead() {
 }
 
 export const useDashboardSummary = (opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.dashboard(), queryFn: () => api.get<DashboardOut>('/dashboard/summary'), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.dashboard(),
+    queryFn: () => api.get<DashboardOut>('/dashboard/summary'),
+    ...queryDefaults(opts),
+  })

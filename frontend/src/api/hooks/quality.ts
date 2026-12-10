@@ -15,4 +15,8 @@ export const useQualityIssues = (filters: QualityFilters = {}, opts?: QueryOpts)
 
 /** GET /quality/summary: counts + per-facility trust scores (lowest first) and the formula text. */
 export const useQualitySummary = (opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.qualitySummary(), queryFn: () => api.get<QualitySummary>('/quality/summary'), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.qualitySummary(),
+    queryFn: () => api.get<QualitySummary>('/quality/summary'),
+    ...queryDefaults(opts),
+  })

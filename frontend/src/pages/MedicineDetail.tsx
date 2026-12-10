@@ -10,7 +10,17 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Boxes, BrainCircuit, CalendarClock, ChartLine, Lightbulb, ListChecks, Pill, Truck } from 'lucide-react'
+import {
+  ArrowLeft,
+  Boxes,
+  BrainCircuit,
+  CalendarClock,
+  ChartLine,
+  Lightbulb,
+  ListChecks,
+  Pill,
+  Truck,
+} from 'lucide-react'
 import { useForecast, useRisks } from '@/api/hooks'
 import '@/components/command/strings'
 import { CoverRibbon } from '@/components/CoverRibbon'
@@ -142,7 +152,9 @@ export default function MedicineDetail() {
                 <HeaderStat label={t('forecast.onHand')}>
                   {formatNumber(risk?.on_hand ?? null)}
                   {f && risk && (
-                    <span className="ml-1 text-xs font-normal tracking-normal text-muted">{unitLabel(f.medicine.unit, risk.on_hand)}</span>
+                    <span className="ml-1 text-xs font-normal tracking-normal text-muted">
+                      {unitLabel(f.medicine.unit, risk.on_hand)}
+                    </span>
                   )}
                   <p className="text-xs font-normal text-muted">
                     {t('forecast.incoming')}: {formatNumber(risk?.incoming_qty ?? null)}
@@ -203,7 +215,12 @@ export default function MedicineDetail() {
 
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] xl:items-start">
             <div className="min-w-0 space-y-5">
-              <SectionCard title={t('forecast.batchesTitle')} icon={Boxes} description={t('forecast.batchesDesc')} bodyClassName="p-0">
+              <SectionCard
+                title={t('forecast.batchesTitle')}
+                icon={Boxes}
+                description={t('forecast.batchesDesc')}
+                bodyClassName="p-0"
+              >
                 <BatchesTable batches={f?.batches} loading={fq.isLoading} />
               </SectionCard>
               {f && <BacktestCard facilityId={fid} medicineId={mid} />}

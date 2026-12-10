@@ -15,7 +15,17 @@ import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { create } from 'zustand'
-import { Building2, CalendarClock, Languages, MessageSquareText, Moon, Pill, PlayCircle, Search, Sun } from 'lucide-react'
+import {
+  Building2,
+  CalendarClock,
+  Languages,
+  MessageSquareText,
+  Moon,
+  Pill,
+  PlayCircle,
+  Search,
+  Sun,
+} from 'lucide-react'
 import { useFacilities, useMedicines } from '@/api/hooks'
 import { canSeeNavItem, NAV } from '@/app/nav'
 import i18n, { setLanguage } from '@/i18n'
@@ -132,16 +142,16 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
     const lf = fac.filter((f) => f.label).sort((a, b) => String(a.label).localeCompare(String(b.label)))
     const lm = meds.filter((m) => m.label).sort((a, b) => String(a.label).localeCompare(String(b.label)))
     for (const f of lf)
-        for (const m of lm)
-          items.push({
-            id: `pair:${f.id}:${m.id}`,
-            group: 'scenario0',
-            label: t('palette.pair', { f: f.label, m: m.label }),
-            sub: `${f.name} · ${m.generic_name || m.name}`,
-            keywords: `${f.label} ${m.label} ${f.label}${m.label} facility medicine ${f.name} ${m.generic_name ?? ''} ${m.name}`,
-            icon: <Pill className="size-4" aria-hidden />,
-            run: go(`/medicine/${f.id}/${m.id}`),
-          })
+      for (const m of lm)
+        items.push({
+          id: `pair:${f.id}:${m.id}`,
+          group: 'scenario0',
+          label: t('palette.pair', { f: f.label, m: m.label }),
+          sub: `${f.name} · ${m.generic_name || m.name}`,
+          keywords: `${f.label} ${m.label} ${f.label}${m.label} facility medicine ${f.name} ${m.generic_name ?? ''} ${m.name}`,
+          icon: <Pill className="size-4" aria-hidden />,
+          run: go(`/medicine/${f.id}/${m.id}`),
+        })
     // Pages
     for (const g of NAV)
       for (const n of g.items) {
@@ -333,13 +343,24 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
             onKeyDown={onKeyDown}
             className="h-12 w-full bg-transparent text-base text-ink outline-none placeholder:text-subtle"
           />
-          <kbd className="hidden rounded border border-line-strong px-1.5 text-[11px] font-semibold text-muted sm:inline">Esc</kbd>
+          <kbd className="hidden rounded border border-line-strong px-1.5 text-[11px] font-semibold text-muted sm:inline">
+            Esc
+          </kbd>
         </div>
-        <div ref={listRef} id={listId} role="listbox" aria-label={t('palette.open')} className="max-h-[60vh] overflow-auto py-2">
+        <div
+          ref={listRef}
+          id={listId}
+          role="listbox"
+          aria-label={t('palette.open')}
+          className="max-h-[60vh] overflow-auto py-2"
+        >
           {shown.length === 0 && <p className="px-4 py-6 text-center text-sm text-muted">{t('palette.noResults')}</p>}
           {groups.map((g, gi) => (
             <div key={`${g.key}-${gi}`} role="group" aria-labelledby={`${listId}-g${gi}`}>
-              <p id={`${listId}-g${gi}`} className="px-4 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-subtle uppercase">
+              <p
+                id={`${listId}-g${gi}`}
+                className="px-4 pt-2 pb-1 text-[11px] font-semibold tracking-wider text-subtle uppercase"
+              >
                 {t(`palette.${g.key}`)}
               </p>
               {g.items.map(({ item, index }) => (
@@ -356,7 +377,9 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                     index === active ? 'bg-brand-soft text-brand-ink' : 'text-ink',
                   )}
                 >
-                  <span className={cn('shrink-0', index === active ? 'text-brand-ink' : 'text-subtle')}>{item.icon}</span>
+                  <span className={cn('shrink-0', index === active ? 'text-brand-ink' : 'text-subtle')}>
+                    {item.icon}
+                  </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{item.label}</span>
                     {item.sub && <span className="block truncate text-xs text-muted">{item.sub}</span>}

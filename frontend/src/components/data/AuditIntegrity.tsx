@@ -148,7 +148,13 @@ export function AuditIntegrityStrip({ className }: { className?: string }) {
     >
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <IntegrityBadge key={data?.verified_at} data={data} loading={q.isLoading} error={q.error} className="animate-pop" />
+          <IntegrityBadge
+            key={data?.verified_at}
+            data={data}
+            loading={q.isLoading}
+            error={q.error}
+            className="animate-pop"
+          />
           {data && (
             <span className="text-sm text-muted tabular-nums">
               {t('dataTrust.integrity.checked', { count: data.checked })}
@@ -416,7 +422,9 @@ export function AuditIntegrityCard({ className }: { className?: string }) {
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
               <Fact label={t('dataTrust.integrity.auditRows')}>{formatNumber(data.audit_rows)}</Fact>
               <Fact label={t('dataTrust.integrity.head')}>
-                {data.head_id != null ? t('dataTrust.integrity.headEntry', { id: data.head_id }) : t('dataTrust.integrity.genesis')}
+                {data.head_id != null
+                  ? t('dataTrust.integrity.headEntry', { id: data.head_id })
+                  : t('dataTrust.integrity.genesis')}
               </Fact>
               <Fact label={t('dataTrust.integrity.headHash')}>
                 <HashValue hash={data.head_hash} label={t('dataTrust.integrity.headHash')} />
@@ -456,9 +464,14 @@ export function AuditIntegrityCard({ className }: { className?: string }) {
                 {problems.slice(0, 8).map((p, i) => {
                   const id = problemId(p)
                   return (
-                    <li key={`${p.kind}-${id ?? i}`} className="flex flex-wrap items-baseline gap-x-2 px-3 py-2 text-sm">
+                    <li
+                      key={`${p.kind}-${id ?? i}`}
+                      className="flex flex-wrap items-baseline gap-x-2 px-3 py-2 text-sm"
+                    >
                       <X className="size-4 shrink-0 self-center text-critical-fg" aria-hidden />
-                      {id != null && <span className="font-medium tabular-nums">{t('dataTrust.integrity.entry', { id })}</span>}
+                      {id != null && (
+                        <span className="font-medium tabular-nums">{t('dataTrust.integrity.entry', { id })}</span>
+                      )}
                       <span className="font-medium">{kindLabel(p.kind)}</span>
                       {problemText(p) && <span className="text-muted">{problemText(p)}</span>}
                       {Array.isArray(p.range) && (
@@ -513,7 +526,9 @@ export function AuditIntegrityCard({ className }: { className?: string }) {
               t('dataTrust.notes.chainLimit'),
               t('dataTrust.notes.chainTail'),
               t('dataTrust.notes.chainDemo'),
-              data?.checkpoint_algorithm ? t('dataTrust.notes.checkpointAlgo', { algo: data.checkpoint_algorithm }) : null,
+              data?.checkpoint_algorithm
+                ? t('dataTrust.notes.checkpointAlgo', { algo: data.checkpoint_algorithm })
+                : null,
             ]}
           />
         </div>

@@ -25,7 +25,8 @@ addStrings(
       best: 'best',
       chartAria: '{{measure}}: {{values}}',
       notAvailableTitle: 'Impact simulator not available yet',
-      notAvailableBody: 'The policy comparison is still being built on the server. The rest of the app works without it.',
+      notAvailableBody:
+        'The policy comparison is still being built on the server. The rest of the app works without it.',
       noRunTitle: 'No simulation yet',
       noRunBody: 'Run the simulator to compare MedRelay with the reactive and static max-min policies.',
       noPermission: 'Your role can view results but cannot start the simulator (needs impact:run).',
@@ -126,11 +127,13 @@ addStrings(
     impact: {
       rep0: 'Single replay (replication 0)',
       reps: '{{n}} demand replications',
-      computing: 'Computing 20 replications for the intervals… The first call can take up to a minute; then it is cached.',
+      computing:
+        'Computing 20 replications for the intervals… The first call can take up to a minute; then it is cached.',
       upgradeFailed: 'The 20-replication run did not finish. The single-replay result is shown.',
       retryReps: 'Try the 20 replications again',
       showReps: 'Show uncertainty ({{n}} replications)',
-      showRepsHint: 'Replays the same days {{n}} times with fresh demand draws to give intervals. It is CPU-heavy, so it runs only when you ask; the result is then cached.',
+      showRepsHint:
+        'Replays the same days {{n}} times with fresh demand draws to give intervals. It is CPU-heavy, so it runs only when you ask; the result is then cached.',
       headline: {
         cost: 'The price: {{transport}} of transport for MedRelay (static max-min {{maxmin}}, reactive {{reactive}}){{per}}.',
         costPer: ', about {{v}} per stock-out day avoided vs static max-min',
@@ -178,12 +181,18 @@ addStrings(
         worse: 'worse',
         better: 'better',
         ci: '95% CI {{lo}} to {{hi}}',
-        captionWorse: 'The gain comes from transfers. Across these replications the forecasting step alone is slightly worse than static max-min (its 95% CI is above zero).',
-        captionBetter: 'The gain comes mostly from transfers; the forecasting step alone also helps a little (its 95% CI is below zero).',
-        captionNone: 'The gain comes from transfers; the forecasting step alone makes no clear difference (its 95% CI includes zero).',
-        captionWorseSingle: 'The gain comes from transfers. In this single replay the forecasting step alone is slightly worse than static max-min; the 20 replications show whether that is more than noise.',
-        captionBetterSingle: 'The gain comes mostly from transfers. In this single replay the forecasting step alone also helps a little; the 20 replications show whether that is more than noise.',
-        captionSameSingle: 'The gain comes from transfers. In this single replay the forecasting step alone changes nothing.',
+        captionWorse:
+          'The gain comes from transfers. Across these replications the forecasting step alone is slightly worse than static max-min (its 95% CI is above zero).',
+        captionBetter:
+          'The gain comes mostly from transfers; the forecasting step alone also helps a little (its 95% CI is below zero).',
+        captionNone:
+          'The gain comes from transfers; the forecasting step alone makes no clear difference (its 95% CI includes zero).',
+        captionWorseSingle:
+          'The gain comes from transfers. In this single replay the forecasting step alone is slightly worse than static max-min; the 20 replications show whether that is more than noise.',
+        captionBetterSingle:
+          'The gain comes mostly from transfers. In this single replay the forecasting step alone also helps a little; the 20 replications show whether that is more than noise.',
+        captionSameSingle:
+          'The gain comes from transfers. In this single replay the forecasting step alone changes nothing.',
         aria: 'Static max-min {{start}}, forecasting effect {{f}}, transfers effect {{tr}}, MedRelay {{end}} stock-out days.',
       },
       sens: {
@@ -205,12 +214,17 @@ addStrings(
         reps: '{{n}} replications per variant',
       },
       notes: {
-        horizon: 'The advantage over static max-min does not grow with the horizon: it was measured largest at 90 days and smaller at 30 and 180 days.',
-        proxy: 'Procurement in this replay uses a simple forecast proxy, not the backtested forecasting engine shown on the Models page.',
+        horizon:
+          'The advantage over static max-min does not grow with the horizon: it was measured largest at 90 days and smaller at 30 and 180 days.',
+        proxy:
+          'Procurement in this replay uses a simple forecast proxy, not the backtested forecasting engine shown on the Models page.',
         crn: 'In each replication all policies face the same simulated demand (common random numbers), so differences come from the policy.',
         sim: 'Simulated outcome on simulated data: not a forecast of real-world results.',
       },
-      bars: { reps: 'Bars: mean of {{n}} replications · whiskers: 90% of replications', rep0: 'Bars: single replay (replication 0)' },
+      bars: {
+        reps: 'Bars: mean of {{n}} replications · whiskers: 90% of replications',
+        rep0: 'Bars: single replay (replication 0)',
+      },
       vsBoth: '{{strong}} vs max–min · {{weak}} vs reactive',
       vsMaxmin: 'MedRelay vs max–min',
     },
@@ -219,11 +233,13 @@ addStrings(
     impact: {
       rep0: 'ஒற்றை மறுஇயக்கம் (மறுநிகழ்வு 0)',
       reps: '{{n}} தேவை மறுநிகழ்வுகள்',
-      computing: 'இடைவெளிகளுக்காக 20 மறுநிகழ்வுகள் கணக்கிடப்படுகின்றன… முதல் அழைப்புக்கு ஒரு நிமிடம் வரை ஆகலாம்; பின்னர் சேமிக்கப்படும்.',
+      computing:
+        'இடைவெளிகளுக்காக 20 மறுநிகழ்வுகள் கணக்கிடப்படுகின்றன… முதல் அழைப்புக்கு ஒரு நிமிடம் வரை ஆகலாம்; பின்னர் சேமிக்கப்படும்.',
       upgradeFailed: '20-மறுநிகழ்வு ஓட்டம் முடியவில்லை. ஒற்றை மறுஇயக்க முடிவு காட்டப்படுகிறது.',
       retryReps: '20 மறுநிகழ்வுகளை மீண்டும் முயற்சி செய்',
       showReps: 'நிச்சயமின்மையைக் காட்டு ({{n}} மறுநிகழ்வுகள்)',
-      showRepsHint: 'இடைவெளிகளுக்காக அதே நாட்களைப் புதிய தேவை மாதிரிகளுடன் {{n}} முறை மீண்டும் இயக்குகிறது. இது அதிகக் கணிப்புச் சுமை கொண்டது, எனவே நீங்கள் கேட்கும்போது மட்டும் இயங்கும்; பின்னர் முடிவு சேமிக்கப்படும்.',
+      showRepsHint:
+        'இடைவெளிகளுக்காக அதே நாட்களைப் புதிய தேவை மாதிரிகளுடன் {{n}} முறை மீண்டும் இயக்குகிறது. இது அதிகக் கணிப்புச் சுமை கொண்டது, எனவே நீங்கள் கேட்கும்போது மட்டும் இயங்கும்; பின்னர் முடிவு சேமிக்கப்படும்.',
       headline: {
         cost: 'இதன் விலை: MedRelay க்கு {{transport}} போக்குவரத்துச் செலவு (நிலையான அதிக–குறை {{maxmin}}, எதிர்வினை {{reactive}}){{per}}.',
         costPer: ', நிலையான அதிக–குறையை விடத் தவிர்க்கப்பட்ட ஒவ்வொரு இருப்புத் தீர்வு நாளுக்கும் சுமார் {{v}}',
@@ -271,11 +287,16 @@ addStrings(
         worse: 'மோசம்',
         better: 'சிறந்தது',
         ci: '95% நம்பக இடைவெளி {{lo}} முதல் {{hi}}',
-        captionWorse: 'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது. இந்த மறுநிகழ்வுகளில் கணிப்புப் படி மட்டும் நிலையான அதிக–குறையை விடச் சற்று மோசம் (அதன் 95% நம்பக இடைவெளி பூஜ்ஜியத்திற்கு மேல்).',
-        captionBetter: 'ஆதாயம் பெரும்பாலும் இடமாற்றங்களிலிருந்து வருகிறது; கணிப்புப் படி மட்டும் சற்று உதவுகிறது (அதன் 95% நம்பக இடைவெளி பூஜ்ஜியத்திற்குக் கீழ்).',
-        captionNone: 'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது; கணிப்புப் படி மட்டும் தெளிவான வேறுபாட்டை ஏற்படுத்தவில்லை (அதன் 95% நம்பக இடைவெளி பூஜ்ஜியத்தை உள்ளடக்கியது).',
-        captionWorseSingle: 'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது. இந்த ஒற்றை மறுஇயக்கத்தில் கணிப்புப் படி மட்டும் நிலையான அதிக–குறையை விடச் சற்று மோசம்; அது இரைச்சலை விட அதிகமா என்பதை 20 மறுநிகழ்வுகள் காட்டும்.',
-        captionBetterSingle: 'ஆதாயம் பெரும்பாலும் இடமாற்றங்களிலிருந்து வருகிறது. இந்த ஒற்றை மறுஇயக்கத்தில் கணிப்புப் படி மட்டும் சற்று உதவுகிறது; அது இரைச்சலை விட அதிகமா என்பதை 20 மறுநிகழ்வுகள் காட்டும்.',
+        captionWorse:
+          'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது. இந்த மறுநிகழ்வுகளில் கணிப்புப் படி மட்டும் நிலையான அதிக–குறையை விடச் சற்று மோசம் (அதன் 95% நம்பக இடைவெளி பூஜ்ஜியத்திற்கு மேல்).',
+        captionBetter:
+          'ஆதாயம் பெரும்பாலும் இடமாற்றங்களிலிருந்து வருகிறது; கணிப்புப் படி மட்டும் சற்று உதவுகிறது (அதன் 95% நம்பக இடைவெளி பூஜ்ஜியத்திற்குக் கீழ்).',
+        captionNone:
+          'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது; கணிப்புப் படி மட்டும் தெளிவான வேறுபாட்டை ஏற்படுத்தவில்லை (அதன் 95% நம்பக இடைவெளி பூஜ்ஜியத்தை உள்ளடக்கியது).',
+        captionWorseSingle:
+          'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது. இந்த ஒற்றை மறுஇயக்கத்தில் கணிப்புப் படி மட்டும் நிலையான அதிக–குறையை விடச் சற்று மோசம்; அது இரைச்சலை விட அதிகமா என்பதை 20 மறுநிகழ்வுகள் காட்டும்.',
+        captionBetterSingle:
+          'ஆதாயம் பெரும்பாலும் இடமாற்றங்களிலிருந்து வருகிறது. இந்த ஒற்றை மறுஇயக்கத்தில் கணிப்புப் படி மட்டும் சற்று உதவுகிறது; அது இரைச்சலை விட அதிகமா என்பதை 20 மறுநிகழ்வுகள் காட்டும்.',
         captionSameSingle: 'ஆதாயம் இடமாற்றங்களிலிருந்து வருகிறது. இந்த ஒற்றை மறுஇயக்கத்தில் கணிப்புப் படி மட்டும் எதையும் மாற்றவில்லை.',
         aria: 'நிலையான அதிக–குறை {{start}}, கணிப்பின் விளைவு {{f}}, இடமாற்றங்களின் விளைவு {{tr}}, MedRelay {{end}} இருப்புத் தீர்வு நாட்கள்.',
       },
@@ -298,8 +319,10 @@ addStrings(
         reps: 'ஒவ்வொரு மாறுபாட்டிற்கும் {{n}} மறுநிகழ்வுகள்',
       },
       notes: {
-        horizon: 'நிலையான அதிக–குறையை விட உள்ள முன்னிலை காலவரம்புடன் வளர்வதில்லை: 90 நாட்களில் மிகப் பெரியதாகவும் 30, 180 நாட்களில் சிறியதாகவும் அளக்கப்பட்டது.',
-        proxy: 'இந்த மறுஇயக்கத்தில் கொள்முதல் ஒரு எளிய கணிப்பு மாற்றீட்டைப் பயன்படுத்துகிறது, மாதிரிகள் பக்கத்தில் காட்டப்படும் பின்-சோதித்த கணிப்பு இயந்திரத்தை அல்ல.',
+        horizon:
+          'நிலையான அதிக–குறையை விட உள்ள முன்னிலை காலவரம்புடன் வளர்வதில்லை: 90 நாட்களில் மிகப் பெரியதாகவும் 30, 180 நாட்களில் சிறியதாகவும் அளக்கப்பட்டது.',
+        proxy:
+          'இந்த மறுஇயக்கத்தில் கொள்முதல் ஒரு எளிய கணிப்பு மாற்றீட்டைப் பயன்படுத்துகிறது, மாதிரிகள் பக்கத்தில் காட்டப்படும் பின்-சோதித்த கணிப்பு இயந்திரத்தை அல்ல.',
         crn: 'ஒவ்வொரு மறுநிகழ்விலும் அனைத்துக் கொள்கைகளும் அதே உருவகத் தேவையைச் சந்திக்கின்றன (பொது சீரற்ற எண்கள்), எனவே வேறுபாடுகள் கொள்கையிலிருந்து வருகின்றன.',
         sim: 'உருவகத் தரவில் உருவக விளைவு: உண்மை உலக முடிவுகளின் கணிப்பு அல்ல.',
       },

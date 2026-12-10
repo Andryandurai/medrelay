@@ -14,7 +14,10 @@ export type AuditOut = {
   reason: string | null
 }
 
-export type AuditProblem = { id?: number; kind: string; message?: string; range?: [number, number] } & Record<string, unknown>
+export type AuditProblem = { id?: number; kind: string; message?: string; range?: [number, number] } & Record<
+  string,
+  unknown
+>
 
 export type AuditReceipt = { head_id: number; head_hash: string; mac: string }
 

@@ -22,14 +22,17 @@ addStrings(
           'Uploading only validates: nothing changes until Apply. Apply re-validates against the data as it is at that moment and posts nothing if any row now has an error.',
         uploadsSemantics:
           'A stock count is compared with the book quantity at the close of its count date, not with today’s stock. The difference is posted today as an adjustment, so movements recorded after the count stay valid; the same count uploaded twice is posted once.',
-        uploadsConsumption: 'Consumption uploads correct the demand history used by forecasts; they do not move stock. Stock is corrected by counts.',
-        uploadsLimits: 'CSV only (comma, semicolon or tab separated; UTF-8 or UTF-16), max 2 MB per file. Excel files must be saved as CSV first.',
+        uploadsConsumption:
+          'Consumption uploads correct the demand history used by forecasts; they do not move stock. Stock is corrected by counts.',
+        uploadsLimits:
+          'CSV only (comma, semicolon or tab separated; UTF-8 or UTF-16), max 2 MB per file. Excel files must be saved as CSV first.',
         evalDeterministic:
           'These rules are deterministic, so catching every injected defect confirms that the code works; it is not a statistical result. The informative numbers are the false alarms on clean rows and the outlier trade-off.',
         evalStream: 'Deterministic for the simulated date: random stream “{{stream}}”, {{date}}.',
         qualitySeed:
           'The simulator writes consistent ledgers, so the detectors find almost nothing on the demo data. Their value shows on uploaded or real data, which the tests emulate by injecting anomalies.',
-        qualityCap: 'Counts and trust scores come from the stored issue rows, which are capped per kind; the exact network counts are in the engine run summary.',
+        qualityCap:
+          'Counts and trust scores come from the stored issue rows, which are capped per kind; the exact network counts are in the engine run summary.',
         qualityStale: 'Freshness is updated when a facility’s data arrives, including applied uploads.',
       },
       integrity: {
@@ -100,7 +103,8 @@ addStrings(
         download: 'Download receipt (JSON)',
         copy: 'Copy receipt',
         verifyWith: 'Verify with a saved receipt',
-        verifyWithHint: 'Choose a receipt file saved earlier. MedRelay checks its signature and that the chain still has the same hash at that entry.',
+        verifyWithHint:
+          'Choose a receipt file saved earlier. MedRelay checks its signature and that the chain still has the same hash at that entry.',
         chooseReceipt: 'Choose receipt file',
         badFile: 'This file is not a MedRelay receipt (it needs head_id, head_hash and mac).',
         receiptResult: 'Receipt for entry #{{id}}',
@@ -116,12 +120,14 @@ addStrings(
         kind: { stock_count: 'Stock count', consumption: 'Consumption' },
         kindHint: {
           stock_count: 'One row per lot counted. Dates as YYYY-MM-DD (DD/MM/YYYY is accepted with a warning).',
-          consumption: 'One row per facility, medicine and closed day. Today’s consumption is recorded when the day closes.',
+          consumption:
+            'One row per facility, medicine and closed day. Today’s consumption is recorded when the day closes.',
         },
         columns: 'Columns',
         optional: 'optional',
         template: 'Download {{kind}} template',
-        templateHint: 'The template holds example rows taken from current data; uploaded unchanged, it validates with no errors.',
+        templateHint:
+          'The template holds example rows taken from current data; uploaded unchanged, it validates with no errors.',
         drop: 'Choose a {{kind}} CSV or drop it here',
         dropActive: 'Drop the file to validate it',
         dropHint: 'Validation only: stock does not change until you apply.',
@@ -155,11 +161,13 @@ addStrings(
         rowsReplaced: 'Replaced records',
         unitsIssued: 'Units issued',
         unitsUnmet: 'Units unmet',
-        dryRun: 'Effects are computed in a dry run against the book at each count date; nothing has been posted yet unless the report says Applied.',
+        dryRun:
+          'Effects are computed in a dry run against the book at each count date; nothing has been posted yet unless the report says Applied.',
         applied: 'Upload applied',
         appliedToast: '{{ledger}} ledger rows, {{consumption}} consumption records',
         appliedTitle: 'Applied {{time}}',
-        appliedStock: '{{ledger}} ledger adjustments posted · net {{units}} units · {{batches}} new batches · {{value}}',
+        appliedStock:
+          '{{ledger}} ledger adjustments posted · net {{units}} units · {{batches}} new batches · {{value}}',
         appliedConsumption: '{{rows}} consumption records written',
         ledgerCheck: 'Ledger check after posting: {{checked}} batches re-summed, {{mismatches}} mismatches',
         freshness: 'Data freshness moved forward: {{list}}',
@@ -198,7 +206,8 @@ addStrings(
         effectStock: 'book at count {{book}} · now {{now}} → {{next}} ({{variance}})',
         effectConsumption: '{{issued}} issued · {{unmet}} unmet',
         applyTitle: 'Apply upload #{{id}}?',
-        applyBody: 'MedRelay re-validates the file against the data as it is now and posts the changes only if no row has an error.',
+        applyBody:
+          'MedRelay re-validates the file against the data as it is now and posts the changes only if no row has an error.',
         applyStock: '{{rows}} rows without errors · net {{units}} units · {{batches}} new batches.',
         applyConsumption: '{{rows}} rows without errors · {{inserted}} new and {{replaced}} replaced records.',
         recompute: 'Recompute the engines afterwards',
@@ -341,14 +350,17 @@ addStrings(
           'பதிவேற்றம் சரிபார்ப்பு மட்டுமே: "பயன்படுத்து" அழுத்தும் வரை எதுவும் மாறாது. பயன்படுத்தும் நேரத்தில் தற்போதைய தரவுடன் மீண்டும் சரிபார்க்கப்படும்; ஏதேனும் வரிசையில் இப்போது பிழை இருந்தால் எதுவும் பதியப்படாது.',
         uploadsSemantics:
           'இருப்பு எண்ணிக்கை, இன்றைய இருப்புடன் அல்ல, எண்ணிய தேதியின் முடிவில் இருந்த கணக்கு இருப்புடன் ஒப்பிடப்படுகிறது. வேறுபாடு இன்று சரிசெய்தலாகப் பதியப்படுகிறது; எனவே எண்ணிய பிறகு பதிவான நகர்வுகள் செல்லுபடியாகும். அதே எண்ணிக்கையை இருமுறை பதிவேற்றினாலும் ஒருமுறையே பதியப்படும்.',
-        uploadsConsumption: 'நுகர்வுப் பதிவேற்றம் கணிப்புகள் பயன்படுத்தும் தேவை வரலாற்றைத் திருத்துகிறது; இருப்பை நகர்த்தாது. இருப்பு எண்ணிக்கை மூலமே திருத்தப்படும்.',
-        uploadsLimits: 'CSV மட்டும் (காற்புள்ளி, அரைப்புள்ளி அல்லது தாவல் பிரிப்பு; UTF-8 அல்லது UTF-16), ஒரு கோப்புக்கு அதிகபட்சம் 2 MB. Excel கோப்புகளை முதலில் CSV ஆகச் சேமிக்கவும்.',
+        uploadsConsumption:
+          'நுகர்வுப் பதிவேற்றம் கணிப்புகள் பயன்படுத்தும் தேவை வரலாற்றைத் திருத்துகிறது; இருப்பை நகர்த்தாது. இருப்பு எண்ணிக்கை மூலமே திருத்தப்படும்.',
+        uploadsLimits:
+          'CSV மட்டும் (காற்புள்ளி, அரைப்புள்ளி அல்லது தாவல் பிரிப்பு; UTF-8 அல்லது UTF-16), ஒரு கோப்புக்கு அதிகபட்சம் 2 MB. Excel கோப்புகளை முதலில் CSV ஆகச் சேமிக்கவும்.',
         evalDeterministic:
           'இந்த விதிகள் தீர்மானமானவை; எனவே செலுத்திய ஒவ்வொரு குறையையும் பிடிப்பது குறியீடு சரியாக வேலை செய்கிறது என்பதை உறுதிப்படுத்துகிறது, இது புள்ளியியல் முடிவு அல்ல. சுத்தமான வரிசைகளில் தவறான எச்சரிக்கைகளும், அசாதாரண மதிப்பு விதியின் பரிமாற்றமுமே தகவல் தரும் எண்கள்.',
         evalStream: 'உருவகத் தேதிக்குத் தீர்மானமானது: சீரற்ற ஓட்டம் “{{stream}}”, {{date}}.',
         qualitySeed:
           'உருவகப்படுத்தி சீரான பேரேடுகளை எழுதுவதால், டெமோ தரவில் கண்டறிவிகள் கிட்டத்தட்ட எதையும் காணவில்லை. பதிவேற்றிய அல்லது உண்மையான தரவில்தான் அவற்றின் மதிப்பு தெரியும்; சோதனைகள் குறைகளைச் செலுத்தி அதைப் பின்பற்றுகின்றன.',
-        qualityCap: 'எண்ணிக்கைகளும் நம்பக மதிப்பெண்களும் சேமித்த சிக்கல் வரிசைகளிலிருந்து வருகின்றன; ஒவ்வொரு வகைக்கும் வரம்பு உண்டு. சரியான வலையமைப்பு எண்ணிக்கை இயந்திர ஓட்டச் சுருக்கத்தில் உள்ளது.',
+        qualityCap:
+          'எண்ணிக்கைகளும் நம்பக மதிப்பெண்களும் சேமித்த சிக்கல் வரிசைகளிலிருந்து வருகின்றன; ஒவ்வொரு வகைக்கும் வரம்பு உண்டு. சரியான வலையமைப்பு எண்ணிக்கை இயந்திர ஓட்டச் சுருக்கத்தில் உள்ளது.',
         qualityStale: 'ஒரு மையத்தின் தரவு வரும்போது, பயன்படுத்திய பதிவேற்றங்கள் உட்பட, புதுமை புதுப்பிக்கப்படும்.',
       },
       integrity: {
@@ -419,7 +431,8 @@ addStrings(
         download: 'ரசீதைப் பதிவிறக்கு (JSON)',
         copy: 'ரசீதை நகலெடு',
         verifyWith: 'சேமித்த ரசீதுடன் சரிபார்',
-        verifyWithHint: 'முன்பு சேமித்த ரசீதுக் கோப்பைத் தேர்ந்தெடுக்கவும். அதன் கையொப்பத்தையும், அந்தப் பதிவில் சங்கிலிக்கு அதே ஹாஷ் இன்னும் உள்ளதா என்பதையும் MedRelay சரிபார்க்கும்.',
+        verifyWithHint:
+          'முன்பு சேமித்த ரசீதுக் கோப்பைத் தேர்ந்தெடுக்கவும். அதன் கையொப்பத்தையும், அந்தப் பதிவில் சங்கிலிக்கு அதே ஹாஷ் இன்னும் உள்ளதா என்பதையும் MedRelay சரிபார்க்கும்.',
         chooseReceipt: 'ரசீதுக் கோப்பைத் தேர்ந்தெடு',
         badFile: 'இது MedRelay ரசீது அல்ல (head_id, head_hash, mac தேவை).',
         receiptResult: 'பதிவு #{{id}} க்கான ரசீது',
@@ -440,7 +453,8 @@ addStrings(
         columns: 'நெடுவரிசைகள்',
         optional: 'விருப்பத்தேர்வு',
         template: '{{kind}} வார்ப்புருவைப் பதிவிறக்கு',
-        templateHint: 'வார்ப்புருவில் தற்போதைய தரவிலிருந்து எடுத்த மாதிரி வரிசைகள் உள்ளன; மாற்றாமல் பதிவேற்றினால் பிழையின்றிச் சரிபார்க்கப்படும்.',
+        templateHint:
+          'வார்ப்புருவில் தற்போதைய தரவிலிருந்து எடுத்த மாதிரி வரிசைகள் உள்ளன; மாற்றாமல் பதிவேற்றினால் பிழையின்றிச் சரிபார்க்கப்படும்.',
         drop: '{{kind}} CSV ஐத் தேர்ந்தெடுக்கவும் அல்லது இங்கே விடவும்',
         dropActive: 'சரிபார்க்கக் கோப்பை விடவும்',
         dropHint: 'சரிபார்ப்பு மட்டும்: நீங்கள் பயன்படுத்தும் வரை இருப்பு மாறாது.',
@@ -452,7 +466,12 @@ addStrings(
       },
       report: {
         title: 'சரிபார்ப்பு அறிக்கை · பதிவேற்றம் #{{id}}',
-        status: { VALIDATED: 'சரிபார்க்கப்பட்டது', REJECTED: 'நிராகரிக்கப்பட்டது', APPLYING: 'பயன்படுத்தப்படுகிறது', APPLIED: 'பயன்படுத்தப்பட்டது' },
+        status: {
+          VALIDATED: 'சரிபார்க்கப்பட்டது',
+          REJECTED: 'நிராகரிக்கப்பட்டது',
+          APPLYING: 'பயன்படுத்தப்படுகிறது',
+          APPLIED: 'பயன்படுத்தப்பட்டது',
+        },
         applicable: 'பயன்படுத்தத் தயார்',
         hasErrors_one: '{{count}} வரிசையில் பிழைகள்',
         hasErrors_other: '{{count}} வரிசைகளில் பிழைகள்',
@@ -474,11 +493,13 @@ addStrings(
         rowsReplaced: 'மாற்றிய பதிவுகள்',
         unitsIssued: 'வழங்கிய அலகுகள்',
         unitsUnmet: 'பூர்த்தியாகாத அலகுகள்',
-        dryRun: 'விளைவுகள் ஒவ்வொரு எண்ணிக்கைத் தேதியின் கணக்கு இருப்புடன் சோதனை ஓட்டத்தில் கணக்கிடப்படுகின்றன; அறிக்கை "பயன்படுத்தப்பட்டது" என்று சொல்லும் வரை எதுவும் பதியப்படவில்லை.',
+        dryRun:
+          'விளைவுகள் ஒவ்வொரு எண்ணிக்கைத் தேதியின் கணக்கு இருப்புடன் சோதனை ஓட்டத்தில் கணக்கிடப்படுகின்றன; அறிக்கை "பயன்படுத்தப்பட்டது" என்று சொல்லும் வரை எதுவும் பதியப்படவில்லை.',
         applied: 'பதிவேற்றம் பயன்படுத்தப்பட்டது',
         appliedToast: '{{ledger}} பேரேட்டு வரிசைகள், {{consumption}} நுகர்வுப் பதிவுகள்',
         appliedTitle: '{{time}} அன்று பயன்படுத்தப்பட்டது',
-        appliedStock: '{{ledger}} பேரேட்டுச் சரிசெய்தல்கள் பதியப்பட்டன · நிகரம் {{units}} அலகுகள் · {{batches}} புதிய தொகுதிகள் · {{value}}',
+        appliedStock:
+          '{{ledger}} பேரேட்டுச் சரிசெய்தல்கள் பதியப்பட்டன · நிகரம் {{units}} அலகுகள் · {{batches}} புதிய தொகுதிகள் · {{value}}',
         appliedConsumption: '{{rows}} நுகர்வுப் பதிவுகள் எழுதப்பட்டன',
         ledgerCheck: 'பதிந்த பின் பேரேட்டுச் சோதனை: {{checked}} தொகுதிகள் மீண்டும் கூட்டப்பட்டன, {{mismatches}} பொருந்தாமைகள்',
         freshness: 'தரவுப் புதுமை முன்னேறியது: {{list}}',
@@ -517,7 +538,8 @@ addStrings(
         effectStock: 'எண்ணிய நாளின் கணக்கு {{book}} · இப்போது {{now}} → {{next}} ({{variance}})',
         effectConsumption: '{{issued}} வழங்கியது · {{unmet}} பூர்த்தியாகாதது',
         applyTitle: 'பதிவேற்றம் #{{id}} ஐப் பயன்படுத்தவா?',
-        applyBody: 'MedRelay கோப்பைத் தற்போதைய தரவுடன் மீண்டும் சரிபார்த்து, எந்த வரிசையிலும் பிழை இல்லையென்றால் மட்டுமே மாற்றங்களைப் பதியும்.',
+        applyBody:
+          'MedRelay கோப்பைத் தற்போதைய தரவுடன் மீண்டும் சரிபார்த்து, எந்த வரிசையிலும் பிழை இல்லையென்றால் மட்டுமே மாற்றங்களைப் பதியும்.',
         applyStock: '{{rows}} பிழையில்லா வரிசைகள் · நிகரம் {{units}} அலகுகள் · {{batches}} புதிய தொகுதிகள்.',
         applyConsumption: '{{rows}} பிழையில்லா வரிசைகள் · {{inserted}} புதிய, {{replaced}} மாற்றிய பதிவுகள்.',
         recompute: 'பிறகு இயந்திரங்களை மீண்டும் கணக்கிடு',

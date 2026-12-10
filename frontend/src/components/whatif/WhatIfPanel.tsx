@@ -148,7 +148,11 @@ function signed(d: number | null | undefined, decimals = 0): string {
 function Change({ text, dir }: { text: string; dir: number }) {
   return (
     <span className="inline-flex items-center justify-end gap-1 tabular-nums">
-      {dir > 0 ? <ArrowUp className="size-3.5 text-subtle" aria-hidden /> : dir < 0 ? <ArrowDown className="size-3.5 text-subtle" aria-hidden /> : null}
+      {dir > 0 ? (
+        <ArrowUp className="size-3.5 text-subtle" aria-hidden />
+      ) : dir < 0 ? (
+        <ArrowDown className="size-3.5 text-subtle" aria-hidden />
+      ) : null}
       {text}
     </span>
   )
@@ -181,7 +185,11 @@ export function WhatIfPanel({
   }, [facilityId, medicineId])
 
   const params = useMemo<WhatIfParams>(() => {
-    const p: WhatIfParams = { facility_id: facilityId, medicine_id: medicineId, demand_mult: Math.round(demand * 100) / 100 }
+    const p: WhatIfParams = {
+      facility_id: facilityId,
+      medicine_id: medicineId,
+      demand_mult: Math.round(demand * 100) / 100,
+    }
     if (lead !== null) p.lead_time_days = lead
     if (onHand) p.on_hand_delta = onHand
     if (incoming) p.incoming_delta = incoming
@@ -267,7 +275,12 @@ export function WhatIfPanel({
             label: t('whatif.daily'),
             b: formatNumber(base.daily_p50, 2),
             s: formatNumber(scen.daily_p50, 2),
-            c: <Change text={signed(scen.daily_p50 - base.daily_p50, 2)} dir={Math.sign(Math.round((scen.daily_p50 - base.daily_p50) * 100))} />,
+            c: (
+              <Change
+                text={signed(scen.daily_p50 - base.daily_p50, 2)}
+                dir={Math.sign(Math.round((scen.daily_p50 - base.daily_p50) * 100))}
+              />
+            ),
           },
           {
             key: 'cover',
@@ -288,7 +301,12 @@ export function WhatIfPanel({
             label: t('whatif.incomingRow'),
             b: formatNumber(base.incoming_qty),
             s: formatNumber(scen.incoming_qty),
-            c: <Change text={signed(scen.incoming_qty - base.incoming_qty)} dir={Math.sign(scen.incoming_qty - base.incoming_qty)} />,
+            c: (
+              <Change
+                text={signed(scen.incoming_qty - base.incoming_qty)}
+                dir={Math.sign(scen.incoming_qty - base.incoming_qty)}
+              />
+            ),
           },
           {
             key: 'lead',
@@ -303,7 +321,8 @@ export function WhatIfPanel({
               <span>
                 {t('whatif.unitsTarget')}
                 <span className="block text-xs font-normal text-muted">
-                  {t('whatif.unitsTargetHint')} <code className="font-mono text-[11px]">{d?.units_for_target.target}</code>
+                  {t('whatif.unitsTargetHint')}{' '}
+                  <code className="font-mono text-[11px]">{d?.units_for_target.target}</code>
                 </span>
               </span>
             ),
@@ -340,7 +359,10 @@ export function WhatIfPanel({
       className={className}
       actions={
         <>
-          <span aria-hidden className={cn('text-xs text-muted transition-opacity duration-150', pending ? 'opacity-100' : 'opacity-0')}>
+          <span
+            aria-hidden
+            className={cn('text-xs text-muted transition-opacity duration-150', pending ? 'opacity-100' : 'opacity-0')}
+          >
             {t('whatif.updating')}
           </span>
           <Button variant="ghost" size="sm" onClick={reset} disabled={isDefault}>
@@ -361,10 +383,10 @@ export function WhatIfPanel({
             <legend className="sr-only">{t('whatif.controls')}</legend>
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-medium">
-                  {t('whatif.demand')}
+                <span className="text-sm font-medium">{t('whatif.demand')}</span>
+                <span className="text-sm font-semibold tabular-nums">
+                  {t('whatif.demandValue', { v: formatNumber(demand, 1) })}
                 </span>
-                <span className="text-sm font-semibold tabular-nums">{t('whatif.demandValue', { v: formatNumber(demand, 1) })}</span>
               </div>
               <Slider
                 value={demand}
@@ -433,7 +455,9 @@ export function WhatIfPanel({
               onChange={setIncoming}
               extra={
                 d && d.inputs.incoming_delta > 0 && d.inputs.incoming_delta_date ? (
-                  <p className="text-xs font-medium text-ink">{t('whatif.arrives', { date: formatDate(d.inputs.incoming_delta_date, lang) })}</p>
+                  <p className="text-xs font-medium text-ink">
+                    {t('whatif.arrives', { date: formatDate(d.inputs.incoming_delta_date, lang) })}
+                  </p>
                 ) : null
               }
             />
@@ -484,7 +508,9 @@ export function WhatIfPanel({
                           </th>
                           <td className="px-3 py-2 text-right whitespace-nowrap tabular-nums">{r.b}</td>
                           <td className="bg-surface-2/60 px-3 py-2 text-right whitespace-nowrap tabular-nums">{r.s}</td>
-                          <td className="hidden py-2 pl-3 text-right whitespace-nowrap text-muted sm:table-cell">{r.c}</td>
+                          <td className="hidden py-2 pl-3 text-right whitespace-nowrap text-muted sm:table-cell">
+                            {r.c}
+                          </td>
                         </tr>
                       ))}
                     </tbody>
@@ -510,7 +536,12 @@ export function WhatIfPanel({
                     <ChevronDown className="ml-auto size-4 text-subtle group-open:rotate-180" aria-hidden />
                   </summary>
                   <ul className="mt-2 list-disc space-y-1.5 pl-5">
-                    <li>{t('whatif.note1', { paths: formatNumber(d.inputs.paths), horizon: formatNumber(d.inputs.horizon_days) })}</li>
+                    <li>
+                      {t('whatif.note1', {
+                        paths: formatNumber(d.inputs.paths),
+                        horizon: formatNumber(d.inputs.horizon_days),
+                      })}
+                    </li>
                     <li>{t('whatif.note2')}</li>
                     <li>{t('whatif.note3')}</li>
                     <li>{t('whatif.note4')}</li>

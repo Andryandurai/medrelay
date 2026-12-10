@@ -4,14 +4,16 @@ import { addStrings } from '@/components/admin/addStrings'
 addStrings(
   {
     expiry: {
-      description: 'Batches likely to expire before they are used, from the simulated first-expiry-first-out projection.',
+      description:
+        'Batches likely to expire before they are used, from the simulated first-expiry-first-out projection.',
       unitsAtRisk: 'Units at risk',
       valueAtRisk: 'Value at risk',
       value30d: 'Value at risk (next 30 days)',
       batchesAtRisk: 'Batches at risk',
       horizonHint: 'Next {{days}} days',
       timeline: 'Expiry timeline',
-      timelineHint: 'Batches by expiry week for the next 13 weeks. Darker = more ₹ at risk. Select a week to filter the table.',
+      timelineHint:
+        'Batches by expiry week for the next 13 weeks. Darker = more ₹ at risk. Select a week to filter the table.',
       weekAria: 'Week of {{date}}: {{value}} at risk, {{count}} batches',
       weekAriaNone: 'Week of {{date}}: nothing at risk',
       clearWeek: 'Clear week filter',
@@ -55,14 +57,16 @@ addStrings(
   },
   {
     expiry: {
-      description: 'பயன்படுத்தப்படுவதற்கு முன் காலாவதியாகக்கூடிய தொகுப்புகள் (உருவகப்படுத்திய முதலில்-காலாவதி-முதலில்-வெளியே கணிப்பு).',
+      description:
+        'பயன்படுத்தப்படுவதற்கு முன் காலாவதியாகக்கூடிய தொகுப்புகள் (உருவகப்படுத்திய முதலில்-காலாவதி-முதலில்-வெளியே கணிப்பு).',
       unitsAtRisk: 'அபாயத்தில் உள்ள அலகுகள்',
       valueAtRisk: 'அபாயத்தில் உள்ள மதிப்பு',
       value30d: 'அபாய மதிப்பு (அடுத்த 30 நாட்கள்)',
       batchesAtRisk: 'அபாயத்தில் உள்ள தொகுப்புகள்',
       horizonHint: 'அடுத்த {{days}} நாட்கள்',
       timeline: 'காலாவதி காலவரிசை',
-      timelineHint: 'அடுத்த 13 வாரங்களில் காலாவதி வாரப்படி தொகுப்புகள். அடர் நிறம் = அதிக ₹ அபாயம். அட்டவணையை வடிகட்ட ஒரு வாரத்தைத் தேர்ந்தெடுக்கவும்.',
+      timelineHint:
+        'அடுத்த 13 வாரங்களில் காலாவதி வாரப்படி தொகுப்புகள். அடர் நிறம் = அதிக ₹ அபாயம். அட்டவணையை வடிகட்ட ஒரு வாரத்தைத் தேர்ந்தெடுக்கவும்.',
       weekAria: '{{date}} வாரம்: {{value}} அபாயத்தில், {{count}} தொகுப்புகள்',
       weekAriaNone: '{{date}} வாரம்: அபாயம் இல்லை',
       clearWeek: 'வார வடிகட்டியை நீக்கு',

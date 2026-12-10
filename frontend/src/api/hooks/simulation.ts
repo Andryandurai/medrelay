@@ -1,13 +1,29 @@
 // Network and simulation: facilities, medicines, inventory, availability, and the simulation clock and scenarios.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
-import type { AvailabilityFilters, AvailabilityRow, FacilityDetail, FacilitySummary, InventoryFilters, InventoryRow, Medicine, MedicinePatch, SimAdvanceOut, SimScenarioOut, SimStateOut } from '../types'
+import type {
+  AvailabilityFilters,
+  AvailabilityRow,
+  FacilityDetail,
+  FacilitySummary,
+  InventoryFilters,
+  InventoryRow,
+  Medicine,
+  MedicinePatch,
+  SimAdvanceOut,
+  SimScenarioOut,
+  SimStateOut,
+} from '../types'
 import { isId, queryDefaults, type QueryOpts } from './options'
 import { qk } from './queryKeys'
 import { invalidateAll, PARAM_DOMAINS } from './invalidation'
 
 export const useFacilities = (opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.facilities(), queryFn: () => api.get<FacilitySummary[]>('/facilities'), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.facilities(),
+    queryFn: () => api.get<FacilitySummary[]>('/facilities'),
+    ...queryDefaults(opts),
+  })
 
 export const useFacility = (id: number | undefined, opts?: QueryOpts) =>
   useQuery({

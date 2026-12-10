@@ -2,9 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { safeInternalPath } from './safePath'
 
 describe('safeInternalPath', () => {
-  it.each(['/', '/transfers', '/medicine/1/7?x=1', '/redistribution?proposal=4#checks'])('keeps the app path %s', (p) => {
-    expect(safeInternalPath(p)).toBe(p)
-  })
+  it.each(['/', '/transfers', '/medicine/1/7?x=1', '/redistribution?proposal=4#checks'])(
+    'keeps the app path %s',
+    (p) => {
+      expect(safeInternalPath(p)).toBe(p)
+    },
+  )
 
   it.each([
     ['protocol-relative', '//evil.com'],

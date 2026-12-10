@@ -56,11 +56,41 @@ function Details({ s }: { s: SolverStatsOut }) {
   const { t } = useTranslation()
   const tot = s.totals
   const all: Row[] = [
-    { key: 'objective', label: t('wf.solver.objective'), cpsat: tot.objective_cpsat, greedy: tot.objective_greedy, fmt: (n) => formatNumber(n) },
-    { key: 'unmet', label: t('wf.solver.unmet'), cpsat: tot.unmet_units?.cpsat, greedy: tot.unmet_units?.greedy, fmt: (n) => formatNumber(n) },
-    { key: 'waste', label: t('wf.solver.waste'), cpsat: tot.waste_units?.cpsat, greedy: tot.waste_units?.greedy, fmt: (n) => formatNumber(n) },
-    { key: 'trips', label: t('wf.solver.trips'), cpsat: tot.trips?.cpsat, greedy: tot.trips?.greedy, fmt: (n) => formatNumber(n) },
-    { key: 'tripCost', label: t('wf.solver.tripCost'), cpsat: tot.trip_cost_inr?.cpsat, greedy: tot.trip_cost_inr?.greedy, fmt: (n) => formatINR(n) },
+    {
+      key: 'objective',
+      label: t('wf.solver.objective'),
+      cpsat: tot.objective_cpsat,
+      greedy: tot.objective_greedy,
+      fmt: (n) => formatNumber(n),
+    },
+    {
+      key: 'unmet',
+      label: t('wf.solver.unmet'),
+      cpsat: tot.unmet_units?.cpsat,
+      greedy: tot.unmet_units?.greedy,
+      fmt: (n) => formatNumber(n),
+    },
+    {
+      key: 'waste',
+      label: t('wf.solver.waste'),
+      cpsat: tot.waste_units?.cpsat,
+      greedy: tot.waste_units?.greedy,
+      fmt: (n) => formatNumber(n),
+    },
+    {
+      key: 'trips',
+      label: t('wf.solver.trips'),
+      cpsat: tot.trips?.cpsat,
+      greedy: tot.trips?.greedy,
+      fmt: (n) => formatNumber(n),
+    },
+    {
+      key: 'tripCost',
+      label: t('wf.solver.tripCost'),
+      cpsat: tot.trip_cost_inr?.cpsat,
+      greedy: tot.trip_cost_inr?.greedy,
+      fmt: (n) => formatINR(n),
+    },
   ]
   const rows = all.filter((r) => typeof r.cpsat === 'number' && typeof r.greedy === 'number')
   const o = s.objective
@@ -72,9 +102,15 @@ function Details({ s }: { s: SolverStatsOut }) {
           <caption className="sr-only">{t('wf.solver.details')}</caption>
           <thead className="text-xs text-muted">
             <tr>
-              <th scope="col" className="py-1 pr-3 font-medium">{t('wf.solver.term')}</th>
-              <th scope="col" className="py-1 pr-3 text-right font-medium">{t('wf.solver.cpsat')}</th>
-              <th scope="col" className="py-1 pr-3 text-right font-medium">{t('wf.solver.greedy')}</th>
+              <th scope="col" className="py-1 pr-3 font-medium">
+                {t('wf.solver.term')}
+              </th>
+              <th scope="col" className="py-1 pr-3 text-right font-medium">
+                {t('wf.solver.cpsat')}
+              </th>
+              <th scope="col" className="py-1 pr-3 text-right font-medium">
+                {t('wf.solver.greedy')}
+              </th>
               <th scope="col" className="py-1 font-medium">
                 <span className="sr-only">{t('wf.solver.cpsat')}</span>
               </th>
@@ -83,7 +119,9 @@ function Details({ s }: { s: SolverStatsOut }) {
           <tbody className="divide-y divide-line">
             {rows.map((r) => (
               <tr key={r.key}>
-                <th scope="row" className="py-1.5 pr-3 font-normal text-muted">{r.label}</th>
+                <th scope="row" className="py-1.5 pr-3 font-normal text-muted">
+                  {r.label}
+                </th>
                 <td className="py-1.5 pr-3 text-right font-semibold">{r.fmt(r.cpsat)}</td>
                 <td className="py-1.5 pr-3 text-right">{r.fmt(r.greedy)}</td>
                 <td className="py-1.5 text-xs">
@@ -150,7 +188,10 @@ export function SolverStrip({ className }: { className?: string }) {
       <div
         role="region"
         aria-label={t('wf.solver.aria')}
-        className={cn('flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm', className)}
+        className={cn(
+          'flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-line bg-surface px-3 py-2 text-sm',
+          className,
+        )}
       >
         {label}
         <span className="text-muted">{t('wf.solver.noRun')}</span>
@@ -167,14 +208,20 @@ export function SolverStrip({ className }: { className?: string }) {
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-1.5 text-sm">
         {label}
         <span className="text-muted tabular-nums">{t('wf.solver.medicines', { count: tot.medicines })}</span>
-        <span aria-hidden className="text-subtle">·</span>
+        <span aria-hidden className="text-subtle">
+          ·
+        </span>
         <span className="text-muted tabular-nums">
           {t('wf.solver.optimal', { optimal: formatNumber(tot.optimal), total: formatNumber(solvedByCpsat) })}
-          {tot.optimal < solvedByCpsat && typeof tot.max_gap_pct === 'number' && ` (${t('wf.solver.gap', { gap: pct(tot.max_gap_pct) })})`}
+          {tot.optimal < solvedByCpsat &&
+            typeof tot.max_gap_pct === 'number' &&
+            ` (${t('wf.solver.gap', { gap: pct(tot.max_gap_pct) })})`}
         </span>
         {typeof improvement === 'number' && (
           <>
-            <span aria-hidden className="text-subtle">·</span>
+            <span aria-hidden className="text-subtle">
+              ·
+            </span>
             <span className={cn('tabular-nums', improvement > 0 ? 'font-semibold text-brand-ink' : 'text-muted')}>
               {improvement >= 0
                 ? t('wf.solver.vsGreedy', { pct: pct(improvement) })
@@ -182,7 +229,9 @@ export function SolverStrip({ className }: { className?: string }) {
             </span>
           </>
         )}
-        <span aria-hidden className="text-subtle">·</span>
+        <span aria-hidden className="text-subtle">
+          ·
+        </span>
         <span className="text-muted tabular-nums">{t('wf.solver.solve', { ms: formatMs(tot.solve_ms) })}</span>
         <span className="ml-auto flex items-center gap-1">
           <button

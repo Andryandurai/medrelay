@@ -83,7 +83,9 @@ export function RecommendedActions({
 
       {outOf.length > 0 && (
         <div>
-          <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">{t('forecast.proposalsOut')}</h3>
+          <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+            {t('forecast.proposalsOut')}
+          </h3>
           <ul className="space-y-2">
             {outOf.map((p) => (
               <li key={p.id}>
@@ -95,7 +97,10 @@ export function RecommendedActions({
       )}
 
       <div>
-        <Link to={`/procurement?facility_id=${facilityId}`} className={buttonClasses('outline', 'md', 'w-full justify-start')}>
+        <Link
+          to={`/procurement?facility_id=${facilityId}`}
+          className={buttonClasses('outline', 'md', 'w-full justify-start')}
+        >
           <FileText className="size-4 text-brand" aria-hidden />
           <span className="min-w-0 flex-1 truncate text-left">{t('forecast.draftPo')}</span>
           <ArrowRight className="size-4 text-subtle" aria-hidden />
@@ -111,7 +116,9 @@ export function RecommendedActions({
               <li key={b.id} className="flex items-center gap-2 text-sm">
                 <Clock className="size-4 shrink-0 text-brand" aria-hidden />
                 <span className="font-mono text-xs">{b.lot_no}</span>
-                <span className="text-muted">{t('forecast.expiresOn', { date: formatDate(b.expiry_date, i18n.language) })}</span>
+                <span className="text-muted">
+                  {t('forecast.expiresOn', { date: formatDate(b.expiry_date, i18n.language) })}
+                </span>
                 <span className="ml-auto tabular-nums">{formatNumber(b.qty_on_hand)}</span>
               </li>
             ))}

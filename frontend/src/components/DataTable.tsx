@@ -90,12 +90,21 @@ export function DataTable<T>({
     // `relative` keeps absolutely positioned children (sr-only header text) inside the scroll box; without it they
     // escape it and widen the whole page on phones.
     <div
-      className={cn('relative w-full overflow-x-auto', stickyHeader && 'max-h-[min(70vh,42rem)] overflow-auto', className)}
+      className={cn(
+        'relative w-full overflow-x-auto',
+        stickyHeader && 'max-h-[min(70vh,42rem)] overflow-auto',
+        className,
+      )}
       onMouseLeave={onRowHover ? () => onRowHover(null) : undefined}
     >
       <table className="w-full border-collapse text-sm">
         {caption && <caption className="sr-only">{caption}</caption>}
-        <thead className={cn('border-b border-line-strong bg-surface-2 text-xs text-muted', stickyHeader && 'sticky top-0 z-10')}>
+        <thead
+          className={cn(
+            'border-b border-line-strong bg-surface-2 text-xs text-muted',
+            stickyHeader && 'sticky top-0 z-10',
+          )}
+        >
           <tr>
             {columns.map((c) => {
               const active = sort?.key === c.key
@@ -122,7 +131,9 @@ export function DataTable<T>({
                       )}
                       onClick={() =>
                         setSort((s) =>
-                          s?.key === c.key ? { key: c.key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key: c.key, dir: 'asc' },
+                          s?.key === c.key
+                            ? { key: c.key, dir: s.dir === 'asc' ? 'desc' : 'asc' }
+                            : { key: c.key, dir: 'asc' },
                         )
                       }
                     >
@@ -150,38 +161,44 @@ export function DataTable<T>({
             const k = rowKey(row)
             const selected = selectedKey !== undefined && selectedKey !== null && k === selectedKey
             return (
-            <tr
-              key={k}
-              aria-selected={selectedKey !== undefined ? selected : undefined}
-              onMouseEnter={onRowHover ? () => onRowHover(row) : undefined}
-              tabIndex={onRowClick ? 0 : undefined}
-              onClick={onRowClick ? () => onRowClick(row) : undefined}
-              onKeyDown={
-                onRowClick
-                  ? (e) => {
-                      if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
-                        e.preventDefault()
-                        onRowClick(row)
+              <tr
+                key={k}
+                aria-selected={selectedKey !== undefined ? selected : undefined}
+                onMouseEnter={onRowHover ? () => onRowHover(row) : undefined}
+                tabIndex={onRowClick ? 0 : undefined}
+                onClick={onRowClick ? () => onRowClick(row) : undefined}
+                onKeyDown={
+                  onRowClick
+                    ? (e) => {
+                        if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) {
+                          e.preventDefault()
+                          onRowClick(row)
+                        }
                       }
-                    }
-                  : undefined
-              }
-              className={cn(
-                'border-t border-line transition-colors duration-150',
-                onRowClick && 'cursor-pointer hover:bg-surface-2/60 focus-visible:bg-surface-2/60',
-                selected && 'bg-brand-soft/60 shadow-[inset_3px_0_0_var(--mr-brand)] hover:bg-brand-soft/60',
-                rowClassName?.(row),
-              )}
-            >
-              {columns.map((c) => (
-                <td
-                  key={c.key}
-                  className={cn('align-middle', pad, alignCls(c.align), c.align === 'right' && 'tabular-nums', c.className)}
-                >
-                  {c.cell(row)}
-                </td>
-              ))}
-            </tr>
+                    : undefined
+                }
+                className={cn(
+                  'border-t border-line transition-colors duration-150',
+                  onRowClick && 'cursor-pointer hover:bg-surface-2/60 focus-visible:bg-surface-2/60',
+                  selected && 'bg-brand-soft/60 shadow-[inset_3px_0_0_var(--mr-brand)] hover:bg-brand-soft/60',
+                  rowClassName?.(row),
+                )}
+              >
+                {columns.map((c) => (
+                  <td
+                    key={c.key}
+                    className={cn(
+                      'align-middle',
+                      pad,
+                      alignCls(c.align),
+                      c.align === 'right' && 'tabular-nums',
+                      c.className,
+                    )}
+                  >
+                    {c.cell(row)}
+                  </td>
+                ))}
+              </tr>
             )
           })}
         </tbody>

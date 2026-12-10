@@ -12,9 +12,9 @@ describe('buildUrl', () => {
   })
 
   it("drops '', null and undefined values and joins arrays with commas", () => {
-    expect(buildUrl('/proposals', { status: ['PROPOSED', 'APPROVED'], facility_id: 2, q: '', x: null, y: undefined })).toBe(
-      '/api/v1/proposals?status=PROPOSED%2CAPPROVED&facility_id=2',
-    )
+    expect(
+      buildUrl('/proposals', { status: ['PROPOSED', 'APPROVED'], facility_id: 2, q: '', x: null, y: undefined }),
+    ).toBe('/api/v1/proposals?status=PROPOSED%2CAPPROVED&facility_id=2')
     expect(buildUrl('/risks', { level: '' })).toBe('/api/v1/risks')
   })
 })

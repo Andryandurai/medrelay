@@ -70,7 +70,8 @@ export default function Redistribution() {
   // Auto-select the most urgent proposal on wide screens when nothing is selected yet.
   useEffect(() => {
     if (selectedId !== undefined || !proposals.length) return
-    if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches) select(proposals[0].id, true)
+    if (typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches)
+      select(proposals[0].id, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedId, proposals])
 
@@ -139,7 +140,11 @@ export default function Redistribution() {
 
         {selectedId === undefined ? (
           <SectionCard title={t('wf.studio.route')} className="lg:col-start-2 xl:col-span-2">
-            <EmptyState icon={MousePointerClick} title={t('wf.studio.pickTitle')} description={t('wf.studio.pickHint')} />
+            <EmptyState
+              icon={MousePointerClick}
+              title={t('wf.studio.pickTitle')}
+              description={t('wf.studio.pickHint')}
+            />
           </SectionCard>
         ) : !proposal ? (
           <SectionCard title={t('wf.studio.route')} className="lg:col-start-2 xl:col-span-2">
@@ -154,7 +159,10 @@ export default function Redistribution() {
           </SectionCard>
         ) : (
           <>
-            <div id="studio-detail" className="flex min-w-0 scroll-mt-12 flex-col gap-4 lg:col-start-2 xl:col-start-2 xl:row-start-1">
+            <div
+              id="studio-detail"
+              className="flex min-w-0 scroll-mt-12 flex-col gap-4 lg:col-start-2 xl:col-start-2 xl:row-start-1"
+            >
               <SectionCard
                 title={<MedicineName medicine={proposal.medicine} showMeta />}
                 actions={

@@ -13,7 +13,17 @@ type Props = Omit<ComponentProps<'input'>, 'type' | 'value' | 'onChange'> & {
   valueText?: string
 }
 
-export function Slider({ value, min = 0, max = 100, step = 1, onValueChange, label, valueText, className, ...rest }: Props) {
+export function Slider({
+  value,
+  min = 0,
+  max = 100,
+  step = 1,
+  onValueChange,
+  label,
+  valueText,
+  className,
+  ...rest
+}: Props) {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
   return (
     <input

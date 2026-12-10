@@ -20,7 +20,8 @@ export const commandEn = {
     kpiHintExpiryUnits: '{{units}} units expected to expire unused',
     kpiHintPending: 'Transfer proposals waiting for a human',
     mapTitle: 'Network Pulse',
-    mapDesc: 'Pulsing rings mark critical facilities. Grey arcs are proposed transfers; teal arcs are moving from donor to receiver.',
+    mapDesc:
+      'Pulsing rings mark critical facilities. Grey arcs are proposed transfers; teal arcs are moving from donor to receiver.',
     mapAria: 'Network map of facilities coloured by risk, with transfer arcs',
     legendTransfers: 'Transfers in motion',
     legend: 'Map legend',

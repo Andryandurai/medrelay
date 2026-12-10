@@ -21,7 +21,8 @@ export const copilotEn = {
         'The clinical check is keyword based and incomplete: it refused {{refused}} of {{n}} blind clinical paraphrases. A missed clinical question gets stock facts from the tools, not advice; when the AI rewrite is on, its text is re-checked by the same keyword list.',
       guard:
         'The numeric guard checks that a number exists in the tool results, not which facility it belongs to. That is why the cards are always built directly from the tool results.',
-      memory: 'Each question is answered on its own: a follow-up such as “and for Facility B?” is not linked to the previous question.',
+      memory:
+        'Each question is answered on its own: a follow-up such as “and for Facility B?” is not linked to the previous question.',
       aiOn: 'AI phrasing (Gemini): on. Its text is kept only when every number passes the guard.',
       aiOff: 'AI phrasing (Gemini): off (no API key). Every answer comes from the rules.',
       source: 'Offline measurements: docs/engines/copilot.md, section 5.',
@@ -174,7 +175,8 @@ export const copilotTa = {
         'மருத்துவக் கேள்விச் சோதனை முக்கியச் சொற்களை அடிப்படையாகக் கொண்டது, முழுமையற்றது: முன்பார்க்காத {{n}} மருத்துவ மறுசொல்லல்களில் {{refused}} மட்டுமே மறுக்கப்பட்டன. தவறவிடப்பட்ட மருத்துவக் கேள்விக்குக் கருவிகளிலிருந்து இருப்புத் தகவல்கள் கிடைக்கும், ஆலோசனை அல்ல; AI மறுஎழுத்து இயக்கத்தில் இருக்கும்போது, அதன் உரை அதே முக்கியச் சொல் பட்டியலால் மீண்டும் சரிபார்க்கப்படுகிறது.',
       guard:
         'எண் காவல் ஒரு எண் கருவி முடிவுகளில் உள்ளதா என்று மட்டுமே சரிபார்க்கிறது; அது எந்த வசதிக்குரியது என்று அல்ல. அதனால்தான் அட்டைகள் எப்போதும் கருவி முடிவுகளிலிருந்து நேரடியாக உருவாக்கப்படுகின்றன.',
-      memory: 'ஒவ்வொரு கேள்விக்கும் தனியாகப் பதில் அளிக்கப்படுகிறது: “வசதி B க்கு?” போன்ற தொடர் கேள்வி முந்தைய கேள்வியுடன் இணைக்கப்படாது.',
+      memory:
+        'ஒவ்வொரு கேள்விக்கும் தனியாகப் பதில் அளிக்கப்படுகிறது: “வசதி B க்கு?” போன்ற தொடர் கேள்வி முந்தைய கேள்வியுடன் இணைக்கப்படாது.',
       aiOn: 'AI சொல்லாக்கம் (Gemini): இயக்கத்தில். ஒவ்வொரு எண்ணும் காவலைக் கடந்தால் மட்டுமே அதன் உரை வைக்கப்படும்.',
       aiOff: 'AI சொல்லாக்கம் (Gemini): அணைக்கப்பட்டுள்ளது (API விசை இல்லை). ஒவ்வொரு பதிலும் விதிகளிலிருந்து வருகிறது.',
       source: 'ஆஃப்லைன் அளவீடுகள்: docs/engines/copilot.md, பிரிவு 5.',
@@ -238,7 +240,8 @@ export const copilotTa = {
     didYouMean: 'நீங்கள் கேட்டது இதுவா:',
     whichOne: 'எதைக் குறிப்பிடுகிறீர்கள்?',
     closeCall: 'நெருக்கமான முடிவு: “{{intent}}” எனப் படிக்கப்பட்டது (நம்பிக்கை {{conf}}); மற்றொரு பொருளும் நெருக்கமாக இருந்தது.',
-    clinicalNote: 'எந்தத் தரவையும் படிப்பதற்கு முன்பே மறுக்கப்பட்டது: எந்தக் கருவியும் அழைக்கப்படவில்லை. MedRelay மருத்துவ ஆலோசனை வழங்காது.',
+    clinicalNote:
+      'எந்தத் தரவையும் படிப்பதற்கு முன்பே மறுக்கப்பட்டது: எந்தக் கருவியும் அழைக்கப்படவில்லை. MedRelay மருத்துவ ஆலோசனை வழங்காது.',
     deniedNote: 'இந்தக் கேள்வியின் ஒரு பகுதி உங்கள் பங்கு பார்க்கக்கூடியதற்கு வெளியே இருந்தது; அந்தத் தரவு படிக்கப்படவில்லை.',
     how: {
       title: 'நான் எப்படிப் பதிலளித்தேன்',

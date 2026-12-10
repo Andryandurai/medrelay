@@ -120,7 +120,9 @@ describe('CopilotPanel', () => {
   it('shows the scope note, the role examples, and answers an example with text, cards and suggestions', async () => {
     renderPanel()
     expect(screen.getByText(/limited to what your role \(District Drug Officer\) can see/)).toBeInTheDocument()
-    expect(screen.getByText(/Clinical questions \(dosing, diagnosis, treatment, substitutes\) are refused/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Clinical questions \(dosing, diagnosis, treatment, substitutes\) are refused/),
+    ).toBeInTheDocument()
     const input = screen.getByRole('textbox', { name: 'Your question' })
     await waitFor(() => expect(input).toHaveFocus())
 
@@ -137,7 +139,9 @@ describe('CopilotPanel', () => {
     expect(within(risk).getByText('5 capsules')).toBeInTheDocument()
     expect(screen.getByText('Rules')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Show pending transfers for Amoxicillin 500 mg' })).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(/MedRelay answered: Jasmine Hill District HQ Hospital has critical risk/)
+    expect(screen.getByRole('status')).toHaveTextContent(
+      /MedRelay answered: Jasmine Hill District HQ Hospital has critical risk/,
+    )
   })
 
   it('"How I answered" lists the method, question type, entities, every tool call and the numeric guard', async () => {
@@ -169,7 +173,9 @@ describe('CopilotPanel', () => {
   it('a card link closes the drawer and navigates to the card route', async () => {
     const { onClose } = renderPanel()
     fireEvent.click(await screen.findByRole('button', { name: 'Where can Facility A get Medicine X?' }))
-    const link = await screen.findByRole('link', { name: 'Open: Amoxicillin 500 mg · Jasmine Hill District HQ Hospital' })
+    const link = await screen.findByRole('link', {
+      name: 'Open: Amoxicillin 500 mg · Jasmine Hill District HQ Hospital',
+    })
     expect(link).toHaveAttribute('href', '/medicine/2/3')
     fireEvent.click(link)
     expect(onClose).toHaveBeenCalledTimes(1)
@@ -219,7 +225,9 @@ describe('CopilotPanel', () => {
     fireEvent.change(input, { target: { value: "What's our purchase budget situation?" } })
     fireEvent.submit(input.closest('form')!)
     await screen.findByText(/Close call: read as “Briefing” \(confidence 0.55\)/)
-    expect(screen.getByRole('button', { name: 'Did you mean: What should we buy with the current budget?' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Did you mean: What should we buy with the current budget?' }),
+    ).toBeInTheDocument()
 
     fireEvent.change(input, { target: { value: 'Where can I get paracetamol?' } })
     fireEvent.submit(input.closest('form')!)
@@ -233,7 +241,9 @@ describe('CopilotPanel', () => {
     useAuth.setState({ user: pharmacistA })
     askReply = () => answers.denied
     renderPanel()
-    expect(screen.getByText(/limited to what your role can see: Jasmine Hill District HQ Hospital, plus shareable stock/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/limited to what your role can see: Jasmine Hill District HQ Hospital, plus shareable stock/),
+    ).toBeInTheDocument()
     fireEvent.click(await screen.findByRole('button', { name: 'Which of my medicines are critical?' }))
     await screen.findByText(/You can view only your own facility/, P)
     expect(screen.getByText(/Part of this question was outside what your role can see/)).toBeInTheDocument()
@@ -322,7 +332,9 @@ describe('CopilotPanel and the simulation clock', () => {
     renderPanel()
     fireEvent.click(await screen.findByRole('button', { name: 'Where can Facility A get Medicine X?' }))
     await screen.findByText(/has critical risk/, P)
-    expect(await screen.findByText('Answered for sim date 9 Dec 2026; the simulation is now at 16 Dec 2026.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Answered for sim date 9 Dec 2026; the simulation is now at 16 Dec 2026.'),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Ask again' }))
     await waitFor(() => expect(asked).toHaveLength(2))
     expect(asked[1]).toEqual({ question: 'Where can Facility A get Medicine X?', lang: 'en' })

@@ -1,5 +1,23 @@
 // Query keys. The first segment of each key is the domain used for invalidation.
-import type { AlertFilters, AuditFilters, AvailabilityFilters, CopilotLang, ExpiryFilters, InventoryFilters, Lang, ModelsEvalFilters, ProcurementFilters, ProposalFilters, QualityFilters, RiskFilters, SignalsFilters, SubjectType, TraceSubjectType, UploadsFilters, WhatIfParams } from '../types'
+import type {
+  AlertFilters,
+  AuditFilters,
+  AvailabilityFilters,
+  CopilotLang,
+  ExpiryFilters,
+  InventoryFilters,
+  Lang,
+  ModelsEvalFilters,
+  ProcurementFilters,
+  ProposalFilters,
+  QualityFilters,
+  RiskFilters,
+  SignalsFilters,
+  SubjectType,
+  TraceSubjectType,
+  UploadsFilters,
+  WhatIfParams,
+} from '../types'
 
 /** Query keys. The first segment is the "domain" used for invalidation. */
 export const qk = {

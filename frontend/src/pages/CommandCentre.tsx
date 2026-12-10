@@ -70,7 +70,11 @@ export default function CommandCentre() {
                 <ArrowRight className="size-4 text-subtle" aria-hidden />
               </Link>
             ) : s0.show ? (
-              <a href="#scenario0" onClick={jumpToScenario0} className={buttonClasses('ghost', 'md', 'min-h-11 text-brand-ink')}>
+              <a
+                href="#scenario0"
+                onClick={jumpToScenario0}
+                className={buttonClasses('ghost', 'md', 'min-h-11 text-brand-ink')}
+              >
                 {t('command.s0.jump')}
                 <ArrowDown className="size-4" aria-hidden />
               </a>

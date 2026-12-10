@@ -24,12 +24,34 @@ function mockApi() {
     const url = String(input)
     if (url.includes('/sim/state'))
       return new Response(
-        JSON.stringify({ current_sim_date: '2026-12-09', seed: 1, scenario0_loaded: true, active_scenarios: [], latest_run_id: null, demo_mode: true, llm_enabled: false, scenarios: [] }),
+        JSON.stringify({
+          current_sim_date: '2026-12-09',
+          seed: 1,
+          scenario0_loaded: true,
+          active_scenarios: [],
+          latest_run_id: null,
+          demo_mode: true,
+          llm_enabled: false,
+          scenarios: [],
+        }),
         { status: 200 },
       )
     if (url.includes('/alerts'))
       return new Response(
-        JSON.stringify([{ id: 1, type: 'RISK', severity: 'CRITICAL', facility: null, medicine: null, message: 'm', subject_type: null, subject_id: null, created_sim_date: '2026-12-09', read: false }]),
+        JSON.stringify([
+          {
+            id: 1,
+            type: 'RISK',
+            severity: 'CRITICAL',
+            facility: null,
+            medicine: null,
+            message: 'm',
+            subject_type: null,
+            subject_id: null,
+            created_sim_date: '2026-12-09',
+            read: false,
+          },
+        ]),
         { status: 200 },
       )
     return new Response('[]', { status: 200 })
@@ -71,7 +93,12 @@ describe('AppShell', () => {
   it('shows Audit/Settings and +1 day for an admin', async () => {
     useAuth.setState({
       token: 't',
-      user: { ...pharmacist, role: 'ADMIN', scope: 'NETWORK', permissions: ['audit:read', 'settings:manage', 'sim:control'] },
+      user: {
+        ...pharmacist,
+        role: 'ADMIN',
+        scope: 'NETWORK',
+        permissions: ['audit:read', 'settings:manage', 'sim:control'],
+      },
     })
     mockApi()
     renderShell()
@@ -85,7 +112,10 @@ describe('AppShell', () => {
   })
 
   it('opens the command palette with Ctrl+K and closes it with Escape', async () => {
-    useAuth.setState({ token: 't', user: { ...pharmacist, role: 'ADMIN', scope: 'NETWORK', permissions: ['sim:control'] } })
+    useAuth.setState({
+      token: 't',
+      user: { ...pharmacist, role: 'ADMIN', scope: 'NETWORK', permissions: ['sim:control'] },
+    })
     mockApi()
     renderShell()
     fireEvent.keyDown(document, { key: 'k', ctrlKey: true })

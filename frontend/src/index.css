@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* Dark mode is a class on <html> (set by the theme store, and before first paint by index.html). */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -131,8 +131,8 @@
 }
 
 @theme {
-  --font-sans: "Inter", "Noto Sans Tamil", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Consolas, monospace;
+  --font-sans: 'Inter', 'Noto Sans Tamil', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: ui-monospace, 'SFMono-Regular', 'Cascadia Mono', Consolas, monospace;
   /* Type scale 12 / 14 / 16 / 20 / 28 / 36 (text-xs, sm, base, xl, 2xl, 4xl) */
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
@@ -162,82 +162,181 @@
 }
 
 @keyframes mr-fade-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes mr-slide-in-left {
-  from { transform: translateX(-100%); }
-  to { transform: none; }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: none;
+  }
 }
 @keyframes mr-slide-in-right {
-  from { transform: translateX(100%); }
-  to { transform: none; }
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: none;
+  }
 }
 @keyframes mr-slide-up {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes mr-page-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes mr-check-in {
-  from { opacity: 0; transform: translateX(-6px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes mr-tick {
-  from { opacity: 0; transform: translateY(-35%); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(-35%);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes mr-arrive {
-  from { background-color: var(--mr-brand-soft); }
-  to { background-color: var(--mr-surface); }
+  from {
+    background-color: var(--mr-brand-soft);
+  }
+  to {
+    background-color: var(--mr-surface);
+  }
 }
 @keyframes mr-flash {
-  from { box-shadow: inset 0 0 0 2px var(--flash, var(--mr-brand)); }
-  to { box-shadow: inset 0 0 0 2px transparent; }
+  from {
+    box-shadow: inset 0 0 0 2px var(--flash, var(--mr-brand));
+  }
+  to {
+    box-shadow: inset 0 0 0 2px transparent;
+  }
 }
 @keyframes mr-draw {
-  to { stroke-dashoffset: 0; }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 @keyframes mr-shimmer {
-  from { background-position: 150% 0; }
-  to { background-position: -50% 0; }
+  from {
+    background-position: 150% 0;
+  }
+  to {
+    background-position: -50% 0;
+  }
 }
 @keyframes mr-indeterminate {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(340%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
 }
 @keyframes mr-tour-in {
-  from { outline-offset: 14px; outline-color: transparent; }
+  from {
+    outline-offset: 14px;
+    outline-color: transparent;
+  }
 }
 @keyframes mr-marker-in {
-  0% { opacity: 0; transform: scale(0.2); }
-  70% { opacity: 1; transform: scale(1.18); }
-  100% { opacity: 1; transform: scale(1); }
+  0% {
+    opacity: 0;
+    transform: scale(0.2);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 @keyframes mr-locate {
-  from { opacity: 0; transform: scale(1.8); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 @keyframes mr-palette-in {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes mr-pop {
-  0% { opacity: 0; transform: scale(0.6); }
-  60% { opacity: 1; transform: scale(1.08); }
-  100% { opacity: 1; transform: scale(1); }
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 /* Network Pulse: soft 2 s halo around CRITICAL facilities */
 @keyframes mr-pulse {
-  0% { stroke-width: 0; stroke-opacity: 0.55; }
-  70% { stroke-opacity: 0; }
-  100% { stroke-width: 26; stroke-opacity: 0; }
+  0% {
+    stroke-width: 0;
+    stroke-opacity: 0.55;
+  }
+  70% {
+    stroke-opacity: 0;
+  }
+  100% {
+    stroke-width: 26;
+    stroke-opacity: 0;
+  }
 }
 /* Transfer arcs: dashes flowing donor -> receiver */
 @keyframes mr-dash {
-  to { stroke-dashoffset: -28; }
+  to {
+    stroke-dashoffset: -28;
+  }
 }
 
 @layer base {
@@ -260,7 +359,7 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
-  html[lang="ta"] body {
+  html[lang='ta'] body {
     line-height: 1.6;
   }
   :focus-visible {
@@ -271,7 +370,7 @@
     background: color-mix(in srgb, var(--mr-brand) 25%, transparent);
   }
   button:not(:disabled),
-  [role="button"]:not([aria-disabled="true"]) {
+  [role='button']:not([aria-disabled='true']) {
     cursor: pointer;
   }
 }
@@ -347,17 +446,29 @@
   stroke: var(--mr-surface);
   stroke-width: 2;
   fill-opacity: 0.95;
-  transition: fill-opacity 150ms var(--mr-ease), stroke-width 150ms var(--mr-ease);
+  transition:
+    fill-opacity 150ms var(--mr-ease),
+    stroke-width 150ms var(--mr-ease);
 }
 .mr-marker:hover {
   fill-opacity: 1;
   stroke-width: 3;
 }
-.mr-marker--CRITICAL { fill: var(--mr-critical); }
-.mr-marker--HIGH { fill: var(--mr-high); }
-.mr-marker--MEDIUM { fill: var(--mr-medium); }
-.mr-marker--LOW { fill: var(--mr-low); }
-.mr-marker--NONE { fill: var(--mr-subtle); }
+.mr-marker--CRITICAL {
+  fill: var(--mr-critical);
+}
+.mr-marker--HIGH {
+  fill: var(--mr-high);
+}
+.mr-marker--MEDIUM {
+  fill: var(--mr-medium);
+}
+.mr-marker--LOW {
+  fill: var(--mr-low);
+}
+.mr-marker--NONE {
+  fill: var(--mr-subtle);
+}
 .mr-marker--selected {
   stroke: var(--mr-ink);
   stroke-width: 3;
@@ -395,12 +506,27 @@
   pointer-events: none;
 }
 /* Direction chevrons at t = .55 along each arc */
-.mr-arc-chevron { color: var(--mr-brand); pointer-events: none; }
-.mr-arc-chevron--proposed { color: var(--mr-subtle); }
-.mr-arc-chevron svg { display: block; filter: drop-shadow(0 0 1.5px var(--mr-surface)); }
+.mr-arc-chevron {
+  color: var(--mr-brand);
+  pointer-events: none;
+}
+.mr-arc-chevron--proposed {
+  color: var(--mr-subtle);
+}
+.mr-arc-chevron svg {
+  display: block;
+  filter: drop-shadow(0 0 1.5px var(--mr-surface));
+}
 /* Head of an arc while it draws in */
-.mr-arc-head { fill: var(--mr-brand); fill-opacity: 1; stroke: var(--mr-surface); stroke-width: 2; }
-.mr-arc-head--PROPOSED { fill: var(--mr-subtle); }
+.mr-arc-head {
+  fill: var(--mr-brand);
+  fill-opacity: 1;
+  stroke: var(--mr-surface);
+  stroke-width: 2;
+}
+.mr-arc-head--PROPOSED {
+  fill: var(--mr-subtle);
+}
 /* Landing ripple and one-shot pings (2 iterations of the pulse keyframes) */
 .mr-land {
   fill: none;
@@ -409,11 +535,24 @@
   pointer-events: none;
   animation: mr-pulse 900ms var(--mr-ease) 2;
 }
-.mr-ping { fill: none; stroke-width: 2; pointer-events: none; animation: mr-pulse 900ms var(--mr-ease) 2; }
-.mr-ping--CRITICAL { stroke: var(--mr-critical); }
-.mr-ping--HIGH { stroke: var(--mr-high); }
-.mr-ping--MEDIUM { stroke: var(--mr-medium); }
-.mr-ping--LOW { stroke: var(--mr-low); }
+.mr-ping {
+  fill: none;
+  stroke-width: 2;
+  pointer-events: none;
+  animation: mr-pulse 900ms var(--mr-ease) 2;
+}
+.mr-ping--CRITICAL {
+  stroke: var(--mr-critical);
+}
+.mr-ping--HIGH {
+  stroke: var(--mr-high);
+}
+.mr-ping--MEDIUM {
+  stroke: var(--mr-medium);
+}
+.mr-ping--LOW {
+  stroke: var(--mr-low);
+}
 /* Locate ring for a focused facility (no pan, no zoom) */
 .mr-locate {
   fill: none;
@@ -430,24 +569,52 @@
   transform-origin: center;
   animation: mr-marker-in 360ms var(--mr-ease) both;
 }
-.mr-in-NONE, .mr-in-LOW { animation-delay: 120ms; }
-.mr-in-MEDIUM { animation-delay: 240ms; }
-.mr-in-HIGH { animation-delay: 360ms; }
-.mr-in-CRITICAL { animation-delay: 520ms; }
+.mr-in-NONE,
+.mr-in-LOW {
+  animation-delay: 120ms;
+}
+.mr-in-MEDIUM {
+  animation-delay: 240ms;
+}
+.mr-in-HIGH {
+  animation-delay: 360ms;
+}
+.mr-in-CRITICAL {
+  animation-delay: 520ms;
+}
 /* Focus: dim everything but the focused facility and its arcs */
-.mr-marker.mr-dim { fill-opacity: 0.3; stroke-opacity: 0.5; }
-.mr-arc.mr-arc--dim { stroke-opacity: 0.2; }
+.mr-marker.mr-dim {
+  fill-opacity: 0.3;
+  stroke-opacity: 0.5;
+}
+.mr-arc.mr-arc--dim {
+  stroke-opacity: 0.2;
+}
 
 /* --------------------- Shared motion utilities --------------------- */
-.mr-stagger > * { animation: mr-fade-in 260ms var(--mr-ease) both; }
-.mr-stagger > :nth-child(2) { animation-delay: 40ms; }
-.mr-stagger > :nth-child(3) { animation-delay: 80ms; }
-.mr-stagger > :nth-child(4) { animation-delay: 120ms; }
-.mr-stagger > :nth-child(5) { animation-delay: 160ms; }
-.mr-stagger > :nth-child(n + 6) { animation-delay: 200ms; }
+.mr-stagger > * {
+  animation: mr-fade-in 260ms var(--mr-ease) both;
+}
+.mr-stagger > :nth-child(2) {
+  animation-delay: 40ms;
+}
+.mr-stagger > :nth-child(3) {
+  animation-delay: 80ms;
+}
+.mr-stagger > :nth-child(4) {
+  animation-delay: 120ms;
+}
+.mr-stagger > :nth-child(5) {
+  animation-delay: 160ms;
+}
+.mr-stagger > :nth-child(n + 6) {
+  animation-delay: 200ms;
+}
 
 /* Change flash: consumers set --flash (risk up: critical; risk down: low; neutral: brand) */
-.mr-flash { animation: mr-flash 1200ms ease-out; }
+.mr-flash {
+  animation: mr-flash 1200ms ease-out;
+}
 
 /* Draw an SVG stroke that has pathLength="1" */
 .mr-draw {
@@ -485,7 +652,9 @@
 }
 
 /* Command palette open: 150 ms opacity + scale */
-.mr-palette { animation: mr-palette-in 150ms ease-out both; }
+.mr-palette {
+  animation: mr-palette-in 150ms ease-out both;
+}
 
 /* Guided demo: the current step's target */
 [data-tour-active] {
@@ -518,12 +687,43 @@
     scroll-behavior: auto !important;
   }
   /* Same final frame, nothing moves */
-  .mr-pulse { animation: none; stroke-width: 7px; stroke-opacity: 0.35; } /* static critical halo */
-  .mr-land, .mr-ping { animation: none; stroke-width: 4px; stroke-opacity: 0.6; }
-  .mr-marker--intro, .mr-locate { animation: none; transform: none; opacity: 1; }
-  .mr-arc--animated { animation: none; }
-  .mr-indeterminate { animation: none; width: 100%; opacity: 0.4; }
-  .mr-skeleton, .mr-stagger > *, [data-tour-active], .mr-palette { animation: none; }
-  .mr-draw { animation: none; stroke-dashoffset: 0; }
-  .mr-flash { animation: none; box-shadow: inset 0 0 0 2px var(--flash); } /* JS removes it after 1200ms */
+  .mr-pulse {
+    animation: none;
+    stroke-width: 7px;
+    stroke-opacity: 0.35;
+  } /* static critical halo */
+  .mr-land,
+  .mr-ping {
+    animation: none;
+    stroke-width: 4px;
+    stroke-opacity: 0.6;
+  }
+  .mr-marker--intro,
+  .mr-locate {
+    animation: none;
+    transform: none;
+    opacity: 1;
+  }
+  .mr-arc--animated {
+    animation: none;
+  }
+  .mr-indeterminate {
+    animation: none;
+    width: 100%;
+    opacity: 0.4;
+  }
+  .mr-skeleton,
+  .mr-stagger > *,
+  [data-tour-active],
+  .mr-palette {
+    animation: none;
+  }
+  .mr-draw {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .mr-flash {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--flash);
+  } /* JS removes it after 1200ms */
 }

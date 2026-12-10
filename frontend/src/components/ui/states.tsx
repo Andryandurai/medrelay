@@ -25,7 +25,13 @@ export function EmptyState({
   compact?: boolean
 }) {
   return (
-    <div className={cn('flex flex-col items-center justify-center text-center', compact ? 'gap-2 p-4' : 'gap-3 p-10', className)}>
+    <div
+      className={cn(
+        'flex flex-col items-center justify-center text-center',
+        compact ? 'gap-2 p-4' : 'gap-3 p-10',
+        className,
+      )}
+    >
       <span className="inline-flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand-ink">
         <Icon className="size-6" aria-hidden />
       </span>
@@ -55,7 +61,11 @@ export function ErrorState({
   return (
     <div
       role="alert"
-      className={cn('flex flex-col items-center justify-center text-center', compact ? 'gap-2 p-4' : 'gap-3 p-10', className)}
+      className={cn(
+        'flex flex-col items-center justify-center text-center',
+        compact ? 'gap-2 p-4' : 'gap-3 p-10',
+        className,
+      )}
     >
       <span className="inline-flex size-12 items-center justify-center rounded-full bg-surface-2 text-muted">
         <Icon className="size-6" aria-hidden />

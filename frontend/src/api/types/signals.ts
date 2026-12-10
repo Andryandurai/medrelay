@@ -60,7 +60,13 @@ export type DetectorScore = {
   n_events: number
 }
 
-export type DetectorEvent = { event_id: number; group: string; start: string; detected: boolean; lag_days: number | null }
+export type DetectorEvent = {
+  event_id: number
+  group: string
+  start: string
+  detected: boolean
+  lag_days: number | null
+}
 
 export type SignalsEvalOut = {
   run_id: string | null

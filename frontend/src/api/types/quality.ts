@@ -19,6 +19,11 @@ export type QualitySummary = {
   total: number
   by_kind: Record<string, number>
   by_severity: Record<string, number>
-  facilities: { facility: FacilityRef; trust_score: number; issues: number; by_severity: Record<QualitySeverity, number> }[]
+  facilities: {
+    facility: FacilityRef
+    trust_score: number
+    issues: number
+    by_severity: Record<QualitySeverity, number>
+  }[]
   trust_formula: string
 }

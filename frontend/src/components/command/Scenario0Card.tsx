@@ -67,7 +67,9 @@ function Cell({ f, m, row, index }: { f: FacilitySummary; m: Medicine; row: Inve
         to={`/medicine/${f.id}/${m.id}`}
         className="flex min-h-16 min-w-24 flex-col justify-center gap-1 rounded-lg border border-transparent p-2 transition-colors duration-150 hover:border-line hover:bg-surface-2"
       >
-        <span className="sr-only">{t('command.s0.cell', { facility: `Facility ${f.label}`, medicine: `Medicine ${m.label}` })}: </span>
+        <span className="sr-only">
+          {t('command.s0.cell', { facility: `Facility ${f.label}`, medicine: `Medicine ${m.label}` })}:{' '}
+        </span>
         {row ? (
           <>
             <span className="flex min-w-0 items-baseline gap-1">
@@ -78,7 +80,9 @@ function Cell({ f, m, row, index }: { f: FacilitySummary; m: Medicine; row: Inve
               <RiskChip level={level} size="sm" className="self-start" />
             ) : (
               <span className="text-xs text-subtle">
-                {row.days_of_cover === null ? '—' : t('command.s0.cover', { d: formatNumber(Math.round(row.days_of_cover)) })}
+                {row.days_of_cover === null
+                  ? '—'
+                  : t('command.s0.cover', { d: formatNumber(Math.round(row.days_of_cover)) })}
               </span>
             )}
           </>
@@ -106,7 +110,9 @@ function ResponseItem({ p }: { p: Proposal }) {
           <span className="font-semibold">
             {p.from_facility.label} → {p.to_facility.label}
           </span>
-          <span className="sr-only">({t('forecast.fromTo', { from: p.from_facility.name, to: p.to_facility.name })})</span>
+          <span className="sr-only">
+            ({t('forecast.fromTo', { from: p.from_facility.name, to: p.to_facility.name })})
+          </span>
           <span className="text-subtle" aria-hidden>
             ·
           </span>
@@ -199,7 +205,10 @@ export function Scenario0Card({ className }: { className?: string }) {
                 <div role="rowheader" className="flex min-w-0 items-center gap-1.5 px-2" title={m.display_name}>
                   <Badge label={String(m.label)} kind="medicine" />
                   <span className="sr-only">{`Medicine ${m.label}: `}</span>
-                  <span lang={i18n.language === 'ta' ? 'en' : undefined} className="min-w-0 text-sm leading-5 font-medium">
+                  <span
+                    lang={i18n.language === 'ta' ? 'en' : undefined}
+                    className="min-w-0 text-sm leading-5 font-medium"
+                  >
                     {m.generic_name || m.name}
                   </span>
                 </div>

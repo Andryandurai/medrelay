@@ -44,7 +44,10 @@ export function stockGap(
   lastDate: string | null | undefined,
 ): { x1: string; x2: string; days: number | null } | null {
   if (!stockoutDate) return null
-  const next = [...(incoming ?? [])].map((i) => i.date).filter((d) => d > stockoutDate).sort()[0]
+  const next = [...(incoming ?? [])]
+    .map((i) => i.date)
+    .filter((d) => d > stockoutDate)
+    .sort()[0]
   if (next) return { x1: stockoutDate, x2: next, days: diffDaysIso(stockoutDate, next) }
   if (lastDate && lastDate > stockoutDate) return { x1: stockoutDate, x2: lastDate, days: null }
   return null
@@ -57,7 +60,11 @@ function RangeToggle({ value, onChange }: { value: DemandRange; onChange: (v: De
     ['all', t('forecast.windowAll')],
   ]
   return (
-    <div role="group" aria-label={t('forecast.window')} className="inline-flex items-center gap-0.5 rounded-lg border border-line p-0.5">
+    <div
+      role="group"
+      aria-label={t('forecast.window')}
+      className="inline-flex items-center gap-0.5 rounded-lg border border-line p-0.5"
+    >
       {opts.map(([k, label]) => (
         <button
           key={k}
@@ -104,7 +111,15 @@ export function wrapLabel(text: string, maxWidth: number): string[] {
  * The gap band's label, centred in the band and wrapped to its width (Recharts clones this element with the band's
  * viewBox), so it does not run across the Stockout and delivery lines on either side.
  */
-function GapLabel({ viewBox, text, fill }: { viewBox?: { x?: number; y?: number; width?: number; height?: number }; text: string; fill: string }) {
+function GapLabel({
+  viewBox,
+  text,
+  fill,
+}: {
+  viewBox?: { x?: number; y?: number; width?: number; height?: number }
+  text: string
+  fill: string
+}) {
   if (!viewBox || viewBox.x === undefined || viewBox.y === undefined) return null
   const { x, y, width = 0, height = 0 } = viewBox
   const lines = wrapLabel(text, Math.max(84, width - 10))
@@ -137,7 +152,11 @@ function LegendItem({ swatch, label }: { swatch: ReactNode; label: string }) {
   )
 }
 
-function ensureRow<T extends { date: string }>(rows: T[], date: string | null | undefined, make: (d: string) => T): T[] {
+function ensureRow<T extends { date: string }>(
+  rows: T[],
+  date: string | null | undefined,
+  make: (d: string) => T,
+): T[] {
   if (!date || rows.some((r) => r.date === date)) return rows
   return [...rows, make(date)].sort((a, b) => a.date.localeCompare(b.date))
 }
@@ -152,7 +171,13 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
   const [range, setRange] = useState<DemandRange>('6w')
 
   const demand = useMemo(() => {
-    const rows = ensureRow(buildDemandRows(data), today, (d) => ({ date: d, issued: null, stockout: false, p50: null, band: null }))
+    const rows = ensureRow(buildDemandRows(data), today, (d) => ({
+      date: d,
+      issued: null,
+      stockout: false,
+      p50: null,
+      band: null,
+    }))
     if (range === 'all' || !today) return rows
     const from = addDaysIso(today, -SIX_WEEKS)
     return rows.filter((r) => r.date >= from)
@@ -178,7 +203,11 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
       ? t('forecast.chartIncoming', { count: stats.incomingCount })
       : t('forecast.chartNoIncoming'),
   })
-  const gapText = gap ? (gap.days !== null ? t('forecast.chartGap', { count: gap.days }) : t('forecast.chartGapOpen')) : ''
+  const gapText = gap
+    ? gap.days !== null
+      ? t('forecast.chartGap', { count: gap.days })
+      : t('forecast.chartGapOpen')
+    : ''
   const fullSummary = gapText ? `${summary} ${gapText}` : summary
 
   const axisTick = { fill: c.subtle, fontSize: 11 }
@@ -206,9 +235,18 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
             <RangeToggle value={range} onChange={setRange} />
           </div>
           <ul aria-hidden className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            <LegendItem swatch={<span className="size-2.5 rounded-sm" style={{ background: c.subtle }} />} label={t('forecast.issued')} />
-            <LegendItem swatch={<span className="size-2.5 rounded-sm" style={{ background: c.critical }} />} label={t('forecast.stockoutDay')} />
-            <LegendItem swatch={<span className="h-0.5 w-4 rounded" style={{ background: c.brand }} />} label={t('forecast.forecastP50')} />
+            <LegendItem
+              swatch={<span className="size-2.5 rounded-sm" style={{ background: c.subtle }} />}
+              label={t('forecast.issued')}
+            />
+            <LegendItem
+              swatch={<span className="size-2.5 rounded-sm" style={{ background: c.critical }} />}
+              label={t('forecast.stockoutDay')}
+            />
+            <LegendItem
+              swatch={<span className="h-0.5 w-4 rounded" style={{ background: c.brand }} />}
+              label={t('forecast.forecastP50')}
+            />
             <LegendItem
               swatch={<span className="h-2.5 w-4 rounded-sm" style={{ background: c.brand, opacity: 0.18 }} />}
               label={t('forecast.band')}
@@ -219,14 +257,28 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <ComposedChart data={demand} margin={{ top: 12, right: 12, bottom: 0, left: 0 }} barCategoryGap={1}>
               <CartesianGrid stroke={c.line} vertical={false} />
-              <XAxis dataKey="date" tickFormatter={xTick} tick={axisTick} minTickGap={28} tickLine={false} axisLine={{ stroke: c.line }} />
+              <XAxis
+                dataKey="date"
+                tickFormatter={xTick}
+                tick={axisTick}
+                minTickGap={28}
+                tickLine={false}
+                axisLine={{ stroke: c.line }}
+              />
               <YAxis
                 tick={axisTick}
                 width={44}
                 tickLine={false}
                 axisLine={false}
                 allowDecimals={false}
-                label={{ value: t('forecast.unitsPerDay'), angle: -90, position: 'insideLeft', fill: c.subtle, fontSize: 11, dy: 40 }}
+                label={{
+                  value: t('forecast.unitsPerDay'),
+                  angle: -90,
+                  position: 'insideLeft',
+                  fill: c.subtle,
+                  fontSize: 11,
+                  dy: 40,
+                }}
               />
               <Tooltip
                 contentStyle={tooltipStyle}
@@ -272,7 +324,10 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
         <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3 className="text-sm font-semibold">{t('forecast.stockTitle')}</h3>
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-            <LegendItem swatch={<span className="h-0.5 w-4 rounded" style={{ background: c.ink }} />} label={t('forecast.stockP50')} />
+            <LegendItem
+              swatch={<span className="h-0.5 w-4 rounded" style={{ background: c.ink }} />}
+              label={t('forecast.stockP50')}
+            />
             <LegendItem
               swatch={<span className="h-2.5 w-4 rounded-sm" style={{ background: c.ink, opacity: 0.14 }} />}
               label={t('forecast.band')}
@@ -293,7 +348,14 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <ComposedChart data={stock} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke={c.line} vertical={false} />
-              <XAxis dataKey="date" tickFormatter={xTick} tick={axisTick} minTickGap={28} tickLine={false} axisLine={{ stroke: c.line }} />
+              <XAxis
+                dataKey="date"
+                tickFormatter={xTick}
+                tick={axisTick}
+                minTickGap={28}
+                tickLine={false}
+                axisLine={{ stroke: c.line }}
+              />
               <YAxis
                 tick={axisTick}
                 width={44}
@@ -301,7 +363,14 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
                 axisLine={false}
                 allowDecimals={false}
                 domain={[0, 'auto']}
-                label={{ value: t('forecast.units'), angle: -90, position: 'insideLeft', fill: c.subtle, fontSize: 11, dy: 20 }}
+                label={{
+                  value: t('forecast.units'),
+                  angle: -90,
+                  position: 'insideLeft',
+                  fill: c.subtle,
+                  fontSize: 11,
+                  dy: 20,
+                }}
               />
               <Tooltip
                 contentStyle={tooltipStyle}
@@ -367,10 +436,18 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
                   x={stockoutDate}
                   stroke={c.critical}
                   strokeDasharray="2 3"
-                  label={{ value: t('forecast.stockout'), position: 'insideTopLeft', fill: c.critical, fontSize: 11, fontWeight: 600 }}
+                  label={{
+                    value: t('forecast.stockout'),
+                    position: 'insideTopLeft',
+                    fill: c.critical,
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }}
                 />
               )}
-              {stockoutDate && <ReferenceDot x={stockoutDate} y={0} r={6} fill={c.critical} stroke={c.surface} strokeWidth={2} />}
+              {stockoutDate && (
+                <ReferenceDot x={stockoutDate} y={0} r={6} fill={c.critical} stroke={c.surface} strokeWidth={2} />
+              )}
             </ComposedChart>
           </ResponsiveContainer>
         </div>

@@ -11,7 +11,8 @@ function LoginProbe() {
   return <p>login page {loc.search}</p>
 }
 
-const userWith = (permissions: string[]) => ({ id: 1, name: 'Test Officer', role: 'OFFICER', permissions }) as unknown as User
+const userWith = (permissions: string[]) =>
+  ({ id: 1, name: 'Test Officer', role: 'OFFICER', permissions }) as unknown as User
 
 afterEach(() => useAuth.setState({ token: null, user: null }))
 

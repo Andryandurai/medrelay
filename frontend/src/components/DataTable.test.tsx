@@ -13,7 +13,11 @@ const COLUMNS: Column<Row>[] = [
   { key: 'name', header: 'Name', cell: (r) => r.name, sortValue: (r) => r.name },
   { key: 'qty', header: 'Quantity', cell: (r) => r.qty, sortValue: (r) => r.qty, align: 'right' },
 ]
-const names = () => screen.getAllByRole('row').slice(1).map((r) => within(r).getAllByRole('cell')[0].textContent)
+const names = () =>
+  screen
+    .getAllByRole('row')
+    .slice(1)
+    .map((r) => within(r).getAllByRole('cell')[0].textContent)
 
 describe('DataTable sorting and keyboard rows', () => {
   it('toggles aria-sort and the row order from the header button', async () => {

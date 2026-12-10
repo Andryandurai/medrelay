@@ -43,8 +43,10 @@ addStrings(
         ISSUE_EXCEEDS_STOCK: 'An issue was larger than the batch balance just before it.',
         BALANCE_MISMATCH: 'A batch’s ledger rows do not add up to its recorded stock.',
         EXPIRY_BEFORE_RECEIPT: 'A batch expires on or before the day it was received.',
-        LARGE_ADJUSTMENT: 'A stock adjustment far larger than usual (robust z-score across all adjustments). It may be a real recount: check it.',
-        CONSUMPTION_OUTLIER: 'A day’s consumption far from this series’ usual level (robust z-score), or a negative quantity.',
+        LARGE_ADJUSTMENT:
+          'A stock adjustment far larger than usual (robust z-score across all adjustments). It may be a real recount: check it.',
+        CONSUMPTION_OUTLIER:
+          'A day’s consumption far from this series’ usual level (robust z-score), or a negative quantity.',
         STALE_FACILITY: 'No new data from this facility for longer than the staleness limit.',
         FUTURE_DATED: 'Rows dated after the simulated today.',
       },
@@ -100,8 +102,10 @@ addStrings(
         ISSUE_EXCEEDS_STOCK: 'ஒரு வழங்கல் அதற்கு முந்தைய தொகுப்பு இருப்பை விடப் பெரியது.',
         BALANCE_MISMATCH: 'ஒரு தொகுப்பின் பதிவேட்டு வரிசைகள் பதிவான இருப்புடன் பொருந்தவில்லை.',
         EXPIRY_BEFORE_RECEIPT: 'ஒரு தொகுப்பு பெறப்பட்ட நாளிலோ அதற்கு முன்போ காலாவதியாகிறது.',
-        LARGE_ADJUSTMENT: 'வழக்கத்தை விட மிகப் பெரிய இருப்புச் சரிசெய்தல் (அனைத்துச் சரிசெய்தல்களிலும் வலுவான z-மதிப்பு). இது உண்மையான மறுகணக்காக இருக்கலாம்: சரிபார்க்கவும்.',
-        CONSUMPTION_OUTLIER: 'இந்தத் தொடரின் வழக்கமான அளவிலிருந்து வெகு தொலைவிலான ஒரு நாள் நுகர்வு (வலுவான z-மதிப்பு), அல்லது எதிர்மறை அளவு.',
+        LARGE_ADJUSTMENT:
+          'வழக்கத்தை விட மிகப் பெரிய இருப்புச் சரிசெய்தல் (அனைத்துச் சரிசெய்தல்களிலும் வலுவான z-மதிப்பு). இது உண்மையான மறுகணக்காக இருக்கலாம்: சரிபார்க்கவும்.',
+        CONSUMPTION_OUTLIER:
+          'இந்தத் தொடரின் வழக்கமான அளவிலிருந்து வெகு தொலைவிலான ஒரு நாள் நுகர்வு (வலுவான z-மதிப்பு), அல்லது எதிர்மறை அளவு.',
         STALE_FACILITY: 'தேக்க வரம்பை விட நீண்ட காலமாக இந்த மையத்திலிருந்து புதிய தரவு இல்லை.',
         FUTURE_DATED: 'உருவகப்படுத்திய இன்றைய நாளுக்குப் பிறகான தேதியுடைய வரிசைகள்.',
       },

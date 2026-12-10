@@ -56,7 +56,10 @@ function Scalar({ v }: { v: unknown }) {
 export function LiveValues({ live }: { live: Record<string, unknown> }) {
   const entries = Object.entries(live ?? {})
   const scalars = entries.filter(([, v]) => v === null || typeof v !== 'object' || Array.isArray(v))
-  const groups = entries.filter(([, v]) => v !== null && typeof v === 'object' && !Array.isArray(v)) as [string, Record<string, unknown>][]
+  const groups = entries.filter(([, v]) => v !== null && typeof v === 'object' && !Array.isArray(v)) as [
+    string,
+    Record<string, unknown>,
+  ][]
   return (
     <div className="space-y-2">
       {scalars.length > 0 && (
@@ -105,7 +108,15 @@ function List({ title, items }: { title: string; items: string[] }) {
   )
 }
 
-export function EngineCard({ engine, extra, className }: { engine: MethodologyEngine; extra?: ReactNode; className?: string }) {
+export function EngineCard({
+  engine,
+  extra,
+  className,
+}: {
+  engine: MethodologyEngine
+  extra?: ReactNode
+  className?: string
+}) {
   const { t } = useTranslation()
   const to = ENGINE_PAGES[engine.key]
   const headingId = `engine-${engine.key}-title`
@@ -113,7 +124,10 @@ export function EngineCard({ engine, extra, className }: { engine: MethodologyEn
     <article
       id={`engine-${engine.key}`}
       aria-labelledby={headingId}
-      className={cn('flex scroll-mt-20 flex-col gap-4 rounded-xl border border-line bg-surface p-5 shadow-card', className)}
+      className={cn(
+        'flex scroll-mt-20 flex-col gap-4 rounded-xl border border-line bg-surface p-5 shadow-card',
+        className,
+      )}
     >
       <header>
         <h3 id={headingId} className="text-base font-semibold">
@@ -126,7 +140,9 @@ export function EngineCard({ engine, extra, className }: { engine: MethodologyEn
       </header>
       {engine.formulas?.length > 0 && (
         <div>
-          <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-subtle uppercase">{t('methodology.formulas')}</h4>
+          <h4 className="mb-1.5 text-xs font-semibold tracking-wide text-subtle uppercase">
+            {t('methodology.formulas')}
+          </h4>
           <div className="space-y-1.5">
             {engine.formulas.map((f, i) => (
               <Formula key={i} text={f} />
@@ -148,7 +164,10 @@ export function EngineCard({ engine, extra, className }: { engine: MethodologyEn
       {extra}
       {to && (
         <div className="mt-auto pt-1">
-          <Link to={to} className={buttonClasses('ghost', 'md', '-ml-3 h-auto min-h-11 text-left whitespace-normal text-brand-ink')}>
+          <Link
+            to={to}
+            className={buttonClasses('ghost', 'md', '-ml-3 h-auto min-h-11 text-left whitespace-normal text-brand-ink')}
+          >
             {t('methodology.usedOn', { page: t(`methodology.pages.${engine.key}`, { defaultValue: to }) })}
             <ArrowUpRight className="size-4" aria-hidden />
           </Link>

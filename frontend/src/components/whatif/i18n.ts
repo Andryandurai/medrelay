@@ -47,8 +47,7 @@ addStrings(
       unitsTarget: 'Extra units needed today',
       unitsTargetHint: 'Target:',
       pts: '{{v}} pts',
-      headline:
-        'Scenario: {{p14}} chance of a stock-out within 14 days (today {{b14}}); level {{from}} → {{to}}.',
+      headline: 'Scenario: {{p14}} chance of a stock-out within 14 days (today {{b14}}); level {{from}} → {{to}}.',
       chartTitle: 'Projected stock on hand',
       chartBaseline: 'Today: P50 and P10–P90',
       chartScenario: 'Scenario: P50 and P10–P90',
@@ -116,8 +115,7 @@ addStrings(
       unitsTarget: 'இன்று தேவையான கூடுதல் அலகுகள்',
       unitsTargetHint: 'இலக்கு:',
       pts: '{{v}} புள்ளி',
-      headline:
-        'சூழ்நிலை: 14 நாட்களுக்குள் இருப்புத் தீர்வு வாய்ப்பு {{p14}} (இன்று {{b14}}); நிலை {{from}} → {{to}}.',
+      headline: 'சூழ்நிலை: 14 நாட்களுக்குள் இருப்புத் தீர்வு வாய்ப்பு {{p14}} (இன்று {{b14}}); நிலை {{from}} → {{to}}.',
       chartTitle: 'கணிக்கப்பட்ட கையிருப்பு',
       chartBaseline: 'இன்று: P50 மற்றும் P10–P90',
       chartScenario: 'சூழ்நிலை: P50 மற்றும் P10–P90',

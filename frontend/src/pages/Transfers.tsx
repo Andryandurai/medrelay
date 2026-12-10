@@ -229,14 +229,19 @@ export default function Transfers() {
                       aria-labelledby={headingId}
                       className="flex min-w-0 flex-col rounded-xl border border-line bg-surface-2/40"
                     >
-                      <h2 id={headingId} className="flex items-center gap-2 border-b border-line px-3 py-2.5 text-sm font-semibold">
+                      <h2
+                        id={headingId}
+                        className="flex items-center gap-2 border-b border-line px-3 py-2.5 text-sm font-semibold"
+                      >
                         <Icon className="size-4 text-brand" aria-hidden />
                         {t(c.titleKey)}
                         <Badge tone="neutral" className="ml-auto min-w-6 justify-center tabular-nums">
                           {c.items.length}
                         </Badge>
                       </h2>
-                      <div className={cn('flex flex-col gap-2 p-2.5', 'lg:max-h-[calc(100vh-16rem)] lg:overflow-y-auto')}>
+                      <div
+                        className={cn('flex flex-col gap-2 p-2.5', 'lg:max-h-[calc(100vh-16rem)] lg:overflow-y-auto')}
+                      >
                         {c.items.length === 0 ? (
                           <p className="rounded-lg border-2 border-dashed border-line p-6 text-center text-sm text-muted">
                             {t(c.emptyKey)}

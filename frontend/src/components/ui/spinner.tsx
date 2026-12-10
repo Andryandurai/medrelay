@@ -1,7 +1,15 @@
 // Spinner: props size (px, default 20), label (screen-reader text, default "Loading"), className.
 import { cn } from '@/lib/utils'
 
-export function Spinner({ size = 20, label = 'Loading', className }: { size?: number; label?: string; className?: string }) {
+export function Spinner({
+  size = 20,
+  label = 'Loading',
+  className,
+}: {
+  size?: number
+  label?: string
+  className?: string
+}) {
   return (
     <span role="status" className={cn('inline-flex items-center text-brand', className)}>
       <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className="animate-spin" aria-hidden="true">

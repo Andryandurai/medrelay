@@ -28,8 +28,7 @@ import { cn } from '@/lib/utils'
 export type PairSnap = { facility: FacilityRef; medicine: MedicineRef; level: Level | null }
 export type Snapshot = { kpis: DashboardKpis | null; pairs: Record<string, PairSnap>; outbreaks: number | null }
 export type DigestAction =
-  | { kind: 'advance'; days: number; from: string; to: string }
-  | { kind: 'scenario'; name: string; active: boolean }
+  { kind: 'advance'; days: number; from: string; to: string } | { kind: 'scenario'; name: string; active: boolean }
 export type DigestData = { id: number; action: DigestAction; runMs: number | null; before: Snapshot; after: Snapshot }
 
 /** Mounts the labelled facilities' inventory queries (shared with Scenario 0 card) and reads/refreshes snapshots. */
@@ -62,10 +61,18 @@ export function useChangeSnapshot() {
 
   /** After a mutation: refetch the snapshot keys the global invalidation left stale, then read them. */
   const refreshAfter = useCallback(async (): Promise<Snapshot> => {
-    const keys = [qk.dashboard(), qk.models(), ...(ids ? ids.split(',').map((id) => qk.inventory({ facility_id: Number(id) })) : [])]
+    const keys = [
+      qk.dashboard(),
+      qk.models(),
+      ...(ids ? ids.split(',').map((id) => qk.inventory({ facility_id: Number(id) })) : []),
+    ]
     await Promise.all(
       keys.map((queryKey) =>
-        qc.refetchQueries({ queryKey, exact: true, predicate: (q) => q.state.isInvalidated || q.state.data === undefined }),
+        qc.refetchQueries({
+          queryKey,
+          exact: true,
+          predicate: (q) => q.state.isInvalidated || q.state.data === undefined,
+        }),
       ),
     )
     return take()
@@ -102,7 +109,9 @@ function DigestRow({
     <li className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 rounded-lg border border-line px-3 py-2">
       <span className="text-sm text-muted">{label}</span>
       <span className="flex items-baseline gap-2">
-        <span className="sr-only">{t('sim.digest.rowSr', { label, before: format(before), after: format(after) })}</span>
+        <span className="sr-only">
+          {t('sim.digest.rowSr', { label, before: format(before), after: format(after) })}
+        </span>
         <span aria-hidden className="text-sm text-subtle tabular-nums">
           {format(before)} →
         </span>
@@ -126,7 +135,15 @@ function rangeText(from: string, to: string, lang: string): { from: string; to: 
 
 const SEVERITY: Record<string, number> = { LOW: 0, MEDIUM: 1, HIGH: 2, CRITICAL: 3 }
 
-export function ChangeDigest({ digest, onClear, className }: { digest: DigestData | null; onClear: () => void; className?: string }) {
+export function ChangeDigest({
+  digest,
+  onClear,
+  className,
+}: {
+  digest: DigestData | null
+  onClear: () => void
+  className?: string
+}) {
   const { t, i18n } = useTranslation()
   return (
     <div aria-live="polite" className={className}>
@@ -177,7 +194,10 @@ function DigestBody({
     <>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex min-w-0 items-start gap-3">
-          <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
+          <span
+            aria-hidden
+            className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted"
+          >
             <History className="size-4.5" />
           </span>
           <div className="min-w-0">
@@ -204,7 +224,9 @@ function DigestBody({
               before={r.before}
               after={r.after}
               trend={r.trend}
-              format={r.key === 'expiry_value_30d_inr' ? (n) => formatINR(n, { compact: true }) : (n) => formatNumber(n)}
+              format={
+                r.key === 'expiry_value_30d_inr' ? (n) => formatINR(n, { compact: true }) : (n) => formatNumber(n)
+              }
             />
           ))}
           {before.outbreaks !== null && after.outbreaks !== null && (
@@ -221,7 +243,9 @@ function DigestBody({
 
       {changedPairs.length > 0 && (
         <div className="mt-3">
-          <h3 className="mb-1.5 text-xs font-semibold tracking-wider text-subtle uppercase">{t('sim.digest.pairsTitle')}</h3>
+          <h3 className="mb-1.5 text-xs font-semibold tracking-wider text-subtle uppercase">
+            {t('sim.digest.pairsTitle')}
+          </h3>
           <ul className="flex flex-wrap gap-2">
             {changedPairs.map((p) => (
               <li key={p.key}>

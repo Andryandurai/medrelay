@@ -49,8 +49,12 @@ export function SimDateChip() {
             key={sim.data?.current_sim_date ?? 'none'}
             className="inline-block min-w-0 animate-tick truncate font-semibold tabular-nums"
           >
-            <span className="hidden sm:inline">{sim.data ? formatDate(sim.data.current_sim_date, i18n.language) : '—'}</span>
-            <span className="sm:hidden">{sim.data ? formatShortDate(sim.data.current_sim_date, i18n.language) : '—'}</span>
+            <span className="hidden sm:inline">
+              {sim.data ? formatDate(sim.data.current_sim_date, i18n.language) : '—'}
+            </span>
+            <span className="sm:hidden">
+              {sim.data ? formatShortDate(sim.data.current_sim_date, i18n.language) : '—'}
+            </span>
           </span>
         )}
         {!!sim.data?.active_scenarios.length && (
@@ -255,7 +259,11 @@ export function TopBar({ onOpenMenu }: { onOpenMenu: () => void }) {
         <UserMenu />
       </div>
       {running && (
-        <div role="progressbar" aria-label={t('topbar.enginesRunning')} className="absolute inset-x-0 -bottom-px h-0.5 overflow-hidden">
+        <div
+          role="progressbar"
+          aria-label={t('topbar.enginesRunning')}
+          className="absolute inset-x-0 -bottom-px h-0.5 overflow-hidden"
+        >
           <div className="mr-indeterminate" />
         </div>
       )}

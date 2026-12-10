@@ -50,7 +50,15 @@ const PLAN_ROLES = new Set(['ADMIN', 'OFFICER', 'WAREHOUSE'])
 const pct = (v: number) => `${formatNumber(v, Number.isInteger(Math.round(v * 10) / 10) ? 0 : 1)}%`
 
 /** Planning-mode switch (role="switch", 44 px target). */
-function PlanningSwitch({ checked, onChange, busy }: { checked: boolean; onChange: (v: boolean) => void; busy: boolean }) {
+function PlanningSwitch({
+  checked,
+  onChange,
+  busy,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  busy: boolean
+}) {
   const { t } = useTranslation()
   const hintId = useId()
   return (
@@ -91,7 +99,8 @@ function SolverBadges({ plan }: { plan: RoutingPlanOut }) {
   const { t } = useTranslation()
   const s = plan.solver
   const capped = s.status === 'PARTIAL_SUCCESS_LOCAL_OPTIMUM_NOT_REACHED'
-  const limit = typeof plan.params?.time_limit_s === 'number' ? plan.params.time_limit_s : (s.time_limit_s as number | undefined)
+  const limit =
+    typeof plan.params?.time_limit_s === 'number' ? plan.params.time_limit_s : (s.time_limit_s as number | undefined)
   return (
     <div className="flex flex-wrap items-center gap-2 text-xs">
       {s.proved_optimal === true ? (
@@ -180,7 +189,11 @@ function Savings({ plan }: { plan: RoutingPlanOut }) {
           icon={Truck}
           label={t('wf.trip.kpiTrips')}
           value={plural(tot.vehicles_used)}
-          line={t('wf.trip.tripsLine', { count: tot.vehicles_used, plan: plural(tot.vehicles_used), base: plural(b.trips) })}
+          line={t('wf.trip.tripsLine', {
+            count: tot.vehicles_used,
+            plan: plural(tot.vehicles_used),
+            base: plural(b.trips),
+          })}
           saves={s.trips > 0 ? t('wf.trip.saves', { v: plural(s.trips) }) : null}
         />
       </dl>
@@ -219,7 +232,9 @@ function VanRow({ r, selected, onSelect }: { r: VehicleRoute; selected: boolean;
             {t('wf.trip.standardVan')}
           </Badge>
         )}
-        <span className="ml-auto text-xs text-muted tabular-nums">{t('wf.trip.transfers', { count: r.transfers })}</span>
+        <span className="ml-auto text-xs text-muted tabular-nums">
+          {t('wf.trip.transfers', { count: r.transfers })}
+        </span>
       </span>
       <span className="mt-1 block truncate text-xs text-muted">{t('wf.trip.base', { name: v.base.name })}</span>
       <span className="mt-1 block text-xs text-muted tabular-nums">
@@ -275,10 +290,17 @@ function StopList({ r }: { r: VehicleRoute }) {
               </p>
               <ul className="space-y-0.5 text-xs">
                 {(s.medicines ?? []).map((m) => (
-                  <li key={`${m.transfer_id}-${m.medicine.id}`} className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                  <li
+                    key={`${m.transfer_id}-${m.medicine.id}`}
+                    className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                  >
                     <MedicineName medicine={m.medicine} className="font-medium" />
                     {m.cold_chain && (
-                      <Snowflake className="size-3.5 shrink-0 text-brand-ink" aria-label={t('wf.availability.coldChain')} role="img" />
+                      <Snowflake
+                        className="size-3.5 shrink-0 text-brand-ink"
+                        aria-label={t('wf.availability.coldChain')}
+                        role="img"
+                      />
                     )}
                     <span className="text-muted tabular-nums">
                       {formatQty(m.qty, m.medicine.unit)} · #{m.transfer_id}
@@ -303,7 +325,9 @@ function StopList({ r }: { r: VehicleRoute }) {
           <p className="font-medium">
             {t('wf.trip.backAtBase')}: <FacilityName facility={base} link={false} />
           </p>
-          <p className="text-xs text-muted tabular-nums">{t('wf.trip.atMinute', { t: formatMinutes(r.duration_min) })}</p>
+          <p className="text-xs text-muted tabular-nums">
+            {t('wf.trip.atMinute', { t: formatMinutes(r.duration_min) })}
+          </p>
         </div>
       </li>
     </ol>
@@ -366,7 +390,12 @@ export function TripPlan() {
   const role = useAuth((s) => s.user?.role)
   const allowed = !!role && PLAN_ROLES.has(role)
   const [includeProposed, setIncludeProposed] = useState(false)
-  const plan = useRoutingPlan(includeProposed, { enabled: allowed, keepPrevious: true, staleTime: 30_000, retry: false })
+  const plan = useRoutingPlan(includeProposed, {
+    enabled: allowed,
+    keepPrevious: true,
+    staleTime: 30_000,
+    retry: false,
+  })
   const data = plan.data
   const [vanId, setVanId] = useState<number | null>(null)
   const vans = useMemo(() => data?.vehicles ?? [], [data])
@@ -378,11 +407,7 @@ export function TripPlan() {
   if (!allowed)
     return (
       <div className="rounded-xl border border-line bg-surface">
-        <EmptyState
-          icon={Lock}
-          title={t('wf.trip.noAccessTitle')}
-          description={t('wf.trip.noAccessBody')}
-        />
+        <EmptyState icon={Lock} title={t('wf.trip.noAccessTitle')} description={t('wf.trip.noAccessBody')} />
       </div>
     )
 
@@ -446,7 +471,12 @@ export function TripPlan() {
         <div className="grid gap-4 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
           <SectionCard title={t('wf.trip.vanList')} className="self-start" bodyClassName="space-y-2">
             {vans.map((r) => (
-              <VanRow key={r.vehicle.id} r={r} selected={r.vehicle.id === selected.vehicle.id} onSelect={() => setVanId(r.vehicle.id)} />
+              <VanRow
+                key={r.vehicle.id}
+                r={r}
+                selected={r.vehicle.id === selected.vehicle.id}
+                onSelect={() => setVanId(r.vehicle.id)}
+              />
             ))}
             {data.idle_vehicles.length > 0 && (
               <div className="pt-1 text-xs text-muted">
@@ -458,7 +488,9 @@ export function TripPlan() {
                   {data.idle_vehicles.map((v) => (
                     <li key={v.code}>
                       <Badge tone="neutral">
-                        {v.cold_chain ? <Snowflake className="size-3.5" aria-label={t('wf.trip.coldVan')} role="img" /> : null}
+                        {v.cold_chain ? (
+                          <Snowflake className="size-3.5" aria-label={t('wf.trip.coldVan')} role="img" />
+                        ) : null}
                         {v.code}
                       </Badge>
                     </li>

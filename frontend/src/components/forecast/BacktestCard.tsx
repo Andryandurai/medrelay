@@ -46,20 +46,32 @@ function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: 
   )
 }
 
-export function BacktestCard({ facilityId, medicineId, className }: { facilityId: number; medicineId: number; className?: string }) {
+export function BacktestCard({
+  facilityId,
+  medicineId,
+  className,
+}: {
+  facilityId: number
+  medicineId: number
+  className?: string
+}) {
   const { t } = useTranslation()
   const q = useModelBacktest(facilityId, medicineId)
   const b = isBacktest(q.data) ? q.data : undefined
   const missing = q.isError && isApiError(q.error) && (q.error.status === 404 || q.error.status === 409)
 
   const folds = b?.folds?.length ?? 0
-  const description = b
-    ? t('fcBacktest.description', { folds, h: b.horizon_days, n: b.n_points })
-    : undefined
+  const description = b ? t('fcBacktest.description', { folds, h: b.horizon_days, n: b.n_points }) : undefined
   const m = b?.metrics
   const before = b?.before_calibration
-  const ba = (x: number | null | undefined, y: number | null | undefined, f: (v: number | null | undefined) => string) =>
-    typeof x === 'number' && typeof y === 'number' && x !== y ? t('fcBacktest.beforeAfter', { before: f(x), after: f(y) }) : f(y)
+  const ba = (
+    x: number | null | undefined,
+    y: number | null | undefined,
+    f: (v: number | null | undefined) => string,
+  ) =>
+    typeof x === 'number' && typeof y === 'number' && x !== y
+      ? t('fcBacktest.beforeAfter', { before: f(x), after: f(y) })
+      : f(y)
   const pct1 = (v: number | null | undefined) => formatPercent(v ?? null, 1)
   // Fixed three decimals so the scoreboard column lines up (0.150, not 0.15).
   const num3 = (v: number | null | undefined) => (typeof v === 'number' && Number.isFinite(v) ? v.toFixed(3) : '—')
@@ -78,7 +90,10 @@ export function BacktestCard({ facilityId, medicineId, className }: { facilityId
       description={description}
       className={className}
       actions={
-        <Link to={backtestViewerHref(facilityId, medicineId)} className={buttonClasses('ghost', 'sm', 'text-brand-ink')}>
+        <Link
+          to={backtestViewerHref(facilityId, medicineId)}
+          className={buttonClasses('ghost', 'sm', 'text-brand-ink')}
+        >
           {t('fcBacktest.openViewer')}
           <ArrowRight className="size-4" aria-hidden />
         </Link>
@@ -101,10 +116,26 @@ export function BacktestCard({ facilityId, medicineId, className }: { facilityId
           </div>
 
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-            <Stat label={t('fcBacktest.pinball')} hint={t('fcBacktest.pinballHint')} value={ba(before?.pinball_mean, m.pinball_mean, num3)} />
-            <Stat label={t('fcBacktest.p90cov')} hint={t('fcBacktest.covHint')} value={ba(before?.coverage_p90, m.coverage_p90, pct1)} />
-            <Stat label={t('fcBacktest.p10cov')} hint={t('fcBacktest.covHint')} value={ba(before?.coverage_p10, m.coverage_p10, pct1)} />
-            <Stat label={t('fcBacktest.fva')} hint={t('fcBacktest.fvaHint')} value={formatSignedPercent(m.fva_pct, 1)} />
+            <Stat
+              label={t('fcBacktest.pinball')}
+              hint={t('fcBacktest.pinballHint')}
+              value={ba(before?.pinball_mean, m.pinball_mean, num3)}
+            />
+            <Stat
+              label={t('fcBacktest.p90cov')}
+              hint={t('fcBacktest.covHint')}
+              value={ba(before?.coverage_p90, m.coverage_p90, pct1)}
+            />
+            <Stat
+              label={t('fcBacktest.p10cov')}
+              hint={t('fcBacktest.covHint')}
+              value={ba(before?.coverage_p10, m.coverage_p10, pct1)}
+            />
+            <Stat
+              label={t('fcBacktest.fva')}
+              hint={t('fcBacktest.fvaHint')}
+              value={formatSignedPercent(m.fva_pct, 1)}
+            />
             <Stat label={t('fcBacktest.crps')} hint={t('fcBacktest.crpsHint')} value={num3(m.crps)} />
             <Stat label={t('fcBacktest.mase')} hint={t('fcBacktest.maseHint')} value={formatNumber(m.mase, 2)} />
             <Stat label={t('fcBacktest.wape')} value={formatPercent(m.wape, 1)} />
@@ -115,8 +146,14 @@ export function BacktestCard({ facilityId, medicineId, className }: { facilityId
           {b.dm_vs_naive && typeof p === 'number' && (
             <div className="space-y-1">
               <Badge tone={sig ? 'brand' : 'neutral'} className="whitespace-normal">
-                {sig ? <CircleCheck className="size-3.5" aria-hidden /> : <CircleSlash className="size-3.5" aria-hidden />}
-                {sig ? t('fcBacktest.dmSig', { p: formatNumber(p, 3) }) : t('fcBacktest.dmNot', { p: formatNumber(p, 3) })}
+                {sig ? (
+                  <CircleCheck className="size-3.5" aria-hidden />
+                ) : (
+                  <CircleSlash className="size-3.5" aria-hidden />
+                )}
+                {sig
+                  ? t('fcBacktest.dmSig', { p: formatNumber(p, 3) })
+                  : t('fcBacktest.dmNot', { p: formatNumber(p, 3) })}
               </Badge>
               <p className="text-xs text-muted">{t('fcBacktest.dmNote', { n: b.n_points })}</p>
             </div>
@@ -148,9 +185,16 @@ export function BacktestCard({ facilityId, medicineId, className }: { facilityId
                 {ranked.map((c) => (
                   <tr
                     key={c.model}
-                    className={cn('border-b border-line last:border-0', c.selected && 'bg-brand-soft/60 font-semibold', !c.eligible && 'text-muted')}
+                    className={cn(
+                      'border-b border-line last:border-0',
+                      c.selected && 'bg-brand-soft/60 font-semibold',
+                      !c.eligible && 'text-muted',
+                    )}
                   >
-                    <th scope="row" className={cn('py-1.5 pr-3 text-left', c.selected ? 'font-semibold' : 'font-normal')}>
+                    <th
+                      scope="row"
+                      className={cn('py-1.5 pr-3 text-left', c.selected ? 'font-semibold' : 'font-normal')}
+                    >
                       <span className="inline-flex items-center gap-1.5">
                         {c.name}
                         {c.selected && <Badge tone="brand">{t('fcBacktest.chosen')}</Badge>}
@@ -161,9 +205,17 @@ export function BacktestCard({ facilityId, medicineId, className }: { facilityId
                     <td className="px-2 py-1.5 text-right tabular-nums">{pct1(c.coverage_p90)}</td>
                     <td className="py-1.5 pl-2 text-center">
                       {c.eligible ? (
-                        <CircleCheck role="img" className="mx-auto size-4 text-brand" aria-label={t('fcBacktest.allowedYes', { cls })} />
+                        <CircleCheck
+                          role="img"
+                          className="mx-auto size-4 text-brand"
+                          aria-label={t('fcBacktest.allowedYes', { cls })}
+                        />
                       ) : (
-                        <CircleSlash role="img" className="mx-auto size-4 text-subtle" aria-label={t('fcBacktest.allowedNo', { cls })} />
+                        <CircleSlash
+                          role="img"
+                          className="mx-auto size-4 text-subtle"
+                          aria-label={t('fcBacktest.allowedNo', { cls })}
+                        />
                       )}
                     </td>
                   </tr>

@@ -35,7 +35,11 @@ type Risk = { level: string; days_p50: number | null; days_of_cover: number | nu
 /** Screenshot into docs/screenshots, after closing any toasts so they do not cover the page. */
 async function shot(page: Page, name: string) {
   const dismiss = page.getByRole('button', { name: 'Dismiss', exact: true })
-  for (let i = 0; i < 10 && (await dismiss.count()) > 0; i++) await dismiss.first().click().catch(() => {})
+  for (let i = 0; i < 10 && (await dismiss.count()) > 0; i++)
+    await dismiss
+      .first()
+      .click()
+      .catch(() => {})
   await page.mouse.move(0, 0) // no hover state or tooltip in the capture
   await page.waitForTimeout(300)
   await page.screenshot({ path: path.join(SHOTS, name) })
@@ -114,7 +118,9 @@ test('demo flow, steps 1-8', async ({ page, request }) => {
   // ---- Step 3: A x X medicine detail
   await rowAX.first().click()
   await expect(page).toHaveURL(new RegExp(`/medicine/${ids.A.id}/${ids.X.id}$`))
-  const risk = (await apiGet<Risk[]>(request, admin, `/risks?facility_id=${ids.A.id}&medicine_id=${ids.X.id}&limit=1`))[0]
+  const risk = (
+    await apiGet<Risk[]>(request, admin, `/risks?facility_id=${ids.A.id}&medicine_id=${ids.X.id}&limit=1`)
+  )[0]
   expect(risk.level).toBe('CRITICAL')
   expect(risk.days_p50).not.toBeNull()
   expect(risk.days_p50!).toBeGreaterThanOrEqual(2)
@@ -185,7 +191,8 @@ test('demo flow, steps 1-8', async ({ page, request }) => {
   await quickSwitch(page, 'Pharmacist B')
   await expect(main).toContainText(ids.B.name) // facility-focused subtitle / focus link
   await navLink(page, 'Transfers').click()
-  const card = (p: Proposal) => main.getByRole('article', { name: new RegExp(`${p.from_facility.name} → ${p.to_facility.name}`) })
+  const card = (p: Proposal) =>
+    main.getByRole('article', { name: new RegExp(`${p.from_facility.name} → ${p.to_facility.name}`) })
   await card(pBA!).getByRole('button', { name: 'Dispatch' }).click()
   await expect(page.getByText('Transfer dispatched').first()).toBeVisible()
   await expect(main.getByRole('region', { name: /Dispatched/ })).toContainText(ids.A.name)
@@ -201,7 +208,10 @@ test('demo flow, steps 1-8', async ({ page, request }) => {
   await card(pBA!).getByRole('button', { name: 'Receive' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toBeVisible()
-  await dialog.getByRole('button', { name: /Confirm receipt|Receive/ }).last().click()
+  await dialog
+    .getByRole('button', { name: /Confirm receipt|Receive/ })
+    .last()
+    .click()
   await expect(page.getByText('Receipt confirmed').first()).toBeVisible()
   await expect(main.getByRole('region', { name: /Received/ })).toContainText(ids.A.name)
 
@@ -217,7 +227,9 @@ test('demo flow, steps 1-8', async ({ page, request }) => {
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await main.getByRole('button', { name: '+7 days' }).click()
   await expect(main.getByText('16 Dec 2026').first()).toBeVisible({ timeout: 120_000 })
-  const after = (await apiGet<Risk[]>(request, admin, `/risks?facility_id=${ids.A.id}&medicine_id=${ids.X.id}&limit=1`))[0]
+  const after = (
+    await apiGet<Risk[]>(request, admin, `/risks?facility_id=${ids.A.id}&medicine_id=${ids.X.id}&limit=1`)
+  )[0]
   expect(after?.level ?? 'LOW').not.toBe('CRITICAL')
   await settle(page)
   await shot(page, '06-time-machine.png')

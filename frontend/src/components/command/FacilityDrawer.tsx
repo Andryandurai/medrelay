@@ -58,7 +58,9 @@ export function FacilityDrawer({ facility, onClose }: { facility: FacilitySummar
           <dl className="grid grid-cols-2 gap-3 text-sm">
             <div>
               <dt className="text-xs text-subtle">{t('command.drawer.type')}</dt>
-              <dd className="font-medium">{t(`command.facilityType.${facility.type}`, { defaultValue: facility.type })}</dd>
+              <dd className="font-medium">
+                {t(`command.facilityType.${facility.type}`, { defaultValue: facility.type })}
+              </dd>
             </div>
             <div>
               <dt className="text-xs text-subtle">{t('command.drawer.coldChain')}</dt>
@@ -94,7 +96,9 @@ export function FacilityDrawer({ facility, onClose }: { facility: FacilitySummar
           </dl>
 
           <div>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">{t('command.drawer.riskCounts')}</h3>
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+              {t('command.drawer.riskCounts')}
+            </h3>
             <ul className="flex flex-wrap gap-2">
               {LEVELS.map((l) => (
                 <li key={l} className="inline-flex items-center gap-1 text-sm">
@@ -106,7 +110,9 @@ export function FacilityDrawer({ facility, onClose }: { facility: FacilitySummar
           </div>
 
           <div>
-            <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">{t('command.drawer.topRisks')}</h3>
+            <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+              {t('command.drawer.topRisks')}
+            </h3>
             {rq.isLoading ? (
               <SkeletonText lines={4} />
             ) : rq.isError ? (

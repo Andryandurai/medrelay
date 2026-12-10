@@ -129,12 +129,16 @@ describe('command centre helpers', () => {
 
   it('maps briefing actions to in-app routes', () => {
     const item = { facility: fac, medicine: med }
-    expect(briefingHref({ ...item, action: { type: 'OPEN_PROPOSAL', id: '42', label: '' } })).toBe('/redistribution?proposal=42')
-    expect(briefingHref({ ...item, action: { type: 'OPEN_RISK', id: '11', label: '' } })).toBe('/medicine/1/7')
-    expect(briefingHref({ ...item, action: { type: 'OPEN_EXPIRY', id: null, label: '' } })).toBe('/expiry?facility_id=1')
-    expect(briefingHref({ facility: null, medicine: null, action: { type: 'OPEN_PROCUREMENT', id: null, label: '' } })).toBe(
-      '/procurement',
+    expect(briefingHref({ ...item, action: { type: 'OPEN_PROPOSAL', id: '42', label: '' } })).toBe(
+      '/redistribution?proposal=42',
     )
+    expect(briefingHref({ ...item, action: { type: 'OPEN_RISK', id: '11', label: '' } })).toBe('/medicine/1/7')
+    expect(briefingHref({ ...item, action: { type: 'OPEN_EXPIRY', id: null, label: '' } })).toBe(
+      '/expiry?facility_id=1',
+    )
+    expect(
+      briefingHref({ facility: null, medicine: null, action: { type: 'OPEN_PROCUREMENT', id: null, label: '' } }),
+    ).toBe('/procurement')
   })
 })
 

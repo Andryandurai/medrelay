@@ -30,7 +30,15 @@ function signed(n: number | null): string {
   return `${n > 0 ? '+' : ''}${formatNumber(n)}`
 }
 
-export function StatusChip({ status, applicable, rowsError }: { status: string; applicable: boolean; rowsError: number }) {
+export function StatusChip({
+  status,
+  applicable,
+  rowsError,
+}: {
+  status: string
+  applicable: boolean
+  rowsError: number
+}) {
   const { t } = useTranslation()
   if (status === 'APPLIED')
     return (
@@ -46,8 +54,7 @@ export function StatusChip({ status, applicable, rowsError }: { status: string; 
         {t('dataTrust.report.status.REJECTED')}
       </Badge>
     )
-  if (status === 'APPLYING')
-    return <Badge tone="neutral">{t('dataTrust.report.status.APPLYING')}</Badge>
+  if (status === 'APPLYING') return <Badge tone="neutral">{t('dataTrust.report.status.APPLYING')}</Badge>
   if (applicable)
     return (
       <Badge tone="brand">
@@ -179,8 +186,34 @@ function EffectCell({ kind, row }: { kind: string; row: Row }) {
 function reportCsv(report: UploadReport): string {
   const stock = report.kind === 'stock_count'
   const head = stock
-    ? ['row', 'status', 'facility_code', 'medicine_code', 'lot_no', 'counted_qty', 'count_date', 'codes', 'messages', 'action', 'book_at_count', 'variance', 'new_qty', 'value_inr']
-    : ['row', 'status', 'facility_code', 'medicine_code', 'date', 'qty_issued', 'unmet_qty', 'codes', 'messages', 'action']
+    ? [
+        'row',
+        'status',
+        'facility_code',
+        'medicine_code',
+        'lot_no',
+        'counted_qty',
+        'count_date',
+        'codes',
+        'messages',
+        'action',
+        'book_at_count',
+        'variance',
+        'new_qty',
+        'value_inr',
+      ]
+    : [
+        'row',
+        'status',
+        'facility_code',
+        'medicine_code',
+        'date',
+        'qty_issued',
+        'unmet_qty',
+        'codes',
+        'messages',
+        'action',
+      ]
   const lines = [head.join(',')]
   for (const r of report.rows as Row[]) {
     const issues = [...(r.errors ?? []), ...(r.warnings ?? [])]
@@ -193,10 +226,13 @@ function reportCsv(report: UploadReport): string {
       ? [e?.action, num(e?.system_qty_at_count), num(e?.variance), num(e?.new_qty), num(e?.value_inr)]
       : [e?.action]
     lines.push(
-      [...base, issues.map((i) => i.code).join(' '), issues.map((i) => i.message).join(' | '), ...tail].map(csvCell).join(','),
+      [...base, issues.map((i) => i.code).join(' '), issues.map((i) => i.message).join(' | '), ...tail]
+        .map(csvCell)
+        .join(','),
     )
   }
-  for (const f of report.file_errors ?? []) lines.push(['file', 'ERROR', '', '', '', '', '', f.code, f.message].map(csvCell).join(','))
+  for (const f of report.file_errors ?? [])
+    lines.push(['file', 'ERROR', '', '', '', '', '', f.code, f.message].map(csvCell).join(','))
   return `${lines.join('\r\n')}\r\n`
 }
 
@@ -280,7 +316,9 @@ export function UploadReportView({
             {[
               report.uploaded_by_name,
               formatDateTime(utcTs(report.created_at), i18n.language),
-              report.sim_date ? t('dataTrust.report.simDate', { date: formatDate(report.sim_date, i18n.language) }) : null,
+              report.sim_date
+                ? t('dataTrust.report.simDate', { date: formatDate(report.sim_date, i18n.language) })
+                : null,
               sha ? `SHA-256 ${shortHash(sha, 6)}` : null,
             ]
               .filter(Boolean)
@@ -299,7 +337,12 @@ export function UploadReportView({
             </Button>
           )}
           {canApply && (
-            <Button size="sm" disabled={!report.applicable} loading={apply.isPending} onClick={() => setConfirming(true)}>
+            <Button
+              size="sm"
+              disabled={!report.applicable}
+              loading={apply.isPending}
+              onClick={() => setConfirming(true)}
+            >
               {!apply.isPending && <Play className="size-4" aria-hidden />}
               {t('dataTrust.report.apply')}
             </Button>
@@ -323,7 +366,9 @@ export function UploadReportView({
           <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
           {t('dataTrust.report.sameFile', {
             id: report.same_file_as.id,
-            status: t(`dataTrust.report.status.${report.same_file_as.status}`, { defaultValue: report.same_file_as.status }),
+            status: t(`dataTrust.report.status.${report.same_file_as.status}`, {
+              defaultValue: report.same_file_as.status,
+            }),
           })}
         </p>
       )}
@@ -355,7 +400,9 @@ export function UploadReportView({
         <div className="rounded-lg border border-brand/40 bg-brand-soft/40 p-3 text-sm" role="status">
           <p className="flex items-center gap-2 font-semibold text-ink">
             <CircleCheck className="size-4 text-brand-ink" aria-hidden />
-            {t('dataTrust.report.appliedTitle', { time: formatDateTime(utcTs(typeof applied.at === 'string' ? applied.at : null), i18n.language) })}
+            {t('dataTrust.report.appliedTitle', {
+              time: formatDateTime(utcTs(typeof applied.at === 'string' ? applied.at : null), i18n.language),
+            })}
           </p>
           <p className="mt-1 text-muted tabular-nums">
             {stock
@@ -420,11 +467,17 @@ export function UploadReportView({
             {codes.map(([code, n]) => (
               <li key={code}>
                 <Badge tone={errorCodes.has(code) ? 'critical' : 'outline'} className="font-mono text-[11px]">
-                  {errorCodes.has(code) ? <X className="size-3" aria-hidden /> : <TriangleAlert className="size-3" aria-hidden />}
+                  {errorCodes.has(code) ? (
+                    <X className="size-3" aria-hidden />
+                  ) : (
+                    <TriangleAlert className="size-3" aria-hidden />
+                  )}
                   {code} × {n}
                   <span className="sr-only">
                     {' '}
-                    {errorCodes.has(code) ? t('dataTrust.report.filter.ERROR_one') : t('dataTrust.report.filter.WARNING_one')}
+                    {errorCodes.has(code)
+                      ? t('dataTrust.report.filter.ERROR_one')
+                      : t('dataTrust.report.filter.WARNING_one')}
                   </span>
                 </Badge>
               </li>
@@ -435,7 +488,11 @@ export function UploadReportView({
 
       {rows.length > 0 && (
         <div>
-          <div className="flex flex-wrap items-center gap-1" role="group" aria-label={t('dataTrust.report.filterLabel')}>
+          <div
+            className="flex flex-wrap items-center gap-1"
+            role="group"
+            aria-label={t('dataTrust.report.filterLabel')}
+          >
             {(['all', 'ERROR', 'WARNING', 'OK'] as Filter[]).map((f) => (
               <button
                 key={f}

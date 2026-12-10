@@ -47,7 +47,10 @@ export function RequestTransferDialog({ request, onClose }: { request: TransferR
           ? t('wf.availability.createdHint', { id: p.id })
           : t('wf.availability.createdFailedChecks', { id: p.id }),
         tone: p.all_passed ? 'success' : 'info',
-        action: { label: t('wf.availability.open'), onClick: () => navigate(`/redistribution?proposal=${p.id}&status=all`) },
+        action: {
+          label: t('wf.availability.open'),
+          onClick: () => navigate(`/redistribution?proposal=${p.id}&status=all`),
+        },
       })
       onClose()
     } catch (e) {

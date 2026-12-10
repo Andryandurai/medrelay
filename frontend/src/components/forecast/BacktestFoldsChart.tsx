@@ -4,14 +4,30 @@
 // Props: folds (BacktestFold[]), className. No animation; the figure carries a text summary (aria-label).
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import type { BacktestFold } from '@/api/types'
 import { formatDate, formatNumber, formatShortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useChartColors } from './useChartColors'
 import './backtestStrings'
 
-type Row = { date: string; actual: number | null; band: [number, number] | null; p50: number | null; naive: number | null }
+type Row = {
+  date: string
+  actual: number | null
+  band: [number, number] | null
+  p50: number | null
+  naive: number | null
+}
 
 export function buildFoldRows(folds: BacktestFold[] | null | undefined): Row[] {
   const rows: Row[] = []
@@ -95,16 +111,44 @@ export function BacktestFoldsChart({ folds, className }: { folds: BacktestFold[]
               axisLine={false}
               allowDecimals={false}
               domain={[0, 'auto']}
-              label={{ value: t('forecast.unitsPerDay'), angle: -90, position: 'insideLeft', fill: c.subtle, fontSize: 11, dy: 40 }}
+              label={{
+                value: t('forecast.unitsPerDay'),
+                angle: -90,
+                position: 'insideLeft',
+                fill: c.subtle,
+                fontSize: 11,
+                dy: 40,
+              }}
             />
             <Tooltip
-              contentStyle={{ background: c.surface, border: `1px solid ${c.line}`, borderRadius: 8, fontSize: 12, color: c.ink }}
+              contentStyle={{
+                background: c.surface,
+                border: `1px solid ${c.line}`,
+                borderRadius: 8,
+                fontSize: 12,
+                color: c.ink,
+              }}
               labelStyle={{ color: c.ink, fontWeight: 600 }}
               labelFormatter={(d) => formatDate(String(d), lang)}
               formatter={(v, name) => [fmt(v), name]}
             />
-            <Area dataKey="band" name="P10–P90" stroke="none" fill={c.brand} fillOpacity={0.18} isAnimationActive={false} />
-            <Line dataKey="naive" name={t('fcBacktest.naive')} stroke={c.subtle} strokeWidth={1.5} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
+            <Area
+              dataKey="band"
+              name="P10–P90"
+              stroke="none"
+              fill={c.brand}
+              fillOpacity={0.18}
+              isAnimationActive={false}
+            />
+            <Line
+              dataKey="naive"
+              name={t('fcBacktest.naive')}
+              stroke={c.subtle}
+              strokeWidth={1.5}
+              strokeDasharray="4 3"
+              dot={false}
+              isAnimationActive={false}
+            />
             <Line dataKey="p50" name="P50" stroke={c.brand} strokeWidth={2} dot={false} isAnimationActive={false} />
             <Line
               dataKey="actual"

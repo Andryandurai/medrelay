@@ -4,7 +4,8 @@ import { addStrings } from './addStrings'
 addStrings(
   {
     audit: {
-      description: 'Every approval, rejection, dispatch, receipt, setting change and simulation action, with who did it and what changed.',
+      description:
+        'Every approval, rejection, dispatch, receipt, setting change and simulation action, with who did it and what changed.',
       entity: 'Entity',
       allEntities: 'All entities',
       user: 'User',

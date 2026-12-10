@@ -18,7 +18,8 @@ const en = {
       SUPERSEDED: 'Superseded',
     },
     studio: {
-      description: 'Engine proposals to move stock from where it is idle to where it will run out. A person approves every move.',
+      description:
+        'Engine proposals to move stock from where it is idle to where it will run out. A person approves every move.',
       proposals: 'Proposals',
       filters: 'Filters',
       medicine: 'Medicine',
@@ -76,7 +77,8 @@ const en = {
       userSource: 'Requested by a user',
       requestedBy: 'Requested by {{name}}',
       priority: 'Priority',
-      priorityHint: 'Ranks proposals by shortage covered (weighted by medicine importance, VED), plus waste avoided, minus trip cost.',
+      priorityHint:
+        'Ranks proposals by shortage covered (weighted by medicine importance, VED), plus waste avoided, minus trip cost.',
       priorityHow: 'How priority is ranked',
       clockNote: 'The simulated clock never approves for you: while proposals wait, risks keep building.',
       approvedLine: '{{qty}} · {{from}} → {{to}}',
@@ -90,7 +92,8 @@ const en = {
       list: 'Proposal list',
     },
     transfers: {
-      description: 'Every approved transfer from approval to receipt. Dispatch and receive are confirmed by the facilities.',
+      description:
+        'Every approved transfer from approval to receipt. Dispatch and receive are confirmed by the facilities.',
       colApproved: 'Approved',
       colMoving: 'Dispatched / In transit',
       colDone: 'Received / Closed',
@@ -122,7 +125,8 @@ const en = {
       dispatchDesc: 'Confirms that the stock has left {{from}}.',
       cancel: 'Cancel transfer',
       cancelTitle: 'Cancel this approved transfer?',
-      cancelDesc: 'The reserved stock at {{from}} is released and nothing is sent. The reason is recorded in the audit log.',
+      cancelDesc:
+        'The reserved stock at {{from}} is released and nothing is sent. The reason is recorded in the audit log.',
       cancelPlaceholder: 'Why is this transfer cancelled?',
       cancelled: 'Transfer cancelled',
       emptyApproved: 'Approve a proposal in the Redistribution Studio to start a transfer.',
@@ -145,7 +149,8 @@ const en = {
       continueAs: 'Continue as {{name}}',
     },
     availability: {
-      description: 'Find the nearest facilities that can share a medicine without dropping below their own safety stock.',
+      description:
+        'Find the nearest facilities that can share a medicine without dropping below their own safety stock.',
       medicine: 'Medicine',
       searchPlaceholder: 'Search medicines…',
       pickMedicine: 'Choose a medicine',
@@ -180,7 +185,8 @@ const en = {
       resultsCount_other: '{{count}} facilities',
     },
     procurement: {
-      description: 'Max-min reorder suggestions with safety stock, prioritised by VED and ABC within a budget. Transfers are tried before purchase.',
+      description:
+        'Max-min reorder suggestions with safety stock, prioritised by VED and ABC within a budget. Transfers are tried before purchase.',
       budget: 'Budget',
       budgetHint: 'Drag to see what the budget funds. Default from Settings.',
       reset: 'Reset to default',
@@ -239,7 +245,8 @@ const en = {
     // Optimiser (docs/engines/optim.md): Studio "Alternatives considered" + optimiser strip, Transfers trip plan.
     alt: {
       title: 'Alternatives considered',
-      description: 'Other facilities holding this medicine, nearest first, and the first optimiser rule each one fails.',
+      description:
+        'Other facilities holding this medicine, nearest first, and the first optimiser rule each one fails.',
       chosen: 'Chosen donor',
       listAria: 'Donors not chosen',
       nearer: 'Nearer than the chosen donor',
@@ -248,7 +255,8 @@ const en = {
       none: 'No other facility held this medicine for this receiver.',
       noneUser: 'Requested by a user: the optimiser did not compare donors for this proposal.',
       redacted: 'Stock details of other facilities are visible to network roles only.',
-      method: 'Feasible donors are priced by re-solving the optimiser with that trip forced; the difference is the cost of choosing it.',
+      method:
+        'Feasible donors are priced by re-solving the optimiser with that trip forced; the difference is the cost of choosing it.',
       notProven: 'Chosen donor not proven best',
       estimate: 'Estimate (re-solve budget used up)',
       reason: {
@@ -310,7 +318,8 @@ const en = {
       same: 'same',
       tradeoff:
         'CP-SAT minimises one weighted total (shortfall × VED weight, waste, trip cost, trips), so it may accept a little more of one term to save more of another.',
-      weights: 'Weights: shortfall {{alpha}} × VED ({{v}} / {{e}} / {{d}}), waste {{beta}}, trip cost {{gamma}} per ₹, {{delta}} per trip.',
+      weights:
+        'Weights: shortfall {{alpha}} × VED ({{v}} / {{e}} / {{d}}), waste {{beta}}, trip cost {{gamma}} per ₹, {{delta}} per trip.',
       pricing: 'Alternatives: {{rows}} rows, {{resolves}} forced re-solves, {{estimates}} estimates.',
       step: 'Optimise step {{ms}}, including the alternatives pricing.',
       fallback_one: '{{count}} medicine was solved by the greedy fallback.',
@@ -323,11 +332,13 @@ const en = {
       tabBoard: 'Board',
       tabPlan: 'Trip plan',
       title: "Today's trip plan",
-      description: 'Approved transfers bundled into multi-stop van routes. Advisory: each transfer is still dispatched on its own.',
+      description:
+        'Approved transfers bundled into multi-stop van routes. Advisory: each transfer is still dispatched on its own.',
       includeProposed: 'Include proposals (planning mode)',
       includeProposedHint: 'Adds transfers still awaiting approval, to see what a full day would need.',
       noAccessTitle: 'Trip planning is for logistics roles',
-      noAccessBody: 'Admins, district officers and the warehouse plan van routes. You can follow every transfer on the board.',
+      noAccessBody:
+        'Admins, district officers and the warehouse plan van routes. You can follow every transfer on the board.',
       emptyTitle: 'No approved transfers to plan',
       emptyBody: 'Approve proposals in the Redistribution Studio, or switch on planning mode to include proposals.',
       showPlanning: 'Plan with today’s proposals',
@@ -342,8 +353,10 @@ const en = {
       tripsLine_one: '{{plan}} van vs {{base}} direct trips',
       tripsLine_other: '{{plan}} vans vs {{base}} direct trips',
       baseline: 'Baseline',
-      bundlingOnly_one: '{{count}} transfer can only be served inside a bundle (its direct road is closed), so the savings are understated.',
-      bundlingOnly_other: '{{count}} transfers can only be served inside a bundle (their direct road is closed), so the savings are understated.',
+      bundlingOnly_one:
+        '{{count}} transfer can only be served inside a bundle (its direct road is closed), so the savings are understated.',
+      bundlingOnly_other:
+        '{{count}} transfers can only be served inside a bundle (their direct road is closed), so the savings are understated.',
       provenOptimal: 'Proven optimal',
       provenHint: 'Every assignment and visit order was enumerated: no cheaper plan exists for this model.',
       localOptimum: 'Best plan found (no optimality bound)',
@@ -391,10 +404,12 @@ const en = {
       noteCost: 'Cost model fitted on {{n}} routes: {{fixed}} per van + {{perKm}} per km (R² {{r2}}).',
       noteSolver: 'Solver: {{method}} · status {{status}}.',
       noteCompare: 'Same transfers, other methods: OR-Tools {{ortools}} · heuristic {{heuristic}} · exact {{exact}}.',
-      noteOptimal: 'Optimality is proven only for small plans, by exact enumeration; larger plans are a local optimum with no bound.',
+      noteOptimal:
+        'Optimality is proven only for small plans, by exact enumeration; larger plans are a local optimum with no bound.',
       noteAdvisory:
         'The plan is computed on request and not stored. One shift and one route per van; driver breaks and facility time windows are not modelled.',
-      noteSavings: 'Savings compare with the baseline above; with several depots or tight shifts they are measured, not guaranteed.',
+      noteSavings:
+        'Savings compare with the baseline above; with several depots or tight shifts they are measured, not guaranteed.',
       simulated: 'Simulated data',
       notAvailable: 'not run',
     },
@@ -418,7 +433,8 @@ const ta: Widen<typeof en> = {
       SUPERSEDED: 'மாற்றப்பட்டது',
     },
     studio: {
-      description: 'பயன்படாமல் உள்ள இடத்திலிருந்து தீரப்போகும் இடத்துக்கு இருப்பை நகர்த்தும் பரிந்துரைகள். ஒவ்வொரு நகர்வையும் ஒருவர் அனுமதிக்கிறார்.',
+      description:
+        'பயன்படாமல் உள்ள இடத்திலிருந்து தீரப்போகும் இடத்துக்கு இருப்பை நகர்த்தும் பரிந்துரைகள். ஒவ்வொரு நகர்வையும் ஒருவர் அனுமதிக்கிறார்.',
       proposals: 'பரிந்துரைகள்',
       filters: 'வடிகட்டிகள்',
       medicine: 'மருந்து',
@@ -476,9 +492,11 @@ const ta: Widen<typeof en> = {
       userSource: 'பயனர் கோரியது',
       requestedBy: '{{name}} கோரியது',
       priority: 'முன்னுரிமை',
-      priorityHint: 'ஈடுசெய்யும் பற்றாக்குறை (மருந்தின் முக்கியத்துவம், VED அடிப்படையில் எடையிடப்பட்டது), தவிர்க்கப்படும் வீணாக்கம் ஆகியவற்றைக் கூட்டி, பயணச் செலவைக் கழித்து பரிந்துரைகளை வரிசைப்படுத்துகிறது.',
+      priorityHint:
+        'ஈடுசெய்யும் பற்றாக்குறை (மருந்தின் முக்கியத்துவம், VED அடிப்படையில் எடையிடப்பட்டது), தவிர்க்கப்படும் வீணாக்கம் ஆகியவற்றைக் கூட்டி, பயணச் செலவைக் கழித்து பரிந்துரைகளை வரிசைப்படுத்துகிறது.',
       priorityHow: 'முன்னுரிமை எவ்வாறு கணக்கிடப்படுகிறது',
-      clockNote: 'உருவகக் கடிகாரம் உங்களுக்காக ஒருபோதும் அனுமதிக்காது: முன்மொழிவுகள் காத்திருக்கும்போது அபாயங்கள் கூடிக்கொண்டே இருக்கும்.',
+      clockNote:
+        'உருவகக் கடிகாரம் உங்களுக்காக ஒருபோதும் அனுமதிக்காது: முன்மொழிவுகள் காத்திருக்கும்போது அபாயங்கள் கூடிக்கொண்டே இருக்கும்.',
       approvedLine: '{{qty}} · {{from}} → {{to}}',
       nextDispatch: 'அடுத்து: {{from}} அனுப்பும்.',
       actionsLabel: 'பரிந்துரைச் செயல்கள்',
@@ -580,7 +598,8 @@ const ta: Widen<typeof en> = {
       resultsCount_other: '{{count}} மையங்கள்',
     },
     procurement: {
-      description: 'பாதுகாப்பு இருப்புடன் கூடிய அதிகம்-குறைவு மறு ஆர்டர் பரிந்துரைகள், பட்ஜெட்டுக்குள் VED, ABC முன்னுரிமையுடன். வாங்கும் முன் இடமாற்றம் முயற்சிக்கப்படும்.',
+      description:
+        'பாதுகாப்பு இருப்புடன் கூடிய அதிகம்-குறைவு மறு ஆர்டர் பரிந்துரைகள், பட்ஜெட்டுக்குள் VED, ABC முன்னுரிமையுடன். வாங்கும் முன் இடமாற்றம் முயற்சிக்கப்படும்.',
       budget: 'பட்ஜெட்',
       budgetHint: 'பட்ஜெட் எதற்கு நிதியளிக்கிறது என்று காண இழுக்கவும். இயல்புநிலை அமைப்புகளிலிருந்து.',
       reset: 'இயல்புநிலைக்குத் திரும்பு',
@@ -647,7 +666,8 @@ const ta: Widen<typeof en> = {
       none: 'இந்தப் பெறுநருக்கு வேறு எந்த மையத்திலும் இந்த மருந்து இல்லை.',
       noneUser: 'பயனர் கோரியது: இந்தப் பரிந்துரைக்கு உகப்பாக்கி வழங்குநர்களை ஒப்பிடவில்லை.',
       redacted: 'பிற மையங்களின் இருப்பு விவரங்கள் வலையமைப்புப் பணிகளுக்கு மட்டுமே தெரியும்.',
-      method: 'சாத்தியமான வழங்குநர்கள், அந்தப் பயணத்தைக் கட்டாயப்படுத்தி உகப்பாக்கியை மீண்டும் தீர்த்து மதிப்பிடப்படுகின்றன; வேறுபாடே அதைத் தேர்ந்தெடுப்பதன் செலவு.',
+      method:
+        'சாத்தியமான வழங்குநர்கள், அந்தப் பயணத்தைக் கட்டாயப்படுத்தி உகப்பாக்கியை மீண்டும் தீர்த்து மதிப்பிடப்படுகின்றன; வேறுபாடே அதைத் தேர்ந்தெடுப்பதன் செலவு.',
       notProven: 'தேர்ந்த வழங்குநர் சிறந்தது என நிரூபிக்கப்படவில்லை',
       estimate: 'மதிப்பீடு (மீள்தீர்வு வரம்பு தீர்ந்தது)',
       reason: {
@@ -709,7 +729,8 @@ const ta: Widen<typeof en> = {
       same: 'சமம்',
       tradeoff:
         'CP-SAT ஒரே எடையிட்ட மொத்தத்தைக் குறைக்கிறது (பற்றாக்குறை × VED எடை, வீணாக்கம், பயணச் செலவு, பயணங்கள்); எனவே ஒரு கூறில் சிறிது கூடுதலை ஏற்று மற்றொன்றில் அதிகம் சேமிக்கலாம்.',
-      weights: 'எடைகள்: பற்றாக்குறை {{alpha}} × VED ({{v}} / {{e}} / {{d}}), வீணாக்கம் {{beta}}, பயணச் செலவு ₹ க்கு {{gamma}}, ஒரு பயணத்துக்கு {{delta}}.',
+      weights:
+        'எடைகள்: பற்றாக்குறை {{alpha}} × VED ({{v}} / {{e}} / {{d}}), வீணாக்கம் {{beta}}, பயணச் செலவு ₹ க்கு {{gamma}}, ஒரு பயணத்துக்கு {{delta}}.',
       pricing: 'மாற்றுகள்: {{rows}} வரிசைகள், {{resolves}} கட்டாய மீள்தீர்வுகள், {{estimates}} மதிப்பீடுகள்.',
       step: 'உகப்பாக்கப் படி {{ms}}, மாற்றுகளின் மதிப்பீடு உட்பட.',
       fallback_one: '{{count}} மருந்து பேராசை மாற்று முறையால் தீர்க்கப்பட்டது.',
@@ -722,11 +743,13 @@ const ta: Widen<typeof en> = {
       tabBoard: 'பலகை',
       tabPlan: 'பயணத் திட்டம்',
       title: 'இன்றைய பயணத் திட்டம்',
-      description: 'அனுமதிக்கப்பட்ட இடமாற்றங்கள் பல நிறுத்த வேன் வழிகளாகத் தொகுக்கப்படுகின்றன. ஆலோசனை மட்டுமே: ஒவ்வொரு இடமாற்றமும் தனியாகவே அனுப்பப்படும்.',
+      description:
+        'அனுமதிக்கப்பட்ட இடமாற்றங்கள் பல நிறுத்த வேன் வழிகளாகத் தொகுக்கப்படுகின்றன. ஆலோசனை மட்டுமே: ஒவ்வொரு இடமாற்றமும் தனியாகவே அனுப்பப்படும்.',
       includeProposed: 'பரிந்துரைகளையும் சேர் (திட்டமிடல் முறை)',
       includeProposedHint: 'அனுமதிக்காகக் காத்திருக்கும் இடமாற்றங்களையும் சேர்த்து, முழு நாளுக்கு என்ன தேவை என்று காட்டுகிறது.',
       noAccessTitle: 'பயணத் திட்டமிடல் சரக்குப் போக்குவரத்துப் பணிகளுக்கானது',
-      noAccessBody: 'நிர்வாகிகள், மாவட்ட அலுவலர்கள், கிடங்கு ஆகியோர் வேன் வழிகளைத் திட்டமிடுகின்றனர். ஒவ்வொரு இடமாற்றத்தையும் பலகையில் பின்தொடரலாம்.',
+      noAccessBody:
+        'நிர்வாகிகள், மாவட்ட அலுவலர்கள், கிடங்கு ஆகியோர் வேன் வழிகளைத் திட்டமிடுகின்றனர். ஒவ்வொரு இடமாற்றத்தையும் பலகையில் பின்தொடரலாம்.',
       emptyTitle: 'திட்டமிட அனுமதிக்கப்பட்ட இடமாற்றங்கள் இல்லை',
       emptyBody: 'மறுபங்கீட்டு அரங்கில் பரிந்துரைகளை அனுமதியுங்கள், அல்லது பரிந்துரைகளைச் சேர்க்க திட்டமிடல் முறையை இயக்குங்கள்.',
       showPlanning: 'இன்றைய பரிந்துரைகளுடன் திட்டமிடு',
@@ -741,8 +764,10 @@ const ta: Widen<typeof en> = {
       tripsLine_one: '{{plan}} வேன், நேரடியாக {{base}} பயணங்கள்',
       tripsLine_other: '{{plan}} வேன்கள், நேரடியாக {{base}} பயணங்கள்',
       baseline: 'ஒப்பீட்டு அடிப்படை',
-      bundlingOnly_one: '{{count}} இடமாற்றத்தை ஒரு தொகுப்புக்குள் மட்டுமே சேவை செய்ய முடியும் (நேரடி வழி மூடப்பட்டுள்ளது); எனவே சேமிப்பு குறைத்துக் காட்டப்படுகிறது.',
-      bundlingOnly_other: '{{count}} இடமாற்றங்களை ஒரு தொகுப்புக்குள் மட்டுமே சேவை செய்ய முடியும் (நேரடி வழிகள் மூடப்பட்டுள்ளன); எனவே சேமிப்பு குறைத்துக் காட்டப்படுகிறது.',
+      bundlingOnly_one:
+        '{{count}} இடமாற்றத்தை ஒரு தொகுப்புக்குள் மட்டுமே சேவை செய்ய முடியும் (நேரடி வழி மூடப்பட்டுள்ளது); எனவே சேமிப்பு குறைத்துக் காட்டப்படுகிறது.',
+      bundlingOnly_other:
+        '{{count}} இடமாற்றங்களை ஒரு தொகுப்புக்குள் மட்டுமே சேவை செய்ய முடியும் (நேரடி வழிகள் மூடப்பட்டுள்ளன); எனவே சேமிப்பு குறைத்துக் காட்டப்படுகிறது.',
       provenOptimal: 'உகந்தது என நிரூபணம்',
       provenHint: 'ஒவ்வொரு ஒதுக்கீடும் வருகை வரிசையும் கணக்கிடப்பட்டன: இந்த மாதிரியில் இதைவிடக் குறைந்த செலவுத் திட்டம் இல்லை.',
       localOptimum: 'கண்டறிந்த சிறந்த திட்டம் (உகப்பு வரம்பு இல்லை)',
@@ -789,11 +814,13 @@ const ta: Widen<typeof en> = {
         'வேன் கொள்ளளவு, குளிர் சங்கிலி, {{cold}} குளிர்ப் பெட்டி வரம்பு, {{shift}} பணிநேரம், மூடிய சாலைகள் ஆகியவற்றுடன் எடுத்தல்-சேர்த்தல் வாகன வழித் திட்டம்; ஒரு நிறுத்தத்துக்கு {{service}}.',
       noteCost: '{{n}} வழிகளில் பொருத்திய செலவு மாதிரி: ஒரு வேனுக்கு {{fixed}} + ஒரு கி.மீ.க்கு {{perKm}} (R² {{r2}}).',
       noteSolver: 'தீர்வி: {{method}} · நிலை {{status}}.',
-      noteCompare: 'அதே இடமாற்றங்கள், பிற முறைகள்: OR-Tools {{ortools}} · ஒப்பீட்டு முறை {{heuristic}} · துல்லியக் கணக்கீடு {{exact}}.',
+      noteCompare:
+        'அதே இடமாற்றங்கள், பிற முறைகள்: OR-Tools {{ortools}} · ஒப்பீட்டு முறை {{heuristic}} · துல்லியக் கணக்கீடு {{exact}}.',
       noteOptimal: 'சிறிய திட்டங்களுக்கு மட்டுமே முழுக் கணக்கீட்டால் உகப்பு நிரூபிக்கப்படுகிறது; பெரியவை வரம்பில்லாத உள்ளூர் உகப்பு.',
       noteAdvisory:
         'திட்டம் கோரிக்கையின்போது கணக்கிடப்படுகிறது, சேமிக்கப்படுவதில்லை. ஒரு வேனுக்கு ஒரு பணிநேரம், ஒரு வழி; ஓட்டுநர் இடைவேளைகளும் மைய நேர வரம்புகளும் மாதிரியில் இல்லை.',
-      noteSavings: 'சேமிப்பு மேலே உள்ள அடிப்படையுடன் ஒப்பிடப்படுகிறது; பல தளங்கள் அல்லது குறுகிய பணிநேரங்களில் அது அளக்கப்பட்டது, உத்தரவாதம் அல்ல.',
+      noteSavings:
+        'சேமிப்பு மேலே உள்ள அடிப்படையுடன் ஒப்பிடப்படுகிறது; பல தளங்கள் அல்லது குறுகிய பணிநேரங்களில் அது அளக்கப்பட்டது, உத்தரவாதம் அல்ல.',
       simulated: 'உருவகத் தரவு',
       notAvailable: 'இயக்கப்படவில்லை',
     },

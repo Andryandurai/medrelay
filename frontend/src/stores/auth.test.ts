@@ -31,7 +31,8 @@ describe('auth store', () => {
     const calls: { url: string; init?: RequestInit }[] = []
     mockFetch((url, init) => {
       calls.push({ url, init })
-      if (url.endsWith('/auth/login')) return { status: 200, body: { access_token: 'tok123', token_type: 'bearer', user: officer } }
+      if (url.endsWith('/auth/login'))
+        return { status: 200, body: { access_token: 'tok123', token_type: 'bearer', user: officer } }
       return { status: 200, body: officer }
     })
     const u = await useAuth.getState().login(' officer@medrelay.demo ', 'pw')
@@ -48,7 +49,18 @@ describe('auth store', () => {
       if (url.endsWith('/auth/demo-accounts'))
         return {
           status: 200,
-          body: [{ email: 'officer@medrelay.demo', name: 'x', role: 'OFFICER', title: '', description: '', facility_name: null, password: 'demo-pass', available: true }],
+          body: [
+            {
+              email: 'officer@medrelay.demo',
+              name: 'x',
+              role: 'OFFICER',
+              title: '',
+              description: '',
+              facility_name: null,
+              password: 'demo-pass',
+              available: true,
+            },
+          ],
         }
       bodies.push(JSON.parse(String(init?.body)))
       return { status: 200, body: { access_token: 't2', token_type: 'bearer', user: officer } }

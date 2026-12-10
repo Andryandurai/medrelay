@@ -10,7 +10,11 @@ export const useHealth = (opts?: QueryOpts) =>
   useQuery({ queryKey: qk.health(), queryFn: () => api.get<HealthOut>('/health'), ...queryDefaults(opts) })
 
 export const useEngineRuns = (limit = 20, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.engineRuns(limit), queryFn: () => api.get<EngineRun[]>('/engine/runs', { limit }), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.engineRuns(limit),
+    queryFn: () => api.get<EngineRun[]>('/engine/runs', { limit }),
+    ...queryDefaults(opts),
+  })
 
 export function useRecompute() {
   const qc = useQueryClient()

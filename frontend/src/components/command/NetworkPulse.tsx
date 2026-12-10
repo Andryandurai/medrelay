@@ -118,13 +118,28 @@ function ArcKey({ color }: { color: string }) {
   return (
     <svg width="24" height="8" viewBox="0 0 24 8" aria-hidden className="shrink-0">
       <line x1="0" y1="4" x2="17" y2="4" strokeWidth="2" strokeDasharray="4 4" style={{ stroke: color }} />
-      <path d="M18 1 L22 4 L18 7" fill="none" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" style={{ stroke: color }} />
+      <path
+        d="M18 1 L22 4 L18 7"
+        fill="none"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        style={{ stroke: color }}
+      />
     </svg>
   )
 }
 
 // The date is read at render time: after '+1 day' the facilities can refetch before /sim/state does.
-function ChangeChip({ change, date, onClose }: { change: Change; date: string | null | undefined; onClose: () => void }) {
+function ChangeChip({
+  change,
+  date,
+  onClose,
+}: {
+  change: Change
+  date: string | null | undefined
+  onClose: () => void
+}) {
   const { t, i18n } = useTranslation()
   return (
     <div
@@ -132,7 +147,9 @@ function ChangeChip({ change, date, onClose }: { change: Change; date: string | 
       className="absolute top-3 right-3 z-[1000] flex max-w-[min(20rem,calc(100%-1.5rem))] animate-slide-up items-start gap-1 rounded-lg border border-line bg-surface/95 py-1 pr-1 pl-3 text-xs shadow-pop"
     >
       <div className="min-w-0 py-1.5">
-        <p className="font-semibold text-ink">{t('command.changeOn', { date: formatShortDate(date ?? null, i18n.language) })}</p>
+        <p className="font-semibold text-ink">
+          {t('command.changeOn', { date: formatShortDate(date ?? null, i18n.language) })}
+        </p>
         {change.worse > 0 && (
           <p className="mt-0.5 flex items-center gap-1">
             <ArrowUp className="size-3.5 shrink-0 text-critical-fg" aria-hidden />
@@ -188,10 +205,17 @@ export function NetworkPulse({ focusFacilityId, className }: { focusFacilityId?:
       }),
     [t],
   )
-  const moving = useMemo(() => arcsFromTransfers(tq.data ?? [], simDate, RECENT_DAYS, caption), [tq.data, simDate, caption])
+  const moving = useMemo(
+    () => arcsFromTransfers(tq.data ?? [], simDate, RECENT_DAYS, caption),
+    [tq.data, simDate, caption],
+  )
   const proposed = useMemo(() => {
     const seen = new Set(moving.map((a) => a.id))
-    return proposedArcs((pq.data ?? []).filter((p) => !seen.has(p.id)), PROPOSED_ARCS, caption)
+    return proposedArcs(
+      (pq.data ?? []).filter((p) => !seen.has(p.id)),
+      PROPOSED_ARCS,
+      caption,
+    )
   }, [pq.data, moving, caption])
   const arcs = useMemo(() => [...moving, ...proposed], [moving, proposed])
   const movingCount = moving.filter((a) => MOVING.has(a.status)).length
@@ -287,7 +311,11 @@ export function NetworkPulse({ focusFacilityId, className }: { focusFacilityId?:
           <ul className="sr-only focus-within:not-sr-only focus-within:flex focus-within:flex-wrap focus-within:gap-2 focus-within:border-t focus-within:border-line focus-within:p-3 focus-within:text-sm">
             {facilities.map((f) => (
               <li key={f.id}>
-                <button type="button" className="min-h-11 rounded-lg border border-line px-3" onClick={() => setOpenId(f.id)}>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-lg border border-line px-3"
+                  onClick={() => setOpenId(f.id)}
+                >
                   {f.name}: {f.worst_level ?? t('risk.none')}
                 </button>
               </li>

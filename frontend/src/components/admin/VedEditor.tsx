@@ -29,7 +29,8 @@ export function VedEditor({ canEdit }: { canEdit: boolean }) {
   const rows = useMemo(() => {
     const s = search.trim().toLowerCase()
     return (q.data ?? []).filter(
-      (m) => !s || (m.display_name || m.name).toLowerCase().includes(s) || (m.generic_name ?? '').toLowerCase().includes(s),
+      (m) =>
+        !s || (m.display_name || m.name).toLowerCase().includes(s) || (m.generic_name ?? '').toLowerCase().includes(s),
     )
   }, [q.data, search])
 

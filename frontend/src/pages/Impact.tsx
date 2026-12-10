@@ -80,7 +80,11 @@ export default function Impact() {
   const invalidated =
     reps.isStale && !!runDays && !!qc.getQueryState(qk.impact(runDays, REPLICATIONS, false))?.isInvalidated
   const repData =
-    reps.data && reps.data.days === runDays && reps.data.start_date === single?.start_date && !invalidated && !reps.isFetching
+    reps.data &&
+    reps.data.days === runDays &&
+    reps.data.start_date === single?.start_date &&
+    !invalidated &&
+    !reps.isFetching
       ? reps.data
       : undefined
   const data = repData ?? single
@@ -97,7 +101,11 @@ export default function Impact() {
   const sensInvalidated =
     sens.isStale && !!runDays && !!qc.getQueryState(qk.impact(runDays, REPLICATIONS, true))?.isInvalidated
   const sensData =
-    sens.data && sens.data.days === runDays && sens.data.start_date === single?.start_date && !sensInvalidated && !sens.isFetching
+    sens.data &&
+    sens.data.days === runDays &&
+    sens.data.start_date === single?.start_date &&
+    !sensInvalidated &&
+    !sens.isFetching
       ? sens.data.sensitivity
       : undefined
 
@@ -138,7 +146,8 @@ export default function Impact() {
         <SimulationLabel text={label} />
         {data && (
           <span className="text-sm text-muted tabular-nums">
-            {t('impact.seed', { seed: data.seed, days: data.days })} · {n > 1 ? t('impact.reps', { n }) : t('impact.rep0')}
+            {t('impact.seed', { seed: data.seed, days: data.days })} ·{' '}
+            {n > 1 ? t('impact.reps', { n }) : t('impact.rep0')}
           </span>
         )}
       </div>
@@ -221,7 +230,10 @@ export default function Impact() {
             </div>
           )}
           {upgradeFailed && (
-            <div className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-muted" role="note">
+            <div
+              className="flex flex-wrap items-center gap-3 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm text-muted"
+              role="note"
+            >
               {t('impact.upgradeFailed')}
               <Button variant="outline" size="sm" onClick={() => reps.refetch()}>
                 <RotateCcw className="size-4" aria-hidden />
@@ -285,7 +297,9 @@ export default function Impact() {
             <ImpactTable data={data} />
           </SectionCard>
 
-          <MethodNotes notes={[t('impact.notes.crn'), t('impact.notes.horizon'), t('impact.notes.proxy'), t('impact.notes.sim')]} />
+          <MethodNotes
+            notes={[t('impact.notes.crn'), t('impact.notes.horizon'), t('impact.notes.proxy'), t('impact.notes.sim')]}
+          />
         </div>
       )}
     </>

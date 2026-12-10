@@ -145,8 +145,12 @@ describe('see/predict trace entry points', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
       urls.push(url)
-      if (url.includes('/forecasts/') || url.includes('/risks')) return new Response(JSON.stringify({ detail: 'Not allowed' }), { status: 403 })
-      if (url.includes('/sim/state')) return new Response(JSON.stringify({ current_sim_date: '2026-12-09', scenarios: [], active_scenarios: [] }), { status: 200 })
+      if (url.includes('/forecasts/') || url.includes('/risks'))
+        return new Response(JSON.stringify({ detail: 'Not allowed' }), { status: 403 })
+      if (url.includes('/sim/state'))
+        return new Response(JSON.stringify({ current_sim_date: '2026-12-09', scenarios: [], active_scenarios: [] }), {
+          status: 200,
+        })
       return new Response('[]', { status: 200 })
     })
     renderAt('/medicine/1/7', <MedicineDetail />, '/medicine/:facilityId/:medicineId')
@@ -159,7 +163,9 @@ describe('see/predict trace entry points', () => {
   it('top risks: an icon Trace button per row that does not open the row', async () => {
     mockApi()
     renderAt('/', <TopRisksTable limit={10} />, '/')
-    const btn = await screen.findByRole('button', { name: 'Trace how this was computed: Facility A × Medicine X · Amoxicillin 500 mg' })
+    const btn = await screen.findByRole('button', {
+      name: 'Trace how this was computed: Facility A × Medicine X · Amoxicillin 500 mg',
+    })
     await userEvent.click(btn)
     // The row click would navigate to /medicine/1/7; the trace click must not.
     expect(screen.queryByTestId('where')).toBeNull()
@@ -173,8 +179,11 @@ describe('see/predict trace entry points', () => {
     const rowBtn = await within(table).findByRole('button', { name: /Trace how this was computed: Lot LX-9/ })
     expect(rowBtn).toBeInTheDocument()
     // The highest-value row is selected by default, so its Why card carries a labelled Trace button too.
-    await waitFor(() => expect(screen.getAllByRole('button', { name: /Trace how this was computed: Lot LX-9/ })).toHaveLength(2), {
-      timeout: 8000,
-    })
+    await waitFor(
+      () => expect(screen.getAllByRole('button', { name: /Trace how this was computed: Lot LX-9/ })).toHaveLength(2),
+      {
+        timeout: 8000,
+      },
+    )
   })
 })

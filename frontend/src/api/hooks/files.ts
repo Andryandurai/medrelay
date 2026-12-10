@@ -45,4 +45,5 @@ export function downloadUploadTemplate(kind: UploadKind) {
   return downloadFile(`/uploads/templates/${kind}`, `medrelay-${kind}-template.csv`)
 }
 
-export const useDownloadUploadTemplate = () => useMutation({ mutationFn: (kind: UploadKind) => downloadUploadTemplate(kind) })
+export const useDownloadUploadTemplate = () =>
+  useMutation({ mutationFn: (kind: UploadKind) => downloadUploadTemplate(kind) })

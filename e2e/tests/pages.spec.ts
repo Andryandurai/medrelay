@@ -17,7 +17,12 @@ async function labelled(request: APIRequestContext) {
   const token = await apiToken(request, 'admin@medrelay.demo')
   const facs = await apiGet<Ref[]>(request, token, '/facilities')
   const meds = await apiGet<Ref[]>(request, token, '/medicines')
-  return { token, A: facs.find((f) => f.label === 'A')!, B: facs.find((f) => f.label === 'B')!, X: meds.find((m) => m.label === 'X')! }
+  return {
+    token,
+    A: facs.find((f) => f.label === 'A')!,
+    B: facs.find((f) => f.label === 'B')!,
+    X: meds.find((m) => m.label === 'X')!,
+  }
 }
 
 /** Horizontal overflow of the document (px beyond the viewport). */
@@ -49,21 +54,25 @@ test('admin: every page renders cleanly at 1366 px', async ({ page, request }) =
   const errors = trackConsole(page)
   const { A, X } = await labelled(request)
   await loginFast(page, request, 'admin@medrelay.demo', '/')
-  await sweep(page, [
-    '/',
-    '/availability',
-    '/expiry',
-    '/time-machine',
-    '/redistribution',
-    '/transfers',
-    '/procurement',
-    '/impact',
-    '/models',
-    '/audit',
-    '/settings',
-    `/facilities/${A.id}`,
-    `/medicine/${A.id}/${X.id}`,
-  ], 'admin')
+  await sweep(
+    page,
+    [
+      '/',
+      '/availability',
+      '/expiry',
+      '/time-machine',
+      '/redistribution',
+      '/transfers',
+      '/procurement',
+      '/impact',
+      '/models',
+      '/audit',
+      '/settings',
+      `/facilities/${A.id}`,
+      `/medicine/${A.id}/${X.id}`,
+    ],
+    'admin',
+  )
   expect(errors, errors.join('\n')).toEqual([])
 })
 
@@ -75,19 +84,23 @@ test('pharmacist: every page renders cleanly at 1366 px, facility-focused', asyn
   // The Command Centre subtitle names the pharmacist's own facility instead of "District view".
   await expect(page.locator('main')).toContainText(A.name)
   await expect(page.locator('main').getByText(/^District view/)).toHaveCount(0)
-  await sweep(page, [
-    '/',
-    '/availability',
-    '/expiry',
-    '/time-machine',
-    '/redistribution',
-    '/transfers',
-    '/procurement',
-    '/impact',
-    '/models',
-    `/facilities/${A.id}`,
-    `/medicine/${A.id}/${X.id}`,
-  ], 'pharmacist')
+  await sweep(
+    page,
+    [
+      '/',
+      '/availability',
+      '/expiry',
+      '/time-machine',
+      '/redistribution',
+      '/transfers',
+      '/procurement',
+      '/impact',
+      '/models',
+      `/facilities/${A.id}`,
+      `/medicine/${A.id}/${X.id}`,
+    ],
+    'pharmacist',
+  )
   expect(errors, errors.join('\n')).toEqual([])
 })
 
@@ -117,17 +130,26 @@ test('officer at phone width (390 px) can reach Approve', async ({ page, request
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('dark mode and Tamil: calm inverted map tiles, translated strings, no raw i18n keys', async ({ page, request }) => {
+test('dark mode and Tamil: calm inverted map tiles, translated strings, no raw i18n keys', async ({
+  page,
+  request,
+}) => {
   test.setTimeout(180_000)
   const errors = trackConsole(page)
   const { A, X } = await labelled(request)
   await loginFast(page, request, 'admin@medrelay.demo', '/')
   await expect(page.locator('.leaflet-tile-pane .mr-map-tiles').first()).toBeAttached()
-  const lightFilter = await page.locator('.leaflet-tile-pane .mr-map-tiles').first().evaluate((el) => getComputedStyle(el).filter)
+  const lightFilter = await page
+    .locator('.leaflet-tile-pane .mr-map-tiles')
+    .first()
+    .evaluate((el) => getComputedStyle(el).filter)
   expect(lightFilter).toContain('grayscale')
   await page.getByRole('button', { name: 'Dark mode' }).click()
   await expect(page.locator('html')).toHaveClass(/dark/)
-  const darkFilter = await page.locator('.leaflet-tile-pane .mr-map-tiles').first().evaluate((el) => getComputedStyle(el).filter)
+  const darkFilter = await page
+    .locator('.leaflet-tile-pane .mr-map-tiles')
+    .first()
+    .evaluate((el) => getComputedStyle(el).filter)
   expect(darkFilter).toContain('invert')
   await settle(page)
   await page.screenshot({ path: test.info().outputPath('dark-home.png') })
@@ -135,7 +157,8 @@ test('dark mode and Tamil: calm inverted map tiles, translated strings, no raw i
 
   await page.getByRole('button', { name: 'தமிழ்' }).click()
   await expect(page.locator('html')).toHaveAttribute('lang', 'ta')
-  const rawKey = /\b(?:wf|command|nav|why|checks|impact|common|topbar|expiry|sim|models|audit|settings)\.[a-zA-Z]+(?:\.[a-zA-Z]+)*\b/
+  const rawKey =
+    /\b(?:wf|command|nav|why|checks|impact|common|topbar|expiry|sim|models|audit|settings)\.[a-zA-Z]+(?:\.[a-zA-Z]+)*\b/
   for (const p of ['/', '/redistribution', '/transfers', '/expiry', '/time-machine', `/medicine/${A.id}/${X.id}`]) {
     await page.goto(p)
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
@@ -149,7 +172,10 @@ test('dark mode and Tamil: calm inverted map tiles, translated strings, no raw i
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('maps survive quick navigation (no Leaflet errors when a page with a map unmounts early)', async ({ page, request }) => {
+test('maps survive quick navigation (no Leaflet errors when a page with a map unmounts early)', async ({
+  page,
+  request,
+}) => {
   test.setTimeout(180_000)
   const errors = trackConsole(page)
   const { token, A, B, X } = await labelled(request)

@@ -9,7 +9,16 @@
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { Building2, CircleCheck, Clock, FlaskConical, Package, Snowflake, SnowflakeIcon, TriangleAlert } from 'lucide-react'
+import {
+  Building2,
+  CircleCheck,
+  Clock,
+  FlaskConical,
+  Package,
+  Snowflake,
+  SnowflakeIcon,
+  TriangleAlert,
+} from 'lucide-react'
 import { useFacility, useInventory, useSimState } from '@/api/hooks'
 import type { InventoryRow, Level } from '@/api/types'
 import { LEVELS } from '@/api/types'
@@ -60,7 +69,9 @@ export default function Facility() {
     )
   }
 
-  const activeScenarios = (sim.data?.scenarios ?? []).filter((s) => s.active || sim.data?.active_scenarios?.includes(s.key))
+  const activeScenarios = (sim.data?.scenarios ?? []).filter(
+    (s) => s.active || sim.data?.active_scenarios?.includes(s.key),
+  )
 
   const cols: Column<InventoryRow>[] = [
     {
@@ -95,7 +106,9 @@ export default function Facility() {
     {
       key: 'cover',
       header: t('facilityPage.col.cover'),
-      cell: (r) => <CoverRibbon days_of_cover={r.days_of_cover} lead_time_days={r.lead_time_days} level={r.risk_level} />,
+      cell: (r) => (
+        <CoverRibbon days_of_cover={r.days_of_cover} lead_time_days={r.lead_time_days} level={r.risk_level} />
+      ),
       sortValue: (r) => r.days_of_cover,
     },
     {

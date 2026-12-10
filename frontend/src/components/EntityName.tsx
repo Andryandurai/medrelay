@@ -12,7 +12,15 @@ import { Snowflake } from 'lucide-react'
 import type { FacilityRef, MedicineRef } from '@/api/types'
 import { cn } from '@/lib/utils'
 
-export function VedBadge({ ved, variant = 'letter', className }: { ved: string | null | undefined; variant?: 'letter' | 'full'; className?: string }) {
+export function VedBadge({
+  ved,
+  variant = 'letter',
+  className,
+}: {
+  ved: string | null | undefined
+  variant?: 'letter' | 'full'
+  className?: string
+}) {
   const { t } = useTranslation()
   if (!ved) return null
   const name = t(`common.ved.${ved}`, { defaultValue: ved })
@@ -90,7 +98,9 @@ export function MedicineName({
 }) {
   if (!medicine) return <span className="text-subtle">—</span>
   const display = medicine.display_name || medicine.name
-  const m = medicine.label ? new RegExp(`^Medicine\\s+${medicine.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*·\\s*`).exec(display) : null
+  const m = medicine.label
+    ? new RegExp(`^Medicine\\s+${medicine.label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*·\\s*`).exec(display)
+    : null
   const prefix = m ? m[0] : ''
   const inner = (
     <>

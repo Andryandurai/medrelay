@@ -1,17 +1,32 @@
 // Audit log and the hash-chained audit trail: verification, chain entries, and checkpoints.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../client'
-import type { AuditChainEntry, AuditCheckpointOut, AuditFilters, AuditOut, AuditReceipt, AuditVerifyOut } from '../types'
+import type {
+  AuditChainEntry,
+  AuditCheckpointOut,
+  AuditFilters,
+  AuditOut,
+  AuditReceipt,
+  AuditVerifyOut,
+} from '../types'
 import { isId, queryDefaults, type QueryOpts } from './options'
 import { qk } from './queryKeys'
 
 /** Audit log (perm audit:read). */
 export const useAudit = (filters: AuditFilters = { limit: 200 }, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.audit(filters), queryFn: () => api.get<AuditOut[]>('/audit', filters), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.audit(filters),
+    queryFn: () => api.get<AuditOut[]>('/audit', filters),
+    ...queryDefaults(opts),
+  })
 
 /** GET /audit/verify (perm audit:read) as a query: chain status on page load. */
 export const useAuditVerify = (opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.auditVerify(), queryFn: () => api.get<AuditVerifyOut>('/audit/verify'), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.auditVerify(),
+    queryFn: () => api.get<AuditVerifyOut>('/audit/verify'),
+    ...queryDefaults(opts),
+  })
 
 /**
  * mutate() or mutate(receipt): GET /audit/verify[?head_id&head_hash&mac] on demand (the "Verify integrity" and

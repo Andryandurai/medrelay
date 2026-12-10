@@ -190,7 +190,10 @@ describe('Medicine detail and Facility pages', () => {
     expect(screen.getByText('0.82')).toBeInTheDocument()
     const batches = screen.getByRole('table', { name: 'Batches (FEFO projection)' })
     expect(within(batches).getByText('LOT-X-01')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /draft a purchase order/i })).toHaveAttribute('href', '/procurement?facility_id=1')
+    expect(screen.getByRole('link', { name: /draft a purchase order/i })).toHaveAttribute(
+      'href',
+      '/procurement?facility_id=1',
+    )
     // B9: the h1 shows the full name (E2E: contains 'Medicine X'); forecast and Why are guided-demo targets.
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Medicine X · Amoxicillin 500 mg')
     expect(document.querySelector('[data-tour="forecast"]')).not.toBeNull()

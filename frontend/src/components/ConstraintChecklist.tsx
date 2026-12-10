@@ -102,7 +102,10 @@ export function ConstraintChecklist({
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title !== '' && <h3 className="text-sm font-semibold">{title ?? t('checks.title')}</h3>}
           {summary && checks && !loading && (
-            <span className={cn('text-xs font-semibold', failed ? 'text-critical-fg' : 'text-low-fg')} aria-live="polite">
+            <span
+              className={cn('text-xs font-semibold', failed ? 'text-critical-fg' : 'text-low-fg')}
+              aria-live="polite"
+            >
               {failed ? t('checks.failed', { count: failed }) : t('checks.allPassed')}
             </span>
           )}

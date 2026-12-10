@@ -28,7 +28,9 @@ export function SimDateCard({ className }: { className?: string }) {
       style={{ animationDelay: '200ms' }}
     >
       <div className="flex items-start justify-between gap-3">
-        <p className="line-clamp-2 min-h-[2.25rem] text-[13px] leading-[1.125rem] font-medium text-muted">{t('command.simDate')}</p>
+        <p className="line-clamp-2 min-h-[2.25rem] text-[13px] leading-[1.125rem] font-medium text-muted">
+          {t('command.simDate')}
+        </p>
         <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted">
           <CalendarDays className="size-4.5" aria-hidden />
         </span>

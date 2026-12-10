@@ -113,7 +113,13 @@ export function TopRisksTable({
             <HelpCircle className="size-4" aria-hidden />
             {t('actions.why')}
           </Button>
-          <TraceButton type="risk" id={r.id} iconOnly what={`${r.facility.name} × ${r.medicine.display_name || r.medicine.name}`} className="-my-1" />
+          <TraceButton
+            type="risk"
+            id={r.id}
+            iconOnly
+            what={`${r.facility.name} × ${r.medicine.display_name || r.medicine.name}`}
+            className="-my-1"
+          />
         </span>
       ),
     },

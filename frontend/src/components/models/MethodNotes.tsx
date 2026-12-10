@@ -22,7 +22,11 @@ export function MethodNotes({
   const items = notes.filter(Boolean)
   if (!items.length) return null
   return (
-    <aside id={id} aria-label={title ?? t('models.notes.title')} className={cn('rounded-xl border border-line bg-surface-2/60 p-4', className)}>
+    <aside
+      id={id}
+      aria-label={title ?? t('models.notes.title')}
+      className={cn('rounded-xl border border-line bg-surface-2/60 p-4', className)}
+    >
       <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold">
         <NotebookPen className="size-4 text-muted" aria-hidden />
         {title ?? t('models.notes.title')}

@@ -9,7 +9,15 @@ import CommandCentre from '@/pages/CommandCentre'
 
 // Leaflet does not run in jsdom: replace the map with a stub that exposes markers as buttons.
 vi.mock('@/components/NetworkMap', () => ({
-  default: ({ facilities, arcs, onSelect }: { facilities: FacilitySummary[]; arcs: unknown[]; onSelect?: (id: number) => void }) => (
+  default: ({
+    facilities,
+    arcs,
+    onSelect,
+  }: {
+    facilities: FacilitySummary[]
+    arcs: unknown[]
+    onSelect?: (id: number) => void
+  }) => (
     <div data-testid="map">
       <span>{`${arcs.length} arcs`}</span>
       {facilities.map((f) => (
@@ -55,7 +63,14 @@ const facA: FacilitySummary = {
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 })
 
-const briefing = { sim_date: '2026-12-09', run_id: 'r1', lang: 'en', method: 'TEMPLATE', headline: 'Quiet day', items: [] }
+const briefing = {
+  sim_date: '2026-12-09',
+  run_id: 'r1',
+  lang: 'en',
+  method: 'TEMPLATE',
+  headline: 'Quiet day',
+  items: [],
+}
 
 const simState = {
   current_sim_date: '2026-12-09',
@@ -68,7 +83,15 @@ const simState = {
   scenarios: [],
 }
 
-const facB: FacilitySummary = { ...facA, id: 2, code: 'FB', name: 'Facility B', label: 'B', type: 'PHC', worst_level: 'LOW' }
+const facB: FacilitySummary = {
+  ...facA,
+  id: 2,
+  code: 'FB',
+  name: 'Facility B',
+  label: 'B',
+  type: 'PHC',
+  worst_level: 'LOW',
+}
 const medX: Medicine = {
   id: 7,
   code: 'MX',
@@ -318,7 +341,8 @@ describe('CommandCentre page', () => {
     const toDispatch = (id: number) => ({ ...pBA, id, status: 'APPROVED', allowed_actions: ['dispatch', 'cancel'] })
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = decodeURIComponent(String(input))
-      if (url.includes('/transfers?status=APPROVED')) return json([toDispatch(31), toDispatch(32), { ...toDispatch(33), allowed_actions: [] }])
+      if (url.includes('/transfers?status=APPROVED'))
+        return json([toDispatch(31), toDispatch(32), { ...toDispatch(33), allowed_actions: [] }])
       if (url.includes('/facilities')) return json([facA, facB])
       if (url.includes('/sim/state')) return json(simState)
       return json([])

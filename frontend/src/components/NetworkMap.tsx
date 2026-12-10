@@ -351,7 +351,7 @@ export function NetworkMap({
   // ---- (e) focus: dim the others through layer refs (className is applied only at creation) ----
   const markerLayers = useRef(new Map<number, LCircleMarker>())
   const arcLayers = useRef(new Map<string, { layer: LPolyline; arc: MapArc }>())
-  const focused = focusId != null ? facilities.find((f) => f.id === focusId) ?? null : null
+  const focused = focusId != null ? (facilities.find((f) => f.id === focusId) ?? null) : null
   useEffect(() => {
     markerLayers.current.forEach((layer, id) => {
       layer.getElement()?.classList.toggle('mr-dim', focused != null && id !== focused.id)
@@ -379,7 +379,11 @@ export function NetworkMap({
       .filter((f) => f.label)
       .sort((a, b) => String(a.label).localeCompare(String(b.label)))
       .map((f) =>
-        t('map.labelled', { label: f.label, name: f.name, level: f.worst_level ? t(`risk.${f.worst_level}`) : t('map.noRisk') }),
+        t('map.labelled', {
+          label: f.label,
+          name: f.name,
+          level: f.worst_level ? t(`risk.${f.worst_level}`) : t('map.noRisk'),
+        }),
       ),
     moving ? t('map.moving', { count: moving }) : '',
     proposed ? t('map.proposed', { count: proposed }) : '',
@@ -391,7 +395,10 @@ export function NetworkMap({
     const m = new Map<number, ReturnType<typeof divIcon>>()
     facilities.forEach((f) => {
       if (f.label)
-        m.set(f.id, divIcon({ className: 'mr-map-letter', html: escapeHtml(f.label), iconSize: [18, 18], iconAnchor: [-8, 9] }))
+        m.set(
+          f.id,
+          divIcon({ className: 'mr-map-letter', html: escapeHtml(f.label), iconSize: [18, 18], iconAnchor: [-8, 9] }),
+        )
     })
     return m
   }, [facilities])
@@ -508,7 +515,14 @@ export function NetworkMap({
           )
         })}
         {lands.map((l) => (
-          <CircleMarker key={l.key} center={l.at} radius={9} className="mr-land" interactive={false} pathOptions={{ fill: false }} />
+          <CircleMarker
+            key={l.key}
+            center={l.at}
+            radius={9}
+            className="mr-land"
+            interactive={false}
+            pathOptions={{ fill: false }}
+          />
         ))}
         {focused && (
           <CircleMarker

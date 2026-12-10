@@ -35,7 +35,9 @@ export function ImpactTable({ data, className }: { data: ImpactOut; className?: 
   // "best" is judged on the shown values (means when R > 1).
   const shown = policies.map((p) => ({
     ...p,
-    kpis: Object.fromEntries(IMPACT_KPIS.map((k) => [k.key, kpiValue(data, p.key, k.key) ?? p.kpis[k.key]])) as typeof p.kpis,
+    kpis: Object.fromEntries(
+      IMPACT_KPIS.map((k) => [k.key, kpiValue(data, p.key, k.key) ?? p.kpis[k.key]]),
+    ) as typeof p.kpis,
   }))
   return (
     <div className={cn('relative w-full overflow-x-auto', className)}>

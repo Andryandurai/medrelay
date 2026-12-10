@@ -86,7 +86,9 @@ export function BriefingCard({ className }: { className?: string }) {
             <span
               className={cn(
                 'rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider ring-1 ring-inset',
-                b.method === 'LLM' ? 'bg-brand-soft text-brand-ink ring-brand/30' : 'bg-surface-2 text-muted ring-line-strong',
+                b.method === 'LLM'
+                  ? 'bg-brand-soft text-brand-ink ring-brand/30'
+                  : 'bg-surface-2 text-muted ring-line-strong',
               )}
               title={t('why.methodHint')}
             >
@@ -136,7 +138,9 @@ export function BriefingCard({ className }: { className?: string }) {
                   onBlur={() => setHover(null)}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <p className={cn('flex min-w-0 gap-2 text-sm font-semibold', tamil ? 'leading-[1.7]' : 'leading-5')}>
+                    <p
+                      className={cn('flex min-w-0 gap-2 text-sm font-semibold', tamil ? 'leading-[1.7]' : 'leading-5')}
+                    >
                       <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-surface-2 text-xs font-semibold text-muted tabular-nums">
                         {it.rank}
                       </span>

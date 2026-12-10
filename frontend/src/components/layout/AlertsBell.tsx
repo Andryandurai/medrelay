@@ -16,7 +16,8 @@ export function alertHref(a: AlertOut): string | null {
   const type = String(a.subject_type ?? '')
   if (type === 'proposal') return a.subject_id != null ? `/redistribution?proposal=${a.subject_id}` : '/redistribution'
   if (type === 'transfer') return '/transfers'
-  if (type === 'expiry') return a.subject_id != null ? `/expiry?item=${encodeURIComponent(String(a.subject_id))}` : '/expiry'
+  if (type === 'expiry')
+    return a.subject_id != null ? `/expiry?item=${encodeURIComponent(String(a.subject_id))}` : '/expiry'
   if (type === 'suggestion' || type === 'procurement') return '/procurement'
   if (a.facility && a.medicine) return `/medicine/${a.facility.id}/${a.medicine.id}`
   if (a.facility) return `/facilities/${a.facility.id}`
@@ -86,7 +87,9 @@ export function AlertsBell() {
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           {isLevel(a.severity) && <RiskChip level={a.severity} size="sm" />}
-                          <span className="text-xs text-subtle">{formatShortDate(a.created_sim_date, i18n.language)}</span>
+                          <span className="text-xs text-subtle">
+                            {formatShortDate(a.created_sim_date, i18n.language)}
+                          </span>
                         </span>
                         <span className="mt-1 block text-sm text-ink">{a.message}</span>
                       </span>

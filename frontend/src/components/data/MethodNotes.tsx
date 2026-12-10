@@ -6,7 +6,15 @@ import { NotebookText } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import './i18n'
 
-export function MethodNotes({ items, title, className }: { items: ReactNode[]; title?: ReactNode; className?: string }) {
+export function MethodNotes({
+  items,
+  title,
+  className,
+}: {
+  items: ReactNode[]
+  title?: ReactNode
+  className?: string
+}) {
   const { t } = useTranslation()
   const list = items.filter(Boolean)
   if (list.length === 0) return null

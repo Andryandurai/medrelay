@@ -16,23 +16,76 @@ vi.mock('@/components/NetworkMap', () => ({
   NetworkMap: () => <div data-testid="map" />,
 }))
 
-const fac = (id: number, label: string | null, name = `Facility ${label}`) => ({ id, code: `F${id}`, name, label, lat: 11, lon: 78 })
-const med = { id: 1, code: 'M1', name: 'Amoxicillin 500 mg', display_name: 'Medicine X · Amoxicillin 500 mg', label: 'X', ved_class: 'V' as const, cold_chain: false, unit: 'capsule' }
+const fac = (id: number, label: string | null, name = `Facility ${label}`) => ({
+  id,
+  code: `F${id}`,
+  name,
+  label,
+  lat: 11,
+  lon: 78,
+})
+const med = {
+  id: 1,
+  code: 'M1',
+  name: 'Amoxicillin 500 mg',
+  display_name: 'Medicine X · Amoxicillin 500 mg',
+  label: 'X',
+  ved_class: 'V' as const,
+  cold_chain: false,
+  unit: 'capsule',
+}
 
 function proposal(over: Partial<Proposal>): Proposal {
   return {
-    id: 1, run_id: 'r1', medicine: med, from_facility: fac(2, 'B'), to_facility: fac(1, 'A'), batch: null, qty: 120, packs: 12,
-    status: 'PROPOSED', score: 0.5, value_inr: 2400, waste_avoided_inr: 1800, shortfall_covered_units: 120, distance_km: 18,
-    travel_minutes: 35, constraint_checks: [{ key: 'donor_safety', label: 'Donor keeps its safety stock', passed: true, detail: '', values: {} }],
-    all_passed: true, solver: 'CP-SAT', source: 'ENGINE', receiver_level: 'HIGH', requires_admin: false, created_by_name: null,
-    approved_by_name: null, reason: null, created_sim_date: '2026-12-01', approved_sim_date: null, dispatched_sim_date: null,
-    eta_sim_date: null, received_sim_date: null, received_qty: null, mismatch: false, allowed_actions: [], ...over,
+    id: 1,
+    run_id: 'r1',
+    medicine: med,
+    from_facility: fac(2, 'B'),
+    to_facility: fac(1, 'A'),
+    batch: null,
+    qty: 120,
+    packs: 12,
+    status: 'PROPOSED',
+    score: 0.5,
+    value_inr: 2400,
+    waste_avoided_inr: 1800,
+    shortfall_covered_units: 120,
+    distance_km: 18,
+    travel_minutes: 35,
+    constraint_checks: [
+      { key: 'donor_safety', label: 'Donor keeps its safety stock', passed: true, detail: '', values: {} },
+    ],
+    all_passed: true,
+    solver: 'CP-SAT',
+    source: 'ENGINE',
+    receiver_level: 'HIGH',
+    requires_admin: false,
+    created_by_name: null,
+    approved_by_name: null,
+    reason: null,
+    created_sim_date: '2026-12-01',
+    approved_sim_date: null,
+    dispatched_sim_date: null,
+    eta_sim_date: null,
+    received_sim_date: null,
+    received_qty: null,
+    mismatch: false,
+    allowed_actions: [],
+    ...over,
   }
 }
 
 const officer: User = {
-  id: 2, email: 'officer@medrelay.demo', name: 'Officer', title: '', role: 'OFFICER', facility_id: null, facility_name: null,
-  facility_label: null, scope: 'NETWORK', permissions: ['procurement:manage', 'proposal:approve', 'proposal:create'],
+  id: 2,
+  email: 'officer@medrelay.demo',
+  name: 'Officer',
+  title: '',
+  role: 'OFFICER',
+  facility_id: null,
+  facility_name: null,
+  facility_label: null,
+  scope: 'NETWORK',
+  permissions: ['procurement:manage', 'proposal:approve', 'proposal:create'],
 } as User
 
 type Call = { url: string; method: string; body: unknown }
@@ -59,7 +112,15 @@ function renderAt(path: string, element: React.ReactNode, route: string) {
     <Providers client={makeQueryClient()}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path={route} element={<>{element}<LocationProbe /></>} />
+          <Route
+            path={route}
+            element={
+              <>
+                {element}
+                <LocationProbe />
+              </>
+            }
+          />
         </Routes>
       </MemoryRouter>
     </Providers>,
@@ -72,7 +133,13 @@ afterEach(() => vi.restoreAllMocks())
 describe('Redistribution Studio page', () => {
   it('lists proposals most urgent first and syncs the selection with ?proposal=', async () => {
     const a = proposal({ id: 7, receiver_level: 'HIGH', score: 4266.4 })
-    const b = proposal({ id: 8, receiver_level: 'CRITICAL', score: 0.4, from_facility: fac(3, 'C'), allowed_actions: ['approve'] })
+    const b = proposal({
+      id: 8,
+      receiver_level: 'CRITICAL',
+      score: 0.4,
+      from_facility: fac(3, 'C'),
+      allowed_actions: ['approve'],
+    })
     const calls = mockApi((path) => {
       if (path === '/proposals') return [a, b]
       if (path === '/proposals/8') return b
@@ -132,16 +199,48 @@ describe('Transfers board page', () => {
 describe('Procurement Planner page', () => {
   it('uses the default budget from settings and creates a PO from the selection', async () => {
     const item = (id: number, budget_ok: boolean) => ({
-      id, facility: fac(1, 'A'), medicine: med, qty: 500, packs: 50, reorder_point: 300, max_level: 900, safety_stock: 100,
-      projected_position: 200, mean_daily: 20, lead_time_days: 7, value_inr: 5000, priority: 1, abc_class: 'A',
-      risk_level: 'CRITICAL', transfer_covered_qty: id === 1 ? 120 : 0, budget_ok, status: 'SUGGESTED',
+      id,
+      facility: fac(1, 'A'),
+      medicine: med,
+      qty: 500,
+      packs: 50,
+      reorder_point: 300,
+      max_level: 900,
+      safety_stock: 100,
+      projected_position: 200,
+      mean_daily: 20,
+      lead_time_days: 7,
+      value_inr: 5000,
+      priority: 1,
+      abc_class: 'A',
+      risk_level: 'CRITICAL',
+      transfer_covered_qty: id === 1 ? 120 : 0,
+      budget_ok,
+      status: 'SUGGESTED',
     })
-    const po = { id: 3, po_number: 'PO-0003', status: 'DRAFT', created_sim_date: '2026-12-09', created_by_name: 'Officer', budget_inr: 250000, total_inr: 5000, lines: [{ facility: fac(1, 'A'), medicine: med, qty: 500, packs: 50, value_inr: 5000 }], pdf_url: '/api/v1/procurement/po/3.pdf' }
+    const po = {
+      id: 3,
+      po_number: 'PO-0003',
+      status: 'DRAFT',
+      created_sim_date: '2026-12-09',
+      created_by_name: 'Officer',
+      budget_inr: 250000,
+      total_inr: 5000,
+      lines: [{ facility: fac(1, 'A'), medicine: med, qty: 500, packs: 50, value_inr: 5000 }],
+      pdf_url: '/api/v1/procurement/po/3.pdf',
+    }
     const calls = mockApi((path, method) => {
-      if (path === '/settings') return { params: { default_budget_inr: 250000 }, defaults: { default_budget_inr: 250000 } }
+      if (path === '/settings')
+        return { params: { default_budget_inr: 250000 }, defaults: { default_budget_inr: 250000 } }
       if (path === '/facilities') return []
       if (path === '/procurement/suggestions')
-        return { budget_inr: 250000, total_required_inr: 10000, funded_inr: 5000, unfunded_inr: 5000, items: [item(1, true), item(2, false)] }
+        return {
+          budget_inr: 250000,
+          total_required_inr: 10000,
+          funded_inr: 5000,
+          unfunded_inr: 5000,
+          items: [item(1, true), item(2, false)],
+        }
       if (path === '/procurement/pos') return []
       if (path === '/procurement/po' && method === 'POST') return po
       return undefined
@@ -153,7 +252,10 @@ describe('Procurement Planner page', () => {
     expect(screen.getByText('1 selected')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Create PO/ }))
     await waitFor(() => expect(calls.some((c) => c.url === '/api/v1/procurement/po')).toBe(true))
-    expect(calls.find((c) => c.url === '/api/v1/procurement/po')?.body).toEqual({ suggestion_ids: [1], budget_inr: 250000 })
+    expect(calls.find((c) => c.url === '/api/v1/procurement/po')?.body).toEqual({
+      suggestion_ids: [1],
+      budget_inr: 250000,
+    })
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByText('Purchase order PO-0003')).toBeInTheDocument()
     expect(within(dialog).getByRole('button', { name: /Download PDF/ })).toBeInTheDocument()

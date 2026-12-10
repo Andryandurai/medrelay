@@ -103,12 +103,14 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
   const qtyValid = qty !== null && qty > 0
   const dirty = canEdit && qtyValid && qty !== p.qty
   const debouncedQty = useDebouncedValue(qty, 400)
-  const liveQty = canEdit && debouncedQty !== null && debouncedQty > 0 && debouncedQty !== p.qty ? debouncedQty : undefined
+  const liveQty =
+    canEdit && debouncedQty !== null && debouncedQty > 0 && debouncedQty !== p.qty ? debouncedQty : undefined
   const check = useProposalCheck(p.id, liveQty)
   // Last settled live check for THIS proposal (placeholder data may belong to another proposal or quantity).
   const [lastLive, setLastLive] = useState<{ id: number; qty: number; out: CheckOut } | null>(null)
   useEffect(() => {
-    if (liveQty !== undefined && check.data && !check.isPlaceholderData) setLastLive({ id: p.id, qty: liveQty, out: check.data })
+    if (liveQty !== undefined && check.data && !check.isPlaceholderData)
+      setLastLive({ id: p.id, qty: liveQty, out: check.data })
   }, [check.data, check.isPlaceholderData, liveQty, p.id])
   const live = dirty && lastLive && lastLive.id === p.id ? lastLive : undefined
   const checks = live ? live.out.checks : p.constraint_checks
@@ -205,7 +207,11 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
       </div>
       {/* Who acts next (renders nothing while PROPOSED or after a rejection). */}
       <RelayTrack proposal={p} fillDelayMs={approve.isPending || success ? 2300 : 0} />
-      {p.reason && <p className="rounded-lg bg-surface-2/60 px-3 py-2 text-sm">{t('wf.studio.reasonLabel', { reason: p.reason })}</p>}
+      {p.reason && (
+        <p className="rounded-lg bg-surface-2/60 px-3 py-2 text-sm">
+          {t('wf.studio.reasonLabel', { reason: p.reason })}
+        </p>
+      )}
 
       <div>
         <Label htmlFor={qtyId}>
@@ -226,21 +232,30 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
             className="w-36 tabular-nums"
           />
           {canEdit && (
-            <Button variant="outline" onClick={save} disabled={!dirty || checking || !allPassed} loading={edit.isPending && !approve.isPending}>
+            <Button
+              variant="outline"
+              onClick={save}
+              disabled={!dirty || checking || !allPassed}
+              loading={edit.isPending && !approve.isPending}
+            >
               {t('wf.studio.saveQty')}
             </Button>
           )}
         </div>
         <p id={hintId} className="mt-1 text-xs text-muted" aria-live="polite">
-          {canEdit
-            ? checkError
-              ? <span className="text-critical-fg">{errorMessage(checkError)}</span>
-              : checking
-              ? t('wf.studio.checking')
-              : dirty && !allPassed
-                ? t('wf.studio.fixChecks')
-                : t('wf.studio.qtyHint')
-            : t('wf.studio.packs', { count: p.packs })}
+          {canEdit ? (
+            checkError ? (
+              <span className="text-critical-fg">{errorMessage(checkError)}</span>
+            ) : checking ? (
+              t('wf.studio.checking')
+            ) : dirty && !allPassed ? (
+              t('wf.studio.fixChecks')
+            ) : (
+              t('wf.studio.qtyHint')
+            )
+          ) : (
+            t('wf.studio.packs', { count: p.packs })
+          )}
         </p>
       </div>
 

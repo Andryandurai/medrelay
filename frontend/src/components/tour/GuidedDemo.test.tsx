@@ -40,7 +40,9 @@ describe('GuidedDemo', () => {
     expect(screen.getByRole('heading', { name: 'Your example, live' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled()
     // the fallback target (kpis) is highlighted once the context resolves
-    await vi.waitFor(() => expect(document.querySelector('[data-tour="kpis"]')?.hasAttribute('data-tour-active')).toBe(true))
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-tour="kpis"]')?.hasAttribute('data-tour-active')).toBe(true),
+    )
     fireEvent.click(screen.getByRole('button', { name: /Next/ }))
     expect(screen.getByText('Guided demo · 2 of 12')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Back' }))

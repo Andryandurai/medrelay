@@ -18,7 +18,16 @@ import { formatSignedPercent } from '@/lib/format'
 import { cn, prefersReducedMotion } from '@/lib/utils'
 import { changeVs, formatKpi, IMPACT_KPIS, kpiValue, replicationCount, serviceShare, type KpiKey } from './kpis'
 
-type Row = { key: string; name: string; short: string; value: number; label: string; range?: string; lo?: number; hi?: number }
+type Row = {
+  key: string
+  name: string
+  short: string
+  value: number
+  label: string
+  range?: string
+  lo?: number
+  hi?: number
+}
 
 /** Axis label: the policy name without its parenthesised description ("Reactive (order when empty, ...)" ->
  * "Reactive"), so three rows fit a small chart; the tooltip and the table keep the full name. */
@@ -90,7 +99,12 @@ function KpiChart({ kpi, data, index }: { kpi: KpiKey; data: ImpactOut; index: n
       <p className="sr-only">{t('impact.chartAria', { measure: title, values: summary })}</p>
       <div className="h-32" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={rows} layout="vertical" margin={{ top: 2, right: 64, bottom: 2, left: 0 }} barCategoryGap={10}>
+          <BarChart
+            data={rows}
+            layout="vertical"
+            margin={{ top: 2, right: 64, bottom: 2, left: 0 }}
+            barCategoryGap={10}
+          >
             <XAxis type="number" hide domain={[0, Math.max(1e-9, ...rows.map((r) => Math.max(r.value, r.hi ?? 0)))]} />
             <YAxis
               type="category"
@@ -140,7 +154,8 @@ function ValueLabel(props: {
   const y = Number(props.y ?? 0) + Number(props.height ?? 0) / 2
   // Whisker p05..p95 in the bar's own scale (px per unit = width / value); skipped for zero-length bars.
   const ppu = row && row.value > 0 && w > 0 ? w / row.value : 0
-  const whisker = row?.lo !== undefined && row?.hi !== undefined && ppu > 0 ? [x0 + row.lo * ppu, x0 + row.hi * ppu] : null
+  const whisker =
+    row?.lo !== undefined && row?.hi !== undefined && ppu > 0 ? [x0 + row.lo * ppu, x0 + row.hi * ppu] : null
   const x = Math.max(x0 + w, whisker ? whisker[1] : 0) + 6
   const mr = row?.key === 'MEDRELAY'
   return (
@@ -153,18 +168,18 @@ function ValueLabel(props: {
         </g>
       )}
       <text
-      x={x}
-      y={y}
-      dominantBaseline="central"
-      style={{
-        fill: mr ? 'var(--mr-brand-ink)' : 'var(--mr-muted)',
-        fontSize: 12,
-        fontVariantNumeric: 'tabular-nums',
-        fontWeight: mr ? 700 : 500,
-      }}
-    >
-      {value}
-    </text>
+        x={x}
+        y={y}
+        dominantBaseline="central"
+        style={{
+          fill: mr ? 'var(--mr-brand-ink)' : 'var(--mr-muted)',
+          fontSize: 12,
+          fontVariantNumeric: 'tabular-nums',
+          fontWeight: mr ? 700 : 500,
+        }}
+      >
+        {value}
+      </text>
     </g>
   )
 }
@@ -185,7 +200,9 @@ export function ImpactCharts({ data, className }: { data: ImpactOut; className?:
       <p className="text-xs text-muted">{n > 1 ? t('impact.bars.reps', { n }) : t('impact.bars.rep0')}</p>
       {GROUPS.map((g) => (
         <div key={g.id}>
-          <h3 className="mb-2 text-xs font-semibold tracking-wider text-subtle uppercase">{t(`impact.group.${g.id}`)}</h3>
+          <h3 className="mb-2 text-xs font-semibold tracking-wider text-subtle uppercase">
+            {t(`impact.group.${g.id}`)}
+          </h3>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
             {g.keys.map((k) => (
               <KpiChart key={k} kpi={k} data={data} index={CHART_ORDER.indexOf(k)} />

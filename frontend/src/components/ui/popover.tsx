@@ -51,10 +51,10 @@ export function Popover({
     <div ref={rootRef} className="relative">
       {trigger(
         {
-        'aria-expanded': open,
-        'aria-controls': id,
-        'aria-haspopup': 'true',
-        onClick: () => setOpen((o) => !o),
+          'aria-expanded': open,
+          'aria-controls': id,
+          'aria-haspopup': 'true',
+          onClick: () => setOpen((o) => !o),
         },
         open,
       )}

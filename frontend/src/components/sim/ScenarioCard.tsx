@@ -3,7 +3,15 @@
 // onToggle(next: boolean).
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CloudRain, FlaskConical, Thermometer, ThermometerSnowflake, Truck, WifiOff, type LucideIcon } from 'lucide-react'
+import {
+  CloudRain,
+  FlaskConical,
+  Thermometer,
+  ThermometerSnowflake,
+  Truck,
+  WifiOff,
+  type LucideIcon,
+} from 'lucide-react'
 import type { Scenario } from '@/api/types'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'

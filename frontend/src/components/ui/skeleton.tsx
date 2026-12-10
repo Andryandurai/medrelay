@@ -10,7 +10,15 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn('mr-skeleton rounded-md', className)} />
 }
 
-export function MapLoading({ height, label, className }: { height: number | string; label: string; className?: string }) {
+export function MapLoading({
+  height,
+  label,
+  className,
+}: {
+  height: number | string
+  label: string
+  className?: string
+}) {
   return (
     <div
       role="status"

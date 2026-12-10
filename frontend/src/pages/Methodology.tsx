@@ -29,7 +29,6 @@ function fmtMs(ms: number | null | undefined): string {
   return ms >= 1000 ? `${formatNumber(ms / 1000, 1)} s` : `${formatNumber(ms)} ms`
 }
 
-
 function RunStrip({ run }: { run: NonNullable<MethodologyOut['run']> }) {
   const { t, i18n } = useTranslation()
   const steps = (run.steps ?? []).filter((s) => typeof s.ms === 'number')
@@ -92,7 +91,11 @@ function DataStrip({ d }: { d: MethodologyOut['data'] }) {
       ].join(' · '),
     },
     { label: t('methodology.data.routes'), value: d.routes },
-    { label: t('methodology.data.batches'), value: d.batches, sub: t('methodology.data.withStock', { n: formatNumber(d.batches_with_stock) }) },
+    {
+      label: t('methodology.data.batches'),
+      value: d.batches,
+      sub: t('methodology.data.withStock', { n: formatNumber(d.batches_with_stock) }),
+    },
     { label: t('methodology.data.units'), value: d.units_on_hand },
     { label: t('methodology.data.ledger'), value: d.ledger_rows },
     {
@@ -100,7 +103,10 @@ function DataStrip({ d }: { d: MethodologyOut['data'] }) {
       value: d.consumption_rows,
       sub:
         d.consumption_from && d.consumption_to
-          ? t('methodology.data.days', { from: formatDate(d.consumption_from, i18n.language), to: formatDate(d.consumption_to, i18n.language) })
+          ? t('methodology.data.days', {
+              from: formatDate(d.consumption_from, i18n.language),
+              to: formatDate(d.consumption_to, i18n.language),
+            })
           : undefined,
     },
   ]
@@ -167,7 +173,8 @@ export default function Methodology() {
     if (key === 'optimisation') {
       const live = m?.engines.find((e) => e.key === 'optimisation')?.live as Record<string, unknown> | undefined
       const c = live?.cp_sat_vs_greedy as Record<string, number> | undefined
-      if (!c || typeof c.cpsat_objective !== 'number' || typeof c.greedy_objective !== 'number' || !c.greedy_objective) return null
+      if (!c || typeof c.cpsat_objective !== 'number' || typeof c.greedy_objective !== 'number' || !c.greedy_objective)
+        return null
       return (
         <p className="rounded-lg border border-line bg-surface-2 px-3 py-2 text-xs leading-5 text-muted tabular-nums">
           {t('methodology.cpsat', {
@@ -218,11 +225,15 @@ export default function Methodology() {
             <div className="space-y-4">
               {m.run ? <RunStrip run={m.run} /> : <EmptyState compact title={t('methodology.empty')} />}
               <div>
-                <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">{t('methodology.data.title')}</h3>
+                <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+                  {t('methodology.data.title')}
+                </h3>
                 <DataStrip d={m.data} />
               </div>
               <nav aria-label={t('methodology.jump')}>
-                <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">{t('methodology.jump')}</h3>
+                <h3 className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+                  {t('methodology.jump')}
+                </h3>
                 <ul className="flex flex-wrap gap-2">
                   {m.engines.map((e) => (
                     <li key={e.key}>
@@ -264,7 +275,9 @@ export default function Methodology() {
           {m.references?.length > 0 && (
             <SectionCard
               title={t('methodology.references')}
-              description={m.references_source ? t('methodology.referencesSource', { src: m.references_source }) : undefined}
+              description={
+                m.references_source ? t('methodology.referencesSource', { src: m.references_source }) : undefined
+              }
             >
               <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 {m.references.map((g) => (

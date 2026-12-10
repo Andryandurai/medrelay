@@ -68,7 +68,9 @@ export function DataTrustIndicator({ className }: { className?: string }) {
   const score = formatNumber(d.mean, single || Number.isInteger(d.mean) ? 0 : 1)
   const scope = single ? t('dqTrust.yourFacility') : t('dqTrust.districtMean', { count: d.count })
   const issues = t('dqTrust.issues', { count: total })
-  const lowest = single ? '' : t('dqTrust.lowest', { score: formatNumber(d.lowest.trust_score), name: facilityShort(d.lowest.facility) })
+  const lowest = single
+    ? ''
+    : t('dqTrust.lowest', { score: formatNumber(d.lowest.trust_score), name: facilityShort(d.lowest.facility) })
   return (
     <Link
       to="/data"
@@ -108,7 +110,10 @@ export function FacilityTrustFact({ facilityId }: { facilityId: number }) {
       <dt className="text-xs text-subtle">{t('dqTrust.title')}</dt>
       <dd className="font-medium">
         <span className="tabular-nums">{formatNumber(row.trust_score)}</span>
-        <span className="text-xs text-muted"> {t('dqTrust.outOf')} · {t('dqTrust.issues', { count: row.issues ?? 0 })}</span>
+        <span className="text-xs text-muted">
+          {' '}
+          {t('dqTrust.outOf')} · {t('dqTrust.issues', { count: row.issues ?? 0 })}
+        </span>
       </dd>
     </div>
   )
@@ -120,7 +125,11 @@ function detailText(issue: QualityIssue, t: ReturnType<typeof useTranslation>['t
     if (v === null || v === undefined || typeof v === 'object') continue
     const label = t(`dqTrust.detail.${k}`, { defaultValue: k.replace(/_/g, ' ') })
     // Row ids are references, not quantities: "#51112", no digit grouping.
-    const val = k.endsWith('_id') ? `#${v}` : typeof v === 'number' ? formatNumber(v, Number.isInteger(v) ? 0 : 2) : String(v)
+    const val = k.endsWith('_id')
+      ? `#${v}`
+      : typeof v === 'number'
+        ? formatNumber(v, Number.isInteger(v) ? 0 : 2)
+        : String(v)
     out.push(`${label}: ${val}`)
   }
   return out
@@ -171,7 +180,10 @@ export function FacilityDataTrust({ facilityId, className }: { facilityId: numbe
                   <span className="text-sm text-muted">{t('dqTrust.outOf')}</span>
                 </p>
                 <div aria-hidden className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
-                  <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, row.trust_score))}%` }} />
+                  <div
+                    className="h-full rounded-full bg-brand"
+                    style={{ width: `${Math.max(0, Math.min(100, row.trust_score))}%` }}
+                  />
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {SEVERITIES.map((s) => (
@@ -216,7 +228,9 @@ export function FacilityDataTrust({ facilityId, className }: { facilityId: numbe
                   <li key={i.id} className="space-y-1 px-3 py-2.5">
                     <div className="flex flex-wrap items-center gap-2">
                       <SeverityBadge severity={i.severity} />
-                      <span className="text-sm font-semibold">{t(`dqTrust.kind.${i.kind}`, { defaultValue: i.kind })}</span>
+                      <span className="text-sm font-semibold">
+                        {t(`dqTrust.kind.${i.kind}`, { defaultValue: i.kind })}
+                      </span>
                       <span className="text-xs text-muted tabular-nums">{formatDate(i.date, lang)}</span>
                     </div>
                     {i.medicine && (

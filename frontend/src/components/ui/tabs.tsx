@@ -35,7 +35,11 @@ export function Tabs({
     }
   }
   return (
-    <div role="tablist" aria-label={ariaLabel} className={cn('relative flex gap-1 overflow-x-auto border-b border-line', className)}>
+    <div
+      role="tablist"
+      aria-label={ariaLabel}
+      className={cn('relative flex gap-1 overflow-x-auto border-b border-line', className)}
+    >
       {tabs.map((t, i) => {
         const active = t.value === value
         return (
@@ -79,7 +83,12 @@ export function TabPanel({
   className?: string
 }) {
   return (
-    <div role="tabpanel" id={`${idPrefix}-panel-${value}`} aria-labelledby={`${idPrefix}-${value}`} className={className}>
+    <div
+      role="tabpanel"
+      id={`${idPrefix}-panel-${value}`}
+      aria-labelledby={`${idPrefix}-${value}`}
+      className={className}
+    >
       {children}
     </div>
   )

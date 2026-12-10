@@ -72,7 +72,16 @@ const data: MethodologyOut = {
       validation: ['constraint checklist'],
       live: {
         proposals: 33,
-        cp_sat_vs_greedy: { cpsat_objective: 121521, cpsat_trips: 31, cpsat_unmet_units: 392, cpsat_waste_units: 7, greedy_objective: 137297, greedy_trips: 48, greedy_unmet_units: 391, greedy_waste_units: 5 },
+        cp_sat_vs_greedy: {
+          cpsat_objective: 121521,
+          cpsat_trips: 31,
+          cpsat_unmet_units: 392,
+          cpsat_waste_units: 7,
+          greedy_objective: 137297,
+          greedy_trips: 48,
+          greedy_unmet_units: 391,
+          greedy_waste_units: 5,
+        },
       },
     },
     {
@@ -85,7 +94,9 @@ const data: MethodologyOut = {
       live: { precision: 0.9167 },
     },
   ],
-  references: [{ group: 'Methods', items: [{ title: 'Forecasting: Principles and Practice', url: 'https://otexts.com/fpp3/' }] }],
+  references: [
+    { group: 'Methods', items: [{ title: 'Forecasting: Principles and Practice', url: 'https://otexts.com/fpp3/' }] },
+  ],
   references_source: 'plan Section 16',
 }
 
@@ -93,12 +104,43 @@ const signalsEval: SignalsEvalOut = {
   run_id: 'R1',
   selected: 'ewma',
   n_events: 5,
-  stored: { method: 'ewma', methods: ['ewma', 'rule'], precision: 0.8462, recall: 1, f1: 0.9167, detection_lag_days: 2.6, false_alarms_per_30d: 0.21, false_alarms: 2, n_signals: 13, n_events: 5 },
+  stored: {
+    method: 'ewma',
+    methods: ['ewma', 'rule'],
+    precision: 0.8462,
+    recall: 1,
+    f1: 0.9167,
+    detection_lag_days: 2.6,
+    false_alarms_per_30d: 0.21,
+    false_alarms: 2,
+    n_signals: 13,
+    n_events: 5,
+  },
   eval_start: '2026-03-03',
   eval_end: '2026-12-08',
   methods: [
-    { method: 'scan', precision: 0.78, recall: 0.8, f1: 0.79, detection_lag_days: 3.5, false_alarms_per_30d: 0.2, false_alarms: 2, n_signals: 9, n_events: 5 },
-    { method: 'ewma', precision: 0.92, recall: 1, f1: 0.96, detection_lag_days: 3, false_alarms_per_30d: 0.1, false_alarms: 1, n_signals: 12, n_events: 5 },
+    {
+      method: 'scan',
+      precision: 0.78,
+      recall: 0.8,
+      f1: 0.79,
+      detection_lag_days: 3.5,
+      false_alarms_per_30d: 0.2,
+      false_alarms: 2,
+      n_signals: 9,
+      n_events: 5,
+    },
+    {
+      method: 'ewma',
+      precision: 0.92,
+      recall: 1,
+      f1: 0.96,
+      detection_lag_days: 3,
+      false_alarms_per_30d: 0.1,
+      false_alarms: 1,
+      n_signals: 12,
+      n_events: 5,
+    },
   ],
   events: {},
   parameters: {},
@@ -135,12 +177,29 @@ describe('How it works page', () => {
     expect(screen.getByText(/R20261209-e2bca3/)).toBeInTheDocument()
     // API-driven extras.
     // Scores keep two decimals ("1.00", not "1"); the stored OUTBREAK rows and the in-sample window sit next to them.
-    expect(await screen.findByText(/Selected outbreak detector: EWMA \(precision 0.92, recall 1.00, F1 0.96\)/, undefined, { timeout: 8000 })).toBeInTheDocument()
-    expect(screen.getByText('Stored outbreak rows (EWMA + Cluster rule (D20)): precision 0.85, recall 1.00, 2 false alarms.')).toBeInTheDocument()
+    expect(
+      await screen.findByText(/Selected outbreak detector: EWMA \(precision 0.92, recall 1.00, F1 0.96\)/, undefined, {
+        timeout: 8000,
+      }),
+    ).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        'Stored outbreak rows (EWMA + Cluster rule (D20)): precision 0.85, recall 1.00, 2 false alarms.',
+      ),
+    ).toBeInTheDocument()
     expect(screen.getByText(/in-sample: one seed, 5 outbreaks/)).toBeInTheDocument()
-    expect(screen.getByText(/CP-SAT objective 1,21,521 vs greedy 1,37,297 \(11.5% lower\), 392 vs 391 units unmet, 31 vs 48 trips, but 7 vs 5 units of waste/)).toBeInTheDocument()
-    expect(screen.getByRole('complementary', { name: 'Method notes: the honest negatives' })).toHaveTextContent('ties the simple class rule')
-    expect(screen.getByRole('link', { name: /Forecasting: Principles and Practice/ })).toHaveAttribute('target', '_blank')
+    expect(
+      screen.getByText(
+        /CP-SAT objective 1,21,521 vs greedy 1,37,297 \(11.5% lower\), 392 vs 391 units unmet, 31 vs 48 trips, but 7 vs 5 units of waste/,
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('complementary', { name: 'Method notes: the honest negatives' })).toHaveTextContent(
+      'ties the simple class rule',
+    )
+    expect(screen.getByRole('link', { name: /Forecasting: Principles and Practice/ })).toHaveAttribute(
+      'target',
+      '_blank',
+    )
   }, 20_000)
 
   it('prettifies formulas without changing their meaning', () => {

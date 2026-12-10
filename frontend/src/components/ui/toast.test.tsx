@@ -14,7 +14,15 @@ describe('Toaster', () => {
     const a = vi.fn()
     render(<Toaster />)
     act(() => {
-      toast({ title: 'Transfer approved', tone: 'success', durationMs: 1000, actions: [{ label: 'Show on map', onClick: a }, { label: 'Undo', onClick: () => {} }] })
+      toast({
+        title: 'Transfer approved',
+        tone: 'success',
+        durationMs: 1000,
+        actions: [
+          { label: 'Show on map', onClick: a },
+          { label: 'Undo', onClick: () => {} },
+        ],
+      })
     })
     expect(screen.getByRole('button', { name: 'Show on map' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument()

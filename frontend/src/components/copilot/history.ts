@@ -61,9 +61,13 @@ export const useCopilotHistory = create<HistoryState>()(
         return id
       },
       resolve: (id, answer) =>
-        set((s) => ({ items: s.items.map((x) => (x.id === id ? { ...x, status: 'done', answer, error: undefined } : x)) })),
+        set((s) => ({
+          items: s.items.map((x) => (x.id === id ? { ...x, status: 'done', answer, error: undefined } : x)),
+        })),
       fail: (id, error) =>
-        set((s) => ({ items: s.items.map((x) => (x.id === id ? { ...x, status: 'error', error, answer: undefined } : x)) })),
+        set((s) => ({
+          items: s.items.map((x) => (x.id === id ? { ...x, status: 'error', error, answer: undefined } : x)),
+        })),
       retrying: (id) =>
         set((s) => ({ items: s.items.map((x) => (x.id === id ? { ...x, status: 'pending', error: undefined } : x)) })),
       clear: () => set({ items: [] }),
@@ -97,7 +101,7 @@ export const useCopilotHistory = create<HistoryState>()(
 // Another identity must never see this conversation (demo quick-switch, logout, login as someone else).
 onIdentityChange(() => useCopilotHistory.setState({ owner: null, items: [], lastNonce: null }))
 
-const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
+const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 
 /**
  * Validates and normalises a POST /copilot/ask response (lists default to [], entities/guard/llm to empty shapes).
@@ -131,7 +135,9 @@ export function normalizeAnswer(raw: unknown): CopilotAnswer | null {
     method: a.method === 'LLM' ? 'LLM' : 'RULES',
     text: a.text,
     cards: arr<CopilotCard>(a.cards).filter((c) => !!c && typeof c === 'object' && typeof c.title === 'string'),
-    tools_used: arr<CopilotToolCall>(a.tools_used).filter((c) => !!c && typeof c === 'object' && typeof c.name === 'string'),
+    tools_used: arr<CopilotToolCall>(a.tools_used).filter(
+      (c) => !!c && typeof c === 'object' && typeof c.name === 'string',
+    ),
     suggestions: arr<unknown>(a.suggestions).filter((s): s is string => typeof s === 'string' && s.trim() !== ''),
     guard: { ok: guard.ok !== false, numbers: arr(guard.numbers), unknown: arr(guard.unknown) },
     llm,

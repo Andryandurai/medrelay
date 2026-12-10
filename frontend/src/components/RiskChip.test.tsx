@@ -61,7 +61,9 @@ describe('ConstraintChecklist verdict', () => {
     expect(screen.getByRole('region', { name: 'Constraint checks' })).toBeInTheDocument()
   })
   it('shows a fail banner with counts and a neutral checking state', () => {
-    const { rerender } = render(<ConstraintChecklist checks={[...checks, { key: 'c', label: 'Cold chain', passed: false }]} verdict />)
+    const { rerender } = render(
+      <ConstraintChecklist checks={[...checks, { key: 'c', label: 'Cold chain', passed: false }]} verdict />,
+    )
     expect(screen.getByText('1 of 3 checks failed')).toBeInTheDocument()
     rerender(<ConstraintChecklist checks={checks} verdict checking />)
     expect(screen.getAllByText('Re-checking…').length).toBeGreaterThan(0)

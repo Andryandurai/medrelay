@@ -21,7 +21,15 @@ import { formatINR, formatNumber, unitLabel } from '@/lib/format'
 import { prefersReducedMotion } from '@/lib/utils'
 import './strings'
 
-function ProposalCard({ p, onApprove, approving }: { p: Proposal; onApprove: (p: Proposal) => void; approving: boolean }) {
+function ProposalCard({
+  p,
+  onApprove,
+  approving,
+}: {
+  p: Proposal
+  onApprove: (p: Proposal) => void
+  approving: boolean
+}) {
   const { t } = useTranslation()
   const canApprove = p.allowed_actions.includes('approve')
   return (
@@ -31,9 +39,15 @@ function ProposalCard({ p, onApprove, approving }: { p: Proposal; onApprove: (p:
         {p.receiver_level && <RiskChip level={p.receiver_level} size="sm" />}
       </div>
       <p className="mt-1 flex flex-wrap items-center gap-1 text-sm">
-        <span className="font-medium">{p.from_facility.label ? `${p.from_facility.label} · ` : ''}{p.from_facility.name}</span>
+        <span className="font-medium">
+          {p.from_facility.label ? `${p.from_facility.label} · ` : ''}
+          {p.from_facility.name}
+        </span>
         <ArrowRight className="size-3.5 text-subtle" aria-label="to" />
-        <span className="font-medium">{p.to_facility.label ? `${p.to_facility.label} · ` : ''}{p.to_facility.name}</span>
+        <span className="font-medium">
+          {p.to_facility.label ? `${p.to_facility.label} · ` : ''}
+          {p.to_facility.name}
+        </span>
       </p>
       <dl className="mt-2 grid grid-cols-3 gap-2 text-xs">
         <div>
@@ -67,7 +81,13 @@ function ProposalCard({ p, onApprove, approving }: { p: Proposal; onApprove: (p:
           <ArrowRight className="size-4" aria-hidden />
         </Link>
         {canApprove && (
-          <Button size="sm" className="min-h-11" loading={approving} disabled={!p.all_passed} onClick={() => onApprove(p)}>
+          <Button
+            size="sm"
+            className="min-h-11"
+            loading={approving}
+            disabled={!p.all_passed}
+            onClick={() => onApprove(p)}
+          >
             <Check className="size-4" aria-hidden />
             {t('actions.approve')}
           </Button>
@@ -99,7 +119,10 @@ export function PendingProposals({ limit = 6, className }: { limit?: number; cla
             to: out.to_facility.name,
           }),
           actions: [
-            { label: t('actions.downloadNote'), onClick: () => void downloadTransferNote(out.id).catch((e) => toast.error(e)) },
+            {
+              label: t('actions.downloadNote'),
+              onClick: () => void downloadTransferNote(out.id).catch((e) => toast.error(e)),
+            },
             {
               label: t('command.showOnMap'),
               onClick: () =>

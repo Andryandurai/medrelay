@@ -66,7 +66,10 @@ const num = (d: Record<string, unknown>, k: string): number | undefined =>
 const signed = (n: number, s: string) => (n > 0 ? `+${s}` : n < 0 ? `−${s.replace(/^[-−]/, '')}` : s)
 
 /** The numbers behind a binding reason (only keys the API sent; nothing for redacted rows). */
-export function alternativeFacts(a: ProposalAlternative, t: (k: string, o?: Record<string, unknown>) => string): Fact[] {
+export function alternativeFacts(
+  a: ProposalAlternative,
+  t: (k: string, o?: Record<string, unknown>) => string,
+): Fact[] {
   const d = (a.details ?? {}) as Record<string, unknown>
   const out: Fact[] = []
   const add = (label: string, value: string | undefined) => {
@@ -89,7 +92,10 @@ export function alternativeFacts(a: ProposalAlternative, t: (k: string, o?: Reco
       if (dTrips) add('trips', signed(dTrips, formatNumber(Math.abs(dTrips))))
       const dCost = num(d, 'delta_trip_cost_inr')
       if (dCost !== undefined) add('tripCost', signed(dCost, formatINR(Math.abs(dCost))))
-      add('otherReceivers', num(d, 'units_given_to_other_receivers') ? qty('units_given_to_other_receivers') : undefined)
+      add(
+        'otherReceivers',
+        num(d, 'units_given_to_other_receivers') ? qty('units_given_to_other_receivers') : undefined,
+      )
       break
     }
     case 'NO_SURPLUS':
@@ -207,7 +213,8 @@ export function AlternativesPanel({ proposal: p, className }: { proposal: Propos
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted tabular-nums">
                     <ReasonChip reasonKey={a.reason_key} />
                     <span>
-                      {t('wf.alt.available')}: <span className="font-semibold text-ink">{formatQty(a.available_units, unit)}</span>
+                      {t('wf.alt.available')}:{' '}
+                      <span className="font-semibold text-ink">{formatQty(a.available_units, unit)}</span>
                     </span>
                     {nearer && (
                       <Badge tone="outline" className="py-0">
@@ -233,7 +240,10 @@ export function AlternativesPanel({ proposal: p, className }: { proposal: Propos
                     <div title={a.reason ?? undefined}>
                       <dl className="flex flex-wrap gap-1.5 text-xs">
                         {facts.map((f) => (
-                          <div key={f.label} className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-0.5">
+                          <div
+                            key={f.label}
+                            className="inline-flex items-center gap-1 rounded-md bg-surface-2 px-2 py-0.5"
+                          >
                             <dt className="text-muted">{f.label}</dt>
                             <dd className="font-semibold tabular-nums">{f.value}</dd>
                           </div>

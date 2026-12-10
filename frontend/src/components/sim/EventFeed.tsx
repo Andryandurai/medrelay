@@ -4,7 +4,17 @@
 // Type badges are translated (sim.eventType.*, sentence-case fallback for unknown types); the newest
 // entry's events fade in with a 40 ms stagger (first 12).
 import { useTranslation } from 'react-i18next'
-import { CalendarDays, CircleX, Info, PackageCheck, PackageMinus, PackageX, Trash2, Truck, type LucideIcon } from 'lucide-react'
+import {
+  CalendarDays,
+  CircleX,
+  Info,
+  PackageCheck,
+  PackageMinus,
+  PackageX,
+  Trash2,
+  Truck,
+  type LucideIcon,
+} from 'lucide-react'
 import type { EngineRun, SimEvent } from '@/api/types'
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/states'
@@ -42,7 +52,15 @@ function sentenceCase(type: string): string {
 export function EventFeed({ entries, className }: { entries: FeedEntry[]; className?: string }) {
   const { t, i18n } = useTranslation()
   if (entries.length === 0) {
-    return <EmptyState compact icon={CalendarDays} title={t('sim.feed')} description={t('sim.feedEmpty')} className={className} />
+    return (
+      <EmptyState
+        compact
+        icon={CalendarDays}
+        title={t('sim.feed')}
+        description={t('sim.feedEmpty')}
+        className={className}
+      />
+    )
   }
   return (
     <ol className={cn('space-y-3', className)} aria-live="polite" aria-relevant="additions">
@@ -80,7 +98,11 @@ export function EventFeed({ entries, className }: { entries: FeedEntry[]; classN
                         {t(`sim.eventType.${ev.type}`, { defaultValue: sentenceCase(ev.type) })}
                       </Badge>
                       <span className="min-w-0 break-words">
-                        {multiDay && <span className="mr-1 text-xs text-subtle tabular-nums">{formatShortDate(ev.date, i18n.language)}</span>}
+                        {multiDay && (
+                          <span className="mr-1 text-xs text-subtle tabular-nums">
+                            {formatShortDate(ev.date, i18n.language)}
+                          </span>
+                        )}
                         {ev.message}
                       </span>
                     </li>

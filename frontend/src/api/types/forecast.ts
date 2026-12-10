@@ -77,7 +77,10 @@ export type ModelsOut = {
   series: ModelSeries[]
   /** Passes through every key of the spikes step summary (f1, detection_lag_days, method, methods, ...). */
   spike_eval:
-    | ({ precision: number | null; recall: number | null; n_events: number; n_signals: number } & Record<string, unknown>)
+    | ({ precision: number | null; recall: number | null; n_events: number; n_signals: number } & Record<
+        string,
+        unknown
+      >)
     | null
   signals: ModelSignal[]
   // forecast evaluation (docs/engines/forecast.md section 5); optional so older payloads still type-check
@@ -100,7 +103,8 @@ export type FvaSummary = {
 }
 
 /** The five nested-evaluation policies (lower scaled pinball is better). */
-export type SelectionPolicy = 'class_gated' | 'class_gated_no_margin' | 'unconstrained' | 'class_rule_v1' | 'seasonal_naive'
+export type SelectionPolicy =
+  'class_gated' | 'class_gated_no_margin' | 'unconstrained' | 'class_rule_v1' | 'seasonal_naive'
 
 export type SelectionEval = {
   nested_scaled_pinball: Partial<Record<SelectionPolicy, number>> & Record<string, number>
@@ -180,7 +184,10 @@ export type SeriesEval = {
   /** Diebold-Mariano test vs seasonal naive; indicative (roughly a 10 % test). */
   dm_vs_naive: { stat: number | null; p_value: number | null } | null
   nested_scaled_pinball: Partial<Record<SelectionPolicy, number>> & Record<string, number>
-  band_offsets: { base_p10: number; base_p90: number; conformal_p10: number; conformal_p90: number } & Record<string, number>
+  band_offsets: { base_p10: number; base_p90: number; conformal_p10: number; conformal_p90: number } & Record<
+    string,
+    number
+  >
   candidates: BacktestCandidate[]
 }
 

@@ -23,7 +23,10 @@ function Row({ s, selected, label }: { s: DetectorScore; selected: boolean; labe
   const { t } = useTranslation()
   return (
     <tr className={cn('border-t border-line', selected && 'bg-brand-soft/40')}>
-      <th scope="row" className={cn('px-3 py-2 text-left font-medium', selected && 'shadow-[inset_3px_0_0_var(--mr-brand)]')}>
+      <th
+        scope="row"
+        className={cn('px-3 py-2 text-left font-medium', selected && 'shadow-[inset_3px_0_0_var(--mr-brand)]')}
+      >
         <span className="inline-flex flex-wrap items-center gap-1.5">
           {label}
           {selected && (
@@ -55,7 +58,10 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
     <div className="space-y-4">
       <p className="text-xs text-muted">
         {data.eval_start && data.eval_end
-          ? t('models.det.hint', { start: formatDate(data.eval_start, i18n.language), end: formatDate(data.eval_end, i18n.language) })
+          ? t('models.det.hint', {
+              start: formatDate(data.eval_start, i18n.language),
+              end: formatDate(data.eval_end, i18n.language),
+            })
           : null}{' '}
         <span className="font-medium text-ink">{t('models.det.caption', { n: data.n_events })}</span>
       </p>
@@ -64,13 +70,27 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
           <caption className="sr-only">{t('models.det.title')}</caption>
           <thead className="bg-surface-2/70 text-xs text-muted">
             <tr>
-              <th scope="col" className="px-3 py-2 text-left font-semibold">{t('models.det.method')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.det.precision')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.det.recall')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.det.f1')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.det.lag')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.det.fa')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.det.signals')}</th>
+              <th scope="col" className="px-3 py-2 text-left font-semibold">
+                {t('models.det.method')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.det.precision')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.det.recall')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.det.f1')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.det.lag')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.det.fa')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.det.signals')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -108,9 +128,15 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
               <caption className="sr-only">{t('models.det.timeline')}</caption>
               <thead className="text-xs text-muted">
                 <tr>
-                  <th scope="col" className="py-1.5 pr-3 text-left font-semibold">{t('models.det.method')}</th>
+                  <th scope="col" className="py-1.5 pr-3 text-left font-semibold">
+                    {t('models.det.method')}
+                  </th>
                   {firstEvents.map((e) => (
-                    <th key={e.event_id} scope="col" className="px-1.5 py-1.5 text-center font-semibold whitespace-nowrap">
+                    <th
+                      key={e.event_id}
+                      scope="col"
+                      className="px-1.5 py-1.5 text-center font-semibold whitespace-nowrap"
+                    >
                       {t('models.det.event', { id: e.event_id, group: e.group })}
                       <span className="block font-normal text-subtle">{formatDate(e.start, i18n.language)}</span>
                     </th>
@@ -133,11 +159,19 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
                             <span
                               className={cn(
                                 'inline-flex min-w-16 items-center justify-center gap-1 rounded-md border px-2 py-1 text-xs tabular-nums',
-                                hit ? 'border-brand/40 bg-brand-soft/50 font-semibold text-brand-ink' : 'border-dashed border-line-strong text-muted',
+                                hit
+                                  ? 'border-brand/40 bg-brand-soft/50 font-semibold text-brand-ink'
+                                  : 'border-dashed border-line-strong text-muted',
                               )}
                             >
-                              {hit ? <CircleCheck className="size-3.5" aria-hidden /> : <CircleDashed className="size-3.5" aria-hidden />}
-                              {hit ? t('models.det.lagDays', { n: formatNumber(e?.lag_days ?? 0) }) : t('models.det.missed')}
+                              {hit ? (
+                                <CircleCheck className="size-3.5" aria-hidden />
+                              ) : (
+                                <CircleDashed className="size-3.5" aria-hidden />
+                              )}
+                              {hit
+                                ? t('models.det.lagDays', { n: formatNumber(e?.lag_days ?? 0) })
+                                : t('models.det.missed')}
                             </span>
                           </td>
                         )

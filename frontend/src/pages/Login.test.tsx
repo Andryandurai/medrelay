@@ -41,7 +41,18 @@ describe('Login page', () => {
           JSON.stringify({
             access_token: 'tok',
             token_type: 'bearer',
-            user: { id: 1, email: 'officer@medrelay.demo', name: 'Demo Person 2', title: '', role: 'OFFICER', facility_id: null, facility_name: null, facility_label: null, scope: 'NETWORK', permissions: [] },
+            user: {
+              id: 1,
+              email: 'officer@medrelay.demo',
+              name: 'Demo Person 2',
+              title: '',
+              role: 'OFFICER',
+              facility_id: null,
+              facility_name: null,
+              facility_label: null,
+              scope: 'NETWORK',
+              permissions: [],
+            },
           }),
           { status: 200 },
         )
@@ -75,7 +86,15 @@ describe('Login page', () => {
       if (url.endsWith('/auth/demo-accounts')) return new Response(JSON.stringify(accounts), { status: 200 })
       if (url.endsWith('/health'))
         return new Response(
-          JSON.stringify({ status: 'ok', version: '0.9.1', sim_date: '2026-12-09', demo_mode: true, llm_enabled: false, routers: [], routers_failed: {} }),
+          JSON.stringify({
+            status: 'ok',
+            version: '0.9.1',
+            sim_date: '2026-12-09',
+            demo_mode: true,
+            llm_enabled: false,
+            routers: [],
+            routers_failed: {},
+          }),
           { status: 200 },
         )
       if (url.endsWith('/auth/login')) {
@@ -84,7 +103,18 @@ describe('Login page', () => {
           JSON.stringify({
             access_token: 'tok',
             token_type: 'bearer',
-            user: { id: 1, email: 'admin@medrelay.demo', name: 'Demo Person 1', title: '', role: 'ADMIN', facility_id: null, facility_name: null, facility_label: null, scope: 'NETWORK', permissions: [] },
+            user: {
+              id: 1,
+              email: 'admin@medrelay.demo',
+              name: 'Demo Person 1',
+              title: '',
+              role: 'ADMIN',
+              facility_id: null,
+              facility_name: null,
+              facility_label: null,
+              scope: 'NETWORK',
+              permissions: [],
+            },
           }),
           { status: 200 },
         )
@@ -115,7 +145,14 @@ describe('Login page', () => {
       .map((b) => b.textContent ?? '')
       .filter((n) => n.includes('Demo Person'))
       .map((n) => /Demo Person \d/.exec(n)?.[0])
-    expect(names).toEqual(['Demo Person 1', 'Demo Person 2', 'Demo Person 4', 'Demo Person 3', 'Demo Person 5', 'Demo Person 6'])
+    expect(names).toEqual([
+      'Demo Person 1',
+      'Demo Person 2',
+      'Demo Person 4',
+      'Demo Person 3',
+      'Demo Person 5',
+      'Demo Person 6',
+    ])
     const admin = screen.getByRole('button', { name: /Demo Person 1/ })
     expect(admin).toHaveAccessibleName(expect.stringContaining('Admin'))
     expect(within(admin).getByText('Start here')).toBeInTheDocument()

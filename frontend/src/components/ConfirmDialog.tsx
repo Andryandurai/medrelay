@@ -77,7 +77,12 @@ export function ConfirmDialog({
           <Button variant="outline" onClick={onClose} disabled={pending}>
             {cancelLabel ?? t('common.cancel')}
           </Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={submit} loading={pending} disabled={!!missing && touched}>
+          <Button
+            variant={tone === 'danger' ? 'danger' : 'primary'}
+            onClick={submit}
+            loading={pending}
+            disabled={!!missing && touched}
+          >
             {confirmLabel ?? t('common.confirm')}
           </Button>
         </>

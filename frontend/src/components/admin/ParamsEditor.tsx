@@ -19,7 +19,16 @@ type Group = 'inventory' | 'forecast' | 'redistribution' | 'workflow' | 'procure
 /** Stable fallback while /settings loads, so the memos below do not recompute on every render. */
 const NO_VALUES: Record<string, number> = {}
 
-const GROUP_ORDER: Group[] = ['inventory', 'forecast', 'redistribution', 'workflow', 'procurement', 'network', 'data', 'other']
+const GROUP_ORDER: Group[] = [
+  'inventory',
+  'forecast',
+  'redistribution',
+  'workflow',
+  'procurement',
+  'network',
+  'data',
+  'other',
+]
 
 export function groupOf(key: string): Group {
   if (/^(service_level|z|review_period|facility_lead_time)/.test(key)) return 'inventory'
@@ -38,7 +47,15 @@ export function humanize(key: string): string {
   const base = unit ? key.slice(0, -(unit.length + 1)) : key
   const words = base.replace(/_/g, ' ')
   const label = words.charAt(0).toUpperCase() + words.slice(1)
-  const unitLabel: Record<string, string> = { inr: 'INR', km: 'km', kmh: 'km/h', days: 'days', hours: 'hours', s: 's', ms: 'ms' }
+  const unitLabel: Record<string, string> = {
+    inr: 'INR',
+    km: 'km',
+    kmh: 'km/h',
+    days: 'days',
+    hours: 'hours',
+    s: 's',
+    ms: 'ms',
+  }
   return unit ? `${label} (${unitLabel[unit]})` : label
 }
 
@@ -52,7 +69,10 @@ export function ParamsEditor({ canEdit, canRecompute }: { canEdit: boolean; canR
 
   const params = q.data?.params ?? NO_VALUES
   const defaults = q.data?.defaults ?? NO_VALUES
-  const keys = useMemo(() => Array.from(new Set([...Object.keys(defaults), ...Object.keys(params)])), [params, defaults])
+  const keys = useMemo(
+    () => Array.from(new Set([...Object.keys(defaults), ...Object.keys(params)])),
+    [params, defaults],
+  )
   const grouped = useMemo(() => {
     const m = new Map<Group, string[]>()
     for (const k of keys) {
@@ -96,7 +116,9 @@ export function ParamsEditor({ canEdit, canRecompute }: { canEdit: boolean; canR
       )}
       {grouped.map(([group, ks]) => (
         <fieldset key={group} className="min-w-0">
-          <legend className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">{t(`settings.groups.${group}`)}</legend>
+          <legend className="mb-2 text-xs font-semibold tracking-wide text-subtle uppercase">
+            {t(`settings.groups.${group}`)}
+          </legend>
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 md:grid-cols-2">
             {ks.map((k) => {
               const current = params[k]
@@ -158,7 +180,11 @@ export function ParamsEditor({ canEdit, canRecompute }: { canEdit: boolean; canR
       {canEdit && (
         <div className="sticky bottom-0 -mx-4 -mb-4 flex flex-wrap items-center justify-between gap-2 border-t border-line bg-surface/95 px-4 py-3 backdrop-blur">
           <p className="text-sm text-muted" aria-live="polite">
-            {nChanges > 0 ? t('settings.unsaved', { count: nChanges }) : savedOnce && canRecompute ? t('settings.recomputeHint') : ''}
+            {nChanges > 0
+              ? t('settings.unsaved', { count: nChanges })
+              : savedOnce && canRecompute
+                ? t('settings.recomputeHint')
+                : ''}
           </p>
           <div className="flex gap-2">
             {nChanges === 0 && savedOnce && canRecompute && (
@@ -176,7 +202,11 @@ export function ParamsEditor({ canEdit, canRecompute }: { canEdit: boolean; canR
                 {t('actions.recompute')}
               </Button>
             )}
-            <Button variant="outline" onClick={() => setDraft({})} disabled={Object.keys(draft).length === 0 || save.isPending}>
+            <Button
+              variant="outline"
+              onClick={() => setDraft({})}
+              disabled={Object.keys(draft).length === 0 || save.isPending}
+            >
               {t('settings.discard')}
             </Button>
             <Button onClick={() => void onSave()} disabled={nChanges === 0 || invalid} loading={save.isPending}>

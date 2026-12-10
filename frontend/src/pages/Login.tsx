@@ -60,7 +60,17 @@ export function storyRank(acc: Pick<DemoAccount, 'email' | 'role'>): number {
   }
 }
 
-function DemoCard({ acc, busy, disabled, onPick }: { acc: DemoAccount; busy: boolean; disabled: boolean; onPick: () => void }) {
+function DemoCard({
+  acc,
+  busy,
+  disabled,
+  onPick,
+}: {
+  acc: DemoAccount
+  busy: boolean
+  disabled: boolean
+  onPick: () => void
+}) {
   const { t } = useTranslation()
   const verb = demoRoleVerb(acc)
   const start = acc.role === 'ADMIN'
@@ -79,19 +89,26 @@ function DemoCard({ acc, busy, disabled, onPick }: { acc: DemoAccount; busy: boo
     >
       <span
         aria-hidden
-        className={cn('inline-flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-bold', roleTint[acc.role])}
+        className={cn(
+          'inline-flex size-11 shrink-0 items-center justify-center rounded-full text-sm font-bold',
+          roleTint[acc.role],
+        )}
       >
         {initials(acc.name)}
       </span>
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-[15px] font-semibold">{acc.name}</span>
-          <span className="rounded-full bg-surface-2 px-2 text-[11px] font-semibold text-muted">{demoShortLabel(acc)}</span>
+          <span className="rounded-full bg-surface-2 px-2 text-[11px] font-semibold text-muted">
+            {demoShortLabel(acc)}
+          </span>
           {verb &&
             (start ? (
               <span className="rounded-full bg-brand px-2 text-[11px] font-semibold text-brand-fg">{verb}</span>
             ) : (
-              <span className="rounded-full border border-brand/40 px-2 text-[11px] font-semibold text-brand-ink">{verb}</span>
+              <span className="rounded-full border border-brand/40 px-2 text-[11px] font-semibold text-brand-ink">
+                {verb}
+              </span>
             ))}
         </span>
         <span className="mt-0.5 block text-xs text-muted">
@@ -242,7 +259,10 @@ export default function Login() {
 
             {adminAcc && (
               <div className="flex animate-slide-up gap-4 rounded-xl border border-brand/30 bg-brand-soft p-4 sm:p-5">
-                <span aria-hidden className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-fg">
+                <span
+                  aria-hidden
+                  className="inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand text-brand-fg"
+                >
                   <PlayCircle className="size-5" />
                 </span>
                 <div className="min-w-0">
@@ -288,7 +308,11 @@ export default function Login() {
               {demo.isError && !demoOff && (
                 <p className="mt-3 rounded-lg bg-surface-2 p-3 text-sm text-muted" role="alert">
                   {errorMessage(demo.error)}{' '}
-                  <button type="button" className="font-semibold text-brand-ink underline" onClick={() => demo.refetch()}>
+                  <button
+                    type="button"
+                    className="font-semibold text-brand-ink underline"
+                    onClick={() => demo.refetch()}
+                  >
                     {t('common.retry')}
                   </button>
                 </p>
@@ -332,7 +356,12 @@ export default function Login() {
                   <span className="font-semibold">{t('login.failed')}:</span> {error}
                 </p>
               )}
-              <Button type="submit" loading={pending === 'form'} disabled={!email || !password || pending !== null} className="w-full sm:w-auto">
+              <Button
+                type="submit"
+                loading={pending === 'form'}
+                disabled={!email || !password || pending !== null}
+                className="w-full sm:w-auto"
+              >
                 {t('login.submit')}
               </Button>
             </form>

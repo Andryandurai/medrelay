@@ -81,10 +81,17 @@ export const router = createBrowserRouter([
               { path: 'models', element: withSuspense(<Models />) },
               { path: 'methodology', element: withSuspense(<Methodology />) },
               { path: 'data', element: withSuspense(<Data />) },
-              { path: 'audit', element: withSuspense(<RequirePermission perm="audit:read">{withSuspense(<Audit />)}</RequirePermission>) },
+              {
+                path: 'audit',
+                element: withSuspense(
+                  <RequirePermission perm="audit:read">{withSuspense(<Audit />)}</RequirePermission>,
+                ),
+              },
               {
                 path: 'settings',
-                element: withSuspense(<RequirePermission perm="settings:manage">{withSuspense(<Settings />)}</RequirePermission>),
+                element: withSuspense(
+                  <RequirePermission perm="settings:manage">{withSuspense(<Settings />)}</RequirePermission>,
+                ),
               },
               { path: '*', element: withSuspense(<NotFound />) },
             ],

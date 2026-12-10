@@ -44,7 +44,12 @@ export function tripGeometry(route: VehicleRoute): { facilities: MapFacility[]; 
     const a = path[i - 1]
     const b = path[i]
     if (a.id === b.id) continue
-    arcs.push({ id: `${route.vehicle.id}-${i}`, from: { lat: a.lat, lon: a.lon }, to: { lat: b.lat, lon: b.lon }, status: 'APPROVED' })
+    arcs.push({
+      id: `${route.vehicle.id}-${i}`,
+      from: { lat: a.lat, lon: a.lon },
+      to: { lat: b.lat, lon: b.lon },
+      status: 'APPROVED',
+    })
   }
   return { facilities, arcs }
 }

@@ -74,19 +74,28 @@ const unc = (so: [number, number, number]) => ({
 const twenty: ImpactOut = {
   ...single,
   replications: { count: 20, method: 'crn', values: {} },
-  uncertainty: { REACTIVE: unc([635.7, 612, 657.1]), STATIC_MAXMIN: unc([29.95, 23.9, 38]), MEDRELAY: unc([11.7, 6.9, 18.1]) },
+  uncertainty: {
+    REACTIVE: unc([635.7, 612, 657.1]),
+    STATIC_MAXMIN: unc([29.95, 23.9, 38]),
+    MEDRELAY: unc([11.7, 6.9, 18.1]),
+  },
   paired: {
     MEDRELAY_vs_STATIC_MAXMIN: { stockout_days: paired(-18.25, -23.25, -9.85) },
     MEDRELAY_vs_REACTIVE: { stockout_days: paired(-624, -646.55, -600.85) },
   },
   cost_effectiveness: {
-    MEDRELAY_vs_STATIC_MAXMIN: { inr_per_stockout_day_avoided: { estimate: 3258.2, ci95_low: 2972.8, ci95_high: 3644.6 } },
+    MEDRELAY_vs_STATIC_MAXMIN: {
+      inr_per_stockout_day_avoided: { estimate: 3258.2, ci95_low: 2972.8, ci95_high: 3644.6 },
+    },
     MEDRELAY_vs_REACTIVE: { inr_per_stockout_day_avoided: { estimate: 95.29, ci95_low: 91.9, ci95_high: 98.89 } },
   },
   attribution: {
     method: 'ablation',
     ablation_policy: { key: 'MEDRELAY_NO_TRANSFERS', name: 'MedRelay without transfers' },
-    stockout_days: { forecasting: { diff_mean: 4.8, ci95_low: 2.08, ci95_high: 7.52 }, transfers: { diff_mean: -23.05, ci95_low: -25.76, ci95_high: -20.34 } },
+    stockout_days: {
+      forecasting: { diff_mean: 4.8, ci95_low: 2.08, ci95_high: 7.52 },
+      transfers: { diff_mean: -23.05, ci95_low: -25.76, ci95_high: -20.34 },
+    },
   },
 }
 const sensitivity: ImpactOut = {
@@ -101,8 +110,22 @@ const sensitivity: ImpactOut = {
         label: 'Facility lead time',
         unit: 'days',
         baseline_value: 7,
-        low: { value: 3.5, medrelay_stockout_days: 41, reactive_stockout_days: 423.8, gap_stockout_days: 382.8, delta_medrelay_stockout_days: 32.2, delta_gap_stockout_days: -242 },
-        high: { value: 10.5, medrelay_stockout_days: 13.6, reactive_stockout_days: 878.6, gap_stockout_days: 865, delta_medrelay_stockout_days: 4.8, delta_gap_stockout_days: 240.2 },
+        low: {
+          value: 3.5,
+          medrelay_stockout_days: 41,
+          reactive_stockout_days: 423.8,
+          gap_stockout_days: 382.8,
+          delta_medrelay_stockout_days: 32.2,
+          delta_gap_stockout_days: -242,
+        },
+        high: {
+          value: 10.5,
+          medrelay_stockout_days: 13.6,
+          reactive_stockout_days: 878.6,
+          gap_stockout_days: 865,
+          delta_medrelay_stockout_days: 4.8,
+          delta_gap_stockout_days: 240.2,
+        },
         swing_medrelay_stockout_days: 27.4,
         swing_gap_stockout_days: 482.2,
       },
@@ -131,7 +154,8 @@ describe('Impact uncertainty: replications, both baselines, sensitivity', () => 
     const gate = new Promise<void>((r) => (release = r))
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
-      if (url.includes('replications=1&') || url.endsWith('replications=1')) return new Response(JSON.stringify(single), { status: 200 })
+      if (url.includes('replications=1&') || url.endsWith('replications=1'))
+        return new Response(JSON.stringify(single), { status: 200 })
       await gate
       return new Response(JSON.stringify(twenty), { status: 200 })
     })
@@ -141,22 +165,34 @@ describe('Impact uncertainty: replications, both baselines, sensitivity', () => 
     expect(String(fetchMock.mock.calls[0][0])).toContain('replications=1')
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('replications=20'))).toBe(false)
     // The price sits next to the gain: transport vs both baselines (single replay: no ratio yet).
-    expect(screen.getByText(/^The price: .* of transport for MedRelay \(static max-min .*, reactive .*\)\.$/)).toBeInTheDocument()
+    expect(
+      screen.getByText(/^The price: .* of transport for MedRelay \(static max-min .*, reactive .*\)\.$/),
+    ).toBeInTheDocument()
     fireEvent.click(ask)
     expect(await screen.findByText(/Computing 20 replications/, undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('replications=20'))).toBe(true)
     expect(screen.getAllByText('Single replay (replication 0)', { exact: false }).length).toBeGreaterThan(0)
     release!()
     // Upgraded: the paired line vs the strong baseline and the paired panel for both baselines.
-    expect((await screen.findAllByText(/better in 20 of 20 replications/, undefined, { timeout: 8000 })).length).toBeGreaterThan(0)
+    expect(
+      (await screen.findAllByText(/better in 20 of 20 replications/, undefined, { timeout: 8000 })).length,
+    ).toBeGreaterThan(0)
     const panel = document.querySelector('[data-tour="tour-impact-uncertainty"]') as HTMLElement
     expect(panel).not.toBeNull()
-    expect(within(panel).getByRole('table', { name: 'vs static max-min (strong baseline)' })).toHaveTextContent('−18.25')
-    expect(within(panel).getByRole('table', { name: 'vs reactive ordering (weak baseline)' })).toHaveTextContent('20 of 20')
+    expect(within(panel).getByRole('table', { name: 'vs static max-min (strong baseline)' })).toHaveTextContent(
+      '−18.25',
+    )
+    expect(within(panel).getByRole('table', { name: 'vs reactive ordering (weak baseline)' })).toHaveTextContent(
+      '20 of 20',
+    )
     expect(screen.getByText('₹3,258')).toBeInTheDocument()
     expect(screen.getByText(/about ₹3,258 per stock-out day avoided vs static max-min\.$/)).toBeInTheDocument()
     // Forecasting CI [+2.08, +7.52] is above zero: the caption says "slightly worse", matching the bar.
-    expect(screen.getByText(/The gain comes from transfers\. Across these replications the forecasting step alone is slightly worse/)).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        /The gain comes from transfers\. Across these replications the forecasting step alone is slightly worse/,
+      ),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Show uncertainty (20 replications)' })).toBeNull()
     expect(screen.getByText(/20 demand replications/, { selector: 'span' })).toBeInTheDocument()
     expect(screen.getAllByText('Simulated outcome on simulated data').length).toBeGreaterThan(0)
@@ -171,11 +207,19 @@ describe('Impact uncertainty: replications, both baselines, sensitivity', () => 
       return new Response(JSON.stringify(single), { status: 200 })
     })
     renderPage()
-    fireEvent.click(await screen.findByRole('button', { name: 'Show uncertainty (20 replications)' }, { timeout: 8000 }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show uncertainty (20 replications)' }, { timeout: 8000 }),
+    )
     await screen.findAllByText(/better in 20 of 20 replications/, undefined, { timeout: 8000 })
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('sensitivity=true'))).toBe(false)
     fireEvent.click(screen.getByRole('button', { name: 'Run sensitivity analysis' }))
-    expect(await screen.findByText(/shorter lead time \(3.5 days\) gives MedRelay more stock-out days \(41 vs 8.8\)/, undefined, { timeout: 8000 })).toBeInTheDocument()
+    expect(
+      await screen.findByText(
+        /shorter lead time \(3.5 days\) gives MedRelay more stock-out days \(41 vs 8.8\)/,
+        undefined,
+        { timeout: 8000 },
+      ),
+    ).toBeInTheDocument()
     expect(fetchMock.mock.calls.some((c) => String(c[0]).includes('sensitivity=true'))).toBe(true)
     expect(screen.getByRole('tab', { name: 'Gap to reactive' })).toBeInTheDocument()
   }, 20_000)
@@ -186,7 +230,8 @@ describe('Impact uncertainty: replications, both baselines, sensitivity', () => 
     let release: (() => void) | null = null
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input)
-      if (url.includes('replications=1&') || url.endsWith('replications=1')) return new Response(JSON.stringify(single), { status: 200 })
+      if (url.includes('replications=1&') || url.endsWith('replications=1'))
+        return new Response(JSON.stringify(single), { status: 200 })
       calls20 += 1
       if (calls20 > 1) await new Promise<void>((r) => (release = r))
       return new Response(JSON.stringify(twenty), { status: 200 })
@@ -199,7 +244,9 @@ describe('Impact uncertainty: replications, both baselines, sensitivity', () => 
         </MemoryRouter>
       </Providers>,
     )
-    fireEvent.click(await screen.findByRole('button', { name: 'Show uncertainty (20 replications)' }, { timeout: 8000 }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show uncertainty (20 replications)' }, { timeout: 8000 }),
+    )
     await screen.findAllByText(/better in 20 of 20 replications/, undefined, { timeout: 8000 })
     // A dispatch / receipt / day advance invalidates 'impact': the old intervals give way to the computing note.
     // (not awaited: the refetch it starts is held open until release())
@@ -209,7 +256,9 @@ describe('Impact uncertainty: replications, both baselines, sensitivity', () => 
     expect(await screen.findByText(/Computing 20 replications/, undefined, { timeout: 8000 })).toBeInTheDocument()
     expect(screen.queryByText(/better in 20 of 20 replications/)).toBeNull()
     act(() => release!())
-    expect((await screen.findAllByText(/better in 20 of 20 replications/, undefined, { timeout: 8000 })).length).toBeGreaterThan(0)
+    expect(
+      (await screen.findAllByText(/better in 20 of 20 replications/, undefined, { timeout: 8000 })).length,
+    ).toBeGreaterThan(0)
   }, 20_000)
 
   it('picks the attribution caption from the forecasting interval, never contradicting the bars', () => {

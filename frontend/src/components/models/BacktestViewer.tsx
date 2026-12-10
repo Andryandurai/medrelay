@@ -46,14 +46,32 @@ function FoldChart({ fold, yMax, lang }: { fold: BacktestFold; yMax: number; lan
         {[0, yMax / 2, yMax].map((v, i) => (
           <g key={i}>
             <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
-            <text x={m.l - 4} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={CHART_COLORS.muted}>
+            <text
+              x={m.l - 4}
+              y={y(v)}
+              textAnchor="end"
+              dominantBaseline="central"
+              fontSize={10}
+              fill={CHART_COLORS.muted}
+            >
               {formatNumber(v, Number.isInteger(v) ? 0 : 1)}
             </text>
           </g>
         ))}
         <path d={bandPath(xs, fold.p10.map(y), fold.p90.map(y))} fill={CHART_COLORS.brand} fillOpacity={0.16} />
-        <path d={linePath(fold.naive.map((v, i) => [xs[i], y(v)]))} fill="none" stroke={CHART_COLORS.muted} strokeWidth={1.5} strokeDasharray="4 3" />
-        <path d={linePath(fold.p50.map((v, i) => [xs[i], y(v)]))} fill="none" stroke={CHART_COLORS.brand} strokeWidth={2} />
+        <path
+          d={linePath(fold.naive.map((v, i) => [xs[i], y(v)]))}
+          fill="none"
+          stroke={CHART_COLORS.muted}
+          strokeWidth={1.5}
+          strokeDasharray="4 3"
+        />
+        <path
+          d={linePath(fold.p50.map((v, i) => [xs[i], y(v)]))}
+          fill="none"
+          stroke={CHART_COLORS.brand}
+          strokeWidth={2}
+        />
         {fold.actual.map((v, i) => (
           <circle key={i} cx={xs[i]} cy={y(v)} r={2.6} fill={CHART_COLORS.ink} />
         ))}
@@ -132,14 +150,30 @@ function Candidates({ bt }: { bt: BacktestOut }) {
           <caption className="sr-only">{t('models.bt.cand.title')}</caption>
           <thead className="bg-surface-2/70 text-xs text-muted">
             <tr>
-              <th scope="col" className="px-3 py-2 text-left font-semibold">{t('models.bt.cand.model')}</th>
-              <th scope="col" className="px-3 py-2 text-left font-semibold">{t('models.bt.cand.pool')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.bt.cand.rank')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.bt.cand.pinball')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.bt.cand.crps')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.bt.cand.mase')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.bt.cand.p10')}</th>
-              <th scope="col" className="px-3 py-2 text-right font-semibold">{t('models.bt.cand.p90')}</th>
+              <th scope="col" className="px-3 py-2 text-left font-semibold">
+                {t('models.bt.cand.model')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-left font-semibold">
+                {t('models.bt.cand.pool')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.bt.cand.rank')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.bt.cand.pinball')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.bt.cand.crps')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.bt.cand.mase')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.bt.cand.p10')}
+              </th>
+              <th scope="col" className="px-3 py-2 text-right font-semibold">
+                {t('models.bt.cand.p90')}
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -148,7 +182,13 @@ function Candidates({ bt }: { bt: BacktestOut }) {
                 key={c.model}
                 className={cn('border-t border-line', c.selected && 'bg-brand-soft/40', !c.eligible && 'text-muted')}
               >
-                <th scope="row" className={cn('px-3 py-2 text-left font-medium', c.selected && 'shadow-[inset_3px_0_0_var(--mr-brand)]')}>
+                <th
+                  scope="row"
+                  className={cn(
+                    'px-3 py-2 text-left font-medium',
+                    c.selected && 'shadow-[inset_3px_0_0_var(--mr-brand)]',
+                  )}
+                >
                   <span className="inline-flex flex-wrap items-center gap-1.5">
                     {c.name}
                     {c.selected && (
@@ -200,7 +240,9 @@ export function BacktestViewer({
   const facilities = useMemo(() => {
     const map = new Map<number, ModelSeries['facility']>()
     for (const s of series) map.set(s.facility.id, s.facility)
-    return [...map.values()].sort((a, b) => (a.label ?? '~').localeCompare(b.label ?? '~') || a.name.localeCompare(b.name))
+    return [...map.values()].sort(
+      (a, b) => (a.label ?? '~').localeCompare(b.label ?? '~') || a.name.localeCompare(b.name),
+    )
   }, [series])
   const medicines = useMemo(
     () =>
@@ -229,7 +271,9 @@ export function BacktestViewer({
             value={value?.facilityId ?? ''}
             onChange={(e) => {
               const f = Number(e.target.value)
-              const first = series.find((s) => s.facility.id === f && s.medicine.id === value?.medicineId) ?? series.find((s) => s.facility.id === f)
+              const first =
+                series.find((s) => s.facility.id === f && s.medicine.id === value?.medicineId) ??
+                series.find((s) => s.facility.id === f)
               if (first) onChange({ facilityId: f, medicineId: first.medicine.id })
             }}
             options={facilities.map((f) => ({ value: f.id, label: f.label ? `${f.label} · ${f.name}` : f.name }))}
@@ -279,14 +323,22 @@ export function BacktestViewer({
               <Metric
                 label={t('models.bt.m.pinball')}
                 value={formatNumber(m.pinball_mean, 4)}
-                sub={isNum(before?.pinball_mean) ? t('models.bt.m.pinballBefore', { v: formatNumber(before?.pinball_mean, 4) }) : undefined}
+                sub={
+                  isNum(before?.pinball_mean)
+                    ? t('models.bt.m.pinballBefore', { v: formatNumber(before?.pinball_mean, 4) })
+                    : undefined
+                }
               />
               <Metric label={t('models.bt.m.crps')} value={formatNumber(m.crps, 3)} />
               <Metric label={t('models.bt.m.p10')} value={formatPercent(m.coverage_p10, 1)} />
               <Metric
                 label={t('models.bt.m.p90')}
                 value={formatPercent(m.coverage_p90, 1)}
-                sub={isNum(before?.coverage_p90) ? t('models.bt.m.pinballBefore', { v: formatPercent(before?.coverage_p90, 1) }) : undefined}
+                sub={
+                  isNum(before?.coverage_p90)
+                    ? t('models.bt.m.pinballBefore', { v: formatPercent(before?.coverage_p90, 1) })
+                    : undefined
+                }
               />
               <Metric label={t('models.bt.m.mase')} value={formatNumber(m.mase, 3)} />
               <Metric label={t('models.bt.m.wape')} value={formatPercent(m.wape, 1)} />

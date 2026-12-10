@@ -60,7 +60,10 @@ export function SeverityChip({ severity }: { severity: string }) {
   const { t } = useTranslation()
   const Icon = SEV_ICON[severity as QualitySeverity] ?? Info
   return (
-    <Badge tone={severity === 'HIGH' ? 'outline' : 'neutral'} className={severity === 'HIGH' ? 'font-semibold text-ink' : undefined}>
+    <Badge
+      tone={severity === 'HIGH' ? 'outline' : 'neutral'}
+      className={severity === 'HIGH' ? 'font-semibold text-ink' : undefined}
+    >
       <Icon className="size-3.5" aria-hidden />
       {SEVERITIES.includes(severity as QualitySeverity) ? t(`dataTrust.quality.severity.${severity}`) : severity}
     </Badge>
@@ -175,7 +178,8 @@ function StaleFacilities() {
             {f.freshness_days !== null
               ? t('dataTrust.quality.daysWithout', { count: f.freshness_days })
               : t('dataTrust.quality.never')}
-            {f.last_data_update && ` · ${t('dataTrust.quality.lastUpdate', { date: formatDate(f.last_data_update, i18n.language) })}`}
+            {f.last_data_update &&
+              ` · ${t('dataTrust.quality.lastUpdate', { date: formatDate(f.last_data_update, i18n.language) })}`}
           </span>
         </li>
       ))}
@@ -290,7 +294,9 @@ function IssuesTable() {
                       </div>
                     )}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap text-muted tabular-nums">{formatDate(i.date, i18n.language)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap text-muted tabular-nums">
+                    {formatDate(i.date, i18n.language)}
+                  </td>
                   <td className="px-3 py-2">
                     <Details details={i.details} />
                   </td>
@@ -335,7 +341,9 @@ function SummaryStrip() {
             ))}
         </ul>
       )}
-      {d.run_id && <span className="ml-auto font-mono text-xs text-subtle">{t('dataTrust.quality.run', { id: d.run_id })}</span>}
+      {d.run_id && (
+        <span className="ml-auto font-mono text-xs text-subtle">{t('dataTrust.quality.run', { id: d.run_id })}</span>
+      )}
     </div>
   )
 }
@@ -352,7 +360,9 @@ export function QualityPanel() {
       <SectionCard title={t('dataTrust.quality.stale')} description={t('dataTrust.quality.staleHint')} icon={Clock3}>
         <StaleFacilities />
       </SectionCard>
-      <MethodNotes items={[t('dataTrust.notes.qualitySeed'), t('dataTrust.notes.qualityCap'), t('dataTrust.notes.qualityStale')]} />
+      <MethodNotes
+        items={[t('dataTrust.notes.qualitySeed'), t('dataTrust.notes.qualityCap'), t('dataTrust.notes.qualityStale')]}
+      />
     </div>
   )
 }

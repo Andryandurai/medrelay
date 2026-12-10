@@ -6,7 +6,11 @@ import { queryDefaults, type QueryOpts } from './options'
 import { qk } from './queryKeys'
 
 export const useRisks = (filters: RiskFilters = {}, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.risks(filters), queryFn: () => api.get<RiskRow[]>('/risks', filters), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.risks(filters),
+    queryFn: () => api.get<RiskRow[]>('/risks', filters),
+    ...queryDefaults(opts),
+  })
 
 export const useExpiry = (filters: ExpiryFilters = {}, opts?: QueryOpts) =>
   useQuery({

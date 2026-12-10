@@ -96,7 +96,13 @@ export function Delta({
   const n = formatNumber(Math.abs(delta))
   const tone = trend === 'neutral' ? 'text-muted' : up ? 'text-critical-fg' : 'text-low-fg'
   return (
-    <span className={cn('inline-flex items-center gap-0.5 text-sm font-semibold tracking-normal tabular-nums', tone, className)}>
+    <span
+      className={cn(
+        'inline-flex items-center gap-0.5 text-sm font-semibold tracking-normal tabular-nums',
+        tone,
+        className,
+      )}
+    >
       <Icon className="size-3.5" aria-hidden />
       <span aria-hidden>{n}</span>
       {showText && (

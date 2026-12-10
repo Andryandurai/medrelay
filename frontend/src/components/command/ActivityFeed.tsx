@@ -15,7 +15,12 @@ export function ActivityFeed({ limit = 12, className }: { limit?: number; classN
   const q = useDashboardSummary()
   const items = (q.data?.activity ?? []).slice(0, limit)
   return (
-    <SectionCard title={t('command.activityTitle')} icon={History} description={t('command.activityDesc')} className={className}>
+    <SectionCard
+      title={t('command.activityTitle')}
+      icon={History}
+      description={t('command.activityDesc')}
+      className={className}
+    >
       {q.isLoading ? (
         <SkeletonText lines={6} />
       ) : q.isError ? (

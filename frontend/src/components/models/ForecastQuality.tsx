@@ -35,7 +35,10 @@ export function FvaHistogram({ series, fva }: { series: ModelSeries[]; fva: FvaS
     i === 0 ? `≤ ${LO + STEP}` : i === edges.length - 1 ? `≥ ${edges[i]}` : `${edges[i]} … ${edges[i] + STEP}`
   const aria = t('models.fva.aria', {
     n: vals.length,
-    bins: counts.map((c, i) => (c ? `${binLabel(i)}%: ${c}` : null)).filter(Boolean).join(', '),
+    bins: counts
+      .map((c, i) => (c ? `${binLabel(i)}%: ${c}` : null))
+      .filter(Boolean)
+      .join(', '),
   })
   return (
     <div className="space-y-2">
@@ -43,7 +46,14 @@ export function FvaHistogram({ series, fva }: { series: ModelSeries[]; fva: FvaS
         {[0, maxC / 2, maxC].map((v, i) => (
           <g key={i}>
             <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
-            <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={CHART_COLORS.muted}>
+            <text
+              x={m.l - 6}
+              y={y(v)}
+              textAnchor="end"
+              dominantBaseline="central"
+              fontSize={10}
+              fill={CHART_COLORS.muted}
+            >
               {formatNumber(v)}
             </text>
           </g>
@@ -54,9 +64,22 @@ export function FvaHistogram({ series, fva }: { series: ModelSeries[]; fva: FvaS
           const positive = edges[i] >= 0
           return (
             <g key={i}>
-              <rect x={x0} y={y(c)} width={w} height={Math.max(0, H - m.b - y(c))} rx={2} fill={positive ? CHART_COLORS.brand : CHART_COLORS.baseline} />
+              <rect
+                x={x0}
+                y={y(c)}
+                width={w}
+                height={Math.max(0, H - m.b - y(c))}
+                rx={2}
+                fill={positive ? CHART_COLORS.brand : CHART_COLORS.baseline}
+              />
               {c > 0 && (
-                <text x={x0 + w / 2} y={y(c) - 4} textAnchor="middle" fontSize={10} fill={positive ? CHART_COLORS.brandInk : CHART_COLORS.muted}>
+                <text
+                  x={x0 + w / 2}
+                  y={y(c) - 4}
+                  textAnchor="middle"
+                  fontSize={10}
+                  fill={positive ? CHART_COLORS.brandInk : CHART_COLORS.muted}
+                >
                   {c}
                 </text>
               )}
@@ -111,7 +134,13 @@ export function ModelSelectionBars({ counts }: { counts: Record<string, number> 
   )
 }
 
-const POLICY_ORDER = ['class_gated', 'class_rule_v1', 'class_gated_no_margin', 'unconstrained', 'seasonal_naive'] as const
+const POLICY_ORDER = [
+  'class_gated',
+  'class_rule_v1',
+  'class_gated_no_margin',
+  'unconstrained',
+  'seasonal_naive',
+] as const
 
 export function NestedSelection({ evalData }: { evalData: SelectionEval }) {
   const { t } = useTranslation()
@@ -128,18 +157,25 @@ export function NestedSelection({ evalData }: { evalData: SelectionEval }) {
           return (
             <li key={r.key} className="text-sm">
               <div className="mb-1 flex items-baseline justify-between gap-2">
-                <span className={cn(isProd && 'font-semibold text-brand-ink')}>{t(`models.nested.policy.${r.key}`)}</span>
+                <span className={cn(isProd && 'font-semibold text-brand-ink')}>
+                  {t(`models.nested.policy.${r.key}`)}
+                </span>
                 <span className="tabular-nums">
                   <span className={cn('font-semibold', isProd && 'text-brand-ink')}>{formatNumber(r.value, 4)}</span>
                   {rel !== null && (
-                    <span className="ml-1.5 text-xs text-muted">{t('models.nested.vsProd', { pct: formatSignedPercent(rel, Math.abs(rel) < 1 ? 2 : 1) })}</span>
+                    <span className="ml-1.5 text-xs text-muted">
+                      {t('models.nested.vsProd', { pct: formatSignedPercent(rel, Math.abs(rel) < 1 ? 2 : 1) })}
+                    </span>
                   )}
                 </span>
               </div>
               <span className="block h-2.5 rounded-full bg-surface-2" aria-hidden>
                 <span
                   className="block h-2.5 rounded-full"
-                  style={{ width: `${(r.value / max) * 100}%`, background: isProd ? CHART_COLORS.brand : CHART_COLORS.baseline }}
+                  style={{
+                    width: `${(r.value / max) * 100}%`,
+                    background: isProd ? CHART_COLORS.brand : CHART_COLORS.baseline,
+                  }}
                 />
               </span>
             </li>

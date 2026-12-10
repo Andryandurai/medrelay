@@ -139,7 +139,12 @@ export function QuestionChip({
 
 function Note({ icon: Icon, children, className }: { icon: LucideIcon; children: ReactNode; className?: string }) {
   return (
-    <div className={cn('mt-2 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-xs leading-5 text-muted', className)}>
+    <div
+      className={cn(
+        'mt-2 flex items-start gap-2 rounded-lg bg-surface-2 px-3 py-2 text-xs leading-5 text-muted',
+        className,
+      )}
+    >
       <Icon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
       <div className="min-w-0">{children}</div>
     </div>
@@ -273,13 +278,15 @@ function Entities({ a }: { a: CopilotAnswer }) {
   if (e.level)
     rows.push(
       <li key="level">
-        <span className="text-muted">{t('copilot.how.level')}:</span> <code className="font-mono text-xs">{e.level}</code>
+        <span className="text-muted">{t('copilot.how.level')}:</span>{' '}
+        <code className="font-mono text-xs">{e.level}</code>
       </li>,
     )
   if (typeof e.horizon_days === 'number')
     rows.push(
       <li key="horizon">
-        <span className="text-muted">{t('copilot.how.horizon')}:</span> {t('copilot.how.horizonDays', { count: e.horizon_days })}
+        <span className="text-muted">{t('copilot.how.horizon')}:</span>{' '}
+        {t('copilot.how.horizonDays', { count: e.horizon_days })}
       </li>,
     )
   if (typeof e.budget_inr === 'number')
@@ -375,7 +382,11 @@ function GuardResult({ a }: { a: CopilotAnswer }) {
 }
 
 function aiOutcome(a: CopilotAnswer, t: (k: string, o?: Record<string, unknown>) => string): string {
-  const llm = (a.llm ?? { attempted: false }) as { attempted?: boolean; error?: string | null; guard?: { ok?: boolean; unknown?: unknown[] } }
+  const llm = (a.llm ?? { attempted: false }) as {
+    attempted?: boolean
+    error?: string | null
+    guard?: { ok?: boolean; unknown?: unknown[] }
+  }
   if (a.method === 'LLM') return t('copilot.how.aiUsed')
   if (!llm.attempted) return t('copilot.how.aiNot')
   if (llm.error === 'clinical') return t('copilot.how.aiClinical')
@@ -387,12 +398,17 @@ function aiOutcome(a: CopilotAnswer, t: (k: string, o?: Record<string, unknown>)
 function HowIAnswered({ a }: { a: CopilotAnswer }) {
   const { t, i18n } = useTranslation()
   const intentLabel = useIntentLabel()
-  const alts = (a.alternatives as { intent?: string; score?: number }[]).filter((x) => x && typeof x.intent === 'string')
+  const alts = (a.alternatives as { intent?: string; score?: number }[]).filter(
+    (x) => x && typeof x.intent === 'string',
+  )
   const tools = a.tools_used
   return (
     <details className="group mt-3 rounded-lg border border-line">
       <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-lg px-3 text-sm font-medium select-none hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
-        <ChevronRight className="size-4 shrink-0 text-subtle transition-transform duration-150 group-open:rotate-90" aria-hidden />
+        <ChevronRight
+          className="size-4 shrink-0 text-subtle transition-transform duration-150 group-open:rotate-90"
+          aria-hidden
+        />
         <span>{t('copilot.how.title')}</span>
         <span className="ml-auto text-xs font-normal text-muted tabular-nums">
           {tools.length ? t('copilot.how.tools', { count: tools.length }) : t('copilot.how.noToolsShort')} ·{' '}
@@ -414,7 +430,12 @@ function HowIAnswered({ a }: { a: CopilotAnswer }) {
           {alts.length > 0 && (
             <p className="text-muted">
               {t('copilot.how.alternatives')}:{' '}
-              {alts.map((x) => `${intentLabel(x.intent!)} (${t('copilot.how.score', { s: formatNumber(x.score ?? null, 2) })})`).join(', ')}
+              {alts
+                .map(
+                  (x) =>
+                    `${intentLabel(x.intent!)} (${t('copilot.how.score', { s: formatNumber(x.score ?? null, 2) })})`,
+                )
+                .join(', ')}
             </p>
           )}
           <p className="text-xs text-subtle">{t('copilot.how.confidenceNote')}</p>
@@ -488,7 +509,10 @@ function AnswerView({
         )}
       </div>
       <p className="sr-only">{t('copilot.answered')}:</p>
-      <p lang={a.lang} className={cn('mt-1.5 text-sm whitespace-pre-line text-ink', ta ? 'leading-[1.7]' : 'leading-6')}>
+      <p
+        lang={a.lang}
+        className={cn('mt-1.5 text-sm whitespace-pre-line text-ink', ta ? 'leading-[1.7]' : 'leading-6')}
+      >
         {a.text}
       </p>
       {clinical && <Note icon={ShieldAlert}>{t('copilot.clinicalNote')}</Note>}
@@ -500,13 +524,30 @@ function AnswerView({
       )}
       {closeCall && latest && (
         <div className="mt-2">
-          <QuestionChip q={a.suggestions[0]} lang={a.lang} prefix={t('copilot.didYouMean')} disabled={busy} onAsk={onAsk} />
+          <QuestionChip
+            q={a.suggestions[0]}
+            lang={a.lang}
+            prefix={t('copilot.didYouMean')}
+            disabled={busy}
+            onAsk={onAsk}
+          />
         </div>
       )}
       {stale && (
         <Note icon={History}>
-          <p>{t('copilot.stale', { date: formatDate(a.sim_date, i18n.language), now: formatDate(currentSimDate, i18n.language) })}</p>
-          <Button variant="ghost" size="sm" className="-ml-2 min-h-11 text-brand-ink" disabled={busy} onClick={() => onAsk(x.question)}>
+          <p>
+            {t('copilot.stale', {
+              date: formatDate(a.sim_date, i18n.language),
+              now: formatDate(currentSimDate, i18n.language),
+            })}
+          </p>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-ml-2 min-h-11 text-brand-ink"
+            disabled={busy}
+            onClick={() => onAsk(x.question)}
+          >
             <RotateCcw className="size-4" aria-hidden />
             {t('copilot.askAgain')}
           </Button>

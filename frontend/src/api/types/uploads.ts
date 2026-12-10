@@ -47,7 +47,11 @@ export type UploadRow = {
 }
 
 /** POST /uploads/{kind} and GET /uploads/{id}: the full validation report (dry run). */
-export type UploadReport = UploadOut & { file: Record<string, unknown>; file_warnings: UploadIssue[]; rows: UploadRow[] }
+export type UploadReport = UploadOut & {
+  file: Record<string, unknown>
+  file_warnings: UploadIssue[]
+  rows: UploadRow[]
+}
 
 export type UploadApplyOut = {
   upload: UploadOut
@@ -64,7 +68,14 @@ export type UploadEvaluation = {
     clean_rows_with_warning: number
     false_error_rate: number | null
     false_warning_rate: number | null
-    rules: { code: string; severity: 'error' | 'warning'; injected: number; detected: number; recall: number | null; rows_with_other_codes: number }[]
+    rules: {
+      code: string
+      severity: 'error' | 'warning'
+      injected: number
+      detected: number
+      recall: number | null
+      rows_with_other_codes: number
+    }[]
     macro_recall: number | null
   }
   consumption_outlier: {
@@ -75,6 +86,10 @@ export type UploadEvaluation = {
     flag_rate_on_real_days: number | null
     note: string
     injected_spikes: Record<string, unknown>
-    threshold_sweep: { threshold: number; flag_rate_on_real_days: number | null; detection: Record<string, number | null> }[]
+    threshold_sweep: {
+      threshold: number
+      flag_rate_on_real_days: number | null
+      detection: Record<string, number | null>
+    }[]
   }
 }

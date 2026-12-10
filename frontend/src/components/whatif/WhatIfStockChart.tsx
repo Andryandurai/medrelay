@@ -5,7 +5,17 @@
 // so it never animates (reduced-motion safe by construction). The figure carries a text summary (aria-label).
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Area, CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import {
+  Area,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  ReferenceLine,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 import type { WhatIfOut } from '@/api/types'
 import { useChartColors } from '@/components/forecast/useChartColors'
 import { formatDate, formatNumber, formatShortDate } from '@/lib/format'
@@ -62,7 +72,15 @@ function Swatch({ color, dashed }: { color: string; dashed?: boolean }) {
   )
 }
 
-export function WhatIfStockChart({ data, unitLabel, className }: { data: WhatIfOut; unitLabel: string; className?: string }) {
+export function WhatIfStockChart({
+  data,
+  unitLabel,
+  className,
+}: {
+  data: WhatIfOut
+  unitLabel: string
+  className?: string
+}) {
   const { t, i18n } = useTranslation()
   const c = useChartColors()
   const lang = i18n.language
@@ -122,13 +140,33 @@ export function WhatIfStockChart({ data, unitLabel, className }: { data: WhatIfO
               label={{ value: unitLabel, angle: -90, position: 'insideLeft', fill: c.subtle, fontSize: 11, dy: 20 }}
             />
             <Tooltip
-              contentStyle={{ background: c.surface, border: `1px solid ${c.line}`, borderRadius: 8, fontSize: 12, color: c.ink }}
+              contentStyle={{
+                background: c.surface,
+                border: `1px solid ${c.line}`,
+                borderRadius: 8,
+                fontSize: 12,
+                color: c.ink,
+              }}
               labelStyle={{ color: c.ink, fontWeight: 600 }}
               labelFormatter={(d) => formatDate(String(d), lang)}
               formatter={(v, name) => [fmt(v), name]}
             />
-            <Area dataKey="bBand" name={`${t('whatif.baseline')} P10–P90`} stroke="none" fill={c.subtle} fillOpacity={0.15} isAnimationActive={false} />
-            <Area dataKey="sBand" name={`${t('whatif.scenario')} P10–P90`} stroke="none" fill={c.brand} fillOpacity={0.18} isAnimationActive={false} />
+            <Area
+              dataKey="bBand"
+              name={`${t('whatif.baseline')} P10–P90`}
+              stroke="none"
+              fill={c.subtle}
+              fillOpacity={0.15}
+              isAnimationActive={false}
+            />
+            <Area
+              dataKey="sBand"
+              name={`${t('whatif.scenario')} P10–P90`}
+              stroke="none"
+              fill={c.brand}
+              fillOpacity={0.18}
+              isAnimationActive={false}
+            />
             <Line
               dataKey="bP50"
               name={`${t('whatif.baseline')} P50`}
@@ -138,7 +176,14 @@ export function WhatIfStockChart({ data, unitLabel, className }: { data: WhatIfO
               dot={false}
               isAnimationActive={false}
             />
-            <Line dataKey="sP50" name={`${t('whatif.scenario')} P50`} stroke={c.brand} strokeWidth={2} dot={false} isAnimationActive={false} />
+            <Line
+              dataKey="sP50"
+              name={`${t('whatif.scenario')} P50`}
+              stroke={c.brand}
+              strokeWidth={2}
+              dot={false}
+              isAnimationActive={false}
+            />
             <ReferenceLine y={0} stroke={c.line} />
             {delivery && <ReferenceLine x={delivery} stroke={c.brand} strokeWidth={2} />}
           </ComposedChart>

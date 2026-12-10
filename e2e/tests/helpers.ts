@@ -63,7 +63,10 @@ export function trackConsole(page: Page): string[] {
 export async function loginWithDemoCard(page: Page, request: APIRequestContext, email: string): Promise<void> {
   const acc = await account(request, email)
   await page.goto('/login')
-  await page.getByRole('button', { name: new RegExp(escapeRe(acc.name)) }).first().click()
+  await page
+    .getByRole('button', { name: new RegExp(escapeRe(acc.name)) })
+    .first()
+    .click()
   await expect(page.getByRole('heading', { level: 1, name: 'Command Centre' })).toBeVisible()
 }
 

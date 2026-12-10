@@ -45,7 +45,16 @@ describe('copilot entry points', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       if (String(input).includes('/sim/state'))
         return new Response(
-          JSON.stringify({ current_sim_date: '2026-12-09', seed: 1, scenario0_loaded: true, active_scenarios: [], latest_run_id: null, demo_mode: true, llm_enabled: false, scenarios: [] }),
+          JSON.stringify({
+            current_sim_date: '2026-12-09',
+            seed: 1,
+            scenario0_loaded: true,
+            active_scenarios: [],
+            latest_run_id: null,
+            demo_mode: true,
+            llm_enabled: false,
+            scenarios: [],
+          }),
           { status: 200 },
         )
       return new Response('[]', { status: 200 })

@@ -164,8 +164,7 @@ export default function Availability() {
             variant="outline"
             disabled={!!disabledReason}
             onClick={() =>
-              nearFacility &&
-              setRequest({ medicine, from: r.facility, to: nearFacility, maxQty: r.shareable_units })
+              nearFacility && setRequest({ medicine, from: r.facility, to: nearFacility, maxQty: r.shareable_units })
             }
           >
             <Send className="size-3.5" aria-hidden />
@@ -212,10 +211,9 @@ export default function Availability() {
               disabled={meds.isLoading}
               onChange={(e) => setParam('medicine', e.target.value || undefined)}
               placeholder={t('wf.availability.pickMedicine')}
-              options={[
-                ...(medicine && !filteredMeds.includes(medicine) ? [medicine] : []),
-                ...filteredMeds,
-              ].map((m) => ({ value: m.id, label: medLabel(m) }))}
+              options={[...(medicine && !filteredMeds.includes(medicine) ? [medicine] : []), ...filteredMeds].map(
+                (m) => ({ value: m.id, label: medLabel(m) }),
+              )}
             />
           </div>
           <div>
@@ -265,7 +263,11 @@ export default function Availability() {
         bodyClassName="p-0"
       >
         {medicineId === undefined ? (
-          <EmptyState icon={Search} title={t('wf.availability.startTitle')} description={t('wf.availability.startHint')} />
+          <EmptyState
+            icon={Search}
+            title={t('wf.availability.startTitle')}
+            description={t('wf.availability.startHint')}
+          />
         ) : (
           <DataTable
             columns={columns}

@@ -21,7 +21,8 @@ import { hasPermission, useAuth } from '@/stores/auth'
 import './strings'
 
 const facName = (f: FacilityRef) => (f.label ? `${f.label} · ${f.name}` : f.name)
-const byEta = (a: Proposal, b: Proposal) => String(a.eta_sim_date ?? '9999').localeCompare(String(b.eta_sim_date ?? '9999')) || a.id - b.id
+const byEta = (a: Proposal, b: Proposal) =>
+  String(a.eta_sim_date ?? '9999').localeCompare(String(b.eta_sim_date ?? '9999')) || a.id - b.id
 
 function storageKey(email: string | undefined) {
   return `mr-next:${email ?? 'anon'}`

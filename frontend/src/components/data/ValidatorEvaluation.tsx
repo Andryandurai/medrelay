@@ -68,7 +68,10 @@ function Sweep({ ev }: { ev: UploadEvaluation }) {
             {out.threshold_sweep.map((r) => {
               const chosen = r.threshold === out.threshold
               return (
-                <tr key={r.threshold} className={cn('border-t border-line tabular-nums', chosen && 'bg-brand-soft/40 font-semibold')}>
+                <tr
+                  key={r.threshold}
+                  className={cn('border-t border-line tabular-nums', chosen && 'bg-brand-soft/40 font-semibold')}
+                >
                   <th scope="row" className="px-3 py-1.5 text-left font-medium">
                     {formatNumber(r.threshold, 1)}
                     {chosen && (
@@ -94,8 +97,14 @@ function Sweep({ ev }: { ev: UploadEvaluation }) {
           {t('dataTrust.evaluation.byVolume', {
             ge: seriesGe,
             lt: series - seriesGe,
-            geRates: keys.filter((k) => k in ge).map((k) => `${multiplier(k).label} ${formatPercent(ge[k])}`).join(', '),
-            ltRates: keys.filter((k) => k in lt).map((k) => `${multiplier(k).label} ${formatPercent(lt[k])}`).join(', '),
+            geRates: keys
+              .filter((k) => k in ge)
+              .map((k) => `${multiplier(k).label} ${formatPercent(ge[k])}`)
+              .join(', '),
+            ltRates: keys
+              .filter((k) => k in lt)
+              .map((k) => `${multiplier(k).label} ${formatPercent(lt[k])}`)
+              .join(', '),
           })}
         </p>
       )}

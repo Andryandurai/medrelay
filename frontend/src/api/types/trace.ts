@@ -32,7 +32,13 @@ export type TraceForecastInputs = {
   trend_pct: number | null
   seasonal_factor: number | null
   low_confidence: boolean | null
-  backtest: { mase: number | null; wape: number | null; p90_coverage: number | null; naive_mase: number | null; beats_naive: boolean | null }
+  backtest: {
+    mase: number | null
+    wape: number | null
+    p90_coverage: number | null
+    naive_mase: number | null
+    beats_naive: boolean | null
+  }
   evaluation?: {
     selected_model: string
     pinball: { p10: number | null; p50: number | null; p90: number | null }
@@ -65,14 +71,32 @@ export type TraceSeries =
       forecast: TraceForecastInputs | null
       history: TraceHistory
       batches: {
-        at_run: { batch_id: number; expiry_date: string; qty_on_hand: number; expected_consumed_before_expiry: number | null; units_at_risk: number | null; action: string | null }[]
+        at_run: {
+          batch_id: number
+          expiry_date: string
+          qty_on_hand: number
+          expected_consumed_before_expiry: number | null
+          units_at_risk: number | null
+          action: string | null
+        }[]
         current: { batch_id: number; lot_no: string; expiry_date: string; qty_on_hand: number }[]
         note: string
       }
-      incoming_shipments: { id: number; qty: number; expected_date: string; source: string; ref_id: number | string | null }[]
+      incoming_shipments: {
+        id: number
+        qty: number
+        expected_date: string
+        source: string
+        ref_id: number | string | null
+      }[]
       last_data_update: string | null
       rng_stream: string | null
-      stock_check: { on_hand_at_run: number | null; incoming_at_run: number | null; usable_on_hand_now: number; changed_since_run: boolean | null }
+      stock_check: {
+        on_hand_at_run: number | null
+        incoming_at_run: number | null
+        usable_on_hand_now: number
+        changed_since_run: boolean | null
+      }
     }
 
 export type TraceLineageStep = {
@@ -102,7 +126,12 @@ export type TraceOut = {
   }
   lineage: TraceLineageStep[]
   method: { formulas: string[] }
-  explanation_method: { method: 'TEMPLATE' | 'LLM' | 'NUMERIC' | null; llm_enabled: boolean; stored_methods?: string[]; rule?: string }
+  explanation_method: {
+    method: 'TEMPLATE' | 'LLM' | 'NUMERIC' | null
+    llm_enabled: boolean
+    stored_methods?: string[]
+    rule?: string
+  }
   /** proposals only; redacted rows have facility_id/available_units/reason null. */
   alternatives_considered?: {
     facility_id: number | null

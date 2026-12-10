@@ -95,43 +95,55 @@ export function WhyPanel({
       <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <p
           lang={shownLang}
-          className={cn('min-w-[12rem] flex-1 text-base leading-6 font-semibold', shownLang === 'ta' && 'leading-[1.7]')}
+          className={cn(
+            'min-w-[12rem] flex-1 text-base leading-6 font-semibold',
+            shownLang === 'ta' && 'leading-[1.7]',
+          )}
         >
           {ex.headline}
         </p>
         <div className="flex shrink-0 items-center gap-1">
-        <button
-          type="button"
-          lang="ta"
-          onClick={() => {
-            const target: Lang = toTamil ? 'ta' : 'en'
-            setLangOverride(target === ui ? null : target)
-          }}
-          className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand-ink hover:bg-surface-2"
-        >
-          <Languages className="size-4" aria-hidden />
-          {readLabel}
-        </button>
-        <Tooltip content={t('why.methodHint')} align="end">
-          <span
-            // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tooltip trigger: keyboard focus shows the hint
-            tabIndex={0}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider ring-1 ring-inset',
-              ex.method === 'LLM' ? 'bg-brand-soft text-brand-ink ring-brand/30' : 'bg-surface-2 text-muted ring-line-strong',
-            )}
+          <button
+            type="button"
+            lang="ta"
+            onClick={() => {
+              const target: Lang = toTamil ? 'ta' : 'en'
+              setLangOverride(target === ui ? null : target)
+            }}
+            className="-my-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-sm font-medium text-brand-ink hover:bg-surface-2"
           >
-            {ex.method === 'LLM' && <Sparkles className="size-3" aria-hidden />}
-            {ex.method === 'LLM' ? t('why.llm') : t('why.template')}
-          </span>
-        </Tooltip>
+            <Languages className="size-4" aria-hidden />
+            {readLabel}
+          </button>
+          <Tooltip content={t('why.methodHint')} align="end">
+            <span
+              // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tooltip trigger: keyboard focus shows the hint
+              tabIndex={0}
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-bold tracking-wider ring-1 ring-inset',
+                ex.method === 'LLM'
+                  ? 'bg-brand-soft text-brand-ink ring-brand/30'
+                  : 'bg-surface-2 text-muted ring-line-strong',
+              )}
+            >
+              {ex.method === 'LLM' && <Sparkles className="size-3" aria-hidden />}
+              {ex.method === 'LLM' ? t('why.llm') : t('why.template')}
+            </span>
+          </Tooltip>
         </div>
       </div>
 
       {drivers.length > 0 && (
-        <ul lang={shownLang} className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-line p-3" aria-label={t('why.drivers')}>
+        <ul
+          lang={shownLang}
+          className="grid grid-cols-2 gap-x-4 gap-y-3 rounded-lg border border-line p-3"
+          aria-label={t('why.drivers')}
+        >
           {drivers.map((d, i) => (
-            <li key={d.key} className={cn('min-w-0', drivers.length % 2 === 1 && i === drivers.length - 1 && 'col-span-2')}>
+            <li
+              key={d.key}
+              className={cn('min-w-0', drivers.length % 2 === 1 && i === drivers.length - 1 && 'col-span-2')}
+            >
               <span className="block text-xs leading-4 text-muted">{d.label}</span>
               <span className="mt-0.5 flex items-center gap-1 text-base font-semibold text-ink tabular-nums">
                 {d.tone === 'risk' && (
@@ -153,7 +165,10 @@ export function WhyPanel({
         </ul>
       )}
 
-      <div lang={shownLang} className={cn('max-w-prose space-y-2 text-sm leading-6 text-ink', shownLang === 'ta' && 'leading-[1.7]')}>
+      <div
+        lang={shownLang}
+        className={cn('max-w-prose space-y-2 text-sm leading-6 text-ink', shownLang === 'ta' && 'leading-[1.7]')}
+      >
         {(ex.text ?? '')
           .split(/\n{2,}/)
           .filter(Boolean)

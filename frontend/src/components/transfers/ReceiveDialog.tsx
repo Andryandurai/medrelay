@@ -77,7 +77,9 @@ export function ReceiveDialog({
           <div className="text-xs text-muted">
             <RouteLine from={transfer.from_facility} to={transfer.to_facility} />
           </div>
-          <p className="text-xs text-muted">{t('wf.transfers.sent', { qty: formatQty(transfer.qty, transfer.medicine.unit) })}</p>
+          <p className="text-xs text-muted">
+            {t('wf.transfers.sent', { qty: formatQty(transfer.qty, transfer.medicine.unit) })}
+          </p>
         </div>
         <form
           onSubmit={(e) => {
@@ -85,7 +87,9 @@ export function ReceiveDialog({
             void submit()
           }}
         >
-          <Label htmlFor={inputId}>{t('wf.transfers.receivedQtyLabel', { unit: unitLabel(transfer.medicine.unit, 2) })}</Label>
+          <Label htmlFor={inputId}>
+            {t('wf.transfers.receivedQtyLabel', { unit: unitLabel(transfer.medicine.unit, 2) })}
+          </Label>
           <Input
             id={inputId}
             data-autofocus
@@ -102,7 +106,9 @@ export function ReceiveDialog({
           />
           <p id={errId} className="mt-1 min-h-4 text-xs" aria-live="polite">
             {!valid ? (
-              <span className="text-critical-fg">{t('wf.transfers.invalidQty', { max: formatNumber(transfer.qty) })}</span>
+              <span className="text-critical-fg">
+                {t('wf.transfers.invalidQty', { max: formatNumber(transfer.qty) })}
+              </span>
             ) : mismatch ? (
               <span className="inline-flex items-center gap-1 text-medium-fg">
                 <TriangleAlert className="size-3.5" aria-hidden />

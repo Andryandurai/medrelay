@@ -102,7 +102,11 @@ export function Sidebar({
               collapsed && 'justify-center px-0',
             )}
           >
-            {collapsed ? <PanelLeftOpen className="size-5" aria-hidden /> : <PanelLeftClose className="size-5" aria-hidden />}
+            {collapsed ? (
+              <PanelLeftOpen className="size-5" aria-hidden />
+            ) : (
+              <PanelLeftClose className="size-5" aria-hidden />
+            )}
             {!collapsed && <span>{t('nav.collapse')}</span>}
           </button>
         </div>

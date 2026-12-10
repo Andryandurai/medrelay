@@ -101,8 +101,9 @@ export function RelayTrack({
     if (s === 'PROPOSED') return p.created_sim_date ? formatDate(p.created_sim_date, lang) : null
     if (s === 'APPROVED')
       return (
-        [p.approved_by_name, p.approved_sim_date ? formatDate(p.approved_sim_date, lang) : null].filter(Boolean).join(' · ') ||
-        null
+        [p.approved_by_name, p.approved_sim_date ? formatDate(p.approved_sim_date, lang) : null]
+          .filter(Boolean)
+          .join(' · ') || null
       )
     if (s === 'DISPATCHED')
       return p.dispatched_sim_date

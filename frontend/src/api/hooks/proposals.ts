@@ -1,7 +1,14 @@
 // Transfer proposals: list, detail, live constraint check, workflow actions, alternatives, and solver statistics.
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '../client'
-import type { CheckOut, Proposal, ProposalAlternative, ProposalCreateIn, ProposalFilters, SolverStatsOut } from '../types'
+import type {
+  CheckOut,
+  Proposal,
+  ProposalAlternative,
+  ProposalCreateIn,
+  ProposalFilters,
+  SolverStatsOut,
+} from '../types'
 import { isId, queryDefaults, type QueryOpts } from './options'
 import { qk } from './queryKeys'
 import { useWorkflowMutation } from './invalidation'
@@ -59,4 +66,8 @@ export const useProposalAlternatives = (id: number | undefined, opts?: QueryOpts
 
 /** GET /proposals/solver-stats (ADMIN, OFFICER, AUDITOR, WAREHOUSE; pharmacists 403): CP-SAT vs greedy. */
 export const useSolverStats = (opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.solverStats(), queryFn: () => api.get<SolverStatsOut>('/proposals/solver-stats'), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.solverStats(),
+    queryFn: () => api.get<SolverStatsOut>('/proposals/solver-stats'),
+    ...queryDefaults(opts),
+  })

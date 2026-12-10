@@ -16,7 +16,9 @@ describe('impact, what-if and upload hooks', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('useRunImpact: mutate(90) asks for 1 replication; params pass through', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(ok({ days: 90, seed: 1, label: 'x', policies: [] }))
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(ok({ days: 90, seed: 1, label: 'x', policies: [] }))
     const { result } = renderHook(() => useRunImpact(), { wrapper: wrapper() })
     await act(() => result.current.mutateAsync(90))
     expect(String(fetchMock.mock.calls[0][0])).toBe('/api/v1/sim/impact?days=90&replications=1')
@@ -25,7 +27,9 @@ describe('impact, what-if and upload hooks', () => {
   })
 
   it('useImpact is a POST query keyed by replications', async () => {
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(ok({ days: 90, seed: 1, label: 'x', policies: [] }))
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(ok({ days: 90, seed: 1, label: 'x', policies: [] }))
     const { result } = renderHook(() => useImpact({ days: 90, replications: 20 }), { wrapper: wrapper() })
     await waitFor(() => expect(result.current.isSuccess).toBe(true))
     const [url, init] = fetchMock.mock.calls[0]
@@ -35,10 +39,13 @@ describe('impact, what-if and upload hooks', () => {
 
   it('useWhatIfRisk stays idle until both ids are known', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(ok({}))
-    const { rerender } = renderHook((p: { f?: number }) => useWhatIfRisk(p.f ? { facility_id: p.f, medicine_id: 3, demand_mult: 1.2 } : undefined), {
-      wrapper: wrapper(),
-      initialProps: {},
-    })
+    const { rerender } = renderHook(
+      (p: { f?: number }) => useWhatIfRisk(p.f ? { facility_id: p.f, medicine_id: 3, demand_mult: 1.2 } : undefined),
+      {
+        wrapper: wrapper(),
+        initialProps: {},
+      },
+    )
     expect(fetchMock).not.toHaveBeenCalled()
     rerender({ f: 2 })
     await waitFor(() => expect(fetchMock).toHaveBeenCalled())

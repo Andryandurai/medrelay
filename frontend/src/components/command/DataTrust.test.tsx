@@ -23,7 +23,8 @@ const summary: QualitySummary = {
     { facility: fac(1, 'WH-01', null), trust_score: 100, issues: 0, by_severity: zero },
     { facility: fac(2, 'DH-01', 'A'), trust_score: 100, issues: 0, by_severity: zero },
   ],
-  trust_formula: '100 - sum over issue kinds of min(30, sum of severity weights HIGH 15 / MEDIUM 5 / LOW 1); floored at 0',
+  trust_formula:
+    '100 - sum over issue kinds of min(30, sum of severity weights HIGH 15 / MEDIUM 5 / LOW 1); floored at 0',
 }
 const issues: QualityIssue[] = [
   {
@@ -82,7 +83,9 @@ describe('Data trust', () => {
   it('a facility-scoped user sees their own facility, not a district mean', async () => {
     mockApi({ ...summary, total: 0, facilities: [summary.facilities[2]] })
     renderIt(<DataTrustIndicator />)
-    const link = await screen.findByRole('link', { name: /Data trust 100 out of 100 \(your facility\); no data issues/ })
+    const link = await screen.findByRole('link', {
+      name: /Data trust 100 out of 100 \(your facility\); no data issues/,
+    })
     expect(link).not.toHaveTextContent('lowest')
   })
 
@@ -91,7 +94,9 @@ describe('Data trust', () => {
     renderIt(<FacilityDataTrust facilityId={6} />)
     expect(await screen.findByText('Unusually large adjustment')).toBeInTheDocument()
     expect(screen.getByText('95')).toBeInTheDocument()
-    expect(screen.getByText('Quantity: 120 · Days of demand: 120 · Robust z: 3.58 · Ledger row: #51112')).toBeInTheDocument()
+    expect(
+      screen.getByText('Quantity: 120 · Days of demand: 120 · Robust z: 3.58 · Ledger row: #51112'),
+    ).toBeInTheDocument()
     expect(screen.getByText(/HIGH 15 \/ MEDIUM 5 \/ LOW 1/)).toBeInTheDocument()
     expect(screen.getByText(/The simulator writes consistent ledgers/)).toBeInTheDocument()
     expect(seen.some((u) => u.includes('/quality/issues') && u.includes('facility_id=6'))).toBe(true)
@@ -122,7 +127,9 @@ describe('Data trust', () => {
     })
     mockApi(summary)
     renderIt(<FacilityDataTrust facilityId={6} />)
-    expect(await screen.findByText('Data trust for other facilities is visible to network roles only.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Data trust for other facilities is visible to network roles only.'),
+    ).toBeInTheDocument()
     expect(seen.some((u) => u.includes('/quality/'))).toBe(false)
     useAuth.setState({ token: null, user: null })
   })

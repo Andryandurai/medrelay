@@ -33,7 +33,10 @@ export default function Audit() {
   const q = filtersOn ? filtered : all
 
   const entities = useMemo(
-    () => Array.from(new Set((all.data ?? []).map((r) => r.entity))).sort().map((e) => ({ value: e, label: e })),
+    () =>
+      Array.from(new Set((all.data ?? []).map((r) => r.entity)))
+        .sort()
+        .map((e) => ({ value: e, label: e })),
     [all.data],
   )
   const users = useMemo(() => {
@@ -47,7 +50,9 @@ export default function Audit() {
     const list = q.data ?? []
     if (!s) return list
     return list.filter((r) =>
-      [r.action, r.entity, r.entity_id, r.reason, r.user_name].some((v) => v !== null && String(v).toLowerCase().includes(s)),
+      [r.action, r.entity, r.entity_id, r.reason, r.user_name].some(
+        (v) => v !== null && String(v).toLowerCase().includes(s),
+      ),
     )
   }, [q.data, search])
 

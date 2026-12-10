@@ -26,11 +26,23 @@ function Reliability({ points }: { points: CalibrationPoint[] }) {
   const x = scale(0, 1, m.l, W - m.r)
   const y = scale(0, 1, H - m.b, m.t)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[24rem]" role="img" aria-label={t('models.cal.byQuantile')}>
+    <svg
+      viewBox={`0 0 ${W} ${H}`}
+      className="mx-auto h-auto w-full max-w-[24rem]"
+      role="img"
+      aria-label={t('models.cal.byQuantile')}
+    >
       {[0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => (
         <g key={v}>
           <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
-          <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={11} fill={CHART_COLORS.muted}>
+          <text
+            x={m.l - 6}
+            y={y(v)}
+            textAnchor="end"
+            dominantBaseline="central"
+            fontSize={11}
+            fill={CHART_COLORS.muted}
+          >
             {formatPercent(v)}
           </text>
         </g>
@@ -43,7 +55,14 @@ function Reliability({ points }: { points: CalibrationPoint[] }) {
       <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle}>
         {t('models.cal.nominal')}
       </text>
-      <text x={10} y={(m.t + H - m.b) / 2} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle} transform={`rotate(-90 10 ${(m.t + H - m.b) / 2})`}>
+      <text
+        x={10}
+        y={(m.t + H - m.b) / 2}
+        textAnchor="middle"
+        fontSize={11}
+        fill={CHART_COLORS.subtle}
+        transform={`rotate(-90 10 ${(m.t + H - m.b) / 2})`}
+      >
         {t('models.cal.observed')}
       </text>
       {/* perfect calibration */}
@@ -55,9 +74,19 @@ function Reliability({ points }: { points: CalibrationPoint[] }) {
         return (
           <g key={p.q}>
             {isNum(b) && isNum(a) && Math.abs(a - b) > 0.002 && (
-              <line x1={cx} x2={cx} y1={y(b)} y2={y(a)} stroke={CHART_COLORS.brand} strokeWidth={2} strokeOpacity={0.5} />
+              <line
+                x1={cx}
+                x2={cx}
+                y1={y(b)}
+                y2={y(a)}
+                stroke={CHART_COLORS.brand}
+                strokeWidth={2}
+                strokeOpacity={0.5}
+              />
             )}
-            {isNum(b) && <circle cx={cx} cy={y(b)} r={6} fill={CHART_COLORS.surface} stroke={CHART_COLORS.muted} strokeWidth={2} />}
+            {isNum(b) && (
+              <circle cx={cx} cy={y(b)} r={6} fill={CHART_COLORS.surface} stroke={CHART_COLORS.muted} strokeWidth={2} />
+            )}
             {isNum(a) && <circle cx={cx} cy={y(a)} r={4.5} fill={CHART_COLORS.brand} />}
             {isNum(a) && (
               <text
@@ -96,19 +125,36 @@ function LeadChart({ rows }: { rows: CalibrationOut['by_lead'] }) {
       {[0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => (
         <g key={v}>
           <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
-          <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={11} fill={CHART_COLORS.muted}>
+          <text
+            x={m.l - 6}
+            y={y(v)}
+            textAnchor="end"
+            dominantBaseline="central"
+            fontSize={11}
+            fill={CHART_COLORS.muted}
+          >
             {formatPercent(v)}
           </text>
         </g>
       ))}
       {[0.1, 0.9].map((v) => (
-        <line key={v} x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.lineStrong} strokeDasharray="4 4" />
+        <line
+          key={v}
+          x1={m.l}
+          x2={W - m.r}
+          y1={y(v)}
+          y2={y(v)}
+          stroke={CHART_COLORS.lineStrong}
+          strokeDasharray="4 4"
+        />
       ))}
-      {[1, 7, 14].filter((d) => d <= maxLead).map((d) => (
-        <text key={d} x={x(d)} y={H - m.b + 16} textAnchor="middle" fontSize={11} fill={CHART_COLORS.muted}>
-          {d}
-        </text>
-      ))}
+      {[1, 7, 14]
+        .filter((d) => d <= maxLead)
+        .map((d) => (
+          <text key={d} x={x(d)} y={H - m.b + 16} textAnchor="middle" fontSize={11} fill={CHART_COLORS.muted}>
+            {d}
+          </text>
+        ))}
       <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle}>
         {t('models.cal.leadAxis')}
       </text>
@@ -121,12 +167,26 @@ function LeadChart({ rows }: { rows: CalibrationOut['by_lead'] }) {
         <circle key={`b${i}`} cx={cx} cy={cy} r={2.5} fill={CHART_COLORS.muted} />
       ))}
       {last90 && (
-        <text x={last90[0] + 6} y={last90[1]} dominantBaseline="central" fontSize={11} fontWeight={700} fill={CHART_COLORS.brandInk}>
+        <text
+          x={last90[0] + 6}
+          y={last90[1]}
+          dominantBaseline="central"
+          fontSize={11}
+          fontWeight={700}
+          fill={CHART_COLORS.brandInk}
+        >
           P90
         </text>
       )}
       {last10 && (
-        <text x={last10[0] + 6} y={last10[1]} dominantBaseline="central" fontSize={11} fontWeight={600} fill={CHART_COLORS.muted}>
+        <text
+          x={last10[0] + 6}
+          y={last10[1]}
+          dominantBaseline="central"
+          fontSize={11}
+          fontWeight={600}
+          fill={CHART_COLORS.muted}
+        >
           P10
         </text>
       )}
@@ -194,40 +254,48 @@ export function CalibrationPanel({ calibration }: { calibration: CalibrationOut 
           <div className="grid items-center gap-4 2xl:grid-cols-[minmax(0,24rem)_1fr]">
             <Reliability points={points} />
             <div className="min-w-0 overflow-x-auto">
-            <table className="w-full text-sm">
-              <caption className="sr-only">{t('models.cal.title')}</caption>
-              <thead className="text-xs text-muted">
-                <tr>
-                  <th scope="col" className="py-1.5 pr-2 text-left font-semibold">{t('models.cal.quantile')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-semibold">{t('models.cal.nominal')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-right font-semibold">{t('models.cal.before')}</th>
-                  <th scope="col" className="py-1.5 pl-2 text-right font-semibold">{t('models.cal.after')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {points.map((p) => (
-                  <tr key={p.q} className="border-t border-line">
-                    <th scope="row" className="py-1.5 pr-2 text-left font-medium">
-                      {qLabel(p.q)}
-                      <span className="sr-only">
-                        {' '}
-                        {t('models.cal.aria', {
-                          q: qLabel(p.q),
-                          nominal: formatPercent(p.nominal),
-                          before: formatPercent(p.observed_before, 1),
-                          after: formatPercent(p.observed_after, 1),
-                        })}
-                      </span>
+              <table className="w-full text-sm">
+                <caption className="sr-only">{t('models.cal.title')}</caption>
+                <thead className="text-xs text-muted">
+                  <tr>
+                    <th scope="col" className="py-1.5 pr-2 text-left font-semibold">
+                      {t('models.cal.quantile')}
                     </th>
-                    <td className="px-2 py-1.5 text-right tabular-nums text-muted">{formatPercent(p.nominal)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{formatPercent(p.observed_before, 1)}</td>
-                    <td className="py-1.5 pl-2 text-right font-semibold tabular-nums text-brand-ink">
-                      {formatPercent(p.observed_after, 1)}
-                    </td>
+                    <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+                      {t('models.cal.nominal')}
+                    </th>
+                    <th scope="col" className="px-2 py-1.5 text-right font-semibold">
+                      {t('models.cal.before')}
+                    </th>
+                    <th scope="col" className="py-1.5 pl-2 text-right font-semibold">
+                      {t('models.cal.after')}
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {points.map((p) => (
+                    <tr key={p.q} className="border-t border-line">
+                      <th scope="row" className="py-1.5 pr-2 text-left font-medium">
+                        {qLabel(p.q)}
+                        <span className="sr-only">
+                          {' '}
+                          {t('models.cal.aria', {
+                            q: qLabel(p.q),
+                            nominal: formatPercent(p.nominal),
+                            before: formatPercent(p.observed_before, 1),
+                            after: formatPercent(p.observed_after, 1),
+                          })}
+                        </span>
+                      </th>
+                      <td className="px-2 py-1.5 text-right tabular-nums text-muted">{formatPercent(p.nominal)}</td>
+                      <td className="px-2 py-1.5 text-right tabular-nums">{formatPercent(p.observed_before, 1)}</td>
+                      <td className="py-1.5 pl-2 text-right font-semibold tabular-nums text-brand-ink">
+                        {formatPercent(p.observed_after, 1)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
@@ -235,7 +303,12 @@ export function CalibrationPanel({ calibration }: { calibration: CalibrationOut 
         <div id="cal-panel-lead" role="tabpanel" aria-labelledby="cal-lead" className="space-y-2">
           <p className="text-xs text-muted">{t('models.cal.leadHint')}</p>
           <p className="sr-only">
-            {t('models.cal.leadAria', { min: span('p90')[0], max: span('p90')[1], min10: span('p10')[0], max10: span('p10')[1] })}
+            {t('models.cal.leadAria', {
+              min: span('p90')[0],
+              max: span('p90')[1],
+              min10: span('p10')[0],
+              max10: span('p10')[1],
+            })}
           </p>
           <LeadChart rows={lead} />
         </div>

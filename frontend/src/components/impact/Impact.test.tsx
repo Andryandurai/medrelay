@@ -19,7 +19,15 @@ const admin: User = {
   permissions: ['impact:run'],
 }
 
-const kpis = (s: number) => ({ stockout_days: s, unmet_units: s * 10, units_expired: 5, value_wasted_inr: 1000, transfers: 0, transport_cost_inr: 0, service_level: 0.9 })
+const kpis = (s: number) => ({
+  stockout_days: s,
+  unmet_units: s * 10,
+  units_expired: 5,
+  value_wasted_inr: 1000,
+  transfers: 0,
+  transport_cost_inr: 0,
+  service_level: 0.9,
+})
 const result: ImpactOut = {
   days: 90,
   seed: 42,
@@ -46,7 +54,9 @@ describe('Impact page', () => {
 
   it('shows a friendly state when the simulator is not deployed (404)', async () => {
     useAuth.setState({ token: 't', user: admin })
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => new Response(JSON.stringify({ detail: 'Not Found' }), { status: 404 }),
+    )
     renderPage()
     expect(await screen.findByText('Impact simulator not available yet')).toBeInTheDocument()
     expect(screen.getByText('Simulated outcome on simulated data')).toBeInTheDocument()
@@ -54,7 +64,9 @@ describe('Impact page', () => {
 
   it('auto-runs 90 days and shows the labelled comparison table', async () => {
     useAuth.setState({ token: 't', user: admin })
-    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(result), { status: 200 }))
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => new Response(JSON.stringify(result), { status: 200 }))
     renderPage()
     const table = await screen.findByRole('table', { name: 'Outcome table' })
     expect(String(fetchMock.mock.calls[0][0])).toContain('/sim/impact?days=90')

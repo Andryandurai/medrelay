@@ -39,9 +39,16 @@ export function ProposalFilters({
   const medOptions = (meds.data ?? [])
     .slice()
     .sort((a, b) => (a.label ?? 'zz').localeCompare(b.label ?? 'zz') || a.name.localeCompare(b.name))
-    .map((m) => ({ value: m.id, label: m.label ? `${m.label} · ${m.display_name || m.name}` : m.display_name || m.name }))
+    .map((m) => ({
+      value: m.id,
+      label: m.label ? `${m.label} · ${m.display_name || m.name}` : m.display_name || m.name,
+    }))
   return (
-    <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1" role="group" aria-label={t('wf.studio.filters')}>
+    <div
+      className="grid grid-cols-1 gap-2 sm:grid-cols-3 lg:grid-cols-1"
+      role="group"
+      aria-label={t('wf.studio.filters')}
+    >
       <div>
         <Label htmlFor="studio-status" className="mb-1 text-xs text-muted">
           {t('wf.studio.status')}
@@ -108,7 +115,14 @@ export function ProposalList({
       </div>
     )
   if (!proposals?.length)
-    return <EmptyState compact icon={ArrowLeftRight} title={t('wf.studio.emptyTitle')} description={t('wf.studio.emptyHint')} />
+    return (
+      <EmptyState
+        compact
+        icon={ArrowLeftRight}
+        title={t('wf.studio.emptyTitle')}
+        description={t('wf.studio.emptyHint')}
+      />
+    )
   return (
     <ul className="space-y-2" aria-label={t('wf.studio.list')}>
       {proposals.map((p) => {
@@ -136,11 +150,14 @@ export function ProposalList({
               <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                 <span className="font-semibold tabular-nums">{formatQty(p.qty, p.medicine.unit)}</span>
                 <span className="text-muted" title={t('wf.studio.priorityHint')}>
-                  {t('wf.studio.priority')} <span className="font-semibold text-ink tabular-nums">{formatNumber(p.score, 0)}</span>
+                  {t('wf.studio.priority')}{' '}
+                  <span className="font-semibold text-ink tabular-nums">{formatNumber(p.score, 0)}</span>
                 </span>
                 {p.waste_avoided_inr > 0 && (
                   <span className="text-muted">
-                    <span className="font-semibold text-ink tabular-nums">{formatINR(p.waste_avoided_inr, { compact: true })}</span>{' '}
+                    <span className="font-semibold text-ink tabular-nums">
+                      {formatINR(p.waste_avoided_inr, { compact: true })}
+                    </span>{' '}
                     {t('wf.studio.wasteAvoided')}
                   </span>
                 )}

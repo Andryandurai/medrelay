@@ -46,7 +46,13 @@ export function ChainEntryPanel({ auditId }: { auditId: number }) {
           </dd>
         </div>
       </dl>
-      <p className={e.matches ? 'mt-2 flex items-center gap-1.5 text-xs text-ink' : 'mt-2 flex items-center gap-1.5 text-xs font-medium text-critical-fg'}>
+      <p
+        className={
+          e.matches
+            ? 'mt-2 flex items-center gap-1.5 text-xs text-ink'
+            : 'mt-2 flex items-center gap-1.5 text-xs font-medium text-critical-fg'
+        }
+      >
         {e.matches ? (
           <Check className="size-4 shrink-0 text-low-fg" aria-hidden />
         ) : (

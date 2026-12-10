@@ -132,7 +132,16 @@ type DrawerProps = {
   className?: string
 }
 
-export function Drawer({ open, onClose, title, side = 'right', width = '28rem', children, footer, className }: DrawerProps) {
+export function Drawer({
+  open,
+  onClose,
+  title,
+  side = 'right',
+  width = '28rem',
+  children,
+  footer,
+  className,
+}: DrawerProps) {
   const panelRef = useModal(open, onClose)
   const titleId = useId()
   if (!open) return null

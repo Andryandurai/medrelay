@@ -5,7 +5,15 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, Providers } from '@/app/providers'
-import type { AuditVerifyOut, FacilitySummary, QualityIssue, QualitySummary, UploadOut, UploadReport, User } from '@/api/types'
+import type {
+  AuditVerifyOut,
+  FacilitySummary,
+  QualityIssue,
+  QualitySummary,
+  UploadOut,
+  UploadReport,
+  User,
+} from '@/api/types'
 import i18n from '@/i18n'
 import Audit from '@/pages/Audit'
 import Data from '@/pages/Data'
@@ -82,7 +90,16 @@ const upload = (over: Partial<UploadOut>): UploadOut => ({
   rows_warning: 1,
   applicable: false,
   sim_date: '2026-12-09',
-  summary: { rows_total: 3, rows_ok: 2, rows_warning: 1, rows_error: 1, net_adjustment_units: 401, abs_adjustment_units: 401, value_adjustment_inr: 140.35, new_batches: 1 },
+  summary: {
+    rows_total: 3,
+    rows_ok: 2,
+    rows_warning: 1,
+    rows_error: 1,
+    net_adjustment_units: 401,
+    abs_adjustment_units: 401,
+    value_adjustment_inr: 140.35,
+    new_batches: 1,
+  },
   by_code: { LOT_NOT_FOUND: 1, UNKNOWN_FACILITY: 1 },
   file_errors: [],
   applied: null,
@@ -98,15 +115,36 @@ const badReport = {
     {
       row: 2,
       status: 'OK',
-      raw: { facility_code: 'DH-01', medicine_code: 'PCM500', lot_no: 'PCM5-2610-0318', expiry_date: '2028-09-11', counted_qty: '401', count_date: '2026-12-09' },
+      raw: {
+        facility_code: 'DH-01',
+        medicine_code: 'PCM500',
+        lot_no: 'PCM5-2610-0318',
+        expiry_date: '2028-09-11',
+        counted_qty: '401',
+        count_date: '2026-12-09',
+      },
       errors: [],
       warnings: [],
-      effect: { action: 'NO_CHANGE', system_qty_at_count: 401, current_qty: 401, variance: 0, new_qty: 401, value_inr: 0 },
+      effect: {
+        action: 'NO_CHANGE',
+        system_qty_at_count: 401,
+        current_qty: 401,
+        variance: 0,
+        new_qty: 401,
+        value_inr: 0,
+      },
     },
     {
       row: 3,
       status: 'ERROR',
-      raw: { facility_code: 'PHC-99', medicine_code: 'PCM500', lot_no: 'PCM5-2610-0318', expiry_date: '2028-09-11', counted_qty: '401', count_date: '2026-12-09' },
+      raw: {
+        facility_code: 'PHC-99',
+        medicine_code: 'PCM500',
+        lot_no: 'PCM5-2610-0318',
+        expiry_date: '2028-09-11',
+        counted_qty: '401',
+        count_date: '2026-12-09',
+      },
       errors: [{ code: 'UNKNOWN_FACILITY', field: 'facility_code', message: "facility code 'PHC-99' not found" }],
       warnings: [],
       effect: null,
@@ -114,27 +152,79 @@ const badReport = {
     {
       row: 4,
       status: 'WARNING',
-      raw: { facility_code: 'DH-01', medicine_code: 'PCM500', lot_no: 'NEW-LOT-7', expiry_date: '2028-09-11', counted_qty: '401', count_date: '2026-12-09' },
+      raw: {
+        facility_code: 'DH-01',
+        medicine_code: 'PCM500',
+        lot_no: 'NEW-LOT-7',
+        expiry_date: '2028-09-11',
+        counted_qty: '401',
+        count_date: '2026-12-09',
+      },
       errors: [],
-      warnings: [{ code: 'LOT_NOT_FOUND', field: 'lot_no', message: 'lot NEW-LOT-7 not found at DH-01 for PCM500: a new batch will be created' }],
-      effect: { action: 'NEW_BATCH', system_qty_at_count: 0, current_qty: 0, variance: 401, new_qty: 401, value_inr: 140.35 },
+      warnings: [
+        {
+          code: 'LOT_NOT_FOUND',
+          field: 'lot_no',
+          message: 'lot NEW-LOT-7 not found at DH-01 for PCM500: a new batch will be created',
+        },
+      ],
+      effect: {
+        action: 'NEW_BATCH',
+        system_qty_at_count: 0,
+        current_qty: 0,
+        variance: 401,
+        new_qty: 401,
+        value_inr: 140.35,
+      },
     },
   ],
 } as unknown as UploadReport
 
 const goodReport = {
-  ...upload({ id: 2, filename: 'tpl.csv', rows_total: 1, rows_ok: 1, rows_error: 0, rows_warning: 0, applicable: true, by_code: {} }),
-  summary: { rows_total: 1, rows_ok: 1, rows_warning: 0, rows_error: 0, net_adjustment_units: -51, abs_adjustment_units: 51, value_adjustment_inr: -17.85, new_batches: 0 },
+  ...upload({
+    id: 2,
+    filename: 'tpl.csv',
+    rows_total: 1,
+    rows_ok: 1,
+    rows_error: 0,
+    rows_warning: 0,
+    applicable: true,
+    by_code: {},
+  }),
+  summary: {
+    rows_total: 1,
+    rows_ok: 1,
+    rows_warning: 0,
+    rows_error: 0,
+    net_adjustment_units: -51,
+    abs_adjustment_units: 51,
+    value_adjustment_inr: -17.85,
+    new_batches: 0,
+  },
   file: {},
   file_warnings: [],
   rows: [
     {
       row: 2,
       status: 'OK',
-      raw: { facility_code: 'DH-01', medicine_code: 'PCM500', lot_no: 'PCM5-2610-0318', expiry_date: '2028-09-11', counted_qty: '350', count_date: '2026-12-09' },
+      raw: {
+        facility_code: 'DH-01',
+        medicine_code: 'PCM500',
+        lot_no: 'PCM5-2610-0318',
+        expiry_date: '2028-09-11',
+        counted_qty: '350',
+        count_date: '2026-12-09',
+      },
       errors: [],
       warnings: [],
-      effect: { action: 'ADJUST', system_qty_at_count: 401, current_qty: 401, variance: -51, new_qty: 350, value_inr: -17.85 },
+      effect: {
+        action: 'ADJUST',
+        system_qty_at_count: 401,
+        current_qty: 401,
+        variance: -51,
+        new_qty: 350,
+        value_inr: -17.85,
+      },
     },
   ],
 } as unknown as UploadReport
@@ -160,10 +250,21 @@ const summary: QualitySummary = {
   by_kind: { LARGE_ADJUSTMENT: 1 },
   by_severity: { MEDIUM: 1 },
   facilities: [
-    { facility: fac(6, 'PHC-01', 'Lotus Pond Primary Health Centre', 'C'), trust_score: 95, issues: 1, by_severity: { HIGH: 0, MEDIUM: 1, LOW: 0 } },
-    { facility: fac(2, 'DH-01', 'Jasmine Hill District HQ Hospital', 'A'), trust_score: 100, issues: 0, by_severity: { HIGH: 0, MEDIUM: 0, LOW: 0 } },
+    {
+      facility: fac(6, 'PHC-01', 'Lotus Pond Primary Health Centre', 'C'),
+      trust_score: 95,
+      issues: 1,
+      by_severity: { HIGH: 0, MEDIUM: 1, LOW: 0 },
+    },
+    {
+      facility: fac(2, 'DH-01', 'Jasmine Hill District HQ Hospital', 'A'),
+      trust_score: 100,
+      issues: 0,
+      by_severity: { HIGH: 0, MEDIUM: 0, LOW: 0 },
+    },
   ],
-  trust_formula: '100 - sum over issue kinds of min(30, sum of severity weights HIGH 15 / MEDIUM 5 / LOW 1); floored at 0',
+  trust_formula:
+    '100 - sum over issue kinds of min(30, sum of severity weights HIGH 15 / MEDIUM 5 / LOW 1); floored at 0',
 }
 const issues: QualityIssue[] = [
   {
@@ -173,13 +274,32 @@ const issues: QualityIssue[] = [
     severity: 'MEDIUM',
     date: '2026-12-08',
     facility: fac(6, 'PHC-01', 'Lotus Pond Primary Health Centre', 'C'),
-    medicine: { id: 10, code: 'AML5', name: 'Amlodipine 5 mg', display_name: 'Medicine Z · Amlodipine 5 mg', label: 'Z', ved_class: 'E', cold_chain: false, unit: 'tablet' },
+    medicine: {
+      id: 10,
+      code: 'AML5',
+      name: 'Amlodipine 5 mg',
+      display_name: 'Medicine Z · Amlodipine 5 mg',
+      label: 'Z',
+      ved_class: 'E',
+      cold_chain: false,
+      unit: 'tablet',
+    },
     details: { qty: 120, days_of_demand: 120, robust_z: 3.58, ledger_id: 51112 },
   },
 ]
 const facilities = [
-  { ...fac(2, 'DH-01', 'Jasmine Hill District HQ Hospital', 'A'), freshness: 'OK', freshness_days: 0, last_data_update: '2026-12-09' },
-  { ...fac(10, 'PHC-05', 'Lily Creek Primary Health Centre', null), freshness: 'STALE', freshness_days: 3, last_data_update: '2026-12-06' },
+  {
+    ...fac(2, 'DH-01', 'Jasmine Hill District HQ Hospital', 'A'),
+    freshness: 'OK',
+    freshness_days: 0,
+    last_data_update: '2026-12-09',
+  },
+  {
+    ...fac(10, 'PHC-05', 'Lily Creek Primary Health Centre', null),
+    freshness: 'STALE',
+    freshness_days: 3,
+    last_data_update: '2026-12-06',
+  },
 ] as unknown as FacilitySummary[]
 
 type Reply = [number, unknown]
@@ -193,20 +313,25 @@ function mockApi(extra: Handler = () => undefined) {
     if (method === 'GET' && path === '/quality/summary') return [200, summary]
     if (method === 'GET' && path === '/quality/issues') return [200, issues]
     if (method === 'GET' && path === '/facilities') return [200, facilities]
-    if (method === 'GET' && path === '/settings') return [200, { params: { stale_after_days: 2 }, defaults: { stale_after_days: 2 } }]
+    if (method === 'GET' && path === '/settings')
+      return [200, { params: { stale_after_days: 2 }, defaults: { stale_after_days: 2 } }]
     return undefined
   }
   return vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
     const url = new URL(String(input), 'http://localhost')
     const method = (init?.method ?? 'GET').toUpperCase()
     const path = url.pathname.replace(/^\/api\/v1/, '')
-    const [status, body] = extra(method, path) ?? base(method, path) ?? [404, { detail: `no mock for ${method} ${path}` }]
+    const [status, body] = extra(method, path) ??
+      base(method, path) ?? [404, { detail: `no mock for ${method} ${path}` }]
     return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
   })
 }
 
 function calls(spy: ReturnType<typeof mockApi>) {
-  return spy.mock.calls.map(([input, init]) => `${(init?.method ?? 'GET').toUpperCase()} ${new URL(String(input), 'http://localhost').pathname}`)
+  return spy.mock.calls.map(
+    ([input, init]) =>
+      `${(init?.method ?? 'GET').toUpperCase()} ${new URL(String(input), 'http://localhost').pathname}`,
+  )
 }
 
 function renderAt(path: string, ui = <Data />) {
@@ -264,12 +389,16 @@ describe('Data & trust page', () => {
     const card = await screen.findByRole('region', { name: 'Audit log integrity' })
     const input = within(card).getByLabelText('Choose receipt file') as HTMLInputElement
     const receipt = { checkpoint_id: 6, head_id: 5, head_hash: HEAD, mac: MAC, algorithm: 'HMAC-SHA256(…)' }
-    fireEvent.change(input, { target: { files: [new File([JSON.stringify(receipt)], 'receipt.json', { type: 'application/json' })] } })
+    fireEvent.change(input, {
+      target: { files: [new File([JSON.stringify(receipt)], 'receipt.json', { type: 'application/json' })] },
+    })
     expect(await within(card).findByText('Signature valid: issued by this server')).toBeInTheDocument()
     expect(within(card).getByText('History up to entry #5 matches the receipt')).toBeInTheDocument()
     expect(spy.mock.calls.some(([u]) => String(u).includes(`head_id=5&head_hash=${HEAD}&mac=${MAC}`))).toBe(true)
 
-    fireEvent.change(input, { target: { files: [new File(['{"hello":1}'], 'notes.json', { type: 'application/json' })] } })
+    fireEvent.change(input, {
+      target: { files: [new File(['{"hello":1}'], 'notes.json', { type: 'application/json' })] },
+    })
     expect(await within(card).findByText(/This file is not a MedRelay receipt/)).toBeInTheDocument()
   })
 
@@ -282,10 +411,22 @@ describe('Data & trust page', () => {
     renderAt('/data?tab=integrity')
     const card = await screen.findByRole('region', { name: 'Audit log integrity' })
     const input = within(card).getByLabelText('Choose receipt file') as HTMLInputElement
-    const receipt = { checkpoint_id: 6, head_id: 5, head_hash: HEAD.toUpperCase(), mac: MAC.toUpperCase(), algorithm: 'HMAC-SHA256(…)' }
-    fireEvent.change(input, { target: { files: [new File([JSON.stringify(receipt)], 'receipt.json', { type: 'application/json' })] } })
+    const receipt = {
+      checkpoint_id: 6,
+      head_id: 5,
+      head_hash: HEAD.toUpperCase(),
+      mac: MAC.toUpperCase(),
+      algorithm: 'HMAC-SHA256(…)',
+    }
+    fireEvent.change(input, {
+      target: { files: [new File([JSON.stringify(receipt)], 'receipt.json', { type: 'application/json' })] },
+    })
     expect(await within(card).findByText('Signature valid: issued by this server')).toBeInTheDocument()
-    expect(spy.mock.calls.some(([u]) => String(u).includes(`head_id=5&head_hash=${HEAD.toLowerCase()}&mac=${MAC.toLowerCase()}`))).toBe(true)
+    expect(
+      spy.mock.calls.some(([u]) =>
+        String(u).includes(`head_id=5&head_hash=${HEAD.toLowerCase()}&mac=${MAC.toLowerCase()}`),
+      ),
+    ).toBe(true)
   })
 
   it('checks the file type and the 2 MB limit before sending a file (drops skip the picker filter)', async () => {
@@ -294,10 +435,14 @@ describe('Data & trust page', () => {
     expect(await screen.findByText('No uploads yet')).toBeInTheDocument()
     const input = screen.getByLabelText(/Choose a Stock count CSV or drop it here/) as HTMLInputElement
     fireEvent.change(input, { target: { files: [new File(['PK'], 'book.xlsx')] } })
-    expect(await screen.findByText('Only CSV files can be uploaded. Save an Excel sheet as CSV first.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('Only CSV files can be uploaded. Save an Excel sheet as CSV first.'),
+    ).toBeInTheDocument()
     const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], 'count.csv', { type: 'text/csv' })
     fireEvent.change(input, { target: { files: [big] } })
-    expect(await screen.findByText('The file is larger than 2 MB. Split it into smaller CSV files.')).toBeInTheDocument()
+    expect(
+      await screen.findByText('The file is larger than 2 MB. Split it into smaller CSV files.'),
+    ).toBeInTheDocument()
     expect(calls(spy).some((c) => c.startsWith('POST'))).toBe(false)
     act(() => useToasts.setState({ toasts: [] })) // the toast store is global: leave no alert for later tests
   })
@@ -341,7 +486,10 @@ describe('Data & trust page', () => {
     const spy = mockApi((method, path) => {
       if (method === 'POST' && path === '/uploads/stock_count') return [200, goodReport]
       if (method === 'GET' && path === '/uploads/2')
-        return [200, applied ? { ...goodReport, status: 'APPLIED', applicable: false, applied: appliedBlock } : goodReport]
+        return [
+          200,
+          applied ? { ...goodReport, status: 'APPLIED', applicable: false, applied: appliedBlock } : goodReport,
+        ]
       if (method === 'POST' && path === '/uploads/2/apply') {
         applied = true
         return [200, { upload: { ...goodReport, status: 'APPLIED' }, applied: appliedBlock, run: null }]
@@ -357,7 +505,9 @@ describe('Data & trust page', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Apply upload #2?' })
     expect(within(dialog).getByText(/net -51 units/)).toBeInTheDocument()
     fireEvent.click(within(dialog).getByRole('button', { name: 'Apply upload' }))
-    expect(await within(report).findByText('Ledger check after posting: 1 batches re-summed, 0 mismatches')).toBeInTheDocument()
+    expect(
+      await within(report).findByText('Ledger check after posting: 1 batches re-summed, 0 mismatches'),
+    ).toBeInTheDocument()
     expect(calls(spy)).toContain('POST /api/v1/uploads/2/apply')
   })
 
@@ -390,7 +540,9 @@ describe('Data & trust page', () => {
     renderAt('/data')
     expect(screen.queryByRole('tablist')).toBeNull()
     expect(
-      await screen.findByRole('listitem', { name: 'Lotus Pond Primary Health Centre: trust score 95 out of 100, 1 issue' }),
+      await screen.findByRole('listitem', {
+        name: 'Lotus Pond Primary Health Centre: trust score 95 out of 100, 1 issue',
+      }),
     ).toBeInTheDocument()
     const table = await screen.findByRole('table', { name: 'Issues found' })
     expect(within(table).getByText('Large adjustment')).toBeInTheDocument()
@@ -439,11 +591,16 @@ describe('Audit page integrity strip', () => {
     const strip = await screen.findByRole('region', { name: 'Audit log integrity' })
     expect(await within(strip).findByText('Chain intact')).toBeInTheDocument()
     expect(within(strip).getByText('6 entries checked')).toBeInTheDocument()
-    expect(within(strip).getByRole('link', { name: 'Checkpoints and receipts' })).toHaveAttribute('href', '/data?tab=integrity')
+    expect(within(strip).getByRole('link', { name: 'Checkpoints and receipts' })).toHaveAttribute(
+      'href',
+      '/data?tab=integrity',
+    )
     expect(calls(spy)).not.toContain('GET /api/v1/audit/chain/7')
     fireEvent.click(await screen.findByRole('button', { name: /Show before and after for proposal.approve/ }))
     const entry = await screen.findByRole('region', { name: 'Hash chain entry' })
-    expect(await within(entry).findByText('The hash recomputed from this entry matches the stored hash.')).toBeInTheDocument()
+    expect(
+      await within(entry).findByText('The hash recomputed from this entry matches the stored hash.'),
+    ).toBeInTheDocument()
     expect(calls(spy)).toContain('GET /api/v1/audit/chain/7')
   })
 })

@@ -23,7 +23,9 @@ export function RiskCounter({ className }: { className?: string }) {
   const dMeds = useDelta(criticalMeds)
 
   if (risks.isError && dash.isError) {
-    return <ErrorState compact error={risks.error} onRetry={() => (risks.refetch(), dash.refetch())} className={className} />
+    return (
+      <ErrorState compact error={risks.error} onRetry={() => (risks.refetch(), dash.refetch())} className={className} />
+    )
   }
   return (
     <div className={cn('grid grid-cols-2 gap-3', className)}>

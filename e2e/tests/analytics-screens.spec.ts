@@ -62,7 +62,11 @@ async function scrollToTop(loc: Locator, offset = 104) {
 /** Viewport screenshot into docs/screenshots, without toasts or hover state. */
 async function shot(page: Page, name: string) {
   const dismiss = page.getByRole('button', { name: 'Dismiss', exact: true })
-  for (let i = 0; i < 10 && (await dismiss.count()) > 0; i++) await dismiss.first().click().catch(() => {})
+  for (let i = 0; i < 10 && (await dismiss.count()) > 0; i++)
+    await dismiss
+      .first()
+      .click()
+      .catch(() => {})
   await page.mouse.move(0, 0)
   await page.waitForTimeout(400)
   await page.screenshot({ path: path.join(SHOTS, name) })
@@ -88,7 +92,10 @@ test.beforeAll(async ({ request }) => {
   await resetDemo(request)
 })
 
-test('copilot: "Where can Facility A get Medicine X?" gets an availability answer with result cards', async ({ page, request }) => {
+test('copilot: "Where can Facility A get Medicine X?" gets an availability answer with result cards', async ({
+  page,
+  request,
+}) => {
   const errors = trackConsole(page)
   await loginFast(page, request, 'admin@medrelay.demo', '/')
   await expect(page.getByRole('heading', { level: 1, name: 'Command Centre' })).toBeVisible()
@@ -163,7 +170,9 @@ test('what-if on A x X: demand x1.5 raises the stock-out probability', async ({ 
   const cells = row.getByRole('cell')
   // Wait until the scenario column shows the x1.5 answer (within rounding), then compare it with today.
   await expect
-    .poll(async () => Math.abs(pct(await cells.nth(1).innerText()) - out.scenario.p_stockout_7d * 100), { timeout: 20_000 })
+    .poll(async () => Math.abs(pct(await cells.nth(1).innerText()) - out.scenario.p_stockout_7d * 100), {
+      timeout: 20_000,
+    })
     .toBeLessThan(1)
   const today = pct(await cells.nth(0).innerText())
   const scen = pct(await cells.nth(1).innerText())
@@ -176,7 +185,10 @@ test('what-if on A x X: demand x1.5 raises the stock-out probability', async ({ 
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('Studio: "Alternatives considered" lists every other donor of B -> A (X) with its reason', async ({ page, request }) => {
+test('Studio: "Alternatives considered" lists every other donor of B -> A (X) with its reason', async ({
+  page,
+  request,
+}) => {
   const errors = trackConsole(page)
   const admin = await apiToken(request, 'admin@medrelay.demo')
   const { ids, pBA } = await scenario0(request, admin)
@@ -228,7 +240,9 @@ test('Models: calibration diagram and the backtest viewer (A x X) render from th
 
   const viewer = page.locator('#backtest')
   await expect(viewer.locator('figure')).toHaveCount(backtest.folds.length)
-  await expect(viewer.getByText(/significantly better than seasonal naive|Significance test not available/i).first()).toBeVisible()
+  await expect(
+    viewer.getByText(/significantly better than seasonal naive|Significance test not available/i).first(),
+  ).toBeVisible()
   const board = viewer.getByRole('table', { name: 'Candidate scoreboard' })
   await expect(board).toBeVisible()
   await expect(board.locator('tbody tr')).toHaveCount(backtest.candidates.length)
@@ -270,7 +284,10 @@ test('How it works: one engine card per engine, each with live numbers', async (
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('Data & trust: audit chain intact, stock_count template and a dry-run upload with a validation report', async ({ page, request }) => {
+test('Data & trust: audit chain intact, stock_count template and a dry-run upload with a validation report', async ({
+  page,
+  request,
+}) => {
   const errors = trackConsole(page)
   const admin = await apiToken(request, 'admin@medrelay.demo')
   const verify = await apiGet<{ ok: boolean }>(request, admin, '/audit/verify')
@@ -336,10 +353,9 @@ test('Impact: both baselines first, then the replication intervals', async ({ pa
   test.setTimeout(300_000)
   const errors = trackConsole(page)
   await resetDemo(request)
-  const r20 = page.waitForResponse(
-    (r) => r.url().includes('/sim/impact') && /[?&]replications=20(&|$)/.test(r.url()),
-    { timeout: 240_000 },
-  )
+  const r20 = page.waitForResponse((r) => r.url().includes('/sim/impact') && /[?&]replications=20(&|$)/.test(r.url()), {
+    timeout: 240_000,
+  })
   await loginFast(page, request, 'admin@medrelay.demo', '/impact')
   await expect(page.getByRole('heading', { level: 1, name: 'Impact' })).toBeVisible()
   const main = page.locator('main')
@@ -354,7 +370,9 @@ test('Impact: both baselines first, then the replication intervals', async ({ pa
   expect(res.ok(), `R=20 -> ${res.status()}`).toBeTruthy()
   const data = (await res.json()) as { replications: { count: number }; paired: Record<string, unknown> }
   expect(data.replications.count).toBe(20)
-  expect(Object.keys(data.paired)).toEqual(expect.arrayContaining(['MEDRELAY_vs_REACTIVE', 'MEDRELAY_vs_STATIC_MAXMIN']))
+  expect(Object.keys(data.paired)).toEqual(
+    expect.arrayContaining(['MEDRELAY_vs_REACTIVE', 'MEDRELAY_vs_STATIC_MAXMIN']),
+  )
   await expect(main.getByText(/better in \d+ of 20 replications/).first()).toBeVisible({ timeout: 60_000 })
   const paired = page.locator('[data-tour="tour-impact-uncertainty"]')
   await expect(paired).toContainText('vs static max-min (strong baseline)')
@@ -366,7 +384,10 @@ test('Impact: both baselines first, then the replication intervals', async ({ pa
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-test('Transfers trip plan: after the Scenario 0 transfers are approved, vans and savings are shown', async ({ page, request }) => {
+test('Transfers trip plan: after the Scenario 0 transfers are approved, vans and savings are shown', async ({
+  page,
+  request,
+}) => {
   const errors = trackConsole(page)
   await resetDemo(request)
   const admin = await apiToken(request, 'admin@medrelay.demo')
@@ -390,11 +411,14 @@ test('Transfers trip plan: after the Scenario 0 transfers are approved, vans and
   expect(plan.include_proposed).toBe(false)
   expect(plan.vehicles.length).toBeGreaterThan(0)
   const main = page.locator('main')
-  for (const v of plan.vehicles) await expect(main.getByRole('button', { name: new RegExp(v.vehicle.code) }).first()).toBeVisible()
+  for (const v of plan.vehicles)
+    await expect(main.getByRole('button', { name: new RegExp(v.vehicle.code) }).first()).toBeVisible()
   await expect(main.getByRole('list', { name: /^Ordered stops of / }).first()).toBeVisible()
   if (plan.savings.inr > 0) await expect(main.getByText(/saves .+\(.+%\)/).first()).toBeVisible()
   await expect(main.getByText(plan.baseline.method.slice(0, 30), { exact: false }).first()).toBeVisible()
-  await expect(main.getByText(plan.solver.proved_optimal ? 'Proven optimal' : 'Best plan found (no optimality bound)').first()).toBeVisible()
+  await expect(
+    main.getByText(plan.solver.proved_optimal ? 'Proven optimal' : 'Best plan found (no optimality bound)').first(),
+  ).toBeVisible()
   await waitForTiles(page)
   await settle(page)
   await shot(page, '14-trip-plan.png')
@@ -431,7 +455,10 @@ async function sweepAnalyticsScreens(page: Page, paths: string[], tag: string) {
   await page.goto(medicine)
   await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
   const traced = page.waitForResponse((r) => r.url().includes('/trace/'))
-  await page.getByRole('button', { name: /^Trace how this was computed/ }).first().click()
+  await page
+    .getByRole('button', { name: /^Trace how this was computed/ })
+    .first()
+    .click()
   const trace = page.getByRole('dialog', { name: /How this was computed/ })
   await expect(trace).toBeVisible()
   expect((await traced).ok()).toBeTruthy()
@@ -488,7 +515,10 @@ for (const [who, email] of [
   }
 }
 
-test('new screens in dark mode, Tamil and reduced motion: readable, translated, nothing animating', async ({ page, request }) => {
+test('new screens in dark mode, Tamil and reduced motion: readable, translated, nothing animating', async ({
+  page,
+  request,
+}) => {
   test.setTimeout(300_000)
   const errors = trackConsole(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
@@ -515,16 +545,26 @@ test('new screens in dark mode, Tamil and reduced motion: readable, translated, 
         .filter((a) => a.playState === 'running')
         .map((a) => {
           const t = a.effect?.getComputedTiming()
-          return { name: (a as CSSAnimation).animationName ?? a.constructor.name, d: Number(t?.duration ?? 0), it: t?.iterations }
+          return {
+            name: (a as CSSAnimation).animationName ?? a.constructor.name,
+            d: Number(t?.duration ?? 0),
+            it: t?.iterations,
+          }
         })
         .filter((a) => a.d > 1 || a.it === Infinity),
     )
     expect(moving, `animations under reduced motion on ${p}`).toEqual([])
     // Dark mode: body text keeps a light colour on the dark canvas.
     const fg = await page.evaluate(() => getComputedStyle(document.querySelector('main')!).color)
-    const [r, g, b] = fg.match(/\d+(\.\d+)?/g)!.slice(0, 3).map(Number)
+    const [r, g, b] = fg
+      .match(/\d+(\.\d+)?/g)!
+      .slice(0, 3)
+      .map(Number)
     expect((r + g + b) / 3, `dark-mode text colour on ${p}`).toBeGreaterThan(150)
-    await page.screenshot({ path: test.info().outputPath(`dark-ta-${p.replace(/^\//, '').replace(/[/?=&]/g, '-')}.png`), fullPage: true })
+    await page.screenshot({
+      path: test.info().outputPath(`dark-ta-${p.replace(/^\//, '').replace(/[/?=&]/g, '-')}.png`),
+      fullPage: true,
+    })
   }
   await page.getByRole('button', { name: 'English' }).click()
   await page.getByRole('button', { name: 'Light mode' }).click()

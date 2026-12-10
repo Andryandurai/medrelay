@@ -53,9 +53,27 @@ const studioRoute = (c: TourCtx) =>
 export const TOUR_STEPS: TourStep[] = [
   { target: 'scenario0', fallback: 'kpis', route: () => '/', titleKey: 'tour.s1.title', bodyKey: 'tour.s1.body' },
   { target: 'network-pulse', route: () => '/', titleKey: 'tour.s2.title', bodyKey: 'tour.s2.body' },
-  { target: 'forecast', route: medicineRoute, needs: ['facilityA', 'medicineX'], titleKey: 'tour.s3.title', bodyKey: 'tour.s3.body' },
-  { target: 'why', route: medicineRoute, needs: ['facilityA', 'medicineX'], titleKey: 'tour.s4.title', bodyKey: 'tour.s4.body' },
-  { target: TOUR_IDS.whatif, route: medicineRoute, needs: ['facilityA', 'medicineX'], titleKey: 'tour.whatif.title', bodyKey: 'tour.whatif.body' },
+  {
+    target: 'forecast',
+    route: medicineRoute,
+    needs: ['facilityA', 'medicineX'],
+    titleKey: 'tour.s3.title',
+    bodyKey: 'tour.s3.body',
+  },
+  {
+    target: 'why',
+    route: medicineRoute,
+    needs: ['facilityA', 'medicineX'],
+    titleKey: 'tour.s4.title',
+    bodyKey: 'tour.s4.body',
+  },
+  {
+    target: TOUR_IDS.whatif,
+    route: medicineRoute,
+    needs: ['facilityA', 'medicineX'],
+    titleKey: 'tour.whatif.title',
+    bodyKey: 'tour.whatif.body',
+  },
   { target: 'checks', route: studioRoute, needs: ['proposalBA'], titleKey: 'tour.s5.title', bodyKey: 'tour.s5.body' },
   {
     target: TOUR_IDS.studioAlternatives,
@@ -68,7 +86,12 @@ export const TOUR_STEPS: TourStep[] = [
   { target: 'approve', route: studioRoute, needs: ['proposalBA'], titleKey: 'tour.s6.title', bodyKey: 'tour.s6.body' },
   { target: 'transfers-board', route: () => '/transfers', titleKey: 'tour.s7.title', bodyKey: 'tour.s7.body' },
   { target: 'clock', route: () => '/time-machine', titleKey: 'tour.s8.title', bodyKey: 'tour.s8.body' },
-  { target: TOUR_IDS.modelsCalibration, route: () => '/models', titleKey: 'tour.models.title', bodyKey: 'tour.models.body' },
+  {
+    target: TOUR_IDS.modelsCalibration,
+    route: () => '/models',
+    titleKey: 'tour.models.title',
+    bodyKey: 'tour.models.body',
+  },
   {
     target: TOUR_IDS.copilotLauncher,
     route: () => '/models',
@@ -82,7 +105,7 @@ export const TOUR_STEPS: TourStep[] = [
  * (same keys as the pages, so nothing is fetched twice). Missing pieces stay null.
  */
 export async function resolveTourCtx(qc: QueryClient): Promise<TourCtx> {
-  const safe = async <T,>(p: Promise<T>): Promise<T | null> => {
+  const safe = async <T>(p: Promise<T>): Promise<T | null> => {
     try {
       return await p
     } catch {
@@ -91,7 +114,13 @@ export async function resolveTourCtx(qc: QueryClient): Promise<TourCtx> {
   }
   const [facilities, medicines] = await Promise.all([
     safe(qc.fetchQuery({ queryKey: qk.facilities(), queryFn: () => api.get<FacilitySummary[]>('/facilities') })),
-    safe(qc.fetchQuery({ queryKey: qk.medicines(), queryFn: () => api.get<Medicine[]>('/medicines'), staleTime: 5 * 60_000 })),
+    safe(
+      qc.fetchQuery({
+        queryKey: qk.medicines(),
+        queryFn: () => api.get<Medicine[]>('/medicines'),
+        staleTime: 5 * 60_000,
+      }),
+    ),
   ])
   const a = facilities?.find((f) => f.label === 'A') ?? null
   const x = medicines?.find((m) => m.label === 'X') ?? null

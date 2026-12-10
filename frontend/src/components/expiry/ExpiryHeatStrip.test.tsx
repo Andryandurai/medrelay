@@ -43,7 +43,12 @@ describe('expiry week bucketing', () => {
   })
 
   it('buckets 13 weeks from the sim date and ignores rows outside', () => {
-    const items = [row(1, '2026-12-10', 1000), row(2, '2026-12-12', 500), row(3, '2026-12-22', 200), row(4, '2027-06-01', 9999)]
+    const items = [
+      row(1, '2026-12-10', 1000),
+      row(2, '2026-12-12', 500),
+      row(3, '2026-12-22', 200),
+      row(4, '2027-06-01', 9999),
+    ]
     const b = bucketByWeek(items, '2026-12-09')
     expect(b).toHaveLength(13)
     expect(b[0]).toEqual({ week: '2026-12-07', value: 1500, units: 20, count: 2 })
@@ -62,7 +67,9 @@ describe('ExpiryHeatStrip', () => {
   it('renders 13 week buttons and selecting a week filters (click again clears)', async () => {
     const onSelect = vi.fn()
     const items = [row(1, '2026-12-10', 150000), row(2, '2026-12-23', 20000)]
-    const { rerender } = render(<ExpiryHeatStrip items={items} startIso="2026-12-09" selected={null} onSelect={onSelect} />)
+    const { rerender } = render(
+      <ExpiryHeatStrip items={items} startIso="2026-12-09" selected={null} onSelect={onSelect} />,
+    )
     const weeks = screen.getAllByRole('button')
     expect(weeks).toHaveLength(13)
     const first = screen.getByRole('button', { name: /Week of 7 Dec: ₹1,50,000 at risk, 1 batches/ })

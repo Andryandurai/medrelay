@@ -10,7 +10,14 @@ import { RelayTrack } from '@/components/transfers/RelayTrack'
 import { TransferCard } from '@/components/transfers/TransferCard'
 import { ProposalActions } from './ProposalActions'
 
-const fac = (id: number, label: string) => ({ id, code: `F${id}`, name: `Facility ${label}`, label, lat: 11 + id / 10, lon: 78 })
+const fac = (id: number, label: string) => ({
+  id,
+  code: `F${id}`,
+  name: `Facility ${label}`,
+  label,
+  lat: 11 + id / 10,
+  lon: 78,
+})
 
 function proposal(over: Partial<Proposal> = {}): Proposal {
   return {
@@ -110,7 +117,13 @@ describe('ProposalActions (Redistribution Studio)', () => {
         return {
           all_passed: false,
           checks: [
-            { key: 'donor_safety', label: 'Donor keeps its safety stock', passed: false, detail: 'Donor would drop below safety stock', values: {} },
+            {
+              key: 'donor_safety',
+              label: 'Donor keeps its safety stock',
+              passed: false,
+              detail: 'Donor would drop below safety stock',
+              values: {},
+            },
             { key: 'shelf_life', label: 'Arrives with enough shelf life', passed: true, detail: 'ok', values: {} },
           ],
         }
@@ -153,7 +166,8 @@ describe('ProposalActions (Redistribution Studio)', () => {
 
   it('rejects only with a reason and sends it to the API', async () => {
     const calls = mockApi((url, method) => {
-      if (url.endsWith('/proposals/7/reject') && method === 'POST') return proposal({ status: 'REJECTED', allowed_actions: [] })
+      if (url.endsWith('/proposals/7/reject') && method === 'POST')
+        return proposal({ status: 'REJECTED', allowed_actions: [] })
       return undefined
     })
     renderUi(<ProposalActions proposal={proposal()} />)
@@ -179,12 +193,26 @@ describe('RelayTrack (who acts next)', () => {
 
   it('after approval: Approved is done, Dispatched is next, and the donor pharmacist can take over', async () => {
     const accounts: DemoAccount[] = [
-      { email: 'pharmacist.b@medrelay.demo', name: 'Ravi K.', role: 'PHARMACIST', title: 'Pharmacist', description: 'Dispatches stock', facility_name: 'Facility B', password: 'x', available: true },
+      {
+        email: 'pharmacist.b@medrelay.demo',
+        name: 'Ravi K.',
+        role: 'PHARMACIST',
+        title: 'Pharmacist',
+        description: 'Dispatches stock',
+        facility_name: 'Facility B',
+        password: 'x',
+        available: true,
+      },
     ]
     mockApi((url) => (url.endsWith('/auth/demo-accounts') ? accounts : undefined))
     const switchDemoAccount = vi.fn(async () => ({ name: 'Ravi K.' }) as User)
     useAuth.setState({ switchDemoAccount })
-    const p = proposal({ status: 'APPROVED', allowed_actions: [], approved_by_name: 'Dr. Kavya Raman', approved_sim_date: '2026-12-09' })
+    const p = proposal({
+      status: 'APPROVED',
+      allowed_actions: [],
+      approved_by_name: 'Dr. Kavya Raman',
+      approved_sim_date: '2026-12-09',
+    })
     render(
       <Providers client={makeQueryClient()}>
         <MemoryRouter initialEntries={['/redistribution']}>
@@ -209,7 +237,11 @@ describe('RelayTrack (who acts next)', () => {
 
   it('offers the real action when the user may take it, and renders nothing while proposed or rejected', () => {
     mockApi(() => undefined)
-    const { unmount } = renderUi(<RelayTrack proposal={proposal({ status: 'IN_TRANSIT', allowed_actions: ['receive'], eta_sim_date: '2026-12-12' })} />)
+    const { unmount } = renderUi(
+      <RelayTrack
+        proposal={proposal({ status: 'IN_TRANSIT', allowed_actions: ['receive'], eta_sim_date: '2026-12-12' })}
+      />,
+    )
     expect(screen.getByText('Next: Facility A confirms receipt (ETA 12 Dec 2026).')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirm receipt' })).toBeInTheDocument()
     unmount()
@@ -228,7 +260,11 @@ describe('TransferCard', () => {
     const onDispatch = vi.fn()
     const onReceive = vi.fn()
     const { unmount } = renderUi(
-      <TransferCard transfer={proposal({ status: 'APPROVED', allowed_actions: ['dispatch'] })} onDispatch={onDispatch} onReceive={onReceive} />,
+      <TransferCard
+        transfer={proposal({ status: 'APPROVED', allowed_actions: ['dispatch'] })}
+        onDispatch={onDispatch}
+        onReceive={onReceive}
+      />,
     )
     expect(screen.queryByRole('button', { name: /Receive/ })).toBeNull()
     // C2/C3: the compact relay replaces the status badge; the quantity reads in plural units.
@@ -239,7 +275,11 @@ describe('TransferCard', () => {
     expect(onDispatch).toHaveBeenCalledTimes(1)
     unmount()
     renderUi(
-      <TransferCard transfer={proposal({ status: 'IN_TRANSIT', allowed_actions: ['receive'] })} onDispatch={onDispatch} onReceive={onReceive} />,
+      <TransferCard
+        transfer={proposal({ status: 'IN_TRANSIT', allowed_actions: ['receive'] })}
+        onDispatch={onDispatch}
+        onReceive={onReceive}
+      />,
     )
     expect(screen.queryByRole('button', { name: /Dispatch/ })).toBeNull()
     expect(screen.getByText('In transit')).toBeInTheDocument()

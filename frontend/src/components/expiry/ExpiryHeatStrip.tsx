@@ -77,7 +77,11 @@ export function ExpiryHeatStrip({
   return (
     <div className={className}>
       <div className="relative -mx-1 overflow-x-auto px-1 pb-1">
-        <div role="group" aria-label={t('expiry.timeline')} className="grid min-w-[38rem] grid-cols-[repeat(13,minmax(0,1fr))] gap-1">
+        <div
+          role="group"
+          aria-label={t('expiry.timeline')}
+          className="grid min-w-[38rem] grid-cols-[repeat(13,minmax(0,1fr))] gap-1"
+        >
           {buckets.map((b) => {
             const step = intensityStep(b.value, max)
             const active = selected === b.week
@@ -139,7 +143,8 @@ export function ExpiryHeatStrip({
               key={i}
               className="inline-block size-3 rounded-[3px] ring-1 ring-line ring-inset"
               style={{
-                background: i === 0 ? 'var(--mr-surface-2)' : `color-mix(in srgb, var(--mr-high) ${m}%, var(--mr-surface-2))`,
+                background:
+                  i === 0 ? 'var(--mr-surface-2)' : `color-mix(in srgb, var(--mr-high) ${m}%, var(--mr-surface-2))`,
               }}
             />
           ))}

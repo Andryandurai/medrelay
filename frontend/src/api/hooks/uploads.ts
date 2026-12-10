@@ -48,7 +48,11 @@ export function useApplyUpload() {
 
 /** GET /uploads?limit=&kind= (upload:manage or audit:read): newest first. */
 export const useUploads = (filters: UploadsFilters = { limit: 50 }, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.uploads(filters), queryFn: () => api.get<UploadOut[]>('/uploads', filters), ...queryDefaults(opts) })
+  useQuery({
+    queryKey: qk.uploads(filters),
+    queryFn: () => api.get<UploadOut[]>('/uploads', filters),
+    ...queryDefaults(opts),
+  })
 
 /** GET /uploads/{id}: the full report. */
 export const useUpload = (id: number | undefined, opts?: QueryOpts) =>

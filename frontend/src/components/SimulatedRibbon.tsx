@@ -13,7 +13,9 @@ export function SimulatedRibbon() {
     >
       <FlaskConical className="size-3.5 shrink-0" aria-hidden />
       <span>{t('app.simulated')}</span>
-      <span className="hidden font-normal tracking-normal normal-case opacity-80 sm:inline">· {t('app.simulatedLong')}</span>
+      <span className="hidden font-normal tracking-normal normal-case opacity-80 sm:inline">
+        · {t('app.simulatedLong')}
+      </span>
     </div>
   )
 }

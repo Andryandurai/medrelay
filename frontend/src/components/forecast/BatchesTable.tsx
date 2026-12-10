@@ -49,7 +49,11 @@ export function BatchesTable({
 }) {
   const { t, i18n } = useTranslation()
   const cols: Column<ForecastBatch>[] = [
-    { key: 'lot', header: t('forecast.col.lot'), cell: (b) => <span className="font-mono text-xs whitespace-nowrap">{b.lot_no}</span> },
+    {
+      key: 'lot',
+      header: t('forecast.col.lot'),
+      cell: (b) => <span className="font-mono text-xs whitespace-nowrap">{b.lot_no}</span>,
+    },
     {
       key: 'expiry',
       header: t('forecast.col.expiry'),
@@ -82,7 +86,9 @@ export function BatchesTable({
       header: t('forecast.col.atRisk'),
       align: 'right',
       cell: (b) => (
-        <span className={(b.units_at_risk ?? 0) > 0 ? 'font-semibold text-high-fg tabular-nums' : 'text-muted tabular-nums'}>
+        <span
+          className={(b.units_at_risk ?? 0) > 0 ? 'font-semibold text-high-fg tabular-nums' : 'text-muted tabular-nums'}
+        >
           {formatNumber(b.units_at_risk)}
         </span>
       ),

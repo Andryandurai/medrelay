@@ -14,7 +14,16 @@ const trace: TraceOut = {
       { id: 3, code: 'CHC-01', name: 'Kingfisher Bend CHC', label: 'B' },
       { id: 2, code: 'DH-01', name: 'Jasmine Hill DH', label: 'A' },
     ],
-    medicine: { id: 3, code: 'AMX500', name: 'Amoxicillin 500 mg', display_name: 'Medicine X', label: 'X', ved_class: 'V', cold_chain: false, unit: 'capsule' },
+    medicine: {
+      id: 3,
+      code: 'AMX500',
+      name: 'Amoxicillin 500 mg',
+      display_name: 'Medicine X',
+      label: 'X',
+      ved_class: 'V',
+      cold_chain: false,
+      unit: 'capsule',
+    },
     values: { status: 'PROPOSED', qty: 16, constraint_checks: { passed: 6, total: 6 } },
   },
   run: {
@@ -69,7 +78,11 @@ const trace: TraceOut = {
             { date: '2026-12-08', issued: 1, unmet: 0 },
           ],
         },
-        batches: { at_run: [], current: [{ batch_id: 7, lot_no: 'LOT-7', expiry_date: '2027-03-01', qty_on_hand: 5 }], note: '' },
+        batches: {
+          at_run: [],
+          current: [{ batch_id: 7, lot_no: 'LOT-7', expiry_date: '2027-03-01', qty_on_hand: 5 }],
+          note: '',
+        },
         incoming_shipments: [{ id: 1, qty: 60, expected_date: '2026-12-24', source: 'REPLENISHMENT', ref_id: null }],
         last_data_update: '2026-12-08',
         rng_stream: null,
@@ -84,13 +97,34 @@ const trace: TraceOut = {
     ],
   },
   lineage: [
-    { step: 'validate', status: 'ok', ms: 12, produced: 'data freshness and data-quality flags', table: null, summary: {} },
-    { step: 'optimise', status: 'ok', ms: 3147, produced: 'CP-SAT transfer proposals (greedy fallback)', table: 'transfer_proposals', summary: {} },
+    {
+      step: 'validate',
+      status: 'ok',
+      ms: 12,
+      produced: 'data freshness and data-quality flags',
+      table: null,
+      summary: {},
+    },
+    {
+      step: 'optimise',
+      status: 'ok',
+      ms: 3147,
+      produced: 'CP-SAT transfer proposals (greedy fallback)',
+      table: 'transfer_proposals',
+      summary: {},
+    },
   ],
   method: { formulas: ['min alpha*sum VED*(need - received) + beta*waste'] },
   explanation_method: { method: 'TEMPLATE', llm_enabled: false },
   alternatives_considered: [
-    { facility_id: null, available_units: null, distance_km: 27.4, reason_key: 'HIGHER_COST', reason: null, redacted: true },
+    {
+      facility_id: null,
+      available_units: null,
+      distance_km: 27.4,
+      reason_key: 'HIGHER_COST',
+      reason: null,
+      redacted: true,
+    },
   ],
   constraint_checks: [{ key: 'safety', label: 'Donor keeps safety stock', passed: true, detail: '', values: {} }],
 }
@@ -115,7 +149,9 @@ describe('TraceButton / TraceDrawer', () => {
     const rowClick = vi.fn()
     renderInRow(rowClick)
     expect(fetchMock).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: 'Trace how this was computed: Facility B → Facility A · Medicine X' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Trace how this was computed: Facility B → Facility A · Medicine X' }),
+    )
     expect(rowClick).not.toHaveBeenCalled()
     const dialog = await screen.findByRole('dialog', { name: /How this was computed · Transfer proposal/ })
     expect(String(fetchMock.mock.calls[0][0])).toContain('/api/v1/trace/proposal/3')
@@ -124,7 +160,9 @@ describe('TraceButton / TraceDrawer', () => {
     expect(within(dialog).getByText('changed since run')).toBeInTheDocument()
     expect(within(dialog).getByText('Holt-Winters weekly')).toBeInTheDocument()
     expect(within(dialog).getByText(/Stock moved since the run: 5 at run, 3 now/)).toBeInTheDocument()
-    expect(within(dialog).getByText('Other facility: stock and history are visible to network roles only.')).toBeInTheDocument()
+    expect(
+      within(dialog).getByText('Other facility: stock and history are visible to network roles only.'),
+    ).toBeInTheDocument()
     expect(within(dialog).getByText('Hidden for your role')).toBeInTheDocument()
     expect(within(dialog).getByText('transfer_proposals')).toBeInTheDocument()
     expect(within(dialog).getByText('Written from the computed facts (template)')).toBeInTheDocument()

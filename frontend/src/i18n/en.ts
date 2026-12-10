@@ -135,7 +135,8 @@ export const en = {
     hideFacts: 'Hide facts',
     template: 'From facts',
     llm: 'AI-phrased · numbers checked',
-    methodHint: 'From facts = written from the computed facts; AI-phrased = rephrased by AI, numbers checked against the facts',
+    methodHint:
+      'From facts = written from the computed facts; AI-phrased = rephrased by AI, numbers checked against the facts',
     none: 'No explanation available.',
     raises: 'raises risk',
     lowers: 'lowers risk',
@@ -250,7 +251,8 @@ export const en = {
     title: 'Ask MedRelay (Ctrl + /)',
     drawerTitle: 'Ask MedRelay',
     placeholderTitle: 'The copilot is being connected',
-    placeholderBody: 'Ask MedRelay answers questions about stock, risks, transfers and expiry from the same read-only data the pages use.',
+    placeholderBody:
+      'Ask MedRelay answers questions about stock, risks, transfers and expiry from the same read-only data the pages use.',
     pendingQuestion: 'Your question: {{q}}',
     paletteAsk: 'Ask MedRelay: “{{q}}”',
     paletteAskSub: 'Answer from read-only simulated data',

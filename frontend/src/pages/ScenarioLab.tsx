@@ -93,7 +93,12 @@ export default function ScenarioLab() {
         if (base) base.days += days
         setDigest({
           id: Date.now(),
-          action: { kind: 'advance', days: base ? base.days : days, from: base ? base.from : from, to: res.state.current_sim_date },
+          action: {
+            kind: 'advance',
+            days: base ? base.days : days,
+            from: base ? base.from : from,
+            to: res.state.current_sim_date,
+          },
           runMs: res.run?.duration_ms ?? null,
           before: base ? base.before : before,
           after,
@@ -144,7 +149,13 @@ export default function ScenarioLab() {
       toast.success(active ? t('sim.scenarioOn', { name }) : t('sim.scenarioOff', { name }))
       if (typeof res.run?.duration_ms === 'number') setFinished({ ms: res.run.duration_ms, at: Date.now() })
       const after = await refreshAfter()
-      setDigest({ id: Date.now(), action: { kind: 'scenario', name, active }, runMs: res.run?.duration_ms ?? null, before, after })
+      setDigest({
+        id: Date.now(),
+        action: { kind: 'scenario', name, active },
+        runMs: res.run?.duration_ms ?? null,
+        before,
+        after,
+      })
     } catch (e) {
       toast.error(e)
     } finally {
@@ -180,7 +191,9 @@ export default function ScenarioLab() {
   // Short date ("16 Dec") while the engines run: the full date ("16 Dec 2026") appears only once the clock has
   // really moved, so nothing (people or the E2E date check) reads the target date as already reached.
   const simulatingDate =
-    advance.isPending && state ? formatShortDate(addDaysIso(state.current_sim_date, advance.variables ?? 1), i18n.language) : null
+    advance.isPending && state
+      ? formatShortDate(addDaysIso(state.current_sim_date, advance.variables ?? 1), i18n.language)
+      : null
   const advancingDays = advance.isPending && !playing ? advance.variables : undefined
 
   return (
@@ -333,7 +346,13 @@ export default function ScenarioLab() {
         title={t('sim.latestRun')}
         actions={
           canRecompute ? (
-            <Button size="sm" variant="outline" onClick={() => void doRecompute()} loading={recompute.isPending} disabled={busy}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => void doRecompute()}
+              loading={recompute.isPending}
+              disabled={busy}
+            >
               <RefreshCw className="size-4" aria-hidden />
               {t('actions.recompute')}
             </Button>

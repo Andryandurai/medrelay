@@ -39,7 +39,16 @@ export type ButtonProps = ComponentProps<'button'> & {
   loading?: boolean
 }
 
-export function Button({ variant = 'primary', size = 'md', loading, disabled, className, children, type, ...rest }: ButtonProps) {
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  loading,
+  disabled,
+  className,
+  children,
+  type,
+  ...rest
+}: ButtonProps) {
   return (
     <button
       type={type ?? 'button'}
