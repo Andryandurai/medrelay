@@ -28,7 +28,7 @@ read, so a client's own line could choose its per-IP key.
 | No public signing key | `JWT_SECRET` unset or a committed placeholder → random 384-bit per-process secret + warning; secret never logged (`repr=False`) | `app/core/config.py` | `test_jwt_and_secret.py` |
 | Login brute force | 10 failures / 5 min per client IP **and** per email → **429 + Retry-After** (live: 10× 401 then 429, `retry-after: 288`). Holds under parallel requests: 30 wrong passwords sent at once → exactly **10× 401 + 20× 429** (before the review fix: 24× 401). A remote client cannot choose its per-IP key: socket peer, or the proxy-appended `X-Forwarded-For` entry read across all header lines (review fix; callers on the same machine: section 7, item 3) | `app/core/ratelimit.py`, `app/api/v1/auth.py` | `test_login_rate_limit.py` (11 tests), `test_review_adversarial.py` |
 | No account enumeration | same status + body for unknown email and wrong password; timing equalised (below) | `app/api/v1/auth.py` | `test_unknown_email_and_wrong_password_look_identical` |
-| Memory under parallel logins | at most 2 argon2 hashes at once (each needs 64 MiB): 20 parallel checks raise the process peak by **65 MiB** (before the review fix: **1,218 MiB**); wall time unchanged (1.3 to 1.6 s) | `app/core/security.py` | `test_parallel_password_checks_are_capped` + section 11 |
+| Memory under parallel logins | at most 2 argon2 hashes at once (each needs 64 MiB): 20 parallel checks raise the process peak by **65 MiB** (before the review fix: **1,218 MiB**); wall time 0.1 to 0.4 s longer for 20 at once (review re-runs: 1.32 to 1.85 s capped vs 1.24 to 1.45 s uncapped; noisy, loaded machine) | `app/core/security.py` | `test_parallel_password_checks_are_capped` + section 11 |
 | Security headers + CSP | on every response (API, SPA, assets, 404, 413, 500); real SPA in Edge: **15 routes, 0 CSP violations, 0 console errors, every map-tile request OK** (2 runs: 12/12 and 16/16); review re-run 10 Dec on the main tree's newer SPA build (06:03, adds `/methodology`, `/data`): **17 routes, 0 violations, 0 console errors, 16/16 tiles**. The relaxed docs CSP applies to exactly `/api/v1/docs` and `/redoc` (review fix) | `app/core/middleware.py` | `test_headers_csp_cache.py` + `csp_browser_check.mjs` + `test_docs_policy_only_on_the_docs_pages` |
 | Inline script allowed by hash only | `script-src 'self' 'sha256-n4Pw…qhM='` computed at startup from the built `index.html` (no `'unsafe-inline'` / `'unsafe-eval'` for scripts) | `app/core/middleware.py` | `test_spa_csp_contains_the_hash_of_the_inline_script` |
 | Request size | bodies > 3 MB → **413** (declared length and chunked streams; uploads included) | `app/core/middleware.py` | `test_limits_errors_gzip.py` |
@@ -38,7 +38,7 @@ read, so a client's own line could choose its per-IP key.
 | Efficiency: caching | `/assets/*` `public, max-age=31536000, immutable`; `index.html` `no-cache` | `app/main.py` | `test_hashed_assets_are_immutable_and_index_is_revalidated` |
 | Container | non-root uid 1000, read-only app dir, writable `/tmp` only, HEALTHCHECK via urllib, no compiler/Node in the runtime stage, `$PORT` (default 8080) | `Dockerfile`, `.dockerignore` | review (not built locally, see 7) |
 | Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history (reviewer re-run 23:51 IST: same gates, 406 files, 110 commits) | `scripts/security_scan.ps1` | section 5 |
-| Tests | `params_security`: **57 passed**; full backend suite **604 passed / 0 failed / 0 skipped**; existing Playwright e2e against the hardened server (CSP on): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/params_security/`, `e2e/tests/` | |
+| Tests | `params_security`: **79** (57 by the builder + 22 review attack tests); full backend suite on the final code: **626 passed / 0 failed / 0 skipped** (review re-run, 10 Dec; the builder's run before the review: 604); existing Playwright e2e against the hardened server (CSP on, builder's run): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/params_security/`, `e2e/tests/` | |
 
 ## 2. Threat model
 
@@ -93,7 +93,11 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
   most `MAX_PARALLEL_HASHES` (2) run at once and further logins wait for a slot. Measured with
   `GetProcessMemoryInfo` in one process, 20 threads verifying at the same moment: peak working set +1,218 MiB
   before, +65 MiB after, wall time 1.32 to 1.47 s before and 1.34 to 1.57 s after (argon2 already uses 4 lanes,
-  so more parallel hashes gave no extra throughput). Render's free instance has 512 MB.
+  so more parallel hashes gave no extra throughput). Second pass (10 Dec, same method, script run twice per
+  mode in fresh processes): +1,218 MiB uncapped, +65 MiB capped, both runs identical; wall time 1.24 to 1.26 s
+  uncapped and 1.32 to 1.39 s capped; with the committed script `app/tests/params_security/argon2_memory_check.py`
+  the same +1,218 / +65 MiB and 1.45 s vs 1.85 s. So the cap costs 0.1 to 0.4 s for 20 simultaneous logins.
+  Render's free instance has 512 MB.
 - Keys: `ip:<client>` and `email:<normalised email>` (unknown emails too, so lockout behaviour does not reveal
   which accounts exist). While blocked, the password is **not checked** (no guessing oracle) and 429 is
   returned. A success clears the account's failures but not the IP's (an attacker cannot reset their IP
@@ -237,7 +241,9 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 
 ## 6. Tests
 
-- `python -m pytest app/tests/params_security -q -p no:cacheprovider -o addopts=""` → **57 passed**
+- `python -m pytest app/tests/params_security -q -p no:cacheprovider -o addopts=""` → **57 passed** before the
+  review; the review added 22 attack tests in `test_review_adversarial.py` (79 in all, every one green in the full
+  run below)
   (rate limit + Retry-After, per-IP and per-email windows, demo exemption, enumeration, headers on API and
   SPA responses, HSTS only on HTTPS, CSP script hash (synthetic CRLF build + the real build), cache headers
   for assets vs `index.html`, docs CSP, CORS, 413 for declared/chunked/upload bodies, generic 500, 21 JWT
@@ -247,6 +253,8 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 - Full backend suite in this worktree, final code: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`
   → **604 passed, 0 failed, 0 skipped in 694 s** (the 547 existing tests, including the Scenario 0 checks such as
   `engines2/test_redistribution.py::test_scenario0_proposals`, unchanged and green, plus the 57 new ones).
+  Review re-run on the final code (10 Dec, 06:12 to 06:37 IST, three other test suites running on the same
+  machine): **626 passed, 0 failed, 0 skipped in 1,470 s** (the 604 + the 22 attack tests).
 - Existing Playwright e2e suite (`e2e/`, installed Edge, headless) against this backend serving the built SPA
   with all headers and the CSP active: **9 passed (5.4 min)** — demo flow steps 1-8 (approve, dispatch, receive,
   PDFs), admin and pharmacist page sweeps (no console errors), phone width, dark mode + Tamil (exercises the
@@ -326,6 +334,10 @@ node backend\app\tests\params_security\csp_browser_check.mjs    # MEDRELAY_URL t
 # gzip sizes (second terminal; $T = access_token from POST /api/v1/auth/login)
 curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: identity" -H "Authorization: Bearer $T" http://127.0.0.1:8201/api/v1/risks
 curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Authorization: Bearer $T" http://127.0.0.1:8201/api/v1/risks
+
+# argon2 memory with and without the cap (Windows; one mode per process), from backend/
+.venv\Scripts\python.exe -m app.tests.params_security.argon2_memory_check uncapped 20
+.venv\Scripts\python.exe -m app.tests.params_security.argon2_memory_check capped 20
 
 # live brute-force check: ten 401s, then 429 with Retry-After
 1..11 | % { curl.exe -s -o NUL -w "%{http_code} " -X POST http://127.0.0.1:8201/api/v1/auth/login -H "Content-Type: application/json" -d '{\"email\":\"officer@medrelay.demo\",\"password\":\"wrong\"}' }
@@ -448,6 +460,12 @@ Re-measured live (worktree code on 127.0.0.1:8221, fresh seed built in 2 min, no
   nothing; the venv's own pip/setuptools are not audited); npm frontend prod 1 moderate (dev
   included: 2 critical, 2 moderate), e2e 0; secrets 0 high-confidence in 406 files and 114 commits. The `AIza…`
   values in the generic list were checked: a 14-character fake in a test and the scanners' own regex patterns.
+- **Argon2 memory, re-measured** (3.2): 20 simultaneous verifications, peak working set +1,218 MiB uncapped vs
+  +65 MiB with the cap, three times each (the last with the committed `argon2_memory_check.py`); the first pass's
+  figures reproduce exactly. The cap adds 0.1 to 0.4 s of wall time for the 20 (noisy, loaded machine).
+- **Committed sweep on the worktree's own build** (port 8222, after adding the 2 routes to the script): 17 routes,
+  0 violations, 0 console errors, 0 page errors, 16/16 tiles; `/methodology` and `/data` show the 404 page there.
+- **Full backend suite** on the final code: **626 passed, 0 failed, 0 skipped in 1,470 s** (604 + 22).
 - **Docker**: still not built (engine not running at 06:20).
 
 Checked by reading the code and found sound (no change): email case/whitespace and Unicode variants either share the account's key
