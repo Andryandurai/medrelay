@@ -802,5 +802,3 @@ const ta: Widen<typeof en> = {
 
 i18n.addResourceBundle('en', 'translation', en, true, true)
 i18n.addResourceBundle('ta', 'translation', ta, true, true)
-
-export const workflowStrings = { en, ta }

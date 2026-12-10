@@ -499,7 +499,7 @@ export const commandTa: typeof commandEn = {
 
 let registered = false
 /** Adds the strings to i18next once (idempotent). Called at import time. */
-export function registerCommandStrings() {
+function registerCommandStrings() {
   if (registered) return
   registered = true
   i18n.addResourceBundle('en', 'translation', commandEn, true, false)

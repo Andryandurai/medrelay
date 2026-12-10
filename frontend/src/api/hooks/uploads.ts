@@ -41,6 +41,7 @@ export function useApplyUpload() {
     onSuccess: () => invalidateAll(qc),
     onError: (e) => {
       if (isApiError(e) && e.status === 409) return qc.invalidateQueries({ queryKey: ['uploads'] })
+      return undefined
     },
   })
 }

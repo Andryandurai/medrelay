@@ -154,7 +154,7 @@ function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr'
       role="img"
       aria-label={t(mode === 'mr' ? 'impact.sens.medrelay' : 'impact.sens.gap')}
     >
-      {rows.map((r, i) => (i % 2 === 0 ? <rect key={`bg${i}`} x={0} y={m.t + i * rowH} width={W} height={rowH} fill={C.line} fillOpacity={0.25} /> : null))}
+      {rows.map((_, i) => (i % 2 === 0 ? <rect key={`bg${i}`} x={0} y={m.t + i * rowH} width={W} height={rowH} fill={C.line} fillOpacity={0.25} /> : null))}
       <line x1={x(0)} x2={x(0)} y1={m.t} y2={H - m.b} stroke={C.ink} />
       {[-ext, 0, ext].map((v, i) => (
         <text key={i} x={x(v)} y={H - m.b + 15} textAnchor="middle" fontSize={11} fill={C.muted}>
