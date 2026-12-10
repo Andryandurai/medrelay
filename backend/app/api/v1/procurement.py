@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import http_error
+from app.api.deps import http_error, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
@@ -54,10 +54,8 @@ def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict 
 @router.get("/suggestions")
 def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: int | None = None,
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    """Reorder suggestions of the latest run, funded in priority order within an optional budget."""
-    scope = facility_scope(user)
-    if scope is not None:
-        facility_id = scope
+    """Reorder suggestions of the latest run within an optional budget (pharmacists: 403 for another facility)."""
+    facility_id = scoped_facility(user, facility_id)
     res = proc.suggestions_with_budget(db, budget_inr, facility_id=facility_id)
     facs, meds = load_refs(db)
     items = []
