@@ -19,12 +19,14 @@ router = APIRouter(prefix="/sim", tags=["sim"])
 
 @router.get("/state")
 def state(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """The simulated date, the scenario switches and the demo mode."""
     return sim_state_out(db)
 
 
 @router.post("/advance")
 def advance(days: int = Query(1, ge=1, le=30), user: User = Depends(require_permission("sim:control")),
             db: Session = Depends(get_db)) -> dict:
+    """Advance the simulated clock by 1 to 30 days and rerun the engines (perm sim:control)."""
     before = get_sim_state(db).current_sim_date.isoformat()
     res = clock.advance(db, days, user.id)
     write_audit(db, user_id=user.id, action="SIM_ADVANCE", entity="sim_state", entity_id=1,
@@ -38,6 +40,7 @@ def advance(days: int = Query(1, ge=1, le=30), user: User = Depends(require_perm
 @router.post("/scenarios/{key}")
 def toggle_scenario(key: str, active: bool = True, user: User = Depends(require_permission("sim:control")),
                     db: Session = Depends(get_db)) -> dict:
+    """Switch a scenario on or off and rerun the engines (perm sim:control; 404 for an unknown scenario)."""
     if key not in scenarios.SCENARIOS:
         raise HTTPException(404, f"Unknown scenario: {key}")
     before = list(get_sim_state(db).active_scenarios or [])
@@ -51,6 +54,7 @@ def toggle_scenario(key: str, active: bool = True, user: User = Depends(require_
 
 @router.post("/reset")
 def reset(user: User = Depends(require_permission("sim:control")), db: Session = Depends(get_db)) -> dict:
+    """Restore the working database from the seed (perm sim:control; 409 if no seed database exists)."""
     user_id = user.id
     db.close()  # release our connection so the SQLite file can be replaced (Windows)
     if not reset_database():

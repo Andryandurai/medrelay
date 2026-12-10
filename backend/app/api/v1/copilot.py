@@ -30,6 +30,7 @@ class AskIn(BaseModel):
 
 @router.post("/ask")
 def copilot_ask(body: AskIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Answer a question with read-only tools under the caller's scope; every question is logged."""
     out = ask(db, user, body.question, lang=body.lang)
     db.commit()
     return out
@@ -38,4 +39,5 @@ def copilot_ask(body: AskIn, user: User = Depends(get_current_user), db: Session
 @router.get("/examples")
 def copilot_examples(lang: str = Query("en", pattern="^(en|ta)$"), user: User = Depends(get_current_user),
                      db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Example questions for the copilot, in English or Tamil."""
     return examples(db, user, lang=lang)

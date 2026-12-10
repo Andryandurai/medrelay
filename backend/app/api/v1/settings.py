@@ -85,12 +85,14 @@ def validate_value(key: str, value: Any) -> int | float:
 
 @router.get("")
 def get_params(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Current engine parameters with their defaults and allowed ranges."""
     return {"params": params_dict(load_params(db)), "defaults": params_dict(EngineParams())}
 
 
 @router.put("")
 def put_params(body: dict[str, Any], user: User = Depends(require_permission("settings:manage")),
                db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Update engine parameters (perm settings:manage; audited); 422 and nothing saved if any value is invalid."""
     valid = {f.name for f in fields(EngineParams)}
     unknown = [k for k in body if k not in valid]
     if unknown:

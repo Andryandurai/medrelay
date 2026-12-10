@@ -385,6 +385,7 @@ def _governance(db: Session) -> dict[str, Any]:
 
 @router.get("")
 def methodology(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """How each engine works, with live numbers from the latest run."""
     state = get_sim_state(db)
     run = db.get(EngineRun, state.latest_run_id) if state.latest_run_id else None
     run_id = run.id if run is not None else None

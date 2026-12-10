@@ -33,6 +33,7 @@ router = APIRouter(prefix="/forecasts", tags=["forecasts"])
 
 
 def model_out(m: ForecastMetric | None) -> dict[str, Any] | None:
+    """The model summary of a series (class, backtest scores), or None before the first run."""
     if m is None:
         return None
     return {

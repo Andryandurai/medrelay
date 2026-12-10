@@ -32,6 +32,7 @@ class CancelIn(BaseModel):
 @router.get("")
 def list_transfers(status: str | None = None, medicine_id: int | None = None, facility_id: int | None = None,
                    user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Approved and later transfers with status, medicine and facility filters (facility-scoped)."""
     statuses = parse_status(status) or list(svc.LIFECYCLE_AFTER_PROPOSAL)
     q = select(TransferProposal).where(TransferProposal.status.in_(statuses))
     if medicine_id is not None:
@@ -49,6 +50,7 @@ def list_transfers(status: str | None = None, medicine_id: int | None = None, fa
 @router.post("/{proposal_id}/dispatch")
 def dispatch_transfer(proposal_id: int, user: User = Depends(require_permission("transfer:dispatch")),
                       db: Session = Depends(get_db)) -> dict:
+    """Dispatch an approved transfer after a live re-check (perm transfer:dispatch; audited; 409 on refusal)."""
     get_visible(db, proposal_id, user)
     p = run_service(db, lambda: svc.dispatch(db, proposal_id, user))
     return svc.one_out(db, p, user)
@@ -58,6 +60,7 @@ def dispatch_transfer(proposal_id: int, user: User = Depends(require_permission(
 def receive_transfer(proposal_id: int, body: ReceiveIn | None = Body(default=None),
                      user: User = Depends(require_permission("transfer:receive")),
                      db: Session = Depends(get_db)) -> dict:
+    """Confirm receipt, by default of the dispatched quantity (perm transfer:receive; audited; 409/422)."""
     get_visible(db, proposal_id, user)
     rq = body.received_qty if body is not None else None
     p = run_service(db, lambda: svc.receive(db, proposal_id, user, rq))
@@ -76,6 +79,7 @@ def cancel_transfer(proposal_id: int, body: CancelIn, user: User = Depends(get_c
 
 @router.get("/{proposal_id}/note.pdf")
 def transfer_note(proposal_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """The transfer note as a PDF (404 if unknown or out of scope)."""
     get_visible(db, proposal_id, user)
     data = pdf.transfer_note_pdf(db, proposal_id)
     return Response(content=data, media_type="application/pdf",

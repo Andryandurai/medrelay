@@ -239,6 +239,7 @@ def compute_whatif(inp: SeriesInputs, sim_date: date, rng: np.random.Generator, 
 
 
 def load_series(db: Session, run_id: str, sim_date: date, fac: Facility, medicine_id: int) -> SeriesInputs | None:
+    """The what-if inputs of one series from a run, or None when the run has no forecast for it."""
     rows = db.execute(select(Forecast.date, Forecast.p10, Forecast.p50, Forecast.p90)
                       .where(Forecast.run_id == run_id, Forecast.facility_id == fac.id,
                              Forecast.medicine_id == medicine_id)
@@ -270,6 +271,7 @@ def whatif_risk(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """Stockout risk of one series under changed demand or stock (pharmacists: 403 for another facility; 404/409)."""
     scoped_facility(user, facility_id)  # 403 for a pharmacist asking about another facility
     fac, med = db.get(Facility, facility_id), db.get(Medicine, medicine_id)
     if fac is None or med is None:

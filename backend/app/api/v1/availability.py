@@ -21,6 +21,7 @@ router = APIRouter(prefix="/availability", tags=["availability"])
 @router.get("")
 def availability(medicine_id: int, near_facility_id: int | None = None, user: User = Depends(get_current_user),
                  db: Session = Depends(get_db)) -> list[dict]:
+    """Facilities holding a medicine, nearest first, with shareable units (404 for an unknown medicine or facility)."""
     if db.get(Medicine, medicine_id) is None:
         raise HTTPException(404, "Medicine not found")
     state = get_sim_state(db)

@@ -26,12 +26,14 @@ class MedicinePatch(BaseModel):
 
 @router.get("")
 def list_medicines(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """The medicine catalogue."""
     return [medicine_out(m) for m in db.scalars(select(Medicine).order_by(Medicine.id))]
 
 
 @router.patch("/{medicine_id}")
 def patch_medicine(medicine_id: int, body: MedicinePatch, user: User = Depends(require_permission("medicine:edit")),
                    db: Session = Depends(get_db)) -> dict:
+    """Change a medicine's VED class (perm medicine:edit; audited; 404 if unknown)."""
     m = db.get(Medicine, medicine_id)
     if m is None:
         raise HTTPException(404, "Medicine not found")

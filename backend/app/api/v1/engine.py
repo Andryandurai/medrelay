@@ -18,6 +18,7 @@ router = APIRouter(prefix="/engine", tags=["engine"])
 
 @router.post("/recompute")
 def recompute(user: User = Depends(require_permission("engine:recompute")), db: Session = Depends(get_db)) -> dict:
+    """Run the engine pipeline now and return the run (perm engine:recompute; audited)."""
     run = run_pipeline(db, trigger="recompute")
     write_audit(db, user_id=user.id, action="ENGINE_RECOMPUTE", entity="engine_run", entity_id=run.id)
     db.commit()
@@ -26,5 +27,6 @@ def recompute(user: User = Depends(require_permission("engine:recompute")), db: 
 
 @router.get("/runs")
 def runs(limit: int = 20, _user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Recent engine runs, newest first (at most 100)."""
     rows = db.scalars(select(EngineRun).order_by(EngineRun.started_at.desc()).limit(min(limit, 100)))
     return [run_out(r) for r in rows]

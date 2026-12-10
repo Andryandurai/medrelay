@@ -36,6 +36,7 @@ def _reader(user: User = Depends(get_current_user)) -> User:
 
 @router.get("/templates/{kind}")
 def template(kind: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """A CSV template for an upload kind, with example rows from the caller's scope (404 for an unknown kind)."""
     try:
         text = svc.template_csv(db, kind, facility_scope(user))
     except svc.UploadError as exc:
@@ -47,6 +48,7 @@ def template(kind: str, user: User = Depends(get_current_user), db: Session = De
 @router.get("")
 def history(limit: int = Query(50, ge=1, le=500), kind: str | None = Query(None, pattern=KIND_PATTERN),
             _user: User = Depends(_reader), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Recent uploads, newest first (perm upload:manage or audit:read)."""
     return svc.uploads_history(db, limit=limit, kind=kind)
 
 
@@ -60,6 +62,7 @@ def evaluation(per_rule: int = Query(20, ge=1, le=100), clean_rows: int = Query(
 @router.get("/{upload_id}")
 def detail(upload_id: int = Path(..., ge=1, le=2**63 - 1), _user: User = Depends(_reader),
            db: Session = Depends(get_db)) -> dict[str, Any]:
+    """One upload with its full validation report (perm upload:manage or audit:read; 404 if unknown)."""
     ub = db.get(UploadBatch, upload_id)
     if ub is None:
         raise HTTPException(404, f"Unknown upload {upload_id}")
@@ -70,6 +73,7 @@ def detail(upload_id: int = Path(..., ge=1, le=2**63 - 1), _user: User = Depends
 @router.post("/{kind}")
 def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require_permission("upload:manage")),
            db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Upload a CSV and get its dry-run validation report (perm upload:manage; 404 unknown kind, 413 too large)."""
     if kind not in svc.KINDS:
         raise HTTPException(404, f"Unknown upload kind '{kind}' (expected {', '.join(svc.KINDS)})")
     content = file.file.read(svc.MAX_BYTES + 1)
@@ -84,6 +88,7 @@ def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require
 @router.post("/{upload_id}/apply")
 def apply(upload_id: int = Path(..., ge=1, le=2**63 - 1), recompute: bool = False,
           user: User = Depends(require_permission("upload:manage")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Apply a validated upload, optionally rerunning the engines (perm upload:manage; 404 or 409 on refusal)."""
     try:
         applied = svc.apply_upload(db, upload_id, user, facility_scope(user))
     except svc.UploadError as exc:

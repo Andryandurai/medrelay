@@ -29,6 +29,7 @@ class PoIn(BaseModel):
 
 def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict | None = None,
            users: dict[int, str] | None = None) -> dict[str, Any]:
+    """A purchase order as returned by the API, with facility, medicine and creator names."""
     if facs is None or meds is None:
         facs, meds = load_refs(db)
     name = None
@@ -53,6 +54,7 @@ def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict 
 @router.get("/suggestions")
 def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: int | None = None,
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """Reorder suggestions of the latest run, funded in priority order within an optional budget."""
     scope = facility_scope(user)
     if scope is not None:
         facility_id = scope
@@ -76,6 +78,7 @@ def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: int |
 @router.post("/po")
 def create_po(body: PoIn, user: User = Depends(require_permission("procurement:manage")),
               db: Session = Depends(get_db)) -> dict:
+    """Create a purchase order from suggestions within an optional budget (perm procurement:manage; 404/409/422)."""
     try:
         po = proc.create_po(db, user, body.suggestion_ids, body.budget_inr)
     except proc.ProcurementError as exc:
@@ -93,6 +96,7 @@ def po_visible(user: User, po: PurchaseOrder) -> bool:
 
 @router.get("/pos")
 def list_pos(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Purchase orders, newest first (pharmacists: orders with a line for their facility)."""
     facs, meds = load_refs(db)
     users = {u.id: u.name for u in db.scalars(select(User))}
     rows = db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.id.desc()).limit(200))
@@ -101,6 +105,7 @@ def list_pos(user: User = Depends(get_current_user), db: Session = Depends(get_d
 
 @router.get("/po/{po_id}.pdf")
 def po_pdf(po_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """A purchase order as a PDF (404 if unknown or outside the caller's scope)."""
     po = db.get(PurchaseOrder, po_id)
     if po is None or not po_visible(user, po):
         raise HTTPException(404, f"Purchase order {po_id} not found")

@@ -16,6 +16,7 @@ router = APIRouter(prefix="/inventory", tags=["inventory"])
 @router.get("")
 def list_inventory(facility_id: int | None = None, medicine_id: int | None = None,
                    user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """On-hand stock by facility x medicine with batches and latest risk (pharmacists: 403 for another facility)."""
     scope = facility_scope(user)
     if scope is not None:
         if facility_id is not None and facility_id != scope:

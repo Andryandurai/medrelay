@@ -40,6 +40,7 @@ def list_signals(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    """Spike and outbreak signals of the latest run (facility-scoped; 422 for an unknown kind)."""
     run_id = latest_run_id(db)
     if run_id is None:
         return []

@@ -15,12 +15,14 @@ router = APIRouter(prefix="/facilities", tags=["facilities"])
 
 @router.get("")
 def list_facilities(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Facilities with risk counts and data freshness (pharmacists: their own facility only)."""
     scope = facility_scope(user)
     return facility_summaries(db, None if scope is None else [scope])
 
 
 @router.get("/{facility_id}")
 def get_facility(facility_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """One facility with its inventory (404 if unknown; pharmacists: 403 for another facility)."""
     if db.get(Facility, facility_id) is None:
         raise HTTPException(404, "Facility not found")
     scope = facility_scope(user)

@@ -22,6 +22,7 @@ LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 
 
 def risk_row(r: StockoutRisk, fac: Facility | None, med: Medicine | None, sim_date: date) -> dict[str, Any]:
+    """One stockout-risk row as returned by GET /risks."""
     days_p50 = r.days_p50
     return {
         "id": r.id, "run_id": r.run_id, "facility": facility_ref(fac), "medicine": medicine_ref(med),
@@ -43,6 +44,7 @@ def list_risks(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    """Stockout risks of the latest run, most urgent first (pharmacists: 403 for another facility; 422 bad level)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     if run_id is None:

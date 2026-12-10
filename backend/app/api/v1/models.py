@@ -224,6 +224,7 @@ def _row_out(e: ForecastEval, fac: Facility | None, med: Medicine | None) -> dic
 @router.get("/backtest/{facility_id}/{medicine_id}")
 def backtest(facility_id: int, medicine_id: int, user: User = Depends(get_current_user),
              db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Backtest folds of one series (404 if unknown or not backtested; pharmacists: 403 for another facility)."""
     scoped_facility(user, facility_id)
     fac = db.get(Facility, facility_id)
     med = db.get(Medicine, medicine_id)
@@ -254,6 +255,7 @@ def eval_rows(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """Per-series probabilistic evaluation rows of the latest run (pharmacists: 403 for another facility)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     if run_id is None:

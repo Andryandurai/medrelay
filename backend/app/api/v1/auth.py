@@ -35,6 +35,7 @@ class LoginIn(BaseModel):
 
 
 def user_out(db: Session, u: User) -> dict:
+    """The signed-in user as returned by /auth/login and /auth/me (never the password hash)."""
     fac = db.get(Facility, u.facility_id) if u.facility_id else None
     return {
         "id": u.id, "email": u.email, "name": u.name, "title": u.title, "role": u.role,
@@ -80,11 +81,13 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> dic
 
 @router.get("/me")
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """The signed-in user with role, permissions and facility."""
     return user_out(db, user)
 
 
 @router.get("/demo-accounts")
 def demo_accounts(db: Session = Depends(get_db)) -> list[dict]:
+    """The demo accounts for the sign-in cards (404 unless DEMO_MODE=true)."""
     if not get_settings().demo_mode:
         raise HTTPException(404, "Not found")
     out = []

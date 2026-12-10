@@ -39,6 +39,7 @@ def list_issues(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    """Data-quality issues of the latest run (pharmacists: 403 for another facility; 422 for an unknown severity)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     if run_id is None:
@@ -64,6 +65,7 @@ def list_issues(
 
 @router.get("/summary")
 def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Data trust score per facility from the latest run's issues (facility-scoped)."""
     scope = facility_scope(user)
     run_id = latest_run_id(db)
     out: dict[str, Any] = {"run_id": run_id, "total": 0, "by_kind": {}, "by_severity": {}, "facilities": [],

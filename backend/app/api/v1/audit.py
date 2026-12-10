@@ -37,6 +37,7 @@ def list_audit(entity: str | None = None, entity_id: str | None = None, user_id:
                limit: int = Query(200, ge=1, le=1000),
                _user: User = Depends(require_permission("audit:read")),
                db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Audit rows, newest first, filtered by entity, entity id and user (perm audit:read)."""
     q = select(AuditLog, User.name).outerjoin(User, User.id == AuditLog.user_id)
     if entity:
         q = q.where(AuditLog.entity == entity)
@@ -83,6 +84,7 @@ def verify(head_id: int | None = Query(None, ge=0, le=2**63 - 1),
 def chain_entry(audit_id: int = Path(..., ge=1, le=2**63 - 1),
                 _user: User = Depends(require_permission("audit:read")),
                 db: Session = Depends(get_db)) -> dict[str, Any]:
+    """One audit row with its canonical payload, to verify the hash chain by hand (perm audit:read; 404 if unknown)."""
     entry = db.get(AuditChain, audit_id)
     row = db.get(AuditLog, audit_id)
     if entry is None and row is None:

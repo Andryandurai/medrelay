@@ -22,10 +22,12 @@ WINDOW_30D = 30
 
 
 def iso_monday(d: date) -> str:
+    """The ISO date of the Monday of d's week (expiry is bucketed by week)."""
     return (d - timedelta(days=d.weekday())).isoformat()
 
 
 def expiry_row(r: ExpiryRisk, fac: Facility | None, med: Medicine | None, lot_no: str | None) -> dict[str, Any]:
+    """One expiry-risk row as returned by GET /expiry."""
     return {
         "id": r.id, "batch_id": r.batch_id, "lot_no": lot_no, "facility": facility_ref(fac),
         "medicine": medicine_ref(med), "expiry_date": r.expiry_date.isoformat(), "days_to_expiry": r.days_to_expiry,
@@ -43,6 +45,7 @@ def list_expiry(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """FEFO expiry projection of the latest run per batch (pharmacists: 403 for another facility)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     empty = {"horizon_days": horizon, "total_units_at_risk": 0, "total_value_at_risk_inr": 0.0,
