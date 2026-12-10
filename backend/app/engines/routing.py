@@ -163,12 +163,14 @@ class Plan:
 
 
 def leg_between(legs: Mapping[tuple[int, int], Leg], a: int, b: int) -> Leg | None:
+    """The leg from node a to node b: a zero leg when a == b, None when the network has no such leg."""
     if a == b:
         return Leg(0.0, 0.0, True)
     return legs.get((a, b))
 
 
 def compatible(van: Van, job: Job) -> bool:
+    """True when the vehicle can carry the transfer: cold chain when needed and enough capacity."""
     return (van.cold_chain or not job.cold_chain) and job.qty <= van.capacity
 
 

@@ -100,6 +100,7 @@ def policy(*, mean_daily: float, sd_daily: float, lead_days: float, review_days:
 
 
 def priority_key(ved: str | None, abc: str | None, level: str | None, value: float) -> tuple[int, int, int, float]:
+    """Sort key of a suggestion: VED class, ABC class, risk level, then the larger value first."""
     return (VED_RANK.get(ved or "", 3), ABC_RANK.get(abc or "", 3), LEVEL_ORDER.get(level or "", 4), -float(value))
 
 
@@ -224,6 +225,7 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
 
 def latest_suggestions(session: Session, run_id: str | None = None,
                        facility_id: int | None = None) -> list[PurchaseSuggestion]:
+    """Purchase suggestions of a run (default: the latest), optionally of one facility, in priority order."""
     from app.engines.pipeline import latest_run_id
 
     run_id = run_id or latest_run_id(session)
@@ -254,6 +256,7 @@ def suggestions_with_budget(session: Session, budget_inr: float | None = None, *
 
 
 def next_po_number(session: Session, sim_date: date) -> str:
+    """The next free purchase-order number of the day: PO-YYYYMMDD-NNN."""
     prefix = f"PO-{sim_date:%Y%m%d}-"
     n = session.scalar(select(func.count()).select_from(PurchaseOrder).where(
         PurchaseOrder.po_number.like(prefix + "%"))) or 0

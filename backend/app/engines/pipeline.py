@@ -71,6 +71,7 @@ class PipelineContext:
 
 
 def new_run_id(sim_date: date) -> str:
+    """A run id: R, the sim date (YYYYMMDD), a dash and 6 random hex characters."""
     return f"R{sim_date:%Y%m%d}-{uuid.uuid4().hex[:6]}"
 
 
@@ -132,6 +133,7 @@ def run_pipeline(session: Session, trigger: str = "recompute", only: list[str] |
 
 
 def latest_run_id(session: Session) -> str | None:
+    """Id of the latest engine run (None before the first run)."""
     return get_sim_state(session).latest_run_id
 
 

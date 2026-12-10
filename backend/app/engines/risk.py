@@ -34,6 +34,7 @@ COVER_WINDOW_DAYS = 14  # daily_p50 = mean forecast P50 over the next 14 days
 
 
 def demand_moments(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Daily demand mean and variance from the forecast band: mean = P50, sd = (P90 - P10) / (2 x z90)."""
     mean = np.maximum(np.asarray(p50, dtype=float), 0.0)
     sigma = np.maximum(np.asarray(p90, dtype=float) - np.asarray(p10, dtype=float), 0.0) / (2.0 * Z90)
     return mean, sigma**2
@@ -108,6 +109,9 @@ def _quantile_day(days: np.ndarray, q: float) -> float | None:
 
 def risk_level(p7: float, p14: float, p30: float, on_hand: float, incoming_within_lt: float,
                demand_over_lt: float) -> str:
+    """CRITICAL when P(stockout in 7 days) >= 0.5 or stock + incoming within the lead time is below its demand;
+    HIGH / MEDIUM when the 14 / 30-day probability is >= 0.5; LOW otherwise.
+    """
     if p7 >= 0.5 or (on_hand + incoming_within_lt) < demand_over_lt:
         return "CRITICAL"
     if p14 >= 0.5:
@@ -146,6 +150,7 @@ def assess(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, batches: list[tupl
 
 
 def sort_score(level: str, p7: float, p14: float, p30: float, ved_class: str) -> float:
+    """Priority of a risk: (level severity + mean of the 7 / 14 / 30-day probabilities) x VED weight."""
     urgency = LEVEL_SEVERITY[level] + (p7 + p14 + p30) / 3.0
     return VED_WEIGHT.get(ved_class, 1.0) * urgency
 

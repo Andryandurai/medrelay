@@ -54,6 +54,7 @@ LEVEL_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}  # sort key: 0 =
 
 
 def load_params(session: Session | None = None) -> EngineParams:
+    """The defaults overridden by the app_settings rows (the defaults alone without a session)."""
     p = EngineParams()
     if session is None:
         return p
@@ -71,4 +72,5 @@ def load_params(session: Session | None = None) -> EngineParams:
 
 
 def params_dict(p: EngineParams) -> dict[str, Any]:
+    """The params as a plain JSON-able dict."""
     return asdict(p)

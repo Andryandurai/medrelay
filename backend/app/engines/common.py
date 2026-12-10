@@ -15,6 +15,7 @@ from app.engines.params import EngineParams
 
 
 def get_sim_state(session: Session) -> SimState:
+    """The single sim_state row (id 1); created from the settings' start date and seed on first use."""
     st = session.get(SimState, 1)
     if st is None:
         s = get_settings()
@@ -26,6 +27,7 @@ def get_sim_state(session: Session) -> SimState:
 
 
 def get_sim_date(session: Session) -> date:
+    """The current simulated date."""
     return get_sim_state(session).current_sim_date
 
 
@@ -70,9 +72,11 @@ def lead_time_days(session: Session, facility: Facility, medicine_id: int, param
 
 
 def medicine_label(m: Medicine) -> str:
+    """Display name of a medicine (generic name and strength), prefixed by its Scenario 0 label if any."""
     base = f"{m.generic_name} {m.strength}"
     return f"Medicine {m.scenario_label} · {base}" if m.scenario_label else base
 
 
 def facility_label(f: Facility) -> str:
+    """Display name of a facility, followed by its Scenario 0 label if any."""
     return f"{f.name} (Facility {f.scenario_label})" if f.scenario_label else f.name

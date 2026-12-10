@@ -206,22 +206,27 @@ def transit_days(travel_minutes: float) -> int:
 
 
 def small_buffer(daily_p50: float) -> int:
+    """Units a receiver may get above its need: BUFFER_DAYS of its daily P50 demand, at least 1."""
     return max(1, math.ceil(BUFFER_DAYS * max(0.0, float(daily_p50)) - 1e-9))
 
 
 def safety_stock(params: EngineParams, sd_daily: float, lead_days: float) -> float:
+    """Safety stock in units: z x sd of daily demand x sqrt(lead time in days)."""
     return float(params.z) * max(0.0, float(sd_daily)) * math.sqrt(max(0.0, float(lead_days)))
 
 
 def receiver_need(p90_h: float, ss: float, on_hand: float, incoming: float) -> int:
+    """Units needed over the horizon: P90 demand + safety stock - on hand - incoming, rounded up, >= 0."""
     return max(0, math.ceil(p90_h + ss - on_hand - incoming - 1e-9))
 
 
 def usable_days(days_to_expiry: int, transit: int, min_shelf: int) -> int:
+    """Days a moved batch stays usable at the receiver: days to expiry - transit - minimum shelf life."""
     return int(days_to_expiry) - int(transit) - int(min_shelf)
 
 
 def usable_units(daily_p50: float, days_to_expiry: int, transit: int, min_shelf: int) -> int:
+    """Units the receiver can use before the batch expires, at its daily P50 demand (0 if no usable day)."""
     days = usable_days(days_to_expiry, transit, min_shelf)
     if days <= 0 or daily_p50 <= 0:
         return 0
@@ -236,6 +241,7 @@ def min_quantity(med: MedInfo, params: EngineParams, need: int, available: int) 
 
 
 def ved_weight(ved_class: str) -> float:
+    """Objective weight of a VED class (1.0 for an unknown class)."""
     return float(VED_WEIGHT.get(ved_class, 1.0))
 
 
@@ -260,6 +266,9 @@ def proposal_score(med: MedInfo, covered: float, waste_units: float, trip_cost: 
 
 
 def route_feasible(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams) -> bool:
+    """Open route within the distance limit; for a cold-chain medicine also a cold-chain vehicle within
+    the cold-box time and a receiver with working cold storage.
+    """
     if route is None or not route.available or route.distance_km > params.max_transfer_km + 1e-9:
         return False
     if med.cold_chain:
@@ -385,6 +394,7 @@ def build_checks(*, med: MedInfo, qty: int, donor: DonorInfo, batch_qty: int | N
 
 
 def all_passed(checks: Iterable[Mapping[str, Any]]) -> bool:
+    """True when every item of a constraint checklist passed."""
     return all(bool(c.get("passed")) for c in checks)
 
 
@@ -791,6 +801,7 @@ class SeriesStats:
 
 
 def med_info(m: Medicine, params: EngineParams) -> MedInfo:
+    """MedInfo of a medicine row; the minimum shelf life is the stricter of the medicine's and the params'."""
     shelf = max(int(m.min_remaining_shelf_days or 0), int(params.min_remaining_shelf_days))
     return MedInfo(id=m.id, ved_class=m.ved_class or "E", cold_chain=bool(m.cold_chain),
                    pack_size=max(1, int(m.pack_size or 1)), min_remaining_shelf_days=shelf,
@@ -798,12 +809,14 @@ def med_info(m: Medicine, params: EngineParams) -> MedInfo:
 
 
 def route_info(r: Route) -> RouteInfo:
+    """RouteInfo of a routes row."""
     return RouteInfo(distance_km=float(r.distance_km), travel_minutes=float(r.travel_minutes),
                      cold_chain_ok=bool(r.cold_chain_ok), cost_per_trip_inr=float(r.cost_per_trip_inr or 0.0),
                      available=bool(r.available))
 
 
 def load_routes(session: Session) -> dict[tuple[int, int], RouteInfo]:
+    """Every route as RouteInfo keyed (from, to); a missing reverse direction reuses the forward route."""
     out = {(r.from_facility_id, r.to_facility_id): route_info(r) for r in session.scalars(select(Route))}
     for (a, b), ri in list(out.items()):
         out.setdefault((b, a), ri)
@@ -811,6 +824,7 @@ def load_routes(session: Session) -> dict[tuple[int, int], RouteInfo]:
 
 
 def estimated_route(fi: Facility, fj: Facility, params: EngineParams) -> RouteInfo:
+    """Estimate when no routes row exists: straight-line km x road factor at the average speed, no cold chain."""
     km = haversine_km(fi.lat, fi.lon, fj.lat, fj.lon) * float(params.road_factor)
     minutes = km / max(float(params.avg_speed_kmh), 1e-6) * 60.0
     return RouteInfo(distance_km=round(km, 1), travel_minutes=round(minutes, 1), cold_chain_ok=False,
@@ -818,6 +832,7 @@ def estimated_route(fi: Facility, fj: Facility, params: EngineParams) -> RouteIn
 
 
 def get_route(session: Session, from_id: int, to_id: int, params: EngineParams) -> RouteInfo | None:
+    """The route between two facilities (stored in either direction), else an estimate; None for the same facility."""
     r = session.get(Route, {"from_facility_id": from_id, "to_facility_id": to_id})
     if r is None:
         r = session.get(Route, {"from_facility_id": to_id, "to_facility_id": from_id})
@@ -899,6 +914,9 @@ def load_batches(session: Session, sim_date: date, *, medicine_id: int | None = 
 
 def load_incoming(session: Session, until: date, *, medicine_id: int | None = None, facility_id: int | None = None,
                   exclude_transfer_id: int | None = None) -> dict[tuple[int, int], int]:
+    """PENDING incoming units per (facility, medicine) expected by `until`, optionally filtered; the shipment
+    of `exclude_transfer_id` is left out.
+    """
     q = select(IncomingShipment).where(IncomingShipment.status == "PENDING", IncomingShipment.expected_date <= until)
     if medicine_id is not None:
         q = q.where(IncomingShipment.medicine_id == medicine_id)
@@ -996,6 +1014,7 @@ def derive_donor_batches(surplus_rows: Iterable[Surplus], batches_fefo: list[Bat
 
 
 def supersede_engine_proposals(session: Session, run_id: str) -> list[int]:
+    """Mark the engine's PROPOSED transfers of earlier runs SUPERSEDED (one audit row); returns their ids."""
     from app.services.audit import write_audit
 
     olds = list(session.scalars(select(TransferProposal).where(

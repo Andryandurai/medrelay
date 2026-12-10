@@ -613,6 +613,7 @@ class ForecastBundle:
 
 
 def stale_set(ctx: PipelineContext) -> set[int]:
+    """Facility ids with stale data: the validate step's result, or computed here when it did not run."""
     if "stale_facilities" not in ctx.cache:
         from app.engines.validate import freshness
 
@@ -622,6 +623,7 @@ def stale_set(ctx: PipelineContext) -> set[int]:
 
 
 def compute(session: Session, sim_date: date, params: EngineParams, stale: set[int]) -> ForecastBundle:
+    """Fit every series as of sim_date (no DB writes): history, model selection, P10 / P50 / P90 per day."""
     hist = load_history(session, sim_date)
     H = max(1, int(params.forecast_horizon_days))  # guard against a zero/negative setting
     dates = [sim_date + timedelta(days=k) for k in range(H)]
