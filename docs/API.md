@@ -22,7 +22,8 @@ in [`docs/engines/`](engines/) show full request and response examples.
   `briefing:read`, `upload:manage`, `medicine:edit`. A row that names no permission and no role is open to every
   signed-in role, within the scope below.
 - **Scope.** A PHARMACIST sees only their own facility in full: lists are filtered to it, and proposals and transfers
-  only where they are donor or receiver. An explicit other `facility_id` returns 403; an out-of-scope proposal,
+  only where they are donor or receiver. An explicit other `facility_id` returns 403 (on `GET /proposals` and `GET /transfers` it narrows the list to the
+  transfers between the two facilities instead); an out-of-scope proposal,
   explanation or PO PDF returns 404. Other roles see the whole network.
 
 ```ts

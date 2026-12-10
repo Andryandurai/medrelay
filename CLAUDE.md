@@ -24,7 +24,8 @@ extension contracts, product rules, quality gates). The API contract is [`docs/A
 ## Where things live
 
 - `backend/app/api/v1/<name>.py`: thin routers, registered through `ROUTER_MODULES` in `backend/app/main.py`.
-- `backend/app/services/`: every state change, each writing the audit log.
+- `backend/app/services/`: multi-step workflows (transfer lifecycle, CSV uploads, PDFs) and `write_audit`, which
+  every audited state change calls.
 - `backend/app/engines/`: pipeline steps exposing `run_step(ctx) -> dict`, listed in `STEPS` in
   `backend/app/engines/pipeline.py`.
 - `backend/app/db/models.py`: the data model; additive changes only.

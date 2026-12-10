@@ -34,7 +34,7 @@ later) are not split by layer here. The layer split is a heuristic over the coll
 or seed fixture -> integration; otherwise unit. Some "unit" tests in the engine test folders (`copilot`, `forecast_evaluation`,
 `impact_whatif`, `optimisation_routing`, `signals`, `audit_trust`) use module fixtures that build small worlds, so the integration count is a lower bound.
 
-### What the new package adds (`backend/app/tests/api_contract_rbac/`, 635 tests)
+### What the new package adds (`backend/app/tests/api_contract_rbac/`, 638 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
@@ -50,6 +50,8 @@ or seed fixture -> integration; otherwise unit. Some "unit" tests in the engine 
 | `test_independent_oracles.py` | 15 | Review (section 8): RBAC table vs the plan's Section 7 roles and vs docs/API.md (independent oracles); GET requests change no table (the shared-copy assumption); `DEMO_MODE=false`; transfer lifecycle pinned to plan 4.2; terminal states; route discovery. All 15 pass (the demo-token check since the fix in section 7) |
 | `test_engine_recompute.py` | 2 | Review (section 8): `POST /engine/recompute` returns an OK, audited run that reproduces the seed run's Scenario-0 risks exactly (determinism); `GET /engine/runs` order and `limit` cap |
 | `test_ci_workflow.py` | 4 | Review (section 8): every path, Python/Node version, npm script and deselected test the CI YAML names exists; the gates the docs promise are in it |
+| `test_concurrent_transfer_actions.py` | 1 | Parallel dispatches of one transfer move the stock once (the losing request gets 409) |
+| `test_scope_consistency.py` | 2 | An explicit other facility gets 403 on procurement suggestions; facility detail does not reveal which ids exist |
 
 All of them run on a seed built once per session by the real CLI (`python -m app.db.seed_demo --out <tmp>/seed.db`)
 and copied per test, so they never touch `backend/data/`, and state-changing requests never leak between tests.
@@ -113,10 +115,9 @@ The requester of a transfer request may cancel it; warehouse staff may not.
 It is fixed, see section 7.)
 Observations recorded for the owners (not holes):
 
-* Scope semantics differ by endpoint: risks/expiry/inventory/forecast return 403 for an explicit other
-  `facility_id`, but `GET /procurement/suggestions?facility_id=<other>` silently returns the pharmacist's own
-  facility and `GET /proposals?facility_id=<other>` returns only proposals between the two facilities. No data
-  leaks, but docs/API.md states "403 for an explicit other facility_id" as a general rule.
+* Scope semantics: risks, expiry, inventory, forecasts and procurement suggestions return 403 for an explicit
+  other `facility_id` (procurement since the 10 Dec scope fix); only `GET /proposals` and `GET /transfers` with
+  another `facility_id` narrow the list to the transfers between the two facilities, as docs/API.md states.
 * `GET /auth/demo-accounts` is public and returns the shared demo password while `DEMO_MODE=true`. This is by
   design (one-click demo login); with `DEMO_MODE=false` it returns 404 and demo logins are refused (403).
 * `POST /audit/checkpoint` is a write gated by `audit:read`, so the read-only auditor can seal the audit hash
@@ -277,7 +278,7 @@ running them), fixed what was still wrong and re-ran every gate below.
 
 | # | Finding | Fix (where) |
 |---|---|---|
-| 1 | **Circular oracle.** `POLICY` was written from the code and checked only against the code (`rbac.PERMISSIONS`, the route guards), so a too-broad rule in both would pass. | `test_policy_matches_plan_section7_roles` compares it with the plan's own Section 7 "Roles" column (transcription re-checked against MedRelay-Plan.pdf page 15 in this pass): **0 routes narrower than the plan; 9 broader**, each listed with its reason in `PLAN_DEVIATIONS` (all read access that stays facility-scoped, plus the admin's dispatch/receive); an unlisted or stale difference fails. `test_documented_permissions_guard_their_routes` uses docs/API.md as a second oracle. (first pass) |
+| 1 | **Circular oracle.** `POLICY` was written from the code and checked only against the code (`rbac.PERMISSIONS`, the route guards), so a too-broad rule in both would pass. | `test_policy_matches_plan_section7_roles` compares it with the plan's own Section 7 "Roles" column (transcribed in `PLAN_SECTION7` in `api_contract_rbac/test_independent_oracles.py`; the plan document itself is not published): **0 routes narrower than the plan; 9 broader**, each listed with its reason in `PLAN_DEVIATIONS` (all read access that stays facility-scoped, plus the admin's dispatch/receive); an unlisted or stale difference fails. `test_documented_permissions_guard_their_routes` uses docs/API.md as a second oracle. (first pass) |
 | 2 | **Untested assumption:** all GET cases of the matrix, scope and error tests share one database copy. | `test_get_requests_have_no_side_effects`: sha256 of every table before and after every GET route x 7 principals: **0 tables changed**. (first pass) |
 | 3 | **`test_state_machine` was partly circular:** it accepted any edge of the service's own `TRANSITIONS`. | `test_state_machine_follows_the_plan_lifecycle` pins each action's audited path to the plan 4.2 lifecycle (8 cases); `test_terminal_states_have_no_way_out` asserts the code's edge set equals the plan's. (first pass) |
 | 4 | **Plan 12.1 rule 6 (demo accounts only when `DEMO_MODE=true`) was not tested at the API.** | `DEMO_MODE=false` test: picker 404, all 6 demo logins 403, settings restored, control login works. It exposed a real gap (demo tokens survived the switch): kept visible as a **strict xfail** and listed in section 7, fixed later (the test now passes). (first pass) |

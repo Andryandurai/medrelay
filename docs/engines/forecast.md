@@ -390,15 +390,3 @@ cd backend
 Network numbers: `engine_runs.steps[name="forecast"].summary.eval` of the latest run, or `GET /api/v1/models/metrics`.
 Per series: `GET /api/v1/models/backtest/{facility_id}/{medicine_id}`. To compare raw-error bands set
 `app.engines.forecast.BAND_SCALING = "none"`; to compare margins set `SELECT_MARGIN`.
-
-## 10. For the integrator
-* No changes to `models.py`, `pipeline.py`, `params.py` or any other shared file. `forecast_eval` is already pruned.
-* Suggested DECISIONS entry: "D-forecast: model selection per series by calibrated mean pinball loss over 4 x 14-day
-  rolling-origin folds, among class-allowed candidates, with a 5 % margin over the fixed class default (ETS;
-  Croston-SBA for intermittent/lumpy); bands = empirical sqrt-standardised h-step error quantiles (last 90 days) +
-  per-class split-conformal offsets; P50 stays the point forecast. Nested evaluation shows no material gain over
-  the class rule on the simulation (0.2931 vs 0.2932 scaled pinball), kept for transparency; walk-forward P90
-  coverage 0.900 out of sample."
-* Frontend ideas: calibration chart (nominal vs observed before/after per quantile and class), FVA histogram,
-  model-selection bar, nested policy comparison, per-series backtest chart (4 folds: actual vs P10-P90 band vs
-  naive) and the candidate scoreboard on the forecast page.

@@ -39,7 +39,8 @@ imports a router.
    turns unhandled errors into `500 {"detail": "Internal error"}` without internals.
 3. The route's dependencies decode the JWT (`get_current_user`) and check the permission or role the route
    needs; the handler then applies the pharmacist's facility scope.
-4. The router calls an engine or a service. Every state change goes through a service that writes `audit_log`.
+4. The router calls an engine or a service. Every state change writes `audit_log` through `services/audit.py` (`write_audit`); multi-step workflows (transfer
+   lifecycle, CSV uploads, PDFs) live in `services/`.
 
 ## Router registration
 

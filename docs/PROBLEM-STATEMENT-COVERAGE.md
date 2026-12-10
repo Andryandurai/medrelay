@@ -1,6 +1,6 @@
 # MedRelay against the problem statement: an executable traceability matrix
 
-Challenge: **"Essential Medicine Stockouts Before They Happen"**. This page maps every line of the
+Challenge: **"The Last-Mile Healthcare Crisis: Preventing Essential Medicine Stockouts Before They Happen"**. This page maps every line of the
 problem statement (its problem lines and its five core features) to what MedRelay does, where it is
 implemented, where a judge sees it, the test that proves it, and the number that test measured on the
 seeded demo network.

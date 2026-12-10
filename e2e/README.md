@@ -9,6 +9,9 @@ touches Edge windows you have open.
 From the repository root:
 
 ```powershell
+# 0. Once: build the seed database (scripts\dev.ps1 from the repository root also does it)
+cd backend; .venv\Scripts\python.exe -m app.db.seed_demo --out data\seed.db; cd ..
+
 # 1. Build the SPA (the backend serves frontend/dist)
 cd frontend; npm run build; cd ..
 

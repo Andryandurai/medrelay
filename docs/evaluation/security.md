@@ -390,11 +390,9 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 
 | File | Issue | Suggested fix |
 |---|---|---|
-| `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script. **Status 10 Dec:** the marker is on `main` (now `render.py:389`); the `$BanditReviewed` entry is still in the script, unused |
-| `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O`. **Status 10 Dec:** done on `main` (`d7db928`); no `assert` left in application code |
+| `scripts/security_scan.ps1` (`$BanditReviewed`) | the B701 entry for `engines/explain/render.py` is now redundant: that line carries `# nosec B701` with its reason | remove the entry |
 | `frontend/package.json` | `i18next` 25.10.10: GHSA-6jcc-5g8w-32mx (moderate, prod); `vitest` 3.2.7 → `tinypool` / `@vitest/mocker` advisories (critical, dev only) | upgrade i18next to 27.x and vitest to 5.x after checking the release notes |
 | deployment (one Render Docker service from `render.yaml`) | the image listens on `$PORT` (Render sets it; default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`); `render.yaml` already generates `JWT_SECRET` | after the first deploy, compare a login's `X-Forwarded-For` chain with `FORWARDED_FOR_HOPS` and set it to match (section 7, items 3 and 11) |
-| `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names. **Status 10 Dec:** done on `main`, with the status codes of 3.10 |
 | `e2e/tests/demo-flow.spec.ts` | every run rewrites tracked `docs/screenshots/*.png` | write to `test-results/` unless a flag asks for doc screenshots |
 
 ## 11. Independent adversarial review

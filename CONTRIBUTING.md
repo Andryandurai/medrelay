@@ -60,8 +60,8 @@ hooks only check, they never rewrite files). Editor settings are in `.editorconf
   without a policy entry. Document the route in `docs/API.md`.
 - **Data model.** `backend/app/db/models.py` changes additively only: new tables and columns, never renames or
   type changes. Stock changes go through `stock_ledger`.
-- **State changes.** Anything that changes state goes through a service in `backend/app/services/` that writes
-  `audit_log`; routers stay thin.
+- **State changes.** Every state change writes `audit_log` through `write_audit` (`backend/app/services/audit.py`);
+  multi-step workflows (transfer lifecycle, CSV uploads, PDFs) live in `backend/app/services/`; routers stay thin.
 - **UI strings.** Every visible string goes through i18next, in English and Tamil with the same keys. Every number
   on screen comes from the API.
 
