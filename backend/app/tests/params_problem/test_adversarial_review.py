@@ -232,7 +232,9 @@ def test_doc_headline_numbers_equal_a_fresh_seed(problem_world: World) -> None:
         f"{net['CRITICAL']} CRITICAL, {net['HIGH']} HIGH of {net['series_scored']} series",
         *(f"{ev['F2'][fm]['units_at_risk']} at risk (plan: \"about {ev['F2'][fm]['plan_says_about']}\"), "
           f"INR {ev['F2'][fm]['value_at_risk_inr']}" for fm in ("BxX", "CxZ")),
-        f"{ev['F2']['network']['batches_at_risk']} batches at risk in 90 days: "
+        # round 2: "10 batches at risk" counted the batches that merely expire within 90 days
+        f"{ev['F2']['network']['batches_at_risk']} batches expire within 90 days; the "
+        f"{ev['F2']['network']['batches_with_units_at_risk']} with units at risk hold "
         f"{ev['F2']['network']['units_at_risk']} units, INR {ev['F2']['network']['value_at_risk_inr']}",
         f"{ev['F3']['checks_verified_from_values']} checks re-verified",
         f"smallest margin above safety stock {ev['F3']['min_donor_margin_after_all_its_proposals_units']} units",

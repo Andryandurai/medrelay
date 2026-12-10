@@ -363,9 +363,14 @@ def check_f2_expiry(world: World) -> Result:
                        f"{fl} x {ml}: the expiry explanation does not point to a transfer")
         bad = [r["id"] for r in items if not 0 <= r["units_at_risk"] <= r["qty_on_hand"]]
         res.expect(not bad, f"expiry rows with units at risk outside [0, on hand]: {bad}")
+        # "recommend inventory actions": every batch that will waste units gets an action (review, round 2)
+        at_risk = [r for r in items if r["units_at_risk"] > 0]
+        silent = [r["id"] for r in at_risk if r["action"] == "NONE"]
+        res.expect(not silent, f"batches with units at risk but no recommended action: {silent}")
         res.expect(abs(sum(r["value_at_risk_inr"] for r in items) - ex["total_value_at_risk_inr"]) < 0.05,
                    "total INR at risk != sum of the rows")
-        res.evidence["network"] = {"batches_at_risk": len(items), "units_at_risk": ex["total_units_at_risk"],
+        res.evidence["network"] = {"batches_at_risk": len(items), "batches_with_units_at_risk": len(at_risk),
+                                   "units_at_risk": ex["total_units_at_risk"],
                                    "value_at_risk_inr": ex["total_value_at_risk_inr"],
                                    "value_at_risk_30d_inr": ex["value_at_risk_30d_inr"],
                                    "actions": dict(Counter(r["action"] for r in items))}
