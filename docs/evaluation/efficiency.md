@@ -151,8 +151,9 @@ Evidence that outputs are unchanged:
 - builder's run of the full backend suite on its final code: **556 passed, 0 failed, 0 skipped** in
   10 min 53 s (`574c525`: 547 passed in 11 min 0 s; +9 tests in `app/tests/quality_gates`). Review run after
   the review fixes (558 tests): 556 passed, 2 failed. Both failures are wall-clock limits that ran over under
-  heavy load (`test_runtime_r20`, `test_engines_i_fast_on_13x20x365`), and both pass when re-run alone on this
-  branch and on `574c525`; details in `code-quality.md` section 7.
+  heavy load (`test_runtime_r20`, `test_engines_i_fast_on_13x20x365`), and both pass when re-run alone on the new
+  code and on `574c525`, with similar times (R = 20 fixture 57.3 s vs 63.3 s including the world build; pipeline
+  21.1 s vs 18.2 s).
 
 ## 4. Complexity of the main algorithms (seed sizes)
 
