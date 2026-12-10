@@ -237,9 +237,6 @@ def test_demo_mode_off_hides_the_picker_and_refuses_demo_logins(app_client: Test
     assert r.status_code == 200  # control: the same login works in demo mode
 
 
-@pytest.mark.xfail(strict=True, reason="KNOWN HOLE (docs/evaluation/testing.md section 7): get_current_user "
-                   "(app/core/rbac.py) does not re-check User.is_demo against DEMO_MODE, so a demo token issued "
-                   "before demo mode was switched off keeps working until it expires. Owner: security package.")
 def test_demo_token_is_refused_when_demo_mode_is_off(app_client: TestClient, tokens: dict[str, str],
                                                       fresh_db: Path) -> None:
     with demo_mode("false"):
