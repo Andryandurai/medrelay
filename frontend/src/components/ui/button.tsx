@@ -12,7 +12,7 @@ const variants: Record<ButtonVariant, string> = {
   secondary: 'bg-surface-2 text-ink hover:bg-line',
   outline: 'border border-line-strong bg-surface text-ink hover:bg-surface-2',
   ghost: 'text-ink hover:bg-surface-2',
-  danger: 'bg-critical text-white hover:opacity-90 shadow-card dark:text-[#1a0308]',
+  danger: 'bg-critical text-critical-on hover:opacity-90 shadow-card',
   link: 'text-brand-ink underline-offset-4 hover:underline px-0 min-h-0',
 }
 
