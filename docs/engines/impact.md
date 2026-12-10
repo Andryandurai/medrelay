@@ -1,7 +1,7 @@
-# Depth package "impact": honest uncertainty, sensitivity and what-if
+# Impact simulation: uncertainty, sensitivity and what-if
 
-Owner files: `backend/app/sim/impact.py`, `backend/app/api/v1/impact.py`, `backend/app/api/v1/whatif.py`,
-`backend/app/tests/impact_whatif/**` (new tests; the original `tests/impact/**` pass unchanged).
+Measured at commit `a7445be` (9 Dec 2026). Code: `backend/app/sim/impact.py`, `backend/app/api/v1/impact.py` and
+`backend/app/api/v1/whatif.py`; tests: `backend/app/tests/impact_whatif/` and `backend/app/tests/impact/`.
 Every number below was measured on the demo seed (`python -m app.db.seed_demo`), sim date 2026-12-09
 (replay 2026-12-09 .. 2027-03-08), sim seed 42, 12 facilities plus the district warehouse, 20 medicines,
 228 demand series. All data is simulated.
@@ -169,7 +169,7 @@ Findings (honest):
   rule as the live engine (`app/engines/surplus.py`: cover_days = lead time + review period), so this is a
   property of the product's donor rule, not of the replay. A shorter lead time releases more "excess" stock to
   transfers (units transferred 722 -> 1,504, mean of replications 0-4) and leaves donors thinner against
-  demand noise before their own replenishment arrives. Before this package the
+  demand noise before their own replenishment arrives. Before these changes the
   transfer horizon was a constant 7 days, which made it worse (61.2 stockout days, transport 151,647 INR,
   4,444 units transferred); the horizon now follows the lead-time parameter (identical at the default 7
   days, so the default results are unchanged). A minimum donor cover independent of the lead time would be
@@ -326,15 +326,15 @@ same request showed 87%, because x1.2 was realised as only about x1.1 on this lo
 |---|---|
 | Single replay, 90 days (R = 1; MedRelay ~1.1 s of it, CP-SAT dominated) | ~1.2 s |
 | 90 days x R = 20, 3 policies only (60 replays, measured BEFORE the ablation was added), 4 threads, idle machine | **6.8 s** |
-| Current code: 90 days x R = 20 = 80 replays (3 policies + ablation), 4 threads, re-measured by the reviewer while other processes ran (the reviewer's probes / tests and other agents' jobs) | 45.0 s |
+| Current code: 90 days x R = 20 = 80 replays (3 policies + ablation), 4 threads, re-measured by the reviewer while other processes ran (the reviewer's probes / tests and other jobs) | 45.0 s |
 | same, 2 threads (same load period) | 31.7 s |
 | Current code, R = 20, 4 threads, same load: 30 / 60 / 180 days | 12.8 s / 33.6 s / 111.3 s |
 | same, while the full test suite ran in parallel | 10.5 s |
-| same, machine shared with other agents' jobs: 1 / 2 / 4 threads | 30.9 s / 18.4 s / 17.0 s |
+| same, machine shared with other jobs: 1 / 2 / 4 threads | 30.9 s / 18.4 s / 17.0 s |
 | with the attribution ablation (+20 light replays, no CP-SAT), CPU at 100% from other jobs | 24.2 s |
 | + sensitivity (8 variants x 5 replications x 2 policies = 80 replays) | +12.6 s (+15.4 s under load); total 21.4 s |
 | What-if, one series | median 19.5 ms, max 180 ms |
-| Seed build (unchanged by this package) | ~7 s |
+| Seed build (unchanged by these changes) | ~7 s |
 
 Target "90 days, R = 20 under ~25 s": reached on an idle machine (6.8 s for the 60 replays without the
 ablation; the 80-replay idle time of the current code was not re-measured because the machine was never idle

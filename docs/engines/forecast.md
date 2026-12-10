@@ -1,8 +1,8 @@
-# Depth package "forecast": probabilistic forecast rigour
+# Forecasting: probabilistic forecasts, evaluation and calibration
 
-Branch `depth/forecast`. Owner files: `backend/app/engines/forecast.py`, `backend/app/engines/evaluation.py` (new),
-`backend/app/api/v1/models.py`, `backend/app/tests/forecast_evaluation/**` (new), this document.
-All data is SIMULATED. Every number below was computed by the code in this branch on the demo seed
+Measured at commit `e41bd6c` (9 Dec 2026). Code: `backend/app/engines/forecast.py`, `backend/app/engines/evaluation.py`
+and `backend/app/api/v1/models.py`; tests: `backend/app/tests/forecast_evaluation/`.
+All data is SIMULATED. Every number below was computed by that code on the demo seed
 (`python -m app.db.seed_demo --out <tmp>/seed.db`, sim date 2026-12-09, 248 series), unless stated otherwise.
 
 ## 1. What changed, in one paragraph
@@ -250,7 +250,7 @@ where they differ.
 | mean CRPS (approx.) | 0.967 |
 | FVA vs seasonal naive (pinball) | median **+21.5 %**, positive for **91.9 %** of series (in-sample selection, see walk-forward below) |
 | FVA significant (one-sided DM, p < 0.05) | **50.8 %** of series better than naive; 1.6 % significantly worse (indicative only: oversized test, selection bias) |
-| median MASE / share beating naive (MAE) | 0.8885 / 87.1 % (before this package: 0.8878 / 87.1 %) |
+| median MASE / share beating naive (MAE) | 0.8885 / 87.1 % (before these changes: 0.8878 / 87.1 %) |
 | pharmacist A's view (20 series) | FVA median +25.2 %, positive 100 %, significant 65 %; P90 0.884 -> 0.899 |
 
 Calibration (share of actuals <= Pq on the backtest folds; "after" is out of sample by cross-fitting in time):
@@ -311,10 +311,10 @@ alone under-cover (P10 0.175, P90 0.824); after the conformal offsets 0.104 / 0.
 Speed (same process, same data, alternating runs): `fit_and_forecast` on the seed's 248 series takes about 0.2 s
 (0.17-0.35 s; previous engine 0.02-0.07 s; profile: 38 % empirical quantiles over the 22 origins, 20 % conformal
 offsets, 13 % scoring); building the 248 `forecast_eval` rows 0.06 s. Whole seed: 6.75 s vs 5.95 s for the base
-commit when the laptop was quiet; later, with five other agents running test suites on the same machine, base
-15.1 / 20.0 s and this branch 13.3-18.5 s, i.e. machine load dominates and the package adds about 0.3 s of CPU.
+commit when the laptop was quiet; later, with five other test suites running on the same machine, base
+15.1 / 20.0 s and the new code 13.3-18.5 s, i.e. machine load dominates and the change adds about 0.3 s of CPU.
 Review re-check on the final commit (the selection fix does not change the computation): seed 7.7 / 8.5 s
-(other agents still active), `fit_and_forecast` 0.31-0.33 s for the 248 series, about 1.07 MB of eval JSON.
+(other test runs still active), `fit_and_forecast` 0.31-0.33 s for the 248 series, about 1.07 MB of eval JSON.
 No scipy import in the forecast step (the DM p-value uses a pure-numpy t approximation).
 Scenario 0 unchanged (re-checked after the review fix): A x X and B x Y CRITICAL (p7 0.864 / 0.937); proposals
 B->A X 16, A->B Y 37, C->B Z 18 (network-wide: 8 CRITICAL as before; 33 proposals after the fix, 36 before it,

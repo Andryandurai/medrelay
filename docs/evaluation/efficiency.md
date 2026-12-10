@@ -1,7 +1,8 @@
 # Efficiency (backend)
 
-Branch `params/quality` (from `574c525`). Machine: Windows 11 laptop, 12 logical CPUs, Python 3.11.9,
-SQLite (WAL). **The machine was shared with other agents' test runs during every measurement**, so wall
+Measured at commit `829f02d` (9 Dec 2026); "before" is the earlier commit `574c525`. Machine: Windows 11 laptop,
+12 logical CPUs, Python 3.11.9, SQLite (WAL). **The machine was shared with other test runs during every
+measurement**, so wall
 times of unchanged endpoints moved by up to about 35 % between run averages (a single run up to 2x);
 section 2 therefore also reports
 load-independent work counters (SQL statements and JSON decoded per request), which do not depend on load.
@@ -27,7 +28,7 @@ backend\.venv\Scripts\python.exe scripts\bench_api.py --seed <seed.db> --n 1 --c
 backend\.venv\Scripts\python.exe scripts\bench_api.py --seed <seed.db> --n 1 --dump out\  # response bodies
 ```
 
-Before = an export of `574c525` (`git archive`), after = this branch; same script, same venv, run back to back.
+Before = an export of `574c525` (`git archive`), after = `829f02d`; same script, same venv, run back to back.
 
 ## 2. Results
 
@@ -91,7 +92,7 @@ methodology 249 -> 60 ms.
 | engine recompute | 19,910 | 21,152 | | impact R=1, cached | 20.9 | 43.9 |
 
 This full run predates the `GET /models/eval` paging change (its A/B is in 2.2). The pipeline-bound calls
-(advance, recompute, impact) are within run-to-run noise: this package did not change their numeric cores
+(advance, recompute, impact) are within run-to-run noise: these changes did not touch their numeric cores
 (see 4). p95 / max values and response sizes are in the JSON outputs.
 
 ### 2.4 Seed build and pipeline profile
@@ -176,17 +177,17 @@ Evidence that outputs are unchanged:
   their own table, read only by `GET /models/backtest/...`.
 - **Pipeline numeric cores not optimised.** The scan and risk steps dominate (about 6 of ~9 s); faster code
   (e.g. one vectorised `searchsorted` over all days) would change floating-point evaluation order and
-  therefore needs a separate equivalence study; this package required bit-identical outputs.
+  therefore needs a separate equivalence study; these changes required bit-identical outputs.
 - **Noise.** Unchanged endpoints moved by up to about 35 % between run averages (one run of the control
-  endpoint was 2x slower) because other agents' jobs shared the CPU; the work counters in 2.1 and the
+  endpoint was 2x slower) because other jobs shared the CPU; the work counters in 2.1 and the
   byte-identical response check are the load-independent evidence.
 - `EngineRun.steps` (~23 KB JSON with the per-medicine solver stats) is decoded by every request that reads
   the latest run (dashboard, methodology, solver stats); small, left as is.
 
 ## 6. Independent review (adversarial re-verification, 9-10 Dec 23:40-00:50 IST)
 
-A second agent re-ran every measurement on the same machine (still shared with other jobs), against an
-export of `574c525` (`git archive 574c525 backend scripts`), and tried to break the package.
+An independent reviewer re-ran every measurement on the same machine (still shared with other jobs), against an
+export of `574c525` (`git archive 574c525 backend scripts`), and tried to break the changes.
 
 **Method and commands** (from the repo root; `<base>` = the exported `574c525` backend):
 

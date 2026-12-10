@@ -1,6 +1,6 @@
-# Depth package "trust": governance, provenance and data ingestion
+# Audit trust: governance, provenance and data ingestion
 
-Branch `depth/trust` (from `b01b6c5`). Written 9 Dec 2026, 21:10-22:00 IST. Simulated data only.
+Measured at commit `dcadb10` (9 Dec 2026). Simulated data only.
 
 | Item | What it does | Headline measured result (seed, 9 Dec 2026 sim date) |
 |---|---|---|
@@ -10,7 +10,7 @@ Branch `depth/trust` (from `b01b6c5`). Written 9 Dec 2026, 21:10-22:00 IST. Simu
 | Provenance `/trace` | Run, inputs, parameters as they were at that run, lineage and explanation method behind any number | Median latency 24 ms (20 risk traces). Parameters changed after the run are rebuilt from the audit log (tested). |
 | Live methodology `/methodology` | "How it works" for 9 engines, with numbers from the latest run | Median latency 83 ms. Every number is read from the run's step summaries or output tables (consistency test). |
 
-Measurements come from `python -m tools.bench_trust --db <copy of seed.db>`, run on the development laptop while other agents were also running. Treat wall-clock times as indicative.
+Measurements come from `python -m tools.bench_trust --db <copy of seed.db>`, run on the development laptop while other jobs were also running. Treat wall-clock times as indicative.
 
 ---
 
@@ -359,14 +359,14 @@ Live numbers on the seed (latest run `seed`):
 * The session fixture builds the seed once, about 6-10 s.
 * Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/audit_trust -q -p no:cacheprovider -o addopts=""`: 36 passed before the review. All 53 pass in the full-suite run below.
 * Full suite in the worktree: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`. The builder's run gave 312 passed in 279 s. After the review fixes (commit `1eb0c7c`, the final code): **329 passed, 0 failed, 0 skipped** in 144 s.
-* Review re-measurements on a fresh seed built from this branch:
+* Review re-measurements on a fresh seed built from the reviewed code:
   * The validator evaluation (`evaluate_validator`) reproduces every number in section 2 exactly: 0 / 200 false errors, 0 / 200 false warnings, 20 / 20 per rule with no other codes, 6,840 real days, and the whole sweep table.
   * The `/methodology` live numbers equal the database and the run's step summaries: 248 series, median MASE 0.888 vs 1.085, 87.1 %, P90 coverage 0.865, levels 8 / 10 / 17 / 213, 35 proposals, CP-SAT 116,432 vs greedy 135,186.
   * Scenario 0 is unchanged: A × X and B × Y CRITICAL; B→A 16 X, A→B 38 Y, C→B 21 Z, C→A 10 Z.
   * The seed built in **7.0 s** with no other job running; the review changes are not on the seed path.
   * Cost of the new as-of query in stock-count validation: 303 existing-lot rows took 0.81 s with it and 0.94 s with it stubbed out (best of 3, machine shared with the test suite). That is within noise: no measurable overhead.
-* `ruff check` passes on every owned file.
-* Seed: `python -m app.db.seed_demo --out <tmp>/seed.db` was timed back to back under the same machine load (other agents were building): baseline `b01b6c5` took **11.0 s and 10.5 s**, this branch **10.9 s**, so there is no regression. The seed writes no audit rows, so the package adds nothing to the seed path. Machine load moved absolute times between 6 and 17 s during the session. **Scenario 0 is identical** to the baseline: A × X and B × Y are CRITICAL; the PROPOSED transfers are B→A 16 X, A→B 38 Y, C→B 21 Z and C→A 10 Z; risk levels are 8 / 10 / 17 / 213 in both.
+* `ruff check` passes on every changed file.
+* Seed: `python -m app.db.seed_demo --out <tmp>/seed.db` was timed back to back under the same machine load (other builds were running): baseline `b01b6c5` took **11.0 s and 10.5 s**, the new code **10.9 s**, so there is no regression. The seed writes no audit rows, so the package adds nothing to the seed path. Machine load moved absolute times between 6 and 17 s during the session. **Scenario 0 is identical** to the baseline: A × X and B × Y are CRITICAL; the PROPOSED transfers are B→A 16 X, A→B 38 Y, C→B 21 Z and C→A 10 Z; risk levels are 8 / 10 / 17 / 213 in both.
 * Benchmark: `python -m tools.bench_trust --db <copy of seed.db>` (not collected by pytest).
 
 ## 6. Not done
@@ -377,7 +377,7 @@ Live numbers on the seed (latest run `seed`):
 
 ## 7. Adversarial review (9 Dec 2026, 21:25-22:00 IST)
 
-A second agent reviewed this package by trying to break it. Each finding below was first reproduced by a failing test in `backend/app/tests/audit_trust/test_trust_edge_cases.py` (17 tests, including one for a receipt taken on an empty chain), then fixed at the root. No existing test was changed or removed.
+An independent review tried to break these features. Each finding below was first reproduced by a failing test in `backend/app/tests/audit_trust/test_trust_edge_cases.py` (17 tests, including one for a receipt taken on an empty chain), then fixed at the root. No existing test was changed or removed.
 
 | # | Finding | Reproduced as | Fix |
 |---|---|---|---|

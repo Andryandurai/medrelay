@@ -1,7 +1,7 @@
 # Code quality (backend)
 
-Scope: `backend/app/**` (FastAPI + SQLAlchemy 2 + numpy/scipy/OR-Tools). Everything measured on branch
-`params/quality` (from `574c525`), Python 3.11.9, ruff 0.17.6, mypy 2.4.1, bandit 1.9.4, Windows 11.
+Scope: `backend/app/**` (FastAPI + SQLAlchemy 2 + numpy/scipy/OR-Tools). Everything measured at commit
+`829f02d` (9 Dec 2026), Python 3.11.9, ruff 0.17.6, mypy 2.4.1, bandit 1.9.4, Windows 11.
 All data is SIMULATED.
 
 ## 1. Architecture

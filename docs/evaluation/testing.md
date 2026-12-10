@@ -1,11 +1,11 @@
-# Judging parameter: Testing
+# Testing strategy and results
 
-Branch `params/testing` (from `574c525`). Written 9 Dec 2026, 22:35-23:50 IST; adversarial review and fixes
-10 Dec 2026, 06:05-06:45 IST (section 8). Simulated data only.
+Measured at commit `52603b4` (10 Dec 2026), including the independent review and its fixes (section 8).
+Simulated data only.
 
-What a judge can check in a few minutes:
+What a reviewer can check in a few minutes:
 
-| Claim | Evidence (measured on this branch) | Reproduce |
+| Claim | Evidence (measured) | Reproduce |
 |---|---|---|
 | Every API route has a declared access policy, and the code enforces it for every role | **73 routes x 7 principals = 511 RBAC cases, 511 pass.** A new route without a policy entry fails the build. The table is also checked against the plan's own Section 7 "Roles" column (9 broader-than-plan routes, each listed with its reason; 0 narrower) and against docs/API.md | `pytest app/tests/api_contract_rbac/test_rbac_matrix.py app/tests/api_contract_rbac/test_independent_oracles.py` |
 | Pharmacists are confined to their own facility | 21 cross-facility probes (403 for an explicit other facility, 404 for hidden objects), each paired with a passing admin control request; list endpoints filtered | `pytest app/tests/api_contract_rbac/test_rbac_scope.py` |

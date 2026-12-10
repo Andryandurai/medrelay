@@ -1,7 +1,7 @@
-# Optimisation depth: explainable allocation and multi-stop route bundling
+# Optimisation: explainable allocation and multi-stop route bundling
 
-Package `optim` of the depth wave (9 Dec 2026). Everything runs on **simulated data**. The engines propose and
-people decide (plan 12.1 #3). No clinical advice is given and no medicine is substituted for another.
+Measured at commit `43fe6b9` (9 Dec 2026). Everything runs on **simulated data**. The engines propose and
+people decide. No clinical advice is given and no medicine is substituted for another.
 
 | Piece | Where | What it adds |
 |---|---|---|
@@ -332,10 +332,10 @@ Two presentation rules are applied to every final route. Neither changes cost or
 
 ## 5. Measured results on the seed
 
-How these were measured: `python -m app.db.seed_demo --out <scratch>/seed.db` on this branch (sim date 9 Dec
+How these were measured: `python -m app.db.seed_demo --out <scratch>/seed.db` at that commit (sim date 9 Dec
 2026, seed 42), then a script reading `engine_runs.steps` and `proposal_alternatives`, and
 `routing.plan_for_db()` on a copy of the DB (the Scenario-0 approvals use `services.transfers.approve`). Wall
-times were measured while other agents were running test suites on the same machine, so they are pessimistic.
+times were measured while other test suites were running on the same machine, so they are pessimistic.
 
 **Optimiser transparency (14 medicines with donors and receivers):**
 
@@ -409,8 +409,8 @@ import.
 * The 35-transfer baseline assumes 35 separate trips (about 14 van-shifts of driving). The real fleet of 4 vans
   could not do that in one day, so in planning mode bundling also makes a one-day plan possible at all.
 
-**Seed build time.** The machine was loaded (other agents were running test suites), so absolute times are
-high. The fair comparison is alternating runs of the base commit `b01b6c5` and this branch, back to back:
+**Seed build time.** The machine was loaded (other test suites were running), so absolute times are
+high. The fair comparison is alternating runs of the base commit `b01b6c5` and the new code, back to back:
 base 17.1 s and 20.9 s, optim 16.3 s and 19.7 s. The optimise step took 2.1 to 2.7 s in both (mostly the
 one-off OR-Tools import). **There is no measurable difference** at this noise level. The controlled
 step-level measurement above puts the added cost at about 0.6 s. Both runs give 35 proposals, so the
@@ -473,9 +473,9 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
 * **Timing numbers** were taken on a loaded machine and are indicative. The determinism tests do not depend on
   them.
 
-## 8. Changelog entry (for the integrator; CHANGELOG.md is not owned by this package)
+## 8. Change summary
 
-> **9 Dec 2026, about 21:15 IST, depth/optim.** Optimiser explainability: `proposal_alternatives` rows with
+> **9 Dec 2026, about 21:15 IST.** Optimiser explainability: `proposal_alternatives` rows with
 > the binding reason for up to 5 other donors per proposal; feasible ones are priced by a forced CP-SAT
 > re-solve. Per-medicine solver stats (model size, time, status, gap, objective terms, greedy on the same
 > instance) are added to the optimise step summary. New endpoints: `GET /proposals/solver-stats`,

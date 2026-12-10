@@ -1,6 +1,6 @@
-# Depth package "copilot": AI decision copilot over read-only tools
+# Copilot: design, evaluation and limitations
 
-Plan reference: Section 6.7 (Copilot, COULD) and Section 7 (`POST /copilot/ask`). Branch `depth/copilot`.
+An AI decision copilot over read-only tools (`POST /copilot/ask`). Measured at commit `b0b3392` (9 Dec 2026).
 All data is SIMULATED. The copilot never gives clinical advice and never writes to the database except
 one `copilot_log` row per question.
 
@@ -354,7 +354,7 @@ Every error, as measured:
 | Suggestion round trip | 70 / 70 distinct suggestions and examples (EN + TA, both roles) parse to a supply intent with no ambiguity | `test_every_suggestion_is_understood_by_the_copilot_itself`; it first found 6 failures: "Salbutamol 100 mcg/dose" was refused as a dosing question (fixed by masking product strengths) and the Tamil "focus on today" example was not understood (cue added) |
 | Latency (rules path, includes DB) | parse p50 9 ms / p95 21 ms; full answer officer p50 28 ms / p95 92 ms (max 258 ms, briefing); pharmacist p50 32 ms / p95 58 ms | 90 questions on the seed, Windows laptop, single run while other test suites were running (expect run-to-run variation) |
 | Determinism | same question -> identical text, cards and suggestions | `test_deterministic_and_fast` |
-| Seed and Scenario 0 | copilot code is not on the seed path (no pipeline step); fresh seed still gives A x X and B x Y CRITICAL and proposals B->A (X), A->B (Y), C->B (Z) | `python -m app.db.seed_demo` + SQL check; 6.1 s at the start of the session, 14.3 s and 21.6 s later while other agents and test suites shared the machine (the copilot adds nothing to the seed path, so the variation is load) |
+| Seed and Scenario 0 | copilot code is not on the seed path (no pipeline step); fresh seed still gives A x X and B x Y CRITICAL and proposals B->A (X), A->B (Y), C->B (Z) | `python -m app.db.seed_demo` + SQL check; 6.1 s at the start of the session, 14.3 s and 21.6 s later while other test suites shared the machine (the copilot adds nothing to the seed path, so the variation is load) |
 | LLM path | fabricated number (987654) rejected -> RULES; tool numbers accepted -> LLM; out-of-scope tool call returns `denied` to the model; unknown tool refused; clinical never reaches the model; SDK error -> RULES; e-mail redacted | `test_llm_*` (scripted fake driver) |
 
 Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/copilot -q` (74 tests: 43 by
@@ -395,7 +395,7 @@ Measurements (seed of 9 Dec; "original" = builder's commit `9af084f`, "fixed" = 
 Full backend suite after the review (commit `91f5194`, code identical to `e6636ce`): **350 passed**, 0 failed,
 0 skipped in 127.6 s (`python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`); before the review: 319.
 The copilot is not on the seed path; the seed still gives A x X and B x Y CRITICAL and proposals B->A (X),
-A->B (Y), C->B (Z) (checked by SQL on a fresh seed, 11.6 s while other agents' suites shared the machine).
+A->B (Y), C->B (Z) (checked by SQL on a fresh seed, 11.6 s while other test suites shared the machine).
 
 REVIEW misses after the fixes (13, left unfixed so the number stays blind): no cue for "what's behind"
 (explain), "vital medicine" (search), "what does the district look like" (briefing), "to share"
@@ -454,7 +454,7 @@ it is why cards stay deterministic.
 * The copilot logs every question (`copilot_log`: user id, question, language, intent, method, tools, answer
   summary); this is the only write.
 
-Integration note (shared files not touched in this branch, to avoid merge conflicts):
+Related records outside this document:
 * `docs/DECISIONS.md`: "Copilot open to all logged-in roles (plan: officer/admin): read-only, every tool
   enforces the caller's facility scope and permissions; pharmacists get a facility summary instead of the
   district briefing."

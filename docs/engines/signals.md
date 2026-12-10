@@ -1,8 +1,8 @@
-# Depth package "signals": outbreak-detection science and data quality
+# Outbreak signals: detection methods, evaluation and data quality
 
-Branch `depth/signals`. Code: `backend/app/engines/scan.py` (new), `backend/app/engines/spikes.py`,
-`backend/app/engines/validate.py`, `backend/app/api/v1/signals.py` (new), `backend/app/api/v1/quality.py`
-(new). Tests: `backend/app/tests/signals/` (24 tests, 9 of them added by the review in
+Measured at commit `51426eb` (9 Dec 2026). Code: `backend/app/engines/scan.py`, `backend/app/engines/spikes.py`,
+`backend/app/engines/validate.py`, `backend/app/api/v1/signals.py` and `backend/app/api/v1/quality.py`.
+Tests: `backend/app/tests/signals/` (24 tests, 9 of them added by the review in
 `test_detector_prospectivity.py`). All data is SIMULATED; nothing here is clinical advice. Every number below was measured on
 the deterministic demo seed (`python -m app.db.seed_demo`, SIM_SEED default, sim date 9 Dec 2026) or on
 synthetic worlds in the tests. **An independent adversarial review (section 5.0) found two look-ahead
@@ -514,11 +514,11 @@ p_pooled < 0.001.
 
 ### 5.7 Runtime
 
-Measured while other agents were running test suites on the same machine, so absolute numbers are
+Measured while other test suites were running on the same machine, so absolute numbers are
 inflated. The back-to-back comparison below used the same load, the same seed and `--out` to a
 scratch folder:
 
-| | main tree (before this package) | depth/signals |
+| | before these changes | with these changes |
 |---|---|---|
 | seed wall time | 17.6 s | 20.2 s |
 | pipeline duration | 9.9 s | 13.7 s |
@@ -526,7 +526,7 @@ scratch folder:
 | spikes step | 0.06 s | 4.5 s |
 
 At session start, on a quieter machine, the original seed took 6.9 s. Review measurements
-(`build_seed` wall time, other agents' load unknown): 11.1 s at 21:31 with the leakage fixes, and
+(`build_seed` wall time, other load unknown): 11.1 s at 21:31 with the leakage fixes, and
 **8.2 s at 21:49 with all review fixes**, under the 15 s target in both. A spikes-only re-run on the seed database took 3.2-5.2 s in the
 ablation runs (with the forecast step it depends on).
 

@@ -1,17 +1,17 @@
-# Security (and platform efficiency): evidence for the judges
+# Security model and verification
 
-Branch `params/security` (from `574c525`), 9 Dec 2026. Every number below was **measured** in this worktree
-on Windows 11 (a loaded laptop, so timings are noisy; sizes are exact). Simulated data only. Commands to
+Measured at commit `407e737` (9 Dec 2026; independent review on 9-10 Dec, section 11). Every number below was
+**measured** on Windows 11 (a loaded laptop, so timings are noisy; sizes are exact). Simulated data only. Commands to
 reproduce everything are in [section 8](#8-how-to-reproduce).
 
-**Before this package** (commit `574c525`): argon2, JWT with expiry, RBAC and the audit chain already existed,
+**Before these changes** (commit `574c525`): argon2, JWT with expiry, RBAC and the audit chain already existed,
 but responses carried no security headers or CSP, CORS allowed every method/header with credentials, an
 unset `JWT_SECRET` fell back to a secret published in the repo, login had no attempt limit and answered
 unknown emails 50× faster than wrong passwords, request bodies were unbounded (except the 2 MB upload
 check after reading), nothing was compressed or cache-controlled, and the container ran as root.
 
 **Independent adversarial review** (9 Dec 23:35 to 00:50 IST, resumed 10 Dec 06:05 to 06:45 IST,
-[section 11](#11-independent-adversarial-review)): every measurement and scan below was re-run by a second agent,
+[section 11](#11-independent-adversarial-review)): every measurement and scan below was re-run by an independent reviewer,
 22 attack tests were added, and five real defects were fixed: parallel requests could get past the login limit
 (24 of 30 guesses went through, limit 10); parallel argon2 checks had no memory bound (+1.2 GiB peak for 20 at
 once, too much for a 512 MB host); every blocked guess at a demo account still ran a full argon2 check, so the
@@ -103,7 +103,7 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
   returned. A success clears the account's failures but not the IP's (an attacker cannot reset their IP
   budget by signing in to their own account).
 - **Demo stays one-click**: in `DEMO_MODE`, a demo account presented with its *published* password still
-  signs in during a lockout, so someone else's failures cannot lock judges out (there is no secret to guess).
+  signs in during a lockout, so someone else's failures cannot lock demo users out (there is no secret to guess).
   While blocked, the password is first compared with the published one (`hmac.compare_digest` on bytes); only
   that password goes on to argon2 (review fix: before, every blocked guess at a demo account ran argon2).
 - **Client IP**: socket peer by default; with `FORWARDED_FOR_HOPS=n` (n trusted proxies) the n-th address
@@ -232,7 +232,7 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 
 | Scan | Result | Gate |
 |---|---|---|
-| bandit 1.9.4 on `backend/app` (16.4 k LOC, tests reported separately) | 10 findings in application code: **1 HIGH** B701 (`engines/explain/render.py`, Jinja2 `autoescape=False`) **reviewed**: the templates produce plain text that React renders as text (there is no `dangerouslySetInnerHTML` in the SPA), so HTML escaping would only corrupt it; **9 LOW**: 8× B101 `assert` used for internal invariants (`db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py`) and 1× B105 for the published demo password (`db/demo_accounts.py`). 2 false positives in this package's files are marked `# nosec B105` with a reason (`"token_type": "bearer"`, the public placeholder constant). No B311 in application code (simulation randomness uses NumPy generators). Test code of all packages: 1,925 findings, 1,920 of them B101 (pytest `assert`), plus B105×2, B107×1, B311×1, B608×1 in test fixtures; 11 `# nosec` markers in the whole backend, all in this package's files: 2 in application code with the reason on the line, 9 on test fixture passwords, the secret-scan patterns and its fixed-argument `git` call | PASS (0 open HIGH/MEDIUM) |
+| bandit 1.9.4 on `backend/app` (16.4 k LOC, tests reported separately) | 10 findings in application code: **1 HIGH** B701 (`engines/explain/render.py`, Jinja2 `autoescape=False`) **reviewed**: the templates produce plain text that React renders as text (there is no `dangerouslySetInnerHTML` in the SPA), so HTML escaping would only corrupt it; **9 LOW**: 8× B101 `assert` used for internal invariants (`db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py`) and 1× B105 for the published demo password (`db/demo_accounts.py`). 2 false positives in the files changed here are marked `# nosec B105` with a reason (`"token_type": "bearer"`, the public placeholder constant). No B311 in application code (simulation randomness uses NumPy generators). Test code of all packages: 1,925 findings, 1,920 of them B101 (pytest `assert`), plus B105×2, B107×1, B311×1, B608×1 in test fixtures; 11 `# nosec` markers in the whole backend, all in the files changed here: 2 in application code with the reason on the line, 9 on test fixture passwords, the secret-scan patterns and its fixed-argument `git` call | PASS (0 open HIGH/MEDIUM) |
 | pip-audit 2.10.1 on `backend/requirements.txt` (`--no-deps --disable-pip`, the file is fully pinned) | **54 packages, 0 known vulnerabilities** | PASS |
 | npm audit `--omit=dev`, frontend | 65 production packages: **1 moderate** — `i18next` 25.10.10 < 26.3.4, GHSA-6jcc-5g8w-32mx (`deepExtend` DoS when merging untrusted resource bundles; MedRelay merges only its own bundled strings). Fix = major upgrade to 27.x (frontend owners). Including dev dependencies (305): 2 critical + 2 moderate, all in the test runner (`vitest` ≤ 4.1.10, `tinypool`, `@vitest/mocker`; fix: vitest 5.x) — never shipped (the runtime image has no Node) | PASS (no high/critical in production deps) |
 | npm audit `--omit=dev`, e2e | 1 production package (only dev deps exist), 0 vulnerabilities; including dev (5): 0 | PASS |
@@ -259,7 +259,7 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
   with all headers and the CSP active: **9 passed (5.4 min)** — demo flow steps 1-8 (approve, dispatch, receive,
   PDFs), admin and pharmacist page sweeps (no console errors), phone width, dark mode + Tamil (exercises the
   hash-allowed pre-paint script), map unmount, cancel, pharmacist/auditor RBAC.
-- ruff clean and mypy clean on every Python file of this package.
+- ruff clean and mypy clean on every Python file changed here.
 
 ## 7. Residual risks and honest limitations
 
@@ -354,7 +354,7 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 | `FORWARDED_FOR_HOPS` | 0 (image: 1) | trusted proxies appending to `X-Forwarded-For` |
 | `CORS_ORIGINS` | Vite dev origins (image: empty) | explicit cross-origin callers; empty = same-origin only |
 
-## 10. Follow-ups for other file owners (not changed by this package)
+## 10. Follow-ups outside the files changed here
 
 | File | Issue | Suggested fix |
 |---|---|---|
@@ -365,12 +365,10 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 | deployment (one Render Docker service from `render.yaml`) | the image listens on `$PORT` (Render sets it; default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`); `render.yaml` already generates `JWT_SECRET` | after the first deploy, compare a login's `X-Forwarded-For` chain with `FORWARDED_FOR_HOPS` and set it to match (section 7, items 3 and 11) |
 | `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names |
 | `e2e/tests/demo-flow.spec.ts` | every run rewrites tracked `docs/screenshots/*.png` | write to `test-results/` unless a flag asks for doc screenshots |
-| integration and publishing (integrator) | this branch starts at `574c525`, before the private plan PDF was untracked: `docs/MedRelay-Plan.pdf` is in this branch's tree and in its history (`3ccdedc`). The public GitHub repository has a filtered history without it (main-tree changelog, 10 Dec 06:19) | never push this branch as it is; merge it into the local main (the merge keeps the PDF deleted: a trial `git merge-tree` against `189680b` was clean) and publish through the same filtered path, or cherry-pick its commits onto the published history |
 
 ## 11. Independent adversarial review
 
-A second agent reviewed this package on 9 Dec from 23:35 to 00:50 IST, in the same worktree and branch, starting
-at `cd70724`. It tried to break each claim, re-ran each measurement and scan itself, and fixed what was really
+An independent reviewer checked these changes on 9 Dec from 23:35 to 00:50 IST. It tried to break each claim, re-ran each measurement and scan itself, and fixed what was really
 broken at the root. That pass was interrupted before it committed; the review was resumed on 10 Dec at 06:05 IST,
 which kept its changes after checking them, then added a second pass (11.4). The attacks are tests in
 `backend/app/tests/security/test_attack_scenarios.py` (22 tests: 20 from the first pass, 2 from the second).
@@ -421,7 +419,7 @@ which kept its changes after checking them, then added a second pass (11.4). The
 
 - The Docker image was not built (the engine was not running, again at 06:20 on 10 Dec; the WSL disk is missing).
 - The first pass's CSP sweep covers the frontend at `574c525`; the second pass ran it on a newer main-tree build
-  (11.4). Other agents are still changing the frontend, so rerun `csp_browser_check.mjs` after merging.
+  (11.4). Rerun `csp_browser_check.mjs` after frontend changes.
 - The existing Playwright e2e suite was not re-run by the reviewer (the builder's 9/9 stands as reported).
 
 ### 11.4 Second pass (10 Dec, 06:05 to 06:45 IST)
@@ -436,7 +434,7 @@ ruff and mypy clean), kept all of them. Then:
 
 Re-measured live (worktree code on 127.0.0.1:8221, fresh seed built in 2 min, no `JWT_SECRET`):
 
-- **CSP in a real browser on the newer SPA**: the main tree's `frontend/dist` (built 06:03 on 10 Dec by other agents;
+- **CSP in a real browser on the newer SPA**: the main tree's `frontend/dist` (built 06:03 on 10 Dec;
   it adds `/methodology` and `/data`) was copied to a scratch folder and served by this worktree's backend. The sweep
   (`csp_browser_check.mjs` with those 2 routes added) covered 17 routes (the login page with the demo one-click,
   15 pages, a 404 page):
