@@ -35,11 +35,12 @@ def test_demo_login_and_me(client: TestClient, db_session: Session) -> None:
     assert len(cards) == 6
 
 
-def test_pipeline_runs_with_missing_steps(db_session: Session) -> None:
+def test_pipeline_runs_on_an_empty_database(db_session: Session) -> None:
     from app.engines.pipeline import run_pipeline
 
     run = run_pipeline(db_session, trigger="test")
-    assert run.status in {"OK", "PARTIAL"}
+    assert run.status == "OK", run.steps  # PARTIAL would mean a step crashed
+    assert all(s["status"] == "ok" for s in run.steps), run.steps
     assert {s["name"] for s in run.steps} >= {"forecast", "risk"}
 
 
