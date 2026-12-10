@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { EmptyState, ErrorState } from '@/components/ui/states'
 import { formatNumber, formatPercent, formatShortDate, formatSignedPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { bandPath, C, isNum, linePath, niceMax, scale } from './svg'
+import { bandPath, CHART_COLORS, isNum, linePath, niceMax, scale } from './svg'
 
 export type SeriesKey = { facilityId: number; medicineId: number }
 
@@ -45,22 +45,22 @@ function FoldChart({ fold, yMax, lang }: { fold: BacktestFold; yMax: number; lan
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" aria-hidden>
         {[0, yMax / 2, yMax].map((v, i) => (
           <g key={i}>
-            <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={C.line} />
-            <text x={m.l - 4} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={C.muted}>
+            <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
+            <text x={m.l - 4} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={CHART_COLORS.muted}>
               {formatNumber(v, Number.isInteger(v) ? 0 : 1)}
             </text>
           </g>
         ))}
-        <path d={bandPath(xs, fold.p10.map(y), fold.p90.map(y))} fill={C.brand} fillOpacity={0.16} />
-        <path d={linePath(fold.naive.map((v, i) => [xs[i], y(v)]))} fill="none" stroke={C.muted} strokeWidth={1.5} strokeDasharray="4 3" />
-        <path d={linePath(fold.p50.map((v, i) => [xs[i], y(v)]))} fill="none" stroke={C.brand} strokeWidth={2} />
+        <path d={bandPath(xs, fold.p10.map(y), fold.p90.map(y))} fill={CHART_COLORS.brand} fillOpacity={0.16} />
+        <path d={linePath(fold.naive.map((v, i) => [xs[i], y(v)]))} fill="none" stroke={CHART_COLORS.muted} strokeWidth={1.5} strokeDasharray="4 3" />
+        <path d={linePath(fold.p50.map((v, i) => [xs[i], y(v)]))} fill="none" stroke={CHART_COLORS.brand} strokeWidth={2} />
         {fold.actual.map((v, i) => (
-          <circle key={i} cx={xs[i]} cy={y(v)} r={2.6} fill={C.ink} />
+          <circle key={i} cx={xs[i]} cy={y(v)} r={2.6} fill={CHART_COLORS.ink} />
         ))}
-        <text x={m.l} y={H - 6} fontSize={10} fill={C.muted}>
+        <text x={m.l} y={H - 6} fontSize={10} fill={CHART_COLORS.muted}>
           {from}
         </text>
-        <text x={W - m.r} y={H - 6} textAnchor="end" fontSize={10} fill={C.muted}>
+        <text x={W - m.r} y={H - 6} textAnchor="end" fontSize={10} fill={CHART_COLORS.muted}>
           {to}
         </text>
       </svg>

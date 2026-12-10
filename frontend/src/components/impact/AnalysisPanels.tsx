@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { ImpactOut, ImpactSensitivity, SensitivityRow } from '@/api/types'
-import { C, isNum, scale } from '@/components/models/svg'
+import { CHART_COLORS, isNum, scale } from '@/components/models/svg'
 import { Tabs } from '@/components/ui/tabs'
 import { formatINR, formatNumber } from '@/lib/format'
 import { replicationCount } from './kpis'
@@ -98,8 +98,8 @@ export function AttributionWaterfall({ data }: { data: ImpactOut }) {
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={aria}>
         {[0, max / 2, max].map((v, i) => (
           <g key={i}>
-            <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={C.line} />
-            <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={C.muted}>
+            <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
+            <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={CHART_COLORS.muted}>
               {formatNumber(v)}
             </text>
           </g>
@@ -109,23 +109,23 @@ export function AttributionWaterfall({ data }: { data: ImpactOut }) {
           const top = y(Math.max(s.from, s.to))
           const h = Math.max(2, Math.abs(y(s.from) - y(s.to)))
           const worse = s.kind === 'delta' && s.to > s.from
-          const fill = s.key === 'end' ? C.brand : s.kind === 'total' ? C.baseline : worse ? C.baseline : C.brandSoft
-          const stroke = s.kind === 'delta' ? (worse ? C.muted : C.brand) : 'none'
+          const fill = s.key === 'end' ? CHART_COLORS.brand : s.kind === 'total' ? CHART_COLORS.baseline : worse ? CHART_COLORS.baseline : CHART_COLORS.brandSoft
+          const stroke = s.kind === 'delta' ? (worse ? CHART_COLORS.muted : CHART_COLORS.brand) : 'none'
           const value = s.kind === 'total' ? formatNumber(s.to, 1) : signed(s.to - s.from)
           return (
             <g key={s.key}>
               <rect x={cx - bw / 2} y={top} width={bw} height={h} rx={3} fill={fill} stroke={stroke} strokeDasharray={worse ? '3 2' : undefined} />
               {i < steps.length - 1 && (
-                <line x1={cx + bw / 2} x2={cx + band - bw / 2} y1={y(s.to)} y2={y(s.to)} stroke={C.lineStrong} strokeDasharray="2 2" />
+                <line x1={cx + bw / 2} x2={cx + band - bw / 2} y1={y(s.to)} y2={y(s.to)} stroke={CHART_COLORS.lineStrong} strokeDasharray="2 2" />
               )}
-              <text x={cx} y={top - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={s.key === 'end' ? C.brandInk : C.ink}>
+              <text x={cx} y={top - 6} textAnchor="middle" fontSize={11} fontWeight={700} fill={s.key === 'end' ? CHART_COLORS.brandInk : CHART_COLORS.ink}>
                 {value}
               </text>
-              <text x={cx} y={H - m.b + 14} textAnchor="middle" fontSize={10} fill={C.muted}>
+              <text x={cx} y={H - m.b + 14} textAnchor="middle" fontSize={10} fill={CHART_COLORS.muted}>
                 {s.label}
               </text>
               {s.kind === 'delta' && n > 1 && isNum(s.ci?.ci95_low) && isNum(s.ci?.ci95_high) && (
-                <text x={cx} y={H - m.b + 27} textAnchor="middle" fontSize={9} fill={C.subtle}>
+                <text x={cx} y={H - m.b + 27} textAnchor="middle" fontSize={9} fill={CHART_COLORS.subtle}>
                   [{signed(s.ci.ci95_low)}, {signed(s.ci.ci95_high)}]
                 </text>
               )}
@@ -154,24 +154,24 @@ function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr'
       role="img"
       aria-label={t(mode === 'mr' ? 'impact.sens.medrelay' : 'impact.sens.gap')}
     >
-      {rows.map((_, i) => (i % 2 === 0 ? <rect key={`bg${i}`} x={0} y={m.t + i * rowH} width={W} height={rowH} fill={C.line} fillOpacity={0.25} /> : null))}
-      <line x1={x(0)} x2={x(0)} y1={m.t} y2={H - m.b} stroke={C.ink} />
+      {rows.map((_, i) => (i % 2 === 0 ? <rect key={`bg${i}`} x={0} y={m.t + i * rowH} width={W} height={rowH} fill={CHART_COLORS.line} fillOpacity={0.25} /> : null))}
+      <line x1={x(0)} x2={x(0)} y1={m.t} y2={H - m.b} stroke={CHART_COLORS.ink} />
       {[-ext, 0, ext].map((v, i) => (
-        <text key={i} x={x(v)} y={H - m.b + 15} textAnchor="middle" fontSize={11} fill={C.muted}>
+        <text key={i} x={x(v)} y={H - m.b + 15} textAnchor="middle" fontSize={11} fill={CHART_COLORS.muted}>
           {signed(v, 0)}
         </text>
       ))}
-      <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={C.subtle}>
+      <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle}>
         {t(mode === 'mr' ? 'impact.sens.axisMr' : 'impact.sens.axisGap', { base: formatNumber(base, 1) })}
       </text>
       {rows.map((r, i) => {
         const top = m.t + i * rowH
         return (
           <g key={r.parameter}>
-            <text x={m.l - 10} y={top + rowH / 2 - 6} textAnchor="end" fontSize={12} fontWeight={600} fill={C.ink}>
+            <text x={m.l - 10} y={top + rowH / 2 - 6} textAnchor="end" fontSize={12} fontWeight={600} fill={CHART_COLORS.ink}>
               {r.label.length > 38 ? `${r.label.slice(0, 37)}…` : r.label}
             </text>
-            <text x={m.l - 10} y={top + rowH / 2 + 10} textAnchor="end" fontSize={11} fill={C.muted}>
+            <text x={m.l - 10} y={top + rowH / 2 + 10} textAnchor="end" fontSize={11} fill={CHART_COLORS.muted}>
               {`${formatNumber(r.low.value, 2)} / ${formatNumber(r.baseline_value, 2)} / ${formatNumber(r.high.value, 2)} ${r.unit}`.trim()}
             </text>
             {(['low', 'high'] as const).map((e, j) => {
@@ -181,14 +181,14 @@ function TornadoChart({ rows, mode, base }: { rows: SensitivityRow[]; mode: 'mr'
               const cy = top + 8 + j * 16 + 6
               return (
                 <g key={e}>
-                  <rect x={x0} y={cy - 6} width={w} height={12} rx={2} fill={e === 'high' ? C.brand : C.baseline} />
+                  <rect x={x0} y={cy - 6} width={w} height={12} rx={2} fill={e === 'high' ? CHART_COLORS.brand : CHART_COLORS.baseline} />
                   <text
                     x={v >= 0 ? x0 + w + 5 : x0 - 5}
                     y={cy}
                     textAnchor={v >= 0 ? 'start' : 'end'}
                     dominantBaseline="central"
                     fontSize={11}
-                    fill={C.ink}
+                    fill={CHART_COLORS.ink}
                   >
                     {signed(v)}
                   </text>
@@ -228,7 +228,7 @@ export function SensitivityTornado({ s }: { s: ImpactSensitivity }) {
       <div id={`sens-panel-${mode}`} role="tabpanel" aria-labelledby={`sens-${mode}`}>
         <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
           <li className="inline-flex items-center gap-1.5">
-            <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: C.baseline }} aria-hidden />
+            <span className="inline-block h-2.5 w-4 rounded-sm" style={{ background: CHART_COLORS.baseline }} aria-hidden />
             {t('impact.sens.low')}
           </li>
           <li className="inline-flex items-center gap-1.5">

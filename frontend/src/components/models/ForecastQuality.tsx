@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import type { FvaSummary, ModelSeries, SelectionEval } from '@/api/types'
 import { formatNumber, formatPercent, formatSignedPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { C, isNum, scale } from './svg'
+import { CHART_COLORS, isNum, scale } from './svg'
 
 const LO = -50
 const HI = 80
@@ -42,8 +42,8 @@ export function FvaHistogram({ series, fva }: { series: ModelSeries[]; fva: FvaS
       <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={aria}>
         {[0, maxC / 2, maxC].map((v, i) => (
           <g key={i}>
-            <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={C.line} />
-            <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={C.muted}>
+            <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
+            <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={10} fill={CHART_COLORS.muted}>
               {formatNumber(v)}
             </text>
           </g>
@@ -54,22 +54,22 @@ export function FvaHistogram({ series, fva }: { series: ModelSeries[]; fva: FvaS
           const positive = edges[i] >= 0
           return (
             <g key={i}>
-              <rect x={x0} y={y(c)} width={w} height={Math.max(0, H - m.b - y(c))} rx={2} fill={positive ? C.brand : C.baseline} />
+              <rect x={x0} y={y(c)} width={w} height={Math.max(0, H - m.b - y(c))} rx={2} fill={positive ? CHART_COLORS.brand : CHART_COLORS.baseline} />
               {c > 0 && (
-                <text x={x0 + w / 2} y={y(c) - 4} textAnchor="middle" fontSize={10} fill={positive ? C.brandInk : C.muted}>
+                <text x={x0 + w / 2} y={y(c) - 4} textAnchor="middle" fontSize={10} fill={positive ? CHART_COLORS.brandInk : CHART_COLORS.muted}>
                   {c}
                 </text>
               )}
             </g>
           )
         })}
-        <line x1={x(0)} x2={x(0)} y1={m.t - 6} y2={H - m.b} stroke={C.ink} strokeWidth={1.5} />
+        <line x1={x(0)} x2={x(0)} y1={m.t - 6} y2={H - m.b} stroke={CHART_COLORS.ink} strokeWidth={1.5} />
         {[LO, -20, 0, 20, 50, HI].map((v) => (
-          <text key={v} x={x(v)} y={H - m.b + 14} textAnchor="middle" fontSize={10} fill={C.muted}>
+          <text key={v} x={x(v)} y={H - m.b + 14} textAnchor="middle" fontSize={10} fill={CHART_COLORS.muted}>
             {v === LO ? `≤${v + STEP}` : v === HI ? `≥${v - STEP}` : v}
           </text>
         ))}
-        <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={C.subtle}>
+        <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle}>
           {t('models.fva.axis')}
         </text>
       </svg>
@@ -139,7 +139,7 @@ export function NestedSelection({ evalData }: { evalData: SelectionEval }) {
               <span className="block h-2.5 rounded-full bg-surface-2" aria-hidden>
                 <span
                   className="block h-2.5 rounded-full"
-                  style={{ width: `${(r.value / max) * 100}%`, background: isProd ? C.brand : C.baseline }}
+                  style={{ width: `${(r.value / max) * 100}%`, background: isProd ? CHART_COLORS.brand : CHART_COLORS.baseline }}
                 />
               </span>
             </li>

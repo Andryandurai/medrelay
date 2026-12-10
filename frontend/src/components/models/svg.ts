@@ -41,7 +41,7 @@ export function niceMax(v: number): number {
 export const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
 
 /** Chart colours (tokens only; risk colours are never used for these neutral measures). */
-export const C = {
+export const CHART_COLORS = {
   brand: 'var(--mr-brand)',
   brandInk: 'var(--mr-brand-ink)',
   brandSoft: 'var(--mr-brand-soft)',

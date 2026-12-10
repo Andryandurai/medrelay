@@ -5,7 +5,7 @@ import { create } from 'zustand'
 import i18n from '@/i18n'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { api, setAuthBridge } from '@/api/client'
-import type { DemoAccount, LoginOut, User } from '@/api/types'
+import type { DemoAccount, LoginOut, Permission, User } from '@/api/types'
 
 export type AuthState = {
   token: string | null
@@ -70,12 +70,12 @@ setAuthBridge({
   },
 })
 
-export function hasPermission(user: User | null | undefined, permission: string): boolean {
+export function hasPermission(user: User | null | undefined, permission: Permission): boolean {
   return !!user?.permissions?.includes(permission)
 }
 
 /** True when the signed-in user holds `permission` (e.g. "proposal:approve"). */
-export function useCan(permission: string): boolean {
+export function useCan(permission: Permission): boolean {
   return useAuth((s) => hasPermission(s.user, permission))
 }
 

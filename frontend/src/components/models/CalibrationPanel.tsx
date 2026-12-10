@@ -14,7 +14,7 @@ import { TOUR_IDS } from '@/components/tour/steps'
 import { Select } from '@/components/ui/select'
 import { Tabs } from '@/components/ui/tabs'
 import { formatPercent } from '@/lib/format'
-import { C, isNum, linePath, scale } from './svg'
+import { CHART_COLORS, isNum, linePath, scale } from './svg'
 
 const qLabel = (q: number) => `P${Math.round(q * 100)}`
 
@@ -29,25 +29,25 @@ function Reliability({ points }: { points: CalibrationPoint[] }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="mx-auto h-auto w-full max-w-[24rem]" role="img" aria-label={t('models.cal.byQuantile')}>
       {[0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => (
         <g key={v}>
-          <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={C.line} />
-          <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={11} fill={C.muted}>
+          <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
+          <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={11} fill={CHART_COLORS.muted}>
             {formatPercent(v)}
           </text>
         </g>
       ))}
       {[0.1, 0.5, 0.9].map((v) => (
-        <text key={v} x={x(v)} y={H - m.b + 16} textAnchor="middle" fontSize={11} fill={C.muted}>
+        <text key={v} x={x(v)} y={H - m.b + 16} textAnchor="middle" fontSize={11} fill={CHART_COLORS.muted}>
           {qLabel(v)}
         </text>
       ))}
-      <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={C.subtle}>
+      <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle}>
         {t('models.cal.nominal')}
       </text>
-      <text x={10} y={(m.t + H - m.b) / 2} textAnchor="middle" fontSize={11} fill={C.subtle} transform={`rotate(-90 10 ${(m.t + H - m.b) / 2})`}>
+      <text x={10} y={(m.t + H - m.b) / 2} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle} transform={`rotate(-90 10 ${(m.t + H - m.b) / 2})`}>
         {t('models.cal.observed')}
       </text>
       {/* perfect calibration */}
-      <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke={C.lineStrong} strokeDasharray="4 4" />
+      <line x1={x(0)} y1={y(0)} x2={x(1)} y2={y(1)} stroke={CHART_COLORS.lineStrong} strokeDasharray="4 4" />
       {points.map((p) => {
         const b = p.observed_before
         const a = p.observed_after
@@ -55,10 +55,10 @@ function Reliability({ points }: { points: CalibrationPoint[] }) {
         return (
           <g key={p.q}>
             {isNum(b) && isNum(a) && Math.abs(a - b) > 0.002 && (
-              <line x1={cx} x2={cx} y1={y(b)} y2={y(a)} stroke={C.brand} strokeWidth={2} strokeOpacity={0.5} />
+              <line x1={cx} x2={cx} y1={y(b)} y2={y(a)} stroke={CHART_COLORS.brand} strokeWidth={2} strokeOpacity={0.5} />
             )}
-            {isNum(b) && <circle cx={cx} cy={y(b)} r={6} fill={C.surface} stroke={C.muted} strokeWidth={2} />}
-            {isNum(a) && <circle cx={cx} cy={y(a)} r={4.5} fill={C.brand} />}
+            {isNum(b) && <circle cx={cx} cy={y(b)} r={6} fill={CHART_COLORS.surface} stroke={CHART_COLORS.muted} strokeWidth={2} />}
+            {isNum(a) && <circle cx={cx} cy={y(a)} r={4.5} fill={CHART_COLORS.brand} />}
             {isNum(a) && (
               <text
                 x={p.nominal > 0.7 ? cx - 10 : cx + 10}
@@ -67,7 +67,7 @@ function Reliability({ points }: { points: CalibrationPoint[] }) {
                 dominantBaseline="central"
                 fontSize={11}
                 fontWeight={600}
-                fill={C.brandInk}
+                fill={CHART_COLORS.brandInk}
               >
                 {formatPercent(a, 1)}
               </text>
@@ -95,38 +95,38 @@ function LeadChart({ rows }: { rows: CalibrationOut['by_lead'] }) {
     <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={t('models.cal.byLead')}>
       {[0, 0.2, 0.4, 0.6, 0.8, 1].map((v) => (
         <g key={v}>
-          <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={C.line} />
-          <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={11} fill={C.muted}>
+          <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.line} />
+          <text x={m.l - 6} y={y(v)} textAnchor="end" dominantBaseline="central" fontSize={11} fill={CHART_COLORS.muted}>
             {formatPercent(v)}
           </text>
         </g>
       ))}
       {[0.1, 0.9].map((v) => (
-        <line key={v} x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={C.lineStrong} strokeDasharray="4 4" />
+        <line key={v} x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} stroke={CHART_COLORS.lineStrong} strokeDasharray="4 4" />
       ))}
       {[1, 7, 14].filter((d) => d <= maxLead).map((d) => (
-        <text key={d} x={x(d)} y={H - m.b + 16} textAnchor="middle" fontSize={11} fill={C.muted}>
+        <text key={d} x={x(d)} y={H - m.b + 16} textAnchor="middle" fontSize={11} fill={CHART_COLORS.muted}>
           {d}
         </text>
       ))}
-      <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={C.subtle}>
+      <text x={(m.l + W - m.r) / 2} y={H - 4} textAnchor="middle" fontSize={11} fill={CHART_COLORS.subtle}>
         {t('models.cal.leadAxis')}
       </text>
-      <path d={linePath(p10)} fill="none" stroke={C.muted} strokeWidth={2} />
-      <path d={linePath(p90)} fill="none" stroke={C.brand} strokeWidth={2.5} />
+      <path d={linePath(p10)} fill="none" stroke={CHART_COLORS.muted} strokeWidth={2} />
+      <path d={linePath(p90)} fill="none" stroke={CHART_COLORS.brand} strokeWidth={2.5} />
       {p90.map(([cx, cy], i) => (
-        <circle key={`a${i}`} cx={cx} cy={cy} r={2.5} fill={C.brand} />
+        <circle key={`a${i}`} cx={cx} cy={cy} r={2.5} fill={CHART_COLORS.brand} />
       ))}
       {p10.map(([cx, cy], i) => (
-        <circle key={`b${i}`} cx={cx} cy={cy} r={2.5} fill={C.muted} />
+        <circle key={`b${i}`} cx={cx} cy={cy} r={2.5} fill={CHART_COLORS.muted} />
       ))}
       {last90 && (
-        <text x={last90[0] + 6} y={last90[1]} dominantBaseline="central" fontSize={11} fontWeight={700} fill={C.brandInk}>
+        <text x={last90[0] + 6} y={last90[1]} dominantBaseline="central" fontSize={11} fontWeight={700} fill={CHART_COLORS.brandInk}>
           P90
         </text>
       )}
       {last10 && (
-        <text x={last10[0] + 6} y={last10[1]} dominantBaseline="central" fontSize={11} fontWeight={600} fill={C.muted}>
+        <text x={last10[0] + 6} y={last10[1]} dominantBaseline="central" fontSize={11} fontWeight={600} fill={CHART_COLORS.muted}>
           P10
         </text>
       )}
