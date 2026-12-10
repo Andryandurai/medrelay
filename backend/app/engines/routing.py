@@ -262,15 +262,14 @@ def dedicated_trip(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job],
     return best
 
 
-def prescreen(job: Job, ji: int, vans: Sequence[Van], jobs: Sequence[Job], legs: Mapping[tuple[int, int], Leg],
-              cost: CostModel, rp: RoutingParams) -> str | None:
+def prescreen(job: Job, vans: Sequence[Van]) -> str | None:
     """Structural reasons no vehicle can ever carry the transfer (None otherwise). Road, shift and cold-box
     problems are NOT decided here: inside a bundle a closed direct road can be bypassed through another
     stop, so the solver decides and drop_reason() explains what it could not place."""
     typed = [v for v in vans if v.cold_chain or not job.cold_chain]
     if not typed:
         return "NO_COLD_CHAIN_VAN"
-    if not [v for v in typed if job.qty <= v.capacity]:
+    if not any(job.qty <= v.capacity for v in typed):
         return "OVER_CAPACITY"
     return None
 
@@ -614,7 +613,7 @@ def _prescreen_all(pi: _Instance) -> tuple[list[int], list[tuple[int, str]]]:
     unassigned: list[tuple[int, str]] = []
     idx: list[int] = []
     for ji, job in enumerate(pi.jobs):
-        why = prescreen(job, ji, pi.vans, pi.jobs, pi.legs, pi.cost, pi.rp)
+        why = prescreen(job, pi.vans)
         if why is None:
             idx.append(ji)
         else:

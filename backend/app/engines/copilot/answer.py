@@ -427,7 +427,7 @@ def _say_need(a: Answer, near: int, mid: int, med: dict[str, Any] | None) -> Non
         a.risk_card(r)
 
 
-def _say_proposal(a: Answer, mid: int, near: int, from_ids: list[int], med: dict[str, Any] | None) -> None:
+def _say_proposal(a: Answer, mid: int, near: int, from_ids: list[int]) -> None:
     """The latest transfer proposal of the medicine to the receiver (from the named donor, if any)."""
     props = T.call(a.ctx, "list_proposals", medicine_id=mid, to_facility_id=near,
                    from_facility_id=from_ids[0] if from_ids else None)
@@ -491,7 +491,7 @@ def handle_availability(a: Answer) -> None:
         a.say("avail_none", med=a.mname(med))
     if from_ids and not any(x["facility"]["id"] == from_ids[0] for x in items):
         a.say("avail_donor_none", fac=a.fname(ctx.fac(from_ids[0])), med=a.mname(med))
-    _say_proposal(a, mid, near, from_ids, med)
+    _say_proposal(a, mid, near, from_ids)
     a.suggest("s_props", med=a.mname(med))
 
 

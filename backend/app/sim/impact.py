@@ -724,10 +724,6 @@ def _run_jobs(jobs: list[Job]) -> list[dict[str, Any]]:
     return [r for r in out if r is not None]
 
 
-def _kpis(r: dict[str, Any]) -> dict[str, float]:
-    return {k: r[k] for k in KPI_KEYS}
-
-
 # ---------------------------------------------------------------- statistics
 
 

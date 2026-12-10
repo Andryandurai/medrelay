@@ -33,7 +33,6 @@ from typing import Any
 
 import numpy as np
 
-QUANTILES = (0.1, 0.5, 0.9)
 CRPS_TAUS = tuple(round(0.1 * k, 1) for k in range(1, 10))
 EPS = 1e-9
 

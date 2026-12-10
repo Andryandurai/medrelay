@@ -13,9 +13,6 @@ from __future__ import annotations
 
 import re
 
-INTENTS = ("availability", "risk", "proposals", "expiry", "procurement", "briefing", "explain",
-           "search_medicine", "clinical", "help")
-
 # Tie-break order when two intents score the same (more specific first).
 INTENT_PRIORITY = {name: i for i, name in enumerate(
     ("clinical", "explain", "availability", "expiry", "procurement", "proposals", "briefing", "risk",

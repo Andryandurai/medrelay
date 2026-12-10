@@ -455,7 +455,7 @@ def _narrow_medicine(m: Mention, norm: str, toks: list[Token], cat: Catalogue) -
 GIVE_VERBS = {"send", "sends", "give", "gives", "spare", "share", "lend", "supply", "transfer", "donate"}
 
 
-def _role(toks: list[Token], m: Mention, norm: str) -> str | None:
+def _role(toks: list[Token], m: Mention) -> str | None:
     before = [t.text for t in toks[max(0, m.start - 2):m.start]]
     if m.end < len(toks) and toks[m.end].text in GIVE_VERBS:
         return "from"
@@ -612,7 +612,7 @@ def parse(question: str, cat: Catalogue, lang: str = "en") -> Parse:
         if m.kind == "facility":
             if m.ids[0] not in seen_f:
                 seen_f.add(m.ids[0])
-                m.role = _role(toks, m, norm)
+                m.role = _role(toks, m)
                 p.facilities.append(m)
         else:
             ids = _narrow_medicine(m, norm, toks, cat)
