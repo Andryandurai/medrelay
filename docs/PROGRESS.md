@@ -41,7 +41,7 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 - 10:20 the Claude Code session ended and stopped the first build agents (≈2.5 h lost);
   restarted on C: at 12:55. Keep the VS Code session open while agents run.
 - 14:02 the session ended again, stopping the integration agents; relaunched 18:31 (17:00 deadline passed).
-- 12:45 project moved from `F:\MedRelay` (exFAT) to `C:\Users\Andry\Projects\medrelay`.
+- 12:45 project moved from an exFAT drive to an NTFS drive.
 
 ## Build approach
 Multi-agent: foundation (shared schema/contract) written first, then parallel vertical slices with

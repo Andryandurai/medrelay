@@ -2,7 +2,7 @@
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | Project lives in `C:\Users\Andry\Projects\medrelay` (plan 1.1); moved from F: (exFAT) at 12:45. | NTFS: git ownership checks and reliable venv/node tooling. |
+| D1 | The project lives on an NTFS drive (plan 1.1); moved from an exFAT drive at 12:45. | NTFS: git ownership checks and reliable venv/node tooling. |
 | D2 | Forecasting uses in-house numpy implementations (Croston-SBA, TSB, Holt-Winters/ETS with weekly seasonality, seasonal-naïve baseline) instead of `statsforecast`. | Plan 6.1 fallback: avoids numba compile / first-run delays in the Cloud Run build; everything is pre-computed at image build anyway. |
 | D3 | Pinned deps via `uv pip compile` → `backend/requirements.txt` + `requirements-dev.txt` (pyproject holds tool config). | Reproducible installs on Windows and in the container. |
 | D4 | One table `transfer_proposals` holds both proposals and the transfers they become (status lifecycle of plan 4.2, plus SUPERSEDED for engine proposals replaced by a newer run). | One id from proposal to receipt; simpler API and audit. |

@@ -3,6 +3,20 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 11:18–11:40 — Pre-publish steps: strict CSP, assistant guide, challenge title, history docs
+- SEC-5 (`1c95706`): the network-map chevron turns with an SVG `transform` attribute instead of an inline style,
+  so the SPA policy drops `style-src-attr 'unsafe-inline'` and has no `'unsafe-inline'` at all. Same geometry at
+  every angle in Edge. New tests pin the policy and the chevron markup; `csp_browser_check.mjs` on a fresh backend:
+  17 routes, 0 CSP violations, 0 console errors, 0 page errors.
+- `CLAUDE.md` is now a short guide for coding assistants (product rules, code map, links to README, ARCHITECTURE,
+  CONTRIBUTING and API docs); machine-specific notes live in the git-ignored `CLAUDE.local.md`.
+- README names the challenge by its full title: "The Last-Mile Healthcare Crisis: Preventing Essential Medicine
+  Stockouts Before They Happen".
+- History docs (`CHANGELOG.md`, `DECISIONS.md`, `PROGRESS.md`): local folder paths, internal run ids and
+  competition scores removed; every entry is kept.
+- No Dependabot config: the repository keeps a single branch (`main`), and Dependabot would open update branches.
+  Dependencies stay pinned, and CI audits them on every push (`pip-audit`, `npm audit`).
+
 ## 10 Dec 10:38–11:15 — Final pass: lint gates, formatting, accessibility, full verification (not pushed)
 - Gates (`69a4125`, `7394d3d`, 10:40–10:44): ruff now enforces C901 (complexity at most 15) and D100/D101/D104
   (google convention); `sim/history.py::generate` keeps a reasoned `noqa: C901` (one RNG stream for all 365 days);
@@ -120,7 +134,8 @@ Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status live
 - Held from GitHub until the attempt-2 decision (side-by-side judge panel).
 
 ## 10 Dec 07:28 — Submission #1 evaluated; code-quality wave started
-- Submitted: GitHub `0dac3a4` + Render https://medrelay-4rir.onrender.com. Attempt 1 of 2.
+- Submitted: GitHub `0dac3a4` + Render https://medrelay-4rir.onrender.com. Attempt 1 of 2. The per-parameter
+  breakdown showed code quality as the area with the most room to improve.
 - Pushes are held until the plan for attempt 2 is verified. Started a read-only code-quality audit (backend, frontend,
   repo hygiene) → an internal plan (kept local); then behaviour-preserving refactors, full verification and a side-by-side
   judge panel (current vs improved) before deciding on attempt 2.
@@ -161,7 +176,7 @@ Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status live
   judge panel, then submission #1.
 
 ## 23:07 — Local preview running; two-submission plan
-- Clean preview of the committed state (`38c22ca`) in worktree `C:\Users\Andry\Projects\medrelay-preview` (frontend
+- Clean preview of the committed state (`38c22ca`) in a separate git worktree (frontend
   built there, seed copied), served at **http://127.0.0.1:8090** (health OK, 29 routers, demo login OK).
 - The event allows two submissions: #1 in the morning of 10 Dec, #2 by ~16:30 after reading the score breakdown.
 
@@ -185,7 +200,7 @@ Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status live
 - From the organisers' sample video: H2S "AI Evaluation Score" /100 over **Code Quality, Security, Efficiency, Testing,
   Accessibility, Google Services, Problem Statement Alignment**. The submission form's deployed link is a **Cloud Run
   URL (required)**; the LinkedIn field accepts a profile URL.
-- Registered router name `google` (commit `93136f4`). Workflow `medrelay-google-services` (run `wf_7da83500-ee0`) in worktree
+- Registered router name `google` (commit `93136f4`). Workflow `medrelay-google-services` in worktree
   `medrelay-params/google` (branch `params/google`): shared Gemini client (retries, circuit breaker, usage counts),
   guarded Gemini translation (Tamil/Hindi), Gemini-embeddings fallback for the copilot, `GET /google/status`,
   Cloud Run configs (`cloudbuild.yaml`, `deploy/cloudrun/service.yaml`, scale-to-zero `scripts/deploy.ps1`),
@@ -204,7 +219,7 @@ Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status live
 
 ## 22:34 — Judging parameters: plan and backend wave (user: code quality, security, efficiency, testing, accessibility, problem statement)
 - Tools pinned in `backend/requirements-dev.*`: bandit 1.9.4, pip-audit 2.10.1, coverage 7.18.0, pytest-cov 7.1.0 (commit `574c525`).
-- Workflow `medrelay-params-backend` (run `wf_9840ff13-e98`) in worktrees `C:\Users\Andry\Projects\medrelay-params\<pkg>`
+- Workflow `medrelay-params-backend` in separate git worktrees
   (branches `params/<pkg>`), each built then adversarially reviewed:
   - **security**: JWT secret policy + iss/aud, login rate limiting, CSP and security headers verified against the real SPA,
     request limits, safe 500s, gzip + immutable asset caching, non-root container (uid 1000), bandit / pip-audit / npm audit /
@@ -218,7 +233,7 @@ Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status live
   Vitest coverage, bundle efficiency, CSP check), then a **multi-agent judge panel** (one judge per parameter), fixes,
   and the README written + fact-checked before publishing.
 
-## 22:04 — Depth surfacing + final review started (workflow `medrelay-depth-surface`, run `wf_58acb2b8-fd1`)
+## 22:04 — Depth surfacing + final review started (workflow `medrelay-depth-surface`)
 - Shared step (types/hooks for every depth endpoint, `/methodology` and `/data` routes, Trace drawer, copilot
   launcher, 2 new judge-tour steps) → five page agents in parallel: **learn** (Models calibration + backtest viewer +
   outbreak method comparison, Methodology "How it works", honest Impact vs both baselines with intervals),
@@ -280,7 +295,7 @@ formulas, endpoints and honest results per package: `docs/depth/{forecast,signal
 - Foundation commit `b01b6c5`: new tables `forecast_eval`, `data_quality_issues`, `proposal_alternatives`,
   `audit_chain`, `upload_batches`, `copilot_log` (new tables only, so existing DB files keep working); pruning of
   run-tagged tables; router names routing/whatif/trace/methodology/signals/quality registered.
-- Six isolated git worktrees `C:\Users\Andry\Projects\medrelay-depth\<pkg>` (branches `depth/<pkg>`), each built by
+- Six isolated git worktrees (branches `depth/<pkg>`), each built by
   one agent then reviewed adversarially by another (workflow `medrelay-depth-wave`):
   - **forecast**: pinball loss, CRPS, calibration (conformal adjustment), automatic model selection, FVA, backtest viewer API.
   - **signals**: Kulldorff space-time scan statistic + CUSUM/EWMA, precision/recall/detection delay vs ground truth, data-quality issues + trust score.
@@ -291,11 +306,11 @@ formulas, endpoints and honest results per package: `docs/depth/{forecast,signal
 - Branches are merged into `main` after review; the frontend surfaces them in a following wave.
 
 ## 20:37 — UI implementation resumed (user request)
-- Resumed `medrelay-ui-implement` (run `wf_3267f505-a55`): PKG-A reused from cache; PKG-B/C/D continue from their
+- Resumed `medrelay-ui-implement`: PKG-A reused from cache; PKG-B/C/D continue from their
   partial changes (66 files in the working tree), then the verifier runs tests, E2E and retakes screenshots.
 
 ## 19:56 — UI implementation paused (user request)
-- Stopped workflow `medrelay-ui-implement` (run `wf_3267f505-a55`). PKG-A (shell, tokens, shared components,
+- Stopped workflow `medrelay-ui-implement`. PKG-A (shell, tokens, shared components,
   judge tour, Ctrl+K) had finished; PKG-B/C/D were mid-way. Their partial, uncommitted frontend changes are kept
   in the working tree (not committed: the build may be mid-edit). Resume continues from them.
 
@@ -400,14 +415,14 @@ tests). Quality gate: **230 backend tests pass**, ruff clean (7 auto-fixes), **f
   frontend chain (`fe-core` → `fe-command`, `fe-workflow`, `fe-insight` → `fe-verify`).
   Agents continue from the partial files of the interrupted 10:04 run.
 
-## 12:45 — Project moved from `F:\MedRelay` to `C:\Users\Andry\Projects\medrelay`
-- Copied all files and git history (F: is exFAT: git ownership errors and slow tooling).
+## 12:45 — Project moved from an exFAT drive to an NTFS drive
+- Copied all files and git history (exFAT caused git ownership errors and slow tooling).
 - Recreated the Python 3.11.9 venv from `backend/requirements*.txt`; installed frontend packages
   (234 packages) and generated `frontend/package-lock.json`.
 - Verified: all backend code compiles; foundation tests pass; git history intact.
 - Commits `b1e51ab` (platform files + partial slice work) and `452b610` (move recorded in
   `DECISIONS.md` D1; added `.gitattributes` to keep LF line endings).
-- Emptied `F:\MedRelay`, leaving only a `CLAUDE.md` / `MOVED-TO-C.md` pointer to the new folder.
+- Emptied the old folder, leaving only a pointer file to the new location.
 
 ## 10:20 — Build agents interrupted
 - The Claude Code session ended at about 10:20, stopping the 10:04 build agents mid-task. Their
