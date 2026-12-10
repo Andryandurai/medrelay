@@ -200,7 +200,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
         }
     if rows:
         s.execute(insert(Surplus), rows)
-    ctx.cache["surplus"] = cache
     return {
         "series": len(cache),
         "rows": len(rows),

@@ -2,8 +2,6 @@
 
 Outputs:
   ctx.cache["stale_facilities"]  set of facility ids whose data is older than params.stale_after_days
-  ctx.cache["freshness_days"]    {facility_id: days since last data update (None = never)}
-  ctx.cache["data_quality"]      dict of counters (also returned as the step summary)
   data_quality_issues rows       one row per anomaly (run_id, facility, medicine, kind, severity, details)
 
 Detectors (all vectorised; HIGH = the numbers cannot be right, MEDIUM = probably wrong, LOW = check):
@@ -254,8 +252,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
     days, stale = freshness(ctx.session, ctx.sim_date, ctx.params)
     flags = quality_flags(ctx.session, ctx.sim_date)
     ctx.cache["stale_facilities"] = stale
-    ctx.cache["freshness_days"] = days
-    ctx.cache["data_quality"] = flags
     issues = (ledger_issues(ctx.session, ctx.sim_date) + consumption_issues(ctx.session, ctx.sim_date)
               + batch_issues(ctx.session) + freshness_issues(days, stale, int(ctx.params.stale_after_days)))
     for key in ("future_dated_batches", "future_dated_consumption_rows", "future_dated_ledger_rows"):
@@ -276,7 +272,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
     if kept:
         ctx.session.execute(insert(DataQualityIssue), [{"run_id": ctx.run_id, **i} for i in kept])
     scores = trust_scores(issues, sorted(days))
-    ctx.cache["trust_scores"] = scores
     return {
         "facilities": len(days),
         "stale_facilities": len(stale),

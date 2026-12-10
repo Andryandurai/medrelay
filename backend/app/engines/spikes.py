@@ -351,8 +351,6 @@ def run_step(ctx: Any) -> dict[str, Any]:
         s.execute(insert(Signal), [{"run_id": ctx.run_id, **sig} for sig in signals])
     sel = evals[selected] if has_eval else evaluate(
         rule_outbreaks, events, hist.date_at(g_first) if g_spike.shape[1] else ctx.sim_date, hist.end)
-    ctx.cache["signals"] = signals
-    ctx.cache["signal_eval"] = {"methods": table, "selected": selected}
     return {
         "spikes": sum(1 for x in signals if x["kind"] == "SPIKE"),
         "outbreaks": sum(1 for x in signals if x["kind"] == "OUTBREAK"),

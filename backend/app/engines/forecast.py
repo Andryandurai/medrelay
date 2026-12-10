@@ -668,9 +668,6 @@ def ensure_forecasts(ctx: Any) -> ForecastBundle:
 
 def _publish(ctx: Any, bundle: ForecastBundle) -> None:
     ctx.cache["forecast_bundle"] = bundle
-    ctx.cache["forecast"] = bundle.series
-    ctx.cache["forecast_dates"] = bundle.dates
-    ctx.cache["history"] = bundle.history
 
 
 def _r(x: float | None, nd: int = 4) -> float | None:

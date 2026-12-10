@@ -245,6 +245,5 @@ def run_step(ctx: Any) -> dict[str, Any]:
         out[key] = {k: v for k, v in row.items() if k not in ("run_id", "projected_stock")}
     if rows:
         s.execute(insert(StockoutRisk), rows)
-    ctx.cache["risk"] = out
     return {"series": len(rows), "levels": counts, "paths": paths, "horizon_days": H,
             "warehouse_series": sum(1 for (f, _m) in out if facilities[f].type == "WAREHOUSE")}
