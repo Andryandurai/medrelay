@@ -6,10 +6,15 @@ in [`docs/engines/`](engines/) show full request and response examples.
 
 - **Format.** All responses are JSON unless noted. Dates are ISO `YYYY-MM-DD` **simulated** dates; money is INR
   (simulated). Every number shown in the UI comes from these endpoints (no hard-coding).
-- **Auth.** `Authorization: Bearer <token>` from `POST /auth/login`.
+- **Auth.** `Authorization: Bearer <token>` from `POST /auth/login`. A demo account's token is refused with 401
+  ("Demo accounts are disabled") once `DEMO_MODE` is off.
 - **Errors.** `{ "detail": string }` with 401 (not signed in), 403 (forbidden), 404, 409 (invalid state transition or
-  failed constraint), 413 (request body above 3 MB), 422 (validation) and 429 (too many failed sign-ins, with
-  `Retry-After`). Unhandled errors return 500 `{"detail": "Internal error"}` without internals.
+  failed constraint; a transfer action that lost a race with another one; a simulation write while another one
+  runs), 413 (request body above 3 MB), 422 (validation, including ids outside 1..2^63-1, quantities, text lengths
+  and list limits above their bounds, and non-finite numbers) and 429 (too many failed sign-ins, or more than 30
+  copilot questions per user and minute, with `Retry-After`). Unhandled errors return 500
+  `{"detail": "Internal error"}` without internals.
+- **OpenAPI.** Every operation has a unique id; `HEAD /health` answers like `GET` but is not listed in the schema.
 - **Roles.** `ADMIN | OFFICER | PHARMACIST | WAREHOUSE | AUDITOR`. Permission strings come from
   `/auth/me.permissions` (see `backend/app/core/rbac.py`): `proposal:approve`, `proposal:approve_any`,
   `proposal:reject`, `proposal:edit`, `proposal:create`, `transfer:dispatch`, `transfer:receive`,
@@ -46,7 +51,7 @@ type User = { id; email; name; title; role; facility_id: number|null; facility_n
 | Method | Path | Body / query | Response |
 |---|---|---|---|
 | GET | `/facilities` | | `FacilitySummary[]` |
-| GET | `/facilities/{id}` | | `FacilitySummary & {inventory: InventoryRow[]}` |
+| GET | `/facilities/{id}` | | `FacilitySummary & {inventory: InventoryRow[]}`; pharmacists get 403 for any other id, so the answer does not reveal which ids exist |
 | GET | `/medicines` | | `Medicine[]` |
 | PATCH | `/medicines/{id}` | perm `medicine:edit`, `{ved_class}` | `Medicine` |
 | GET | `/inventory?facility_id=&medicine_id=` | | `InventoryRow[]` |
@@ -72,7 +77,7 @@ type AvailabilityRow = { facility: FacilityRef; shareable_units: number; on_hand
 ## Engine runs, forecast and risk
 | Method | Path | Body / query | Response |
 |---|---|---|---|
-| POST | `/engine/recompute` | perm `engine:recompute` | `EngineRun` |
+| POST | `/engine/recompute` | perm `engine:recompute` | `EngineRun`; 409 while another simulation write runs |
 | GET | `/engine/runs?limit=20` | | `EngineRun[]` |
 | GET | `/forecasts/{facility_id}/{medicine_id}` | `history_days=120` | `ForecastOut` |
 | GET | `/risks` | `level=&facility_id=&medicine_id=&limit=`; `level` accepts a comma list (e.g. `CRITICAL,HIGH`) | `RiskRow[]` sorted by `sort_score` desc |
@@ -201,16 +206,16 @@ type DashboardOut = { sim_date; run_id; kpis: { facilities_at_risk: number; crit
 ## Copilot
 | Method | Path | Body / query | Response |
 |---|---|---|---|
-| POST | `/copilot/ask` | `{question, lang}` (lang `en` or `ta`) | the answer text with its method (`RULES` or `LLM`), cards, suggestions and the tools used, each scoped to the caller's role and facility (`docs/engines/copilot.md`) |
+| POST | `/copilot/ask` | `{question, lang}` (lang `en` or `ta`); 429 + `Retry-After` above 30 questions per user and minute | the answer text with its method (`RULES` or `LLM`), cards, suggestions and the tools used, each scoped to the caller's role and facility (`docs/engines/copilot.md`) |
 | GET | `/copilot/examples` | `lang=en` | example questions, static and from the caller's data |
 
 ## Simulation, what-if and impact
 | Method | Path | Body / query | Response |
 |---|---|---|---|
 | GET | `/sim/state` | | `SimStateOut` |
-| POST | `/sim/advance?days=1` | perm `sim:control`; days 1..30 | `{state: SimStateOut, run: EngineRun, events: SimEvent[]}` |
-| POST | `/sim/scenarios/{key}?active=true` | perm `sim:control` | `{state: SimStateOut, run: EngineRun}` |
-| POST | `/sim/reset` | perm `sim:control` | `SimStateOut` (re-copies seed DB: Scenario 0 state) |
+| POST | `/sim/advance?days=1` | perm `sim:control`; days 1..30 | `{state: SimStateOut, run: EngineRun, events: SimEvent[]}`; 409 while another simulation write runs |
+| POST | `/sim/scenarios/{key}?active=true` | perm `sim:control` | `{state: SimStateOut, run: EngineRun}`; 409 while another simulation write runs |
+| POST | `/sim/reset` | perm `sim:control`; demo mode only (404 otherwise) | `SimStateOut` (re-copies seed DB: Scenario 0 state); 409 without a seed DB or while another simulation write runs |
 | POST | `/sim/impact` | perm `impact:run`; `days=90` (7..180), `replications=`, `sensitivity=` | `ImpactOut` |
 | GET | `/whatif/risk` | `facility_id=&medicine_id=&demand_mult=&lead_time_days=&on_hand_delta=&incoming_delta=` | the stockout risk of one series recomputed under the changed inputs, next to the baseline (`docs/engines/impact.md`) |
 

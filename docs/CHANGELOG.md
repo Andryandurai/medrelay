@@ -35,7 +35,9 @@ Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status live
   again (3/3) on a fresh backend after the CQ-10 move.
 - Docs: README evaluation rows and testing table (1,320 / 190 / 34 tests, the gates, the axe result),
   `docs/evaluation/code-quality.md` (gates and current figures), `docs/evaluation/testing.md`, `docs/DECISIONS.md`
-  (D36–D43), `docs/PROGRESS.md`, `e2e/README.md`.
+  (D36–D43), `docs/PROGRESS.md`, `e2e/README.md`; `docs/API.md` states the intended status codes of the security
+  fixes (401 demo token without demo mode, 403 facility scope, 409 simulation lock and transfer race, 422 bounds,
+  429 copilot throttle, `POST /sim/reset` only in demo mode, `HEAD /health` unlisted).
 
 ## 10 Dec 10:28–10:36 — Integration: the five code-quality packages merged into `main` (not pushed)
 - `cq/repo` fast-forwarded (`7a20386`); `cq/tests` (`ec1eb01`), `cq/be-engines` (`8e2638c`), `cq/be-services`
