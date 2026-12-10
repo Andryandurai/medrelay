@@ -159,7 +159,7 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
     for cls in sorted({r.demand_class for r in rows}):
         members = [r for r in rows if r.demand_class == cls]
         sc = [r for r in members if r.mase is not None]
-        by_class[cls] = {"n": len(members), "median_mase": _median([float(r.mase) for r in sc]),  # type: ignore[arg-type]
+        by_class[cls] = {"n": len(members), "median_mase": _median([float(m) for r in sc if (m := r.mase) is not None]),
                          "share_beating_naive": _share([bool(r.beats_naive) for r in sc])}
     series = []
     for r in rows:
@@ -186,7 +186,7 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
         "run_id": run_id,
         "n_series": len(rows),
         "share_beating_naive": _share([bool(r.beats_naive) for r in scored]),
-        "median_mase": _median([float(r.mase) for r in scored]),  # type: ignore[arg-type]
+        "median_mase": _median([float(m) for r in scored if (m := r.mase) is not None]),
         "mean_wape": _mean([float(r.wape) for r in rows if r.wape is not None]),
         "mean_p90_coverage": _mean([float(r.p90_coverage) for r in rows if r.p90_coverage is not None]),
         "by_class": by_class,
