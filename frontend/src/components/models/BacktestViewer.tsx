@@ -1,4 +1,4 @@
-// BacktestViewer (Models page, depth/forecast): pick a facility x medicine series (options come from the
+// BacktestViewer (Models page): pick a facility x medicine series (options come from the
 // /models/metrics series list, so a pharmacist only sees their own facility) and see GET /models/backtest:
 // four rolling-origin folds (actual dots, calibrated P10-P90 band, P50 line, dashed seasonal-naive line), the
 // series metrics (pinball before -> after, CRPS, coverage, MASE, WAPE, FVA), the Diebold-Mariano badge

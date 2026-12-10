@@ -1,8 +1,8 @@
-// Procurement Planner (plan 6.6, 8.3): budget slider (default params.default_budget_inr from GET /settings) driving
+// Procurement Planner: budget slider (default params.default_budget_inr from GET /settings) driving
 // GET /procurement/suggestions?budget_inr=; totals (required / funded / unfunded); suggestions sortable and grouped by
 // VED or ABC; row selection -> "Create PO" (POST /procurement/po) -> PO dialog with PDF; list of existing POs.
 // Every number comes from the API; the page only formats them.
-// UI-POLISH C5: sections enter with the shared stagger; the three totals are neutral KPI cards (no risk colour for
+// Sections enter with the shared stagger; the three totals are neutral KPI cards (no risk colour for
 // money) that remember their values between visits; the suggestion row whose Why drawer is open, and the PO whose
 // dialog is open, are marked as selected.
 import { useMemo, useState } from 'react'

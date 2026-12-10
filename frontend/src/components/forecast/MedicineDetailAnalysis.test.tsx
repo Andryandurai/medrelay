@@ -1,4 +1,4 @@
-// Depth surfacing on the see/predict pages: Trace entry points (risk header, forecast card, top-risk rows, expiry
+// See/predict pages: Trace entry points (risk header, forecast card, top-risk rows, expiry
 // rows), the what-if and backtest panels (guided-tour targets) on medicine detail. Simulated fixtures only.
 import type { ReactElement } from 'react'
 import { configure, render, screen, waitFor, within } from '@testing-library/react'
@@ -125,7 +125,7 @@ beforeAll(() => {
   }
 })
 
-describe('see/predict depth entry points', () => {
+describe('see/predict trace entry points', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('medicine detail: Trace on the risk header and the forecast; what-if and backtest are tour targets', async () => {

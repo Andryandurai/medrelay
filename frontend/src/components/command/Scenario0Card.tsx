@@ -1,4 +1,4 @@
-// Scenario0Card (Command Centre, UI-POLISH B4): the challenge's own table (Facilities A, B, C x Medicines X, Y, Z),
+// Scenario0Card (Command Centre): the challenge's own table (Facilities A, B, C x Medicines X, Y, Z),
 // live from the API, plus the engines' response (transfers proposed between labelled facilities).
 // Data: GET /facilities and /medicines for the labels, GET /inventory?facility_id= per labelled facility (same query
 // keys as useInventory, so D3's ChangeDigest shares the cache) and GET /proposals?status=<PROPOSAL_TRAIL> (the same

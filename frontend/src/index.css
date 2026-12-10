@@ -4,7 +4,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* ------------------------------------------------------------------ */
-/* Design tokens: "calm control room" (plan Section 8.2)               */
+/* Design tokens: "calm control room"                                 */
 /* Risk colours are used ONLY where risk exists. *-fg variants are the */
 /* AA-contrast text colours on *-soft backgrounds.                     */
 /* ------------------------------------------------------------------ */
@@ -136,7 +136,7 @@
   /* Type scale 12 / 14 / 16 / 20 / 28 / 36 (text-xs, sm, base, xl, 2xl, 4xl) */
   --text-2xl: 1.75rem;
   --text-2xl--line-height: 2.125rem;
-  /* Metric scale (UI-POLISH 2.2): one scale for every computed number */
+  /* Metric scale: one scale for every computed number */
   --text-metric-xl: 2.25rem;
   --text-metric-xl--line-height: 2.5rem;
   --text-metric-xl--font-weight: 600;
@@ -438,7 +438,7 @@
 .mr-marker.mr-dim { fill-opacity: 0.3; stroke-opacity: 0.5; }
 .mr-arc.mr-arc--dim { stroke-opacity: 0.2; }
 
-/* --------------------- Shared motion utilities (UI-POLISH 2.6) --------------------- */
+/* --------------------- Shared motion utilities --------------------- */
 .mr-stagger > * { animation: mr-fade-in 260ms var(--mr-ease) both; }
 .mr-stagger > :nth-child(2) { animation-delay: 40ms; }
 .mr-stagger > :nth-child(3) { animation-delay: 80ms; }
@@ -517,7 +517,7 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  /* Same final frame, nothing moves (UI-POLISH 2.7) */
+  /* Same final frame, nothing moves */
   .mr-pulse { animation: none; stroke-width: 7px; stroke-opacity: 0.35; } /* static critical halo */
   .mr-land, .mr-ping { animation: none; stroke-width: 4px; stroke-opacity: 0.6; }
   .mr-marker--intro, .mr-locate { animation: none; transform: none; opacity: 1; }

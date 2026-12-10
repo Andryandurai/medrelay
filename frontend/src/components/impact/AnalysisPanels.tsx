@@ -1,4 +1,4 @@
-// Impact depth panels (depth/impact), all computed by POST /sim/impact:
+// Impact analysis panels, all computed by POST /sim/impact:
 //  - CostEffectiveness: transport INR per stock-out day avoided vs each baseline (ratio of replication means, 95%
 //    bootstrap CI when R > 1), INR per unmet unit avoided, and the (small) expiry waste avoided.
 //  - AttributionWaterfall: static max-min -> forecasting effect -> transfers effect -> MedRelay on stock-out days

@@ -1,5 +1,5 @@
 // AlertsCard (Command Centre): the signed-in user's recent alerts (GET /alerts?limit=), shown instead of the AI
-// briefing for roles without briefing:read (e.g. pharmacists: "own stock and alerts", plan Section 9).
+// briefing for roles without briefing:read (e.g. pharmacists: "own stock and alerts").
 // Each alert shows its severity (RiskChip), message and simulated date; clicking opens the related screen
 // (alertHref from the shared AlertsBell) and marks it read.
 // Props: limit? (default 8), className.

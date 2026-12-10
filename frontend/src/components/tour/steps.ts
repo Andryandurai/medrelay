@@ -1,6 +1,6 @@
-// Guided demo steps (plan 8.4, UI-POLISH A4): route + data-tour target + copy keys (tour.s1..s8, tour.alternatives,
+// Guided demo steps: route + data-tour target + copy keys (tour.s1..s8, tour.alternatives,
 // tour.copilot in en.ts/ta.ts). The copy has no numbers: every number the judge reads comes from the page itself.
-// Depth wave: 12 steps (what-if after Why, Models calibration before the copilot). Page agents place the TOUR_IDS below as data-tour attributes (data-tour={TOUR_IDS.x}); a
+// 12 steps (what-if after Why, Models calibration before the copilot). Pages place the TOUR_IDS below as data-tour attributes (data-tour={TOUR_IDS.x}); a
 // missing target never blocks the tour (the runner waits 4 s, tries the fallback, then shows a note).
 // route(ctx) builds the page URL from the resolved Scenario 0 context; when something is missing it returns the
 // page without the ids, and `needs` tells the runner to show the panel without a highlight.
@@ -11,7 +11,7 @@ import type { FacilitySummary, Medicine, Proposal } from '@/api/types'
 
 export type TourCtx = { facilityA: number | null; medicineX: number | null; proposalBA: number | null }
 
-/** data-tour ids for the depth wave. Use the constant, not the string. */
+/** data-tour ids of the guided demo. Use the constant, not the string. */
 export const TOUR_IDS = {
   /** Studio proposal detail: the "Alternatives considered" table (tour step 6). Owner: Studio page. */
   studioAlternatives: 'tour-studio-alternatives',

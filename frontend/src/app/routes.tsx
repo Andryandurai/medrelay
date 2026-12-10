@@ -1,4 +1,4 @@
-// Router: lazy routes for every screen (plan 8.3). Login is public; everything else sits behind RequireAuth
+// Router: lazy routes for every screen. Login is public; everything else sits behind RequireAuth
 // inside the AppShell. Audit needs audit:read, Settings needs settings:manage. /methodology ("How it works") is open
 // to every role; /data ("Data & trust") is open too (the page gates its upload/audit parts by permission; the nav
 // item shows only with upload:manage or audit:read).

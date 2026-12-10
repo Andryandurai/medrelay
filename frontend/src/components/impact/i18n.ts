@@ -120,7 +120,7 @@ addStrings(
   },
 )
 
-// Depth wave (9 Dec): replications, both baselines, paired panel, cost-effectiveness, attribution, sensitivity.
+// Replications, both baselines, paired panel, cost-effectiveness, attribution, sensitivity.
 addStrings(
   {
     impact: {

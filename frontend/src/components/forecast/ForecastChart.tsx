@@ -1,9 +1,9 @@
-// ForecastChart: the medicine-detail forecast (plan 8.1/8.3), two stacked panels that share one unit each
+// ForecastChart: the medicine-detail forecast, two stacked panels that share one unit each
 // (no dual axis): 1) daily demand: history bars (issued; stockout days in the critical colour) + forecast P50 line
 // with a shaded P10-P90 band + "today" line; 2) projected stock on hand: P50 line + P10-P90 band falling to a
 // "stockout" marker at the P50 stockout date, incoming shipment markers, "today" line.
 // Props: data: ForecastOut (GET /forecasts/{f}/{m}), className. The figure carries an aria-label text summary.
-// UI-POLISH B5: the stock panel shades the gap between the P50 stockout and the next delivery ("No stock for about N
+// The stock panel shades the gap between the P50 stockout and the next delivery ("No stock for about N
 // days", N = API dates diffed) behind the lines; gridlines are solid hairlines so only Today / Stockout are dashed;
 // the demand panel opens on the last 6 weeks of history (segmented control: 6 weeks / all history).
 import { useMemo, useState, type ReactNode } from 'react'

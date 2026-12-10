@@ -1,4 +1,4 @@
-// TripPlan: "Today's trip plan" on the Transfers page, from GET /routing/plan (docs/depth/optim.md section 3).
+// TripPlan: "Today's trip plan" on the Transfers page, from GET /routing/plan (docs/engines/optim.md section 3).
 // Approved transfers (plus PROPOSED ones in planning mode, include_proposed=true) bundled into multi-stop van routes by
 // a pickup-and-delivery VRP (OR-Tools, a heuristic comparator, exact enumeration for small plans).
 // Shows: a planning-mode switch; solver badges ('Proven optimal' only when solver.proved_optimal is true; the time-cap

@@ -1,7 +1,7 @@
 // TransferCard: one kanban card. Top row: the compact RelayTrack (where the transfer is in its relay; replaces the
 // status badge) and the receiver's urgency RiskChip. Then the medicine, donor -> receiver, a meta line (quantity,
 // travel time, date; icons with ' · ' separators) and badges (received quantity, mismatch).
-// Actions (UI-POLISH C3): one filled button (Dispatch or Receive, per proposal.allowed_actions), then 'Cancel
+// Actions: one filled button (Dispatch or Receive, per proposal.allowed_actions), then 'Cancel
 // transfer' as a quiet ghost button last; the transfer note PDF and Details sit in a footer row.
 // Props: transfer (Proposal), onDispatch(p), onReceive(p), onCancel?(p) (shown for APPROVED transfers when the
 // user holds proposal:reject), dispatching? (this card's dispatch is pending), arrived? (just moved here: a brief

@@ -1,4 +1,4 @@
-// RiskChip: a risk level shown as colour + icon + TEXT label (never colour alone, plan 8.1).
+// RiskChip: a risk level shown as colour + icon + TEXT label (never colour alone).
 // Props: level: Level | null | undefined (null -> neutral "NO DATA"), size? ('sm'|'md'), className, hideIcon?.
 // Also exports levelTone (Badge tone), levelIcon and levelRank helpers for pages.
 import { useTranslation } from 'react-i18next'

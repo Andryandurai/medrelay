@@ -1,4 +1,4 @@
-// Data-quality tab of Data & trust (docs/depth/signals.md 2.6): counts by severity and kind (GET /quality/summary),
+// Data-quality tab of Data & trust (docs/engines/signals.md 2.6): counts by severity and kind (GET /quality/summary),
 // per-facility trust scores as a bar list (lowest first, with the formula text from the API), stale facilities
 // (GET /facilities freshness + the stale_after_days setting) and the issue table (GET /quality/issues, filterable).
 // Read-only for every role; the API scopes pharmacists to their own facility. Severity uses neutral chips with

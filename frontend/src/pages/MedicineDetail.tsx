@@ -1,10 +1,10 @@
-// Medicine detail (plan 8.3): /medicine/:facilityId/:medicineId
+// Medicine detail: /medicine/:facilityId/:medicineId
 // Header (RiskChip, days of cover, stockout range), forecast chart (history bars, P50 forecast + P10-P90 band,
 // projected stock to a stockout marker, incoming shipments, today line), Why panel for the risk subject,
 // model card, FEFO batches table and recommended actions. Every number comes from the API.
-// UI-POLISH B9: stat tiles use the shared metric scale (text-metric-sm); the h1 shows the full medicine name
+// Stat tiles use the shared metric scale (text-metric-sm); the h1 shows the full medicine name
 // ('Medicine X · ...'); the forecast and Why cards are guided-demo targets ('forecast', 'why').
-// Depth surfacing: a Trace button next to the risk chip (GET /trace/risk/{id}) and on the forecast card
+// A Trace button next to the risk chip (GET /trace/risk/{id}) and on the forecast card
 // (GET /trace/forecast/{f}:{m}); the What-if panel (GET /whatif/risk, data-tour 'tour-whatif') under the forecast;
 // the backtest card (GET /models/backtest, data-tour 'tour-forecast-backtest') with a link to the Models viewer.
 import type { ReactNode } from 'react'

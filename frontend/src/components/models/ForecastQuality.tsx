@@ -1,4 +1,4 @@
-// Forecast-quality panels for the Models page (depth/forecast), all from GET /models/metrics:
+// Forecast-quality panels for the Models page, all from GET /models/metrics:
 //  - FvaHistogram: distribution of per-series FVA % (series[].fva_pct) in 10-point bins with the zero line, and
 //    the fva summary (median, share positive, share significantly better / worse; DM is indicative).
 //  - ModelSelectionBars: model_selection counts as horizontal bars.

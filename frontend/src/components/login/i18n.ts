@@ -1,4 +1,4 @@
-// Login page strings added by UI-POLISH D2 (EN + Tamil), registered at import time via addStrings under new
+// Login page strings (EN + Tamil), registered at import time via addStrings under new
 // `login.*` keys (addStrings never overwrites, so the shared login.demoHint stays as it is; the page uses
 // login.hintPeople instead). Tamil strings need a native speaker's review.
 import { addStrings } from '@/components/admin/addStrings'

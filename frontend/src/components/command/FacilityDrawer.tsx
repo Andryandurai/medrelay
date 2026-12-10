@@ -1,6 +1,6 @@
 // FacilityDrawer (Command Centre map): a side drawer for one facility with its type, cold chain, value at risk,
 // risk counts and its top risks (GET /risks?facility_id=&limit=5), plus a link to /facilities/:id.
-// Depth surfacing: the facility's data trust score and issue count (GET /quality/summary, cached) in the facts.
+// The facility's data trust score and issue count (GET /quality/summary, cached) in the facts.
 // Props: facility (FacilitySummary | null; null = closed), onClose.
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'

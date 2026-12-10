@@ -1,4 +1,4 @@
-// UncertaintyPanel (Impact page, depth/impact): "Is the difference real?" Paired comparison of MedRelay minus each
+// UncertaintyPanel (Impact page): "Is the difference real?" Paired comparison of MedRelay minus each
 // baseline (static max-min first: the strong baseline) over the R demand replications (common random numbers):
 // mean difference, 95% CI of the mean, the 90% replication range (p05..p95), the paired win share and the exact
 // sign-test p, per KPI (paired['MEDRELAY_vs_*']). While only the single replay is in, it says the intervals are

@@ -1,4 +1,4 @@
-// Models (plan 8.3 "Learn", depth wave): forecast quality told as a story a technical judge can check, and the
+// Models ("Learn"): forecast quality told as a story a technical judge can check, and the
 // outbreak detectors compared on one ground truth. Data: GET /models/metrics (tiles, calibration, FVA, model
 // selection, nested selection evaluation, per-series table), GET /models/backtest/{f}/{m} (backtest viewer,
 // default Facility A x Medicine X or the pharmacist's own facility), GET /signals/eval (detector comparison),

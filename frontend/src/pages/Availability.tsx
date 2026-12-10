@@ -1,7 +1,7 @@
-// Availability finder (plan 3, 8.3): search a medicine, optionally "near" a facility (default: the user's facility),
+// Availability finder: search a medicine, optionally "near" a facility (default: the user's facility),
 // and list facilities with shareable stock sorted by travel time (GET /availability). "Request transfer" creates a
 // USER proposal (POST /proposals) and needs proposal:create. State is kept in the URL (?medicine=&near=) to share.
-// UI-POLISH C5: sections enter with the shared stagger; shareable stock shows its plural unit ('240 capsules'); the
+// Sections enter with the shared stagger; shareable stock shows its plural unit ('240 capsules'); the
 // row whose transfer request dialog is open is marked as selected.
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'

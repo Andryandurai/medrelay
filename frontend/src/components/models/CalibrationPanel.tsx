@@ -1,4 +1,4 @@
-// CalibrationPanel (Models page, depth/forecast): are the P10/P50/P90 bands honest? Two views of
+// CalibrationPanel (Models page): are the P10/P50/P90 bands honest? Two views of
 // GET /models/metrics -> calibration:
 //  - "By quantile": a reliability diagram (nominal vs observed coverage) for P10/P50/P90, before (hollow, muted)
 //    and after (filled, brand) the split-conformal calibration, for all series or one demand class

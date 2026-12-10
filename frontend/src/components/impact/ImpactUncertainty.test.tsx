@@ -1,11 +1,11 @@
-// Impact depth wave: single replay first, then 20 replications upgrade the view (paired panel vs both baselines,
+// Impact uncertainty: single replay first, then 20 replications upgrade the view (paired panel vs both baselines,
 // intervals); the sensitivity tornado runs only on request. Fetch is routed by URL.
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeQueryClient, Providers } from '@/app/providers'
 import type { ImpactKpis, ImpactOut, PairedStats, User } from '@/api/types'
-import { attributionCaption } from '@/components/impact/DepthPanels'
+import { attributionCaption } from '@/components/impact/AnalysisPanels'
 import Impact from '@/pages/Impact'
 import { useAuth } from '@/stores/auth'
 
@@ -122,7 +122,7 @@ function renderPage() {
   )
 }
 
-describe('Impact depth: replications, both baselines, sensitivity', () => {
+describe('Impact uncertainty: replications, both baselines, sensitivity', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('shows one replay first, computes 20 replications only when asked, then upgrades with paired stats', async () => {

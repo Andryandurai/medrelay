@@ -1,4 +1,4 @@
-// ImpactHeadline (UI-POLISH D1, depth/impact): the Impact result at a glance, honest about BOTH baselines.
+// ImpactHeadline: the Impact result at a glance, honest about BOTH baselines.
 // Three tiles (stock-out days, unmet units, value wasted). Each states MedRelay's change vs static max-min (the
 // strong baseline) as the big number, then the change vs reactive ordering (the weak baseline), then, when the
 // 20-replication result is in, the paired difference vs static max-min with its 90% replication range and the

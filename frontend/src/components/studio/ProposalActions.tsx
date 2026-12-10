@@ -2,7 +2,7 @@
 // (live re-check via GET /proposals/{id}/check?qty= debounced; Save via PATCH), Approve (success animation +
 // toast + transfer note download), Reject (ConfirmDialog with a required reason) and Download transfer note.
 // Buttons follow proposal.allowed_actions (for the CURRENT user); requires_admin shows the DDO hint.
-// UI-POLISH C1/C2: the checklist leads with a verdict banner and cascades in per proposal; Approve / Reject /
+// The checklist leads with a verdict banner and cascades in per proposal; Approve / Reject /
 // transfer note sit in a sticky action bar (Approve stays in view at 1366x900); approving draws a brand check
 // (circle 380ms, tick 240ms at 300ms) with '16 capsules · B → A' and 'Next: B dispatches.' for 2400ms; after
 // approval the RelayTrack shows who acts next. Reduced motion: the same final frame, nothing moves.

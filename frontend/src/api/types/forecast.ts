@@ -50,7 +50,7 @@ export type ModelSeries = {
   wape: number
   p90_coverage: number
   beats_naive: boolean
-  // depth/forecast (additive; absent on old runs)
+  // forecast evaluation fields (additive; absent on old runs)
   pinball_mean?: number | null
   crps?: number | null
   fva_pct?: number | null
@@ -80,7 +80,7 @@ export type ModelsOut = {
     | ({ precision: number | null; recall: number | null; n_events: number; n_signals: number } & Record<string, unknown>)
     | null
   signals: ModelSignal[]
-  // depth/forecast (docs/depth/forecast.md section 5); optional so older payloads still type-check
+  // forecast evaluation (docs/engines/forecast.md section 5); optional so older payloads still type-check
   mean_pinball?: number | null
   mean_pinball_before?: number | null
   mean_scaled_pinball?: number | null

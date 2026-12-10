@@ -1,4 +1,4 @@
-// Audit-chain integrity UI (docs/depth/trust.md section 1), shared by the Data & trust page and the Audit page.
+// Audit-chain integrity UI (docs/engines/trust.md section 1), shared by the Data & trust page and the Audit page.
 // - IntegrityBadge: pass/fail chip from GET /audit/verify (icon + text; low/critical tones as for pass/fail checks).
 // - AuditIntegrityStrip: compact status line for the top of the Audit page (badge, entries checked, head, Verify now,
 //   link to /data?tab=integrity for checkpoints and receipts).

@@ -30,7 +30,7 @@ export type ImpactOut = {
   start_date?: string
   end_date?: string
   notes?: string[]
-  // depth/impact (docs/depth/impact.md section 5): all optional; replication 0 = `policies`
+  // uncertainty and attribution (docs/engines/impact.md section 5): all optional; replication 0 = `policies`
   replications?: ImpactReplications
   uncertainty?: Partial<Record<ImpactPolicyKey, Partial<Record<ImpactKpiKey, UncertaintyStats>>>>
   /** keys "MEDRELAY_vs_REACTIVE", "MEDRELAY_vs_STATIC_MAXMIN" */

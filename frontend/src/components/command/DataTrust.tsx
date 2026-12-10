@@ -1,4 +1,4 @@
-// Data trust (signals depth package, validate step): GET /quality/summary and /quality/issues.
+// Data trust (signals engine, validate step): GET /quality/summary and /quality/issues.
 // - DataTrustIndicator (Command Centre header): a small link to /data showing the district trust score (the mean of
 //   the facility scores the API returns; a facility-scoped user gets only their own facility, labelled as such), the
 //   issue count and the lowest facility. Hidden while loading fails (it is a hint, not a gate).

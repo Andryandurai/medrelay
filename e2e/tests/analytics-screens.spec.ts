@@ -1,4 +1,4 @@
-// Depth surfacing against the REAL backend + built SPA (simulated data only). Every expected value is read from the
+// Analytics screens against the REAL backend + built SPA (simulated data only). Every expected value is read from the
 // API response the page itself received, so nothing is hard-coded:
 // copilot (availability answer with cards) -> what-if on A x X (demand x1.5 raises P(stock-out)) -> Studio
 // "Alternatives considered" for B -> A (X) with a reason per donor -> Models calibration + backtest viewer -> How it
@@ -402,7 +402,7 @@ test('Transfers trip plan: after the Scenario 0 transfers are approved, vans and
   expect(errors, errors.join('\n')).toEqual([])
 })
 
-const NEW_SCREENS = (A: Ref, X: Ref, proposalId: number) => [
+const ANALYTICS_SCREENS = (A: Ref, X: Ref, proposalId: number) => [
   '/methodology',
   '/data',
   '/data?tab=uploads',
@@ -415,7 +415,7 @@ const NEW_SCREENS = (A: Ref, X: Ref, proposalId: number) => [
   `/facilities/${A.id}`,
 ]
 
-async function sweepNew(page: Page, paths: string[], tag: string) {
+async function sweepAnalyticsScreens(page: Page, paths: string[], tag: string) {
   const main = page.locator('main')
   for (const p of paths) {
     await page.goto(p)
@@ -480,9 +480,9 @@ for (const [who, email] of [
       const admin = await apiToken(request, 'admin@medrelay.demo')
       const { ids, pBA } = await scenario0(request, admin)
       await loginFast(page, request, email, '/')
-      const paths = NEW_SCREENS(ids.A, ids.X, pBA.id)
+      const paths = ANALYTICS_SCREENS(ids.A, ids.X, pBA.id)
       if (who === 'admin') paths.push('/audit') // the audit log needs audit:read
-      await sweepNew(page, paths, `${who}-${width}`)
+      await sweepAnalyticsScreens(page, paths, `${who}-${width}`)
       expect(errors, errors.join('\n')).toEqual([])
     })
   }
@@ -501,7 +501,7 @@ test('new screens in dark mode, Tamil and reduced motion: readable, translated, 
   await expect(page.locator('html')).toHaveAttribute('lang', 'ta')
   const rawKey =
     /\b(?:wf|command|nav|why|checks|impact|common|topbar|expiry|sim|models|audit|settings|copilot|copilotLauncher|whatif|fcBacktest|dqTrust|dataTrust|methodology|trace|palette|tour)\.[a-zA-Z]+(?:\.[a-zA-Z_]+)*\b/
-  for (const p of NEW_SCREENS(ids.A, ids.X, pBA.id)) {
+  for (const p of ANALYTICS_SCREENS(ids.A, ids.X, pBA.id)) {
     await page.goto(p)
     await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
     await settle(page)

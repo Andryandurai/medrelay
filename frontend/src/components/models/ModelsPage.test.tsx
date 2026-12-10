@@ -1,4 +1,4 @@
-// Models page (depth wave): calibration chart with the tour id, the honest nested-selection note, the backtest
+// Models page: calibration chart with the tour id, the honest nested-selection note, the backtest
 // viewer for Facility A x Medicine X (folds, DM badge, candidate scoreboard with the margin rule), the detector
 // comparison (selected method + stored union + per-outbreak timeline) and outbreak details by method.
 import { render, screen, within } from '@testing-library/react'
@@ -163,7 +163,7 @@ function route(url: string): unknown {
   return {}
 }
 
-describe('Models page (depth)', () => {
+describe('Models page', () => {
   afterEach(() => vi.restoreAllMocks())
 
   it('tells the forecast-quality story and the detector comparison from the API', async () => {

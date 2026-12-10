@@ -49,7 +49,7 @@ export type Proposal = {
   source: 'ENGINE' | 'USER'
   receiver_level: Level | null
   requires_admin: boolean // value_inr > officer threshold
-  /** depth/optim: present on GET /proposals/{id} (not on list rows). */
+  /** Optimiser details: present on GET /proposals/{id} (not on list rows). */
   alternatives?: ProposalAlternative[]
   created_by_name: string | null
   approved_by_name: string | null

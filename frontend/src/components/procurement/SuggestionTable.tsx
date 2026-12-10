@@ -1,4 +1,4 @@
-// SuggestionTable: procurement suggestions (plan 6.6), sortable, optionally grouped by VED or ABC, with RiskChip,
+// SuggestionTable: procurement suggestions, sortable, optionally grouped by VED or ABC, with RiskChip,
 // a "transfers already cover N units" hint and row selection for "Create PO" (only when `selectable`).
 // Props: items (ProcurementItem[] | undefined), loading, error, onRetry, groupBy ('none'|'ved'|'abc'),
 // selectable, selected (Set<number>), onToggle(id), onRowClick?(item), selectedId? (the row whose Why drawer is

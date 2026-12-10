@@ -3,10 +3,10 @@
 // policies in a muted neutral, and every bar has a direct value label (MedRelay's in bold brand ink). Each chart has
 // a text summary for screen readers; the KPI table on the page is the full table view. A zero value keeps a 2 px
 // stub so its "0" label still shows. Axis labels are the translated short policy names (impact.short.<KEY>, falling
-// back to shortPolicyName). UI-POLISH D1: charts are grouped as 'Outcomes' (measures with a better direction, each
+// back to shortPolicyName). Charts are grouped as 'Outcomes' (measures with a better direction, each
 // caption showing MedRelay's change vs reactive) and 'Effort it took' (transfers, transport cost); bars grow chart by
 // chart (700 ms, begin 300 + 90 x index ms) and are static under reduced motion.
-// Depth wave: with R > 1 replications each bar is the mean over the replications and a whisker (drawn by the value
+// With R > 1 replications each bar is the mean over the replications and a whisker (drawn by the value
 // label, scaled from the bar's own px-per-unit; Recharts' ErrorBar hid the bar layer in Edge) spans the 90%
 // replication range (uncertainty p05..p95); the value label sits after the whisker. The caption shows
 // MedRelay's change vs BOTH baselines (static max-min first: the strong baseline).

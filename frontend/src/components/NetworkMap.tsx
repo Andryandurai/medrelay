@@ -1,6 +1,6 @@
 // NetworkMap: the "Network Pulse" hero map (React-Leaflet). Lazy-load it in pages:
 //   const NetworkMap = lazy(() => import('@/components/NetworkMap'))
-// Props (UI-POLISH 4.2):
+// Props:
 //   facilities: MapFacility[] ({id, name, lat, lon, worst_level, label?, type?})
 //   arcs?: MapArc[] ({id, from:{lat,lon}, to:{lat,lon}, status, caption?}). PROPOSED = grey, static, thin dashes;
 //          APPROVED / DISPATCHED / IN_TRANSIT = teal flowing dashes ("moving"); RECEIVED / CLOSED = solid green.

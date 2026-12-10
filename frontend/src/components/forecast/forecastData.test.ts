@@ -138,7 +138,7 @@ describe('command centre helpers', () => {
   })
 })
 
-describe('stockGap (UI-POLISH B5)', () => {
+describe('stockGap', () => {
   it('runs from the P50 stockout to the first delivery after it, in whole days', () => {
     const incoming = [{ date: '2026-12-30' }, { date: '2026-12-20' }, { date: '2026-12-10' }]
     expect(stockGap('2026-12-13', incoming, '2027-02-01')).toEqual({ x1: '2026-12-13', x2: '2026-12-20', days: 7 })

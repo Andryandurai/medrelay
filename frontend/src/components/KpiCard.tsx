@@ -1,5 +1,5 @@
-// KpiCard v2: count-up number with label, hint and icon (plan 8.1). The value ALWAYS comes from the API.
-// Props (UI-POLISH 4.3): label, value (number|null|undefined), format? (n -> string; default formatNumber), hint?,
+// KpiCard: count-up number with label, hint and icon. The value ALWAYS comes from the API.
+// Props: label, value (number|null|undefined), format? (n -> string; default formatNumber), hint?,
 //   icon? (lucide), loading?, tone? ('neutral' default | 'brand' | 'critical' | 'high' | 'medium' | 'low'; a risk
 //   tone only for the metric that IS that risk, 2.4), to? (link; shows an ArrowUpRight), className,
 //   memoryKey? (remember the last shown value per key for this session: the first visit counts up from 0, later

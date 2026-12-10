@@ -1,4 +1,4 @@
-// Impact (plan 8.3, demo step 8; depth/impact): POST /sim/impact replays simulated days under three policies
+// Impact (demo step 8): POST /sim/impact replays simulated days under three policies
 // (reactive, static max-min, MedRelay). Flow: a fast single replay first (replications=1, ~1 s); then, when the user
 // presses "Show uncertainty", 20 demand replications ("Computing 20 replications…"; CPU-heavy on a small server, so it
 // never starts on its own), after which the view upgrades in place: means with 90% replication ranges, the paired comparison vs BOTH baselines (win share, sign test), cost-effectiveness and the
@@ -14,7 +14,7 @@ import '@/components/impact/i18n'
 import { qk, useImpact, useRunImpact } from '@/api/hooks'
 import type { ImpactOut } from '@/api/types'
 import { isApiError } from '@/api/client'
-import { AttributionWaterfall, CostEffectiveness, SensitivityTornado } from '@/components/impact/DepthPanels'
+import { AttributionWaterfall, CostEffectiveness, SensitivityTornado } from '@/components/impact/AnalysisPanels'
 import { ImpactCharts } from '@/components/impact/ImpactCharts'
 import { ImpactHeadline } from '@/components/impact/ImpactHeadline'
 import { ImpactTable } from '@/components/impact/ImpactTable'

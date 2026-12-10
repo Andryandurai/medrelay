@@ -3,7 +3,7 @@
 // in the last RECENT_DAYS simulated days) and the 3 most urgent PROPOSED transfers (GET /proposals?status=PROPOSED,
 // the same query as PendingProposals, so the cache is shared) as grey arcs. Clicking a marker opens the
 // FacilityDrawer.
-// UI-POLISH B1/B2/B6: the legend sits in the card header (risk counts, Moving and Proposed keys); every arc carries
+// The legend sits in the card header (risk counts, Moving and Proposed keys); every arc carries
 // a caption ("New transfer: B → A · 16 capsules") that the map shows when an approved arc lands; after the
 // facilities refetch (e.g. '+1 day'), facilities whose worst level changed ping once and a chip counts them
 // (with one calm line on why risks build up while proposals wait); hovering a briefing item spotlights its
@@ -32,7 +32,7 @@ const NetworkMap = lazy(() => import('@/components/NetworkMap'))
 
 export const RECENT_DAYS = 3
 const MOVING = new Set(['APPROVED', 'DISPATCHED', 'IN_TRANSIT'])
-/** Same filter object as PendingProposals, so both widgets share one cached query (UI-POLISH 4.7). */
+/** Same filter object as PendingProposals, so both widgets share one cached query. */
 const PROPOSED_FILTER = { status: 'PROPOSED' }
 export const PROPOSED_ARCS = 3
 

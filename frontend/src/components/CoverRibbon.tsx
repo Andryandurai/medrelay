@@ -1,4 +1,4 @@
-// CoverRibbon: "days of cover" bar with a lead-time marker (plan 8.1 signature component).
+// CoverRibbon: "days of cover" bar with a lead-time marker (signature component).
 // Props: days_of_cover (number|null; null = no demand -> shows "—"), lead_time_days, level (Level|null),
 // max? (scale end in days; default max(2 x lead time, 30)), showLabel? (default true), className.
 import { useTranslation } from 'react-i18next'

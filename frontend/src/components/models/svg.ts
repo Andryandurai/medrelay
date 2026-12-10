@@ -1,4 +1,4 @@
-// Tiny SVG chart helpers shared by the Models / Impact / Methodology depth panels (no chart package needed for
+// Tiny SVG chart helpers shared by the Models / Impact / Methodology panels (no chart package needed for
 // these small, fixed-size charts). All charts draw in a viewBox and scale with `w-full h-auto`.
 
 /** Linear scale: maps [d0, d1] to [r0, r1]. */

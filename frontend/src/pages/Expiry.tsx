@@ -1,10 +1,10 @@
-// Expiry Radar (plan 8.3): totals, a 13-week heat-strip of at-risk batches by expiry week (click filters the table),
+// Expiry Radar: totals, a 13-week heat-strip of at-risk batches by expiry week (click filters the table),
 // the at-risk batch table with action badges (TRANSFER links to the Studio for that medicine) and a Why panel
 // (subject "expiry"). Filters live in the URL: ?facility_id=&medicine_id=&week= and ?item=<row id> (the selected row).
-// UI-POLISH D4: the page opens on the answer: with no ?item, the highest-value at-risk batch is selected once (on the
+// The page opens on the answer: with no ?item, the highest-value at-risk batch is selected once (on the
 // first data) so its Why is visible; KPI cards are neutral; the selected row uses the DataTable's teal edge; rows
 // stay on one line (lot no-wrap, facility truncated with a title); the sections enter with mr-stagger.
-// Depth surfacing: every row ends with an icon-only Trace button (GET /trace/expiry/{row id}); the Why card of the
+// Every row ends with an icon-only Trace button (GET /trace/expiry/{row id}); the Why card of the
 // selected row has a labelled Trace button too. Trace clicks do not select the row.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
