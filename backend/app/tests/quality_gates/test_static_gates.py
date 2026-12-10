@@ -33,3 +33,8 @@ def test_no_function_exceeds_the_complexity_limit() -> None:
     """C901 (max 15) reports nothing; the one reasoned exception carries an inline noqa."""
     r = _ruff("check", "app", "--select", "C901", "--output-format", "concise")
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_ruff_format_leaves_the_code_unchanged() -> None:
+    r = _ruff("format", "--check", "app")
+    assert r.returncode == 0, r.stdout + r.stderr
