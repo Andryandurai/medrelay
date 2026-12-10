@@ -37,8 +37,8 @@ imports a router.
 1. The browser calls `/api/v1/...` with a bearer token (the SPA is served from the same origin).
 2. The middleware adds the security headers and the Content-Security-Policy, rejects bodies over the size limit and
    turns unhandled errors into `500 {"detail": "Internal error"}` without internals.
-3. The router's dependency decodes the JWT (`get_current_user`), checks the route's permission and, for
-   pharmacists, the facility scope.
+3. The route's dependencies decode the JWT (`get_current_user`) and check the permission or role the route
+   needs; the handler then applies the pharmacist's facility scope.
 4. The router calls an engine or a service. Every state change goes through a service that writes `audit_log`.
 
 ## Router registration
