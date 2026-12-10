@@ -97,9 +97,9 @@ _PHARM_WH_AUD = frozenset({"pharmacist_a", "pharmacist_b", "warehouse", "auditor
 # grants (that list is empty and asserted).
 PLAN_DEVIATIONS: dict[str, tuple[frozenset[str], str]] = {
     "GET /api/v1/proposals": (_PHARM_WH_AUD, "pharmacists and the warehouse must see the transfers they dispatch or "
-                              "receive (plan 8 personas), filtered to their facility; auditor = read-only everything"),
+                              "receive (the specified personas), filtered to their facility; auditor = read-only everything"),
     "POST /api/v1/transfers/{proposal_id}/dispatch": (ADMIN, "admin holds transfer:dispatch (rbac.PERMISSIONS): the "
-                                                      "'Everything' persona of plan 8 can act for a facility; audited"),
+                                                      "'Everything' persona of the specification can act for a facility; audited"),
     "POST /api/v1/transfers/{proposal_id}/receive": (ADMIN, "admin holds transfer:receive (same reason); audited"),
     "GET /api/v1/procurement/suggestions": (_PHARM_WH_AUD, "read-only; pharmacists get only their own facility "
                                             "(an explicit other facility_id is replaced by their own)"),
@@ -122,19 +122,19 @@ def test_policy_matches_plan_section7_roles() -> None:
     for route, spec in PLAN_SECTION7.items():
         rule = POLICY[route]
         if spec == PUBLIC:
-            assert rule.public, f"{route}: public in the plan, protected in POLICY"
+            assert rule.public, f"{route}: public in the specification, protected in POLICY"
             continue
-        assert not rule.public, f"{route}: the plan restricts it, POLICY makes it public"
+        assert not rule.public, f"{route}: the specification restricts it, POLICY makes it public"
         assert isinstance(spec, frozenset)
         if extra := frozenset(rule.allow) - spec:
             broader[route] = extra
         if missing := spec - frozenset(rule.allow):
             narrower[route] = missing
-    assert not narrower, f"the API refuses accounts the plan allows: {narrower}"
+    assert not narrower, f"the API refuses accounts the specification allows: {narrower}"
     listed = {route: extra for route, (extra, _why) in PLAN_DEVIATIONS.items()}
     unlisted = {r: sorted(e) for r, e in broader.items() if listed.get(r) != e}
     stale = sorted(set(listed) - set(broader))
-    assert not unlisted, f"broader than plan Section 7 and not listed in PLAN_DEVIATIONS: {unlisted}"
+    assert not unlisted, f"broader than the specified roles and not listed in PLAN_DEVIATIONS: {unlisted}"
     assert not stale, f"PLAN_DEVIATIONS lists differences that no longer exist: {stale}"
     assert all(why for _extra, why in PLAN_DEVIATIONS.values())
 

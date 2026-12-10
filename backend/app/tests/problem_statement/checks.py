@@ -225,7 +225,7 @@ def _ax_stockouts(s: Session, d0: date, days: int) -> list[ConsumptionDaily]:
 
 
 def check_example_table(world: World) -> Result:
-    res = Result("EX", "Example table A/B/C x X/Y/Z reproduced exactly; expected engine output (plan 5.4)")
+    res = Result("EX", "Example table A/B/C x X/Y/Z reproduced exactly; expected engine output (Scenario 0)")
     f = world.fresh()
     with f() as s:
         facs, meds = _labels(s)

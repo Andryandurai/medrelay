@@ -115,7 +115,7 @@ def test_forecast_counts_approved_and_in_transit_transfers(problem_world: World)
 
 
 @pytest.mark.xfail(strict=False, reason=(
-    "DEFECT found in review (app code, not owned by this package): an APPROVED transfer that is never "
+    "Known app defect: an APPROVED transfer that is never "
     "dispatched keeps counting as arriving 'tomorrow' (app/engines/risk.py, overdue incoming -> tomorrow), so "
     "A x X shows LOW on 10-13 Dec while its stock falls 4 -> 1 and turns CRITICAL only on 14 Dec, the day it "
     "has already run out. Fix: stop counting an approved transfer's incoming once its dispatch is overdue "
