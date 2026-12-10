@@ -30,6 +30,9 @@ tmp/
 # local-only Claude chat history and session notes (never publish)
 .claude-history/
 
+# personal, machine-specific assistant notes (Claude Code's local instructions file)
+CLAUDE.local.md
+
 # local-only submission kit (LinkedIn post, form checklist)
 submission/
 
