@@ -55,6 +55,8 @@ backend\.venv\Scripts\python.exe scripts\verify_problem_statement.py      # prin
   (engines I in under 30 s: 35.0 s under that load); alone at 06:40 it passed in 10.1 s. No
   application code differs from the base `574c525`. Every test of this package passed (the xfail is
   the open defect of Section 8).
+- Full backend suite, round 2, run 2 (worktree at `621e6b0`, 06:41-06:50 IST, no other suite running;
+  same command): **572 passed, 1 xfailed, 0 failed, 0 skipped in 9 min 24 s**.
 
 ## 2. Summary
 
