@@ -114,6 +114,22 @@ class Baseline:
     observed: np.ndarray | None = None  # (N, T) bool: reported days (None = every day), as used for B
 
 
+def _pooled_trend(lr: np.ndarray, level: np.ndarray, pools: list[list[int]] | None, N: int,
+                  rep: np.ndarray | None) -> np.ndarray:
+    """Trend factor per row and day: exp of the pool's median log level ratio, clipped to [0.7, 1.5]."""
+    trend = np.ones_like(level)
+    for rows in (pools if pools is not None else [list(range(N))]):
+        if rows:
+            if rep is None:
+                g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
+            else:
+                with warnings.catch_warnings():
+                    warnings.simplefilter("ignore", RuntimeWarning)
+                    g = np.nan_to_num(np.nanmedian(lr[rows], axis=0), nan=0.0) * (TREND_SPAN / LEVEL_DAYS)
+            trend[rows] = np.exp(np.clip(g, math.log(0.7), math.log(1.5)))[None, :]
+    return trend
+
+
 def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, phi_from: int = 0,
              pools: list[list[int]] | None = None, with_phi: bool = True,
              observed: np.ndarray | None = None) -> Baseline:
@@ -167,16 +183,7 @@ def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, ph
     lr = np.log((level + 0.5) / (prev + 0.5))
     if rep is not None:
         lr = np.where((n_lv >= LEVEL_DAYS / 2) & (n_pv >= LEVEL_DAYS / 2), lr, np.nan)
-    trend = np.ones_like(level)
-    for rows in (pools if pools is not None else [list(range(N))]):
-        if rows:
-            if rep is None:
-                g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
-            else:
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore", RuntimeWarning)
-                    g = np.nan_to_num(np.nanmedian(lr[rows], axis=0), nan=0.0) * (TREND_SPAN / LEVEL_DAYS)
-            trend[rows] = np.exp(np.clip(g, math.log(0.7), math.log(1.5)))[None, :]
+    trend = _pooled_trend(lr, level, pools, N, rep)
     B[:, t] = level * w_today * trend
     valid[:, t] = True if rep is None else (rep[:, t] & (n_lv >= LEVEL_DAYS / 2))
     if first_obs is not None:

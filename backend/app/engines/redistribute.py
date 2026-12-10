@@ -432,16 +432,10 @@ def _donor_capacity(batches: list[DonorBatch], donors: Mapping[int, DonorInfo]) 
     return cap
 
 
-def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[ReceiverInfo],
-                 routes: Mapping[tuple[int, int], RouteInfo], params: EngineParams,
-                 pairs: dict[tuple[int, int], tuple[int, int]], donor_cap: dict[int, int],
-                 seed: int, force_trip: tuple[int, int] | None = None,
-                 time_limit_s: float | None = None) -> SolveResult | None:
-    """CP-SAT model of the module docstring. force_trip=(donor facility id, receiver index) adds the
-    constraint y[donor, receiver] = 1 (used to price an alternative donor); None when it has no trip."""
-    from ortools.sat.python import cp_model
-
-    m = cp_model.CpModel()
+def _pair_vars(m: Any, pairs: dict[tuple[int, int], tuple[int, int]], batches: list[DonorBatch]
+               ) -> tuple[dict[tuple[int, int], Any], dict[tuple[int, int], Any]]:
+    """Unit variables x[b,j] and trip variables y[i,j] for every feasible pair, with their links: a used pair
+    moves between its minimum quantity and its cap, a used pair implies its trip, and no trip is empty."""
     x: dict[tuple[int, int], Any] = {}
     used: dict[tuple[int, int], Any] = {}
     trips: dict[tuple[int, int], Any] = {}
@@ -460,11 +454,13 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         used[(bi, j)] = u
     for key, y in trips.items():
         m.add(sum(trip_members[key]) >= y)  # no empty trips
-    if force_trip is not None:
-        if force_trip not in trips:
-            return None
-        m.add(trips[force_trip] == 1)
+    return x, trips
 
+
+def _capacity_constraints(m: Any, x: dict[tuple[int, int], Any], batches: list[DonorBatch],
+                          donor_cap: dict[int, int]) -> tuple[dict[int, list[Any]], dict[int, list[Any]]]:
+    """Cap each batch at its shareable units and each donor at its capacity above safety stock. Returns the
+    unit variables grouped per batch and per receiver."""
     by_batch: dict[int, list[Any]] = defaultdict(list)
     by_recv: dict[int, list[Any]] = defaultdict(list)
     by_donor: dict[int, list[Any]] = defaultdict(list)
@@ -476,6 +472,26 @@ def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[Receiv
         m.add(sum(xs) <= batches[bi].shareable)
     for fid, xs in by_donor.items():
         m.add(sum(xs) <= donor_cap.get(fid, 0))
+    return by_batch, by_recv
+
+
+def _solve_cpsat(med: MedInfo, batches: list[DonorBatch], receivers: list[ReceiverInfo],
+                 routes: Mapping[tuple[int, int], RouteInfo], params: EngineParams,
+                 pairs: dict[tuple[int, int], tuple[int, int]], donor_cap: dict[int, int],
+                 seed: int, force_trip: tuple[int, int] | None = None,
+                 time_limit_s: float | None = None) -> SolveResult | None:
+    """CP-SAT model of the module docstring. force_trip=(donor facility id, receiver index) adds the
+    constraint y[donor, receiver] = 1 (used to price an alternative donor); None when it has no trip."""
+    from ortools.sat.python import cp_model
+
+    m = cp_model.CpModel()
+    x, trips = _pair_vars(m, pairs, batches)
+    if force_trip is not None:
+        if force_trip not in trips:
+            return None
+        m.add(trips[force_trip] == 1)
+
+    by_batch, by_recv = _capacity_constraints(m, x, batches, donor_cap)
 
     w_unmet = round(OBJ_SCALE * params.opt_alpha * ved_weight(med.ved_class))
     terms: list[Any] = []
@@ -670,6 +686,24 @@ def evaluate(med: MedInfo, res: SolveResult, batches: list[DonorBatch], receiver
 # ---------------------------------------------------------------- alternatives considered (pure)
 
 
+def _cold_chain_reason(route: RouteInfo, receiver: ReceiverInfo, params: EngineParams
+                       ) -> tuple[str, str, dict[str, Any]]:
+    """The COLD_CHAIN binding reason: which cold-chain condition fails on this route (sentence and numbers)."""
+    parts = []
+    if not route.cold_chain_ok:
+        parts.append("no cold-chain vehicle on this route")
+    if route.travel_hours > params.max_cold_chain_hours + 1e-9:
+        parts.append(f"{route.travel_hours:.1f} h in transit (max {params.max_cold_chain_hours:g} h)")
+    if not receiver.has_cold_chain:
+        parts.append("receiver has no cold-chain storage")
+    elif not receiver.fridge_online:
+        parts.append("receiver fridge offline")
+    return ("COLD_CHAIN", "Cold-chain medicine: " + ("; ".join(parts) or "cold chain not guaranteed") + ".",
+            {"route_cold_chain_ok": bool(route.cold_chain_ok), "travel_hours": round(route.travel_hours, 2),
+             "max_cold_chain_hours": params.max_cold_chain_hours,
+             "receiver_has_cold_chain": receiver.has_cold_chain, "receiver_fridge_online": receiver.fridge_online})
+
+
 def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams, *,
                    level: str | None, evacuating: bool, on_hand: int, committed_out: int, safety_stock_units: float,
                    batches: list[DonorBatch]) -> tuple[str, str, dict[str, Any]] | None:
@@ -705,19 +739,7 @@ def binding_reason(med: MedInfo, receiver: ReceiverInfo, route: RouteInfo | None
                 f"{route.distance_km:.1f} km by road; the limit is {params.max_transfer_km:g} km.",
                 {"distance_km": round(route.distance_km, 1), "max_transfer_km": params.max_transfer_km})
     if med.cold_chain and not route_feasible(med, receiver, route, params):
-        parts = []
-        if not route.cold_chain_ok:
-            parts.append("no cold-chain vehicle on this route")
-        if route.travel_hours > params.max_cold_chain_hours + 1e-9:
-            parts.append(f"{route.travel_hours:.1f} h in transit (max {params.max_cold_chain_hours:g} h)")
-        if not receiver.has_cold_chain:
-            parts.append("receiver has no cold-chain storage")
-        elif not receiver.fridge_online:
-            parts.append("receiver fridge offline")
-        return ("COLD_CHAIN", "Cold-chain medicine: " + ("; ".join(parts) or "cold chain not guaranteed") + ".",
-                {"route_cold_chain_ok": bool(route.cold_chain_ok), "travel_hours": round(route.travel_hours, 2),
-                 "max_cold_chain_hours": params.max_cold_chain_hours,
-                 "receiver_has_cold_chain": receiver.has_cold_chain, "receiver_fridge_online": receiver.fridge_online})
+        return _cold_chain_reason(route, receiver, params)
     transit = route.transit_days
     min_shelf = int(med.min_remaining_shelf_days)
     if receiver.need <= 0:  # as in _pairs: only evacuated cold-chain stock may go to a receiver without a need

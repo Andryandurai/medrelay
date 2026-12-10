@@ -130,6 +130,8 @@ def _outbreak_events(rng: np.random.Generator, facs: list[Facility], start: date
     return events
 
 
+# One function on purpose (complexity above the C901 cap): a single RNG stream drives all 365 simulated days,
+# so any split must keep every draw in the same order or the seeded data changes.
 def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[str, Supplier],
              lead_times: dict[int, LeadTime], today: date, rng: np.random.Generator,
              params: EngineParams) -> HistoryResult:

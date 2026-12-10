@@ -419,6 +419,29 @@ def _risk_pair(a: Answer, fid: int, mid: int, out: dict[str, Any] | None = None)
             a.suggest("s_where", fac=a.fname(fac), med=a.mname(med))
 
 
+def _say_need(a: Answer, near: int, mid: int, med: dict[str, Any] | None) -> None:
+    """The receiving facility's own stockout risk for the medicine: one sentence and a risk card."""
+    ctx = a.ctx
+    need = T.call(ctx, "get_risk", facility_id=near, medicine_id=mid)
+    for r in need.get("items", [])[:1]:
+        a.say("avail_need", fac=a.fname(ctx.fac(near)), level=a.lvl(r["level"]), med=a.mname(med),
+              p7=r["p_stockout_7d_pct"], w7="7")
+        a.risk_card(r)
+
+
+def _say_proposal(a: Answer, mid: int, near: int, from_ids: list[int], med: dict[str, Any] | None) -> None:
+    """The latest transfer proposal of the medicine to the receiver (from the named donor, if any)."""
+    props = T.call(a.ctx, "list_proposals", medicine_id=mid, to_facility_id=near,
+                   from_facility_id=from_ids[0] if from_ids else None)
+    if props.get("items"):
+        x = props["items"][0]
+        a.say("avail_proposed", qty=num(x["qty"]), unit=x["unit_word"], src=a.fname(x["from_facility"]),
+              status=a.status_word(x["status"]))
+        a.proposal_card(x)
+    elif not props.get("denied"):
+        a.say("avail_not_proposed")
+
+
 def handle_availability(a: Answer) -> None:
     """Availability answer for one medicine: where it is needed, who can share it and any proposed transfer."""
     p, ctx = a.p, a.ctx
@@ -437,11 +460,7 @@ def handle_availability(a: Answer) -> None:
     near = (out.get("near_facility") or {}).get("id")
     med = ctx.med(mid)
     if near is not None:
-        need = T.call(ctx, "get_risk", facility_id=near, medicine_id=mid)
-        for r in need.get("items", [])[:1]:
-            a.say("avail_need", fac=a.fname(ctx.fac(near)), level=a.lvl(r["level"]), med=a.mname(med),
-                  p7=r["p_stockout_7d_pct"], w7="7")
-            a.risk_card(r)
+        _say_need(a, near, mid, med)
     items = out.get("items", [])
     if from_ids:  # "Can B send X to A?": put the named donor first
         items = sorted(items, key=lambda x: x["facility"]["id"] not in from_ids)
@@ -474,15 +493,7 @@ def handle_availability(a: Answer) -> None:
         a.say("avail_none", med=a.mname(med))
     if from_ids and not any(x["facility"]["id"] == from_ids[0] for x in items):
         a.say("avail_donor_none", fac=a.fname(ctx.fac(from_ids[0])), med=a.mname(med))
-    props = T.call(ctx, "list_proposals", medicine_id=mid, to_facility_id=near,
-                   from_facility_id=from_ids[0] if from_ids else None)
-    if props.get("items"):
-        x = props["items"][0]
-        a.say("avail_proposed", qty=num(x["qty"]), unit=x["unit_word"], src=a.fname(x["from_facility"]),
-              status=a.status_word(x["status"]))
-        a.proposal_card(x)
-    elif not props.get("denied"):
-        a.say("avail_not_proposed")
+    _say_proposal(a, mid, near, from_ids, med)
     a.suggest("s_props", med=a.mname(med))
 
 

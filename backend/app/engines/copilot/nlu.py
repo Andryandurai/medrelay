@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
@@ -148,59 +149,8 @@ class Catalogue:
             exact = exact_only or len(joined) <= 3
             cat.aliases.append(Alias(kind, ids, norm, toks, tuple(phonetic(t) for t in toks), joined, exact, weight))
 
-        # facilities
-        places: dict[int, str] = {}
-        for f in facs:
-            name = normalise(f["name"])
-            place = name
-            for suf in L.TYPE_SUFFIXES:
-                if place.endswith(" " + suf):
-                    place = place[: -len(suf) - 1].strip()
-                    break
-            places[f["id"]] = place
-            add("facility", (f["id"],), name, 1.0)
-            add("facility", (f["id"],), place, 0.97)
-            for short in L.TYPE_SHORT.get(f["type"], []):
-                add("facility", (f["id"],), f"{place} {short}", 1.0)
-            add("facility", (f["id"],), f["code"], 1.0, exact_only=True)
-        first_words: dict[str, list[int]] = {}
-        for fid, place in places.items():
-            w = place.split()[0] if place else ""
-            first_words.setdefault(w, []).append(fid)
-        for w, fids in first_words.items():
-            if len(fids) == 1 and w and w not in L.STOPWORDS and len(w) >= 4:
-                add("facility", (fids[0],), w, 0.9)
-        by_type: dict[str, list[int]] = {}
-        for f in facs:
-            by_type.setdefault(f["type"], []).append(f["id"])
-        for ftype, words in L.TYPE_ALIASES.items():
-            if len(by_type.get(ftype, [])) == 1:
-                for w in words:
-                    add("facility", (by_type[ftype][0],), w, 0.85)
-
-        # medicines
-        groups: dict[str, list[int]] = {}
-        for m in meds:
-            main = re.sub(r"\s*\(.*?\)", "", normalise(m["generic_name"])).strip()
-            groups.setdefault(main, []).append(m["id"])
-        for main, ids in groups.items():
-            add("medicine", tuple(sorted(ids)), main, 1.0)
-            for ta in L.SHARED_TAMIL_NAMES.get(main, []):
-                add("medicine", tuple(sorted(ids)), ta, 1.0)
-        strengths = sorted({normalise(m["strength"]) for m in meds if len(m.get("strength") or "") >= 3},
-                           key=len, reverse=True)
-        if strengths:
-            cat.strength_re = re.compile("|".join(re.escape(x) for x in strengths))
-        by_code = {m["code"]: m for m in meds}
-        for m in meds:
-            full = normalise(m["generic_name"])
-            if "(" in full:
-                add("medicine", (m["id"],), re.sub(r"[()]", " ", full), 1.0)
-            add("medicine", (m["id"],), m["code"], 1.0, exact_only=True)
-        for code, syns in L.MEDICINE_SYNONYMS.items():
-            if code in by_code:
-                for s in syns:
-                    add("medicine", (by_code[code]["id"],), s, 0.95)
+        _add_facility_aliases(facs, add)
+        _add_medicine_aliases(cat, meds, add)
         return cat
 
     def facility_ref(self, fid: int) -> dict[str, Any]:
@@ -210,6 +160,66 @@ class Catalogue:
     def medicine_ref(self, mid: int) -> dict[str, Any]:
         m = self.medicines[mid]
         return {"id": m["id"], "code": m["code"], "name": f"{m['generic_name']} {m['strength']}", "label": m["label"]}
+
+
+def _add_facility_aliases(facs: list[dict[str, Any]], add: Callable[..., None]) -> None:
+    """Facility aliases: name, place name (type suffix removed), place + short type, code, a unique first word
+    of the place name and the word for a facility type that occurs once."""
+    places: dict[int, str] = {}
+    for f in facs:
+        name = normalise(f["name"])
+        place = name
+        for suf in L.TYPE_SUFFIXES:
+            if place.endswith(" " + suf):
+                place = place[: -len(suf) - 1].strip()
+                break
+        places[f["id"]] = place
+        add("facility", (f["id"],), name, 1.0)
+        add("facility", (f["id"],), place, 0.97)
+        for short in L.TYPE_SHORT.get(f["type"], []):
+            add("facility", (f["id"],), f"{place} {short}", 1.0)
+        add("facility", (f["id"],), f["code"], 1.0, exact_only=True)
+    first_words: dict[str, list[int]] = {}
+    for fid, place in places.items():
+        w = place.split()[0] if place else ""
+        first_words.setdefault(w, []).append(fid)
+    for w, fids in first_words.items():
+        if len(fids) == 1 and w and w not in L.STOPWORDS and len(w) >= 4:
+            add("facility", (fids[0],), w, 0.9)
+    by_type: dict[str, list[int]] = {}
+    for f in facs:
+        by_type.setdefault(f["type"], []).append(f["id"])
+    for ftype, words in L.TYPE_ALIASES.items():
+        if len(by_type.get(ftype, [])) == 1:
+            for w in words:
+                add("facility", (by_type[ftype][0],), w, 0.85)
+
+
+def _add_medicine_aliases(cat: Catalogue, meds: list[dict[str, Any]], add: Callable[..., None]) -> None:
+    """Medicine aliases: generic name without the bracket (shared by its strengths, plus Tamil names), full
+    name, code and synonyms. Also sets the product-strength pattern masked before the clinical checks."""
+    groups: dict[str, list[int]] = {}
+    for m in meds:
+        main = re.sub(r"\s*\(.*?\)", "", normalise(m["generic_name"])).strip()
+        groups.setdefault(main, []).append(m["id"])
+    for main, ids in groups.items():
+        add("medicine", tuple(sorted(ids)), main, 1.0)
+        for ta in L.SHARED_TAMIL_NAMES.get(main, []):
+            add("medicine", tuple(sorted(ids)), ta, 1.0)
+    strengths = sorted({normalise(m["strength"]) for m in meds if len(m.get("strength") or "") >= 3},
+                       key=len, reverse=True)
+    if strengths:
+        cat.strength_re = re.compile("|".join(re.escape(x) for x in strengths))
+    by_code = {m["code"]: m for m in meds}
+    for m in meds:
+        full = normalise(m["generic_name"])
+        if "(" in full:
+            add("medicine", (m["id"],), re.sub(r"[()]", " ", full), 1.0)
+        add("medicine", (m["id"],), m["code"], 1.0, exact_only=True)
+    for code, syns in L.MEDICINE_SYNONYMS.items():
+        if code in by_code:
+            for s in syns:
+                add("medicine", (by_code[code]["id"],), s, 0.95)
 
 
 # ------------------------------------------------------------------ parse result

@@ -24,7 +24,7 @@ from sqlalchemy import insert, select
 from app.db.models import Facility, Medicine, OutbreakEvent, Signal
 from app.engines import scan
 from app.engines.common import rng_for
-from app.engines.forecast import Z90, ensure_forecasts
+from app.engines.forecast import Z90, History, ensure_forecasts
 
 EVAL_DAYS = 60
 TRAIL_DAYS = 28
@@ -205,6 +205,28 @@ def _metrics_row(method: str, ev: dict[str, Any]) -> dict[str, Any]:
                                                     "n_events")}, "events": ev["events"]}
 
 
+def _outbreak_rows(keep: list[int], hist: History, medicines: dict[int, Medicine]) -> dict[tuple[int, str], list[int]]:
+    """Positions in `keep` per (facility id, outbreak-prone therapeutic group)."""
+    agg_rows: dict[tuple[int, str], list[int]] = {}
+    for r, i in enumerate(keep):
+        fid, mid = hist.keys[i]
+        group = medicines[mid].therapeutic_group or "general"
+        if group in OUTBREAK_GROUPS:
+            agg_rows.setdefault((fid, group), []).append(r)
+    return agg_rows
+
+
+def _uncovered_rule_signals(rule_sigs: list[dict[str, Any]],
+                            selected_sigs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rule signals the selected detector has not already raised (same group, a shared facility, a date
+    within MERGE_GAP_DAYS)."""
+    def covered(o: dict[str, Any]) -> bool:
+        return any(x["group"] == o["group"] and set(x["facility_ids"]) & set(o["facility_ids"])
+                   and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS for x in selected_sigs)
+
+    return [r for r in rule_sigs if not covered(r)]
+
+
 def run_step(ctx: Any) -> dict[str, Any]:
     """Pipeline step "spikes": demand-spike and outbreak signals.
 
@@ -264,12 +286,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     cusum_episodes = sum(len(series_runs(np.flatnonzero(cus_alarm[r]))) for r in range(cus_alarm.shape[0]))
     # Outbreaks: demand summed per facility x outbreak-prone group over the whole loaded history
     # (cheap: ~2 rows per facility), so every detector is evaluated on every simulated outbreak.
-    agg_rows: dict[tuple[int, str], list[int]] = {}
-    for r, i in enumerate(keep):
-        fid, mid = hist.keys[i]
-        group = medicines[mid].therapeutic_group or "general"
-        if group in OUTBREAK_GROUPS:
-            agg_rows.setdefault((fid, group), []).append(r)
+    agg_rows = _outbreak_rows(keep, hist, medicines)
     agg_keys = sorted(agg_rows)
     G = np.vstack([D[agg_rows[k]].sum(axis=0) for k in agg_keys]) if agg_keys else np.zeros((0, D.shape[1]))
     g_spike, _gz, g_first = detect_spikes(G, eval_days=hist.n_days)
@@ -331,11 +348,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     stored_sigs = list(by_method[selected])
     stored_methods = [selected]
     if selected != "rule":
-        def covered(o: dict[str, Any]) -> bool:
-            return any(x["group"] == o["group"] and set(x["facility_ids"]) & set(o["facility_ids"])
-                       and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS for x in by_method[selected])
-
-        extra = [r for r in rule_sigs if not covered(r)]
+        extra = _uncovered_rule_signals(rule_sigs, by_method[selected])
         stored_sigs += extra
         rows_out += [{**r["_row"], "details": {**r["_row"]["details"], "method": "RULE"}} for r in extra]
         stored_methods.append("rule")

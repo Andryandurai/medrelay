@@ -15,6 +15,7 @@ ahead of other stock) > RETURN (more than 90 days left: supplier return window) 
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Sequence
 from datetime import date
 from typing import Any
 
@@ -74,6 +75,31 @@ def decide_action(days_to_expiry: int, units_at_risk: int, qty: float, min_shelf
     return "NONE"
 
 
+def _batches_by_series(rows: Sequence[Any], sim_date: date
+                       ) -> tuple[dict[tuple[int, int], list[dict[str, Any]]], dict[tuple[int, int], float]]:
+    """Batch dicts per (facility, medicine), and the units per series that have not expired yet."""
+    by_key: dict[tuple[int, int], list[dict[str, Any]]] = {}
+    usable_on_hand: dict[tuple[int, int], float] = {}
+    for bid, f, m, exp, qty in rows:
+        key = (int(f), int(m))
+        t = (exp - sim_date).days
+        if t > 0:
+            usable_on_hand[key] = usable_on_hand.get(key, 0.0) + float(qty)
+        by_key.setdefault(key, []).append({"id": int(bid), "qty": float(qty), "days_to_expiry": t,
+                                           "expiry_date": exp})
+    return by_key, usable_on_hand
+
+
+def _receivers_by_medicine(series_keys: Iterable[tuple[int, int]],
+                           facilities: dict[int, Facility]) -> dict[int, list[int]]:
+    """Non-warehouse facilities with a forecast, per medicine id: the possible receivers of a transfer."""
+    receivers_by_med: dict[int, list[int]] = {}
+    for (f, m) in series_keys:
+        if f in facilities and facilities[f].type != "WAREHOUSE":
+            receivers_by_med.setdefault(m, []).append(f)
+    return receivers_by_med
+
+
 def run_step(ctx: Any) -> dict[str, Any]:
     """Pipeline step "expiry": expected units lost to expiry, per batch.
 
@@ -92,15 +118,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
         select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
         .where(Batch.qty_on_hand > 0)
     ).all()
-    by_key: dict[tuple[int, int], list[dict[str, Any]]] = {}
-    usable_on_hand: dict[tuple[int, int], float] = {}
-    for bid, f, m, exp, qty in rows:
-        key = (int(f), int(m))
-        t = (exp - sim_date).days
-        if t > 0:
-            usable_on_hand[key] = usable_on_hand.get(key, 0.0) + float(qty)
-        by_key.setdefault(key, []).append({"id": int(bid), "qty": float(qty), "days_to_expiry": t,
-                                           "expiry_date": exp})
+    by_key, usable_on_hand = _batches_by_series(rows, sim_date)
     cum_cache: dict[tuple[int, int], np.ndarray] = {}
 
     def cum_for(key: tuple[int, int]) -> np.ndarray:
@@ -111,10 +129,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
             cum_cache[key] = c
         return c
 
-    receivers_by_med: dict[int, list[int]] = {}
-    for (f, m) in bundle.series:
-        if f in facilities and facilities[f].type != "WAREHOUSE":
-            receivers_by_med.setdefault(m, []).append(f)
+    receivers_by_med = _receivers_by_medicine(bundle.series, facilities)
 
     def can_transfer(fid: int, med: Medicine, t: int, units: int) -> bool:
         if facilities[fid].type == "WAREHOUSE":
