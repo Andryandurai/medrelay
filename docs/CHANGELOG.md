@@ -3,6 +3,14 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 07:56 — Findings sweep (user idea) running alongside the code-quality plan
+- Code-quality audit (3 read-only auditors) → an internal refactor plan (kept local).
+- A findings workflow: 6 directory sweepers + 6 parameter detectives (code quality, security ×2,
+  accessibility static + runtime axe scan, testing) → 4 adversarial verifiers → an internal findings list (kept local), with each
+  confirmed file:line finding assigned to a refactor package.
+- Next: `medrelay-cq-implement` (5 parallel refactor packages → format → accessibility pass with an axe E2E spec →
+  full verification incl. identical engine outputs → blind A/B judge panel, submitted vs improved).
+
 ## 10 Dec 07:30 — Depth screens committed locally (`87ceb21`, not pushed yet)
 - UI for the backend depth: Ask MedRelay copilot drawer (Ctrl + /), Models calibration + backtest viewer + outbreak
   detector comparison, How it works (live engine numbers + formulas), Studio alternatives considered + solver strip,
