@@ -3,6 +3,12 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 07:28 — Submission #1 evaluated; code-quality wave started
+- Submitted: GitHub `0dac3a4` + Render https://medrelay-4rir.onrender.com. Attempt 1 of 2.
+- Pushes are held until the plan for attempt 2 is verified. Started a read-only code-quality audit (backend, frontend,
+  repo hygiene) → an internal plan (kept local); then behaviour-preserving refactors, full verification and a side-by-side
+  judge panel (current vs improved) before deciding on attempt 2.
+
 ## 10 Dec 07:02 — Judging-parameter work merged; README rewritten for the official rubric
 - Replayed `params/security`, `params/quality`, `params/testing`, `params/problem` onto `main` (each built and
   adversarially reviewed; commit messages without co-author trailers; the private plan PDF never included). Kept
