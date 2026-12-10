@@ -21,8 +21,8 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | Depth surfaced in the UI + final 3-lens review + fixes | 9 Dec 22:04–~01:40 | ✅ done 10 Dec 07:30 (`87ceb21`: backend 1,301 passed + 2 xfailed, Vitest 163/163, Playwright 22/22) |
 | Judging parameters — backend (security, quality+efficiency, testing, problem statement) | 9 Dec 22:34–~00:50 | ✅ merged 10 Dec 07:02 (each branch reviewed adversarially) |
 | Judging parameters — frontend (accessibility, lint, coverage, bundle, CSP) | 10 Dec | ✅ done 11:10: ESLint + Prettier at 0 findings, Vitest coverage gate, axe-core e2e audit with 0 WCAG A/AA violations (the SPA's CSP shipped with the security work) |
-| Code-quality pass (5 packages in worktrees, integration, final gates) | 10 Dec 09:02–11:10 | ✅ done, not pushed yet: backend 1,319 passed + 1 xfailed of 1,320, Vitest 190/190, Playwright 34/34, engine outputs, simulator tables and API bodies identical |
-| Multi-agent judge panel (6 official parameters by impact tier + 5 shortlisting criteria) → fixes → README + fact-check | night / morning | 🔄 README rewritten for the rubric 10 Dec 07:02; side-by-side panel after the code-quality pass |
+| Code-quality pass (5 packages in worktrees, integration, final gates) | 10 Dec 09:02–11:10 | ✅ done 10 Dec 12:00: backend 1,320 passed + 1 xfailed of 1,321, Vitest 191/191, Playwright 34/34, engine outputs, simulator tables and API bodies identical |
+| Multi-agent judge panel (6 official parameters by impact tier + 5 shortlisting criteria) → fixes → README + fact-check | night / morning | ✅ README rewritten for the rubric 10 Dec 07:02; blind side-by-side panel 11:18 (the new version was rated higher on all six parameters); its notes and a read-only pre-publish audit fixed before publishing |
 | — FEATURE FREEZE | 15:30 | |
 | S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ✅ published 10 Dec 06:19 (GitHub), deployed on Render from `render.yaml`; submission 1 at 07:28 |
 | S7 rehearsal + screenshots | 16:05–16:20 | 🔄 screenshots 01–18 in `docs/screenshots/` (Playwright); rehearsal before the final submission |

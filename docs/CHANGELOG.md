@@ -3,6 +3,27 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 11:40–12:05 — Review notes fixed before publishing
+- A blind side-by-side review of the previous and the new version (one reviewer per evaluation parameter) rated
+  the new version higher on all six; a read-only pre-publish audit checked hygiene, documented claims and the
+  last commits. Their notes are fixed here.
+- Accessibility: the copilot opens with Ctrl+/ only; a bare "/" no longer opens it (WCAG 2.1.4 character key
+  shortcuts) (`75ed3f5`).
+- Security: bandit is clean at low severity again (`# nosec B105` with its reason on the OAuth2 token type,
+  `fecae83`); the threat model in `docs/evaluation/security.md` lists the 10 Dec hardening with file and test.
+- Code quality: `ProcurementError` joins the `DomainError` hierarchy, so every router maps errors the same way
+  (status codes and bodies unchanged); grouped router list; frontend helpers shared or named for what they do,
+  unused hooks removed, a reason on every lint suppression (`79b7803`, `bba02b2`).
+- The methodology sources and the parameter hint no longer cite an unpublished document (`04acd8a`).
+- Docs match the code: test counts, frontend coverage (88.8 % of lines, 78.0 % of branches), the access-control
+  package (638 tests), the problem-statement matrix (Data & trust page and copilot shipped; build notes removed),
+  efficiency re-measured after the refactor, API scope wording, the e2e seed step (`c482d08`, `5fcc65f`).
+- Verified on the final code: backend **1,321 tests: 1,320 passed, 1 xfailed**; Vitest 191/191 with the coverage
+  gate; ESLint, Prettier, `tsc`, ruff, `ruff format`, mypy and bandit clean; Playwright 34/34 before these fixes
+  and 22/22 (every screen, RBAC, demo flow) after them; real-browser CSP check 17 routes with 0 violations.
+- The unpublished commits were rewritten so that no earlier version of this changelog, and no commit message,
+  carries the details removed in the previous entry; the final files are unchanged by that rewrite.
+
 ## 10 Dec 11:18–11:40 — Pre-publish steps: strict CSP, assistant guide, challenge title, history docs
 - SEC-5 (`1c95706`): the network-map chevron turns with an SVG `transform` attribute instead of an inline style,
   so the SPA policy drops `style-src-attr 'unsafe-inline'` and has no `'unsafe-inline'` at all. Same geometry at
