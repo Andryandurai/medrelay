@@ -317,7 +317,8 @@ Review re-check on the final commit (the selection fix does not change the compu
 (other test runs still active), `fit_and_forecast` 0.31-0.33 s for the 248 series, about 1.07 MB of eval JSON.
 No scipy import in the forecast step (the DM p-value uses a pure-numpy t approximation).
 Scenario 0 unchanged (re-checked after the review fix): A x X and B x Y CRITICAL (p7 0.864 / 0.937); proposals
-B->A X 16, A->B Y 37, C->B Z 18 (network-wide: 8 CRITICAL as before; 33 proposals after the fix, 36 before it,
+B->A X 16, A->B Y 37, C->B Z 18 on Windows (a Linux seed build gives C->B Z 20 with the same code and pinned
+versions; the platform changes this one quantity) (network-wide: 8 CRITICAL as before; 33 proposals after the fix, 36 before it,
 35 on the base commit, because forecasts and bands of some non-Scenario-0 intermittent series changed with the
 selected model; all nine Scenario 0 facility x medicine series are SMOOTH).
 
