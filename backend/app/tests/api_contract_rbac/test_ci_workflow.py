@@ -57,7 +57,8 @@ def test_ci_python_jobs_match_the_project() -> None:
         runs = _runs(job)
         assert "pip install -r requirements.txt -r requirements-dev.txt" in runs
     backend = _runs(jobs["backend"])
-    for gate in ("ruff check app", "mypy app", "bandit -ll -q -r app -x app/tests", "pytest app/tests"):
+    for gate in ("ruff check app", "mypy app", "bandit -ll -q -r app -x app/tests", "pytest app/tests",
+                 "pip_audit -r requirements.txt"):
         assert gate in backend, gate
     assert "--cov" not in backend  # the real-speed run: wall-clock budgets are measured without tracing
 
@@ -87,3 +88,4 @@ def test_ci_frontend_job_uses_existing_scripts_and_lockfile() -> None:
     for script in re.findall(r"npm run (\S+)", runs):
         assert script in pkg["scripts"], script
     assert "npm ci" in runs and "vitest run" in runs
+    assert "npm audit --omit=dev --audit-level=high" in runs  # production dependencies, high and critical
