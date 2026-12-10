@@ -8,7 +8,7 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 |---|---|---|
 | STEP 1 plan read, CLAUDE.md, docs | 09:45–09:55 | ✅ done 10:02 |
 | S0 foundation (schema, auth/RBAC, pipeline, API contract, Dockerfile, scripts) | 09:45–10:30 | ✅ done 10:15 |
-| S0 first cloud deploy | 10:30 | ⏸ deferred — no GCP billing (user's choice); hosting decided after the app is ready |
+| S0 first cloud deploy | 10:30 | → replaced by Render (free; organisers accept Render/Vercel/Netlify) |
 | S1 data, simulation, Scenario 0, demo accounts | 10:30–11:30 | ✅ done 13:22 (35 tests) |
 | S2 forecast, Monte Carlo risk, FEFO, surplus | 11:30–12:45 | ✅ done 13:12 (58 tests) |
 | S3 CP-SAT redistribution, workflow, procurement | 12:45–13:45 | ✅ done 13:15 (41 tests) |

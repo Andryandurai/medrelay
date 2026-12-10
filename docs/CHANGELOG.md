@@ -3,6 +3,11 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 06:05 — Render deployment ready; publish prep
+- `render.yaml` (Blueprint: free Docker web service, Singapore, health check, generated JWT secret, auto-deploy on push)
+  and `docs/DEPLOYMENT.md`. One container serves app + API at one URL (no cross-site proxy).
+- Secrets scan of the tree and full git history: clean. Personal wording about billing removed from the logs.
+
 ## 10 Dec 06:01 — Overnight interruption; workflows resumed
 - The Claude Code session ended at ~23:41 on 9 Dec, stopping all agents before verification, reviews, merge and the
   planned shutdown. State kept: depth-screen pages (shared + 5 page agents) done but uncommitted in the main tree (89 files);
@@ -242,9 +247,8 @@ tests). Quality gate: **230 backend tests pass**, ruff clean (7 auto-fixes), **f
   this project and region `asia-south1`.
 - Enabling Cloud Run / Cloud Build / Artifact Registry failed: Google requires a billing account
   ("Billing must be enabled for activation of service(s)").
-- The user declined to set up billing (UPI Autopay mandate). No billing account was created and
-  nothing was charged. Decision: finish the app first, choose hosting later (Cloud Run if billing or
-  credits become available; otherwise a no-billing host).
+- No cloud billing account was set up for this project. Decision: finish the app first and choose a
+  free host later (the organisers later confirmed Render/Vercel/Netlify are accepted).
 
 ## 12:55 — Build agents restarted on C:
 - Relaunched the wave-1 multi-agent build (workflow `medrelay-build-wave1b`): backend slices
@@ -276,7 +280,7 @@ tests). Quality gate: **230 backend tests pass**, ruff clean (7 auto-fixes), **f
   diagram, demo accounts, run/deploy, future work, simulated-data disclaimer).
 - `scripts/dev.ps1` (local dev), `scripts/deploy.ps1` (Cloud Run deploy; generates JWT_SECRET
   without printing it), `scripts/test.ps1` (quality gate), `scripts/smoke.py` (plan 14.4 smoke test).
-- gcloud CLI signed in; no billing account found on the Google account.
+- gcloud CLI signed in (no billing account; Cloud Run not used).
 
 ## 10:04 — First multi-agent build launched (interrupted at 10:20, see above)
 
