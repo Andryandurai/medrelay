@@ -21,7 +21,7 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
@@ -40,6 +40,9 @@ from app.db.models import (
 )
 from app.engines.common import get_sim_date, lead_time_days
 from app.engines.params import LEVEL_ORDER, EngineParams, load_params
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 VED_RANK = {"V": 0, "E": 1, "D": 2}
 ABC_RANK = {"A": 0, "B": 1, "C": 2}
@@ -124,7 +127,7 @@ def _on_hand_map(session: Session, sim_date: date) -> dict[tuple[int, int], int]
     return {(f, m): int(q_ or 0) for f, m, q_ in session.execute(q)}
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "procure": purchase suggestions for what redistribution cannot cover.
 
     Replaces earlier runs' un-ordered suggestions, then applies the max-min policy per facility x medicine

@@ -15,7 +15,7 @@ simulator's outbreak_events (precision / recall); only those of the last EVAL_DA
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -25,6 +25,9 @@ from app.engines import scan
 from app.engines.common import rng_for
 from app.engines.forecast import Z90, History, ensure_forecasts
 from app.engines.geo import haversine_km
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 EVAL_DAYS = 60
 TRAIL_DAYS = 28
@@ -219,7 +222,7 @@ def _uncovered_rule_signals(rule_sigs: list[dict[str, Any]],
     return [r for r in rule_sigs if not covered(r)]
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "spikes": demand-spike and outbreak signals.
 
     Reads the demand history of the non-warehouse series. Flags per-series spikes (rule, confirmed by CUSUM),

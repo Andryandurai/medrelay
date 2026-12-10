@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import math
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from scipy import stats
@@ -25,6 +25,9 @@ from app.db.models import Batch, Facility, IncomingShipment, Medicine, StockoutR
 from app.engines.common import lead_time_days, rng_for
 from app.engines.forecast import Z90, ensure_forecasts
 from app.engines.params import LEVEL_SEVERITY, VED_WEIGHT
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 LEVEL_RANK = LEVEL_SEVERITY  # severity weight (higher = worse); the what-if router reads this name
 COVER_WINDOW_DAYS = 14  # daily_p50 = mean forecast P50 over the next 14 days
@@ -192,7 +195,7 @@ def load_stock(session: Any, sim_date: date, horizon: int) -> tuple[dict[tuple[i
     return batches, incoming
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "risk": Monte-Carlo stockout probability for every facility x medicine.
 
     Reads this run's forecasts, usable batches (nothing counts after its expiry date), PENDING incoming

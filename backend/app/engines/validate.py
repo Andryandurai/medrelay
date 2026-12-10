@@ -20,7 +20,7 @@ Detectors (all vectorised; HIGH = the numbers cannot be right, MEDIUM = probably
 from __future__ import annotations
 
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import func, insert, or_, select
@@ -28,6 +28,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Batch, ConsumptionDaily, DataQualityIssue, Facility, StockLedger
 from app.engines.params import EngineParams
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 ADJ_Z_MEDIUM = 3.5  # Iglewicz-Hoaglin modified z cut-off
 ADJ_Z_HIGH = 7.0
@@ -241,7 +244,7 @@ def trust_scores(issues: list[dict[str, Any]], facility_ids: list[int]) -> dict[
     return {f: round(max(0.0, 100.0 - sum(min(KIND_CAP, v) for v in kinds.values())), 1) for f, kinds in pen.items()}
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "validate": data freshness and data-quality issues, checked before any model runs.
 
     Reads facilities, the stock ledger, consumption rows and batches up to the sim date. Puts the stale

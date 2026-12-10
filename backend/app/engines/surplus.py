@@ -19,7 +19,7 @@ COLD_CHAIN, one row per batch with enough shelf life to move); it keeps no safet
 from __future__ import annotations
 
 import math
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import func, insert, select
@@ -28,6 +28,9 @@ from app.db.models import Batch, Facility, Medicine, Surplus, TransferProposal
 from app.engines.common import lead_time_days
 from app.engines.expiry import cumulative_demand, fefo_projection
 from app.engines.forecast import Z90, ensure_forecasts
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 COLD_CHAIN = "COLD_CHAIN"  # surplus.reason for stock evacuated from a facility whose fridge is offline
 
@@ -68,7 +71,7 @@ def p90_over(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, days: float) -> 
     return mean + Z90 * sd
 
 
-def _near_expiry_fallback(ctx: Any, bundle: Any) -> dict[tuple[int, int], list[dict[str, Any]]]:
+def _near_expiry_fallback(ctx: PipelineContext, bundle: Any) -> dict[tuple[int, int], list[dict[str, Any]]]:
     """FEFO at-risk units when the expiry step did not run in this pipeline."""
     rows = ctx.session.execute(
         select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
@@ -87,7 +90,7 @@ def _near_expiry_fallback(ctx: Any, bundle: Any) -> dict[tuple[int, int], list[d
     return out
 
 
-def _cold_chain_evacuation(ctx: Any, fac: Facility, med: Medicine, oh: float, res: float,
+def _cold_chain_evacuation(ctx: PipelineContext, fac: Facility, med: Medicine, oh: float, res: float,
                            reserved_batch: dict[int, int], rows: list[dict[str, Any]],
                            cache: dict[tuple[int, int], dict[str, Any]]) -> int:
     """Fridge offline: all uncommitted cold-chain stock with enough shelf life to move is shareable."""
@@ -119,7 +122,7 @@ def _cold_chain_evacuation(ctx: Any, fac: Facility, med: Medicine, oh: float, re
     return total
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "surplus": units each facility can share without risking its own demand.
 
     Reads this run's forecasts, the expiry projection (recomputed when the expiry step did not run), usable

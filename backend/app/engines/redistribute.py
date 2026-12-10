@@ -48,7 +48,7 @@ from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -69,6 +69,9 @@ from app.db.models import (
 )
 from app.engines.geo import haversine_km
 from app.engines.params import LEVEL_SEVERITY, VED_WEIGHT, EngineParams
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 log = logging.getLogger("medrelay.redistribute")
 
@@ -1070,7 +1073,7 @@ def _collect_receivers(mi: MedInfo, candidates: set[int], evac: bool, *, facs: M
     return receivers
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "optimise": transfer proposals that cover shortfalls from other facilities' surplus.
 
     Supersedes the engine's earlier PROPOSED transfers, then solves one CP-SAT model per medicine (greedy

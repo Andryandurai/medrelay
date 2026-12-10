@@ -12,7 +12,7 @@ import hashlib
 import json
 import logging
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
@@ -53,6 +53,9 @@ from app.engines.explain.render import (
     template_context,
 )
 
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
+
 __all__ = ["SubjectNotFound", "build_briefing", "facts_hash", "get_explanation", "run_step"]
 
 log = logging.getLogger("medrelay.explain")
@@ -82,7 +85,7 @@ def _risk_order(r: StockoutRisk) -> tuple[int, float, int]:
     return (LEVEL_ORDER_WITH_INFO.get(r.level, 9), -float(r.sort_score or 0.0), r.id)
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Template explanations for the top CRITICAL/HIGH risks, PROPOSED proposals and top expiry rows."""
     s: Session = ctx.session
     fctx = FactsContext(s, run_id=ctx.run_id, sim_date=ctx.sim_date, params=ctx.params)

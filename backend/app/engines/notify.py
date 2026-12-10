@@ -12,7 +12,7 @@ English message + message_key + params (formatted numbers) so the UI can localis
 from __future__ import annotations
 
 from datetime import timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -26,6 +26,9 @@ from app.engines.explain.facts import (
 )
 from app.engines.explain.render import fmt_dec, fmt_inr, fmt_int, fmt_pct, group_word, plural_en
 
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
+
 AUTO_TYPES = ("STOCKOUT_RISK", "EXPIRY", "SPIKE", "OUTBREAK", "DATA_GAP")
 MAX_RISK_ALERTS = 60
 MAX_EXPIRY_ALERTS = 30
@@ -38,7 +41,7 @@ def _key(a: Alert | dict[str, Any]) -> tuple[Any, ...]:
     return (a.type, a.facility_id, a.medicine_id, (a.params or {}).get("key_extra"))
 
 
-def _candidates(ctx: Any) -> list[dict[str, Any]]:
+def _candidates(ctx: PipelineContext) -> list[dict[str, Any]]:
     s = ctx.session
     facs = {f.id: f for f in s.scalars(select(Facility))}
     meds = {m.id: m for m in s.scalars(select(Medicine))}
@@ -53,9 +56,9 @@ def _candidates(ctx: Any) -> list[dict[str, Any]]:
                    key=lambda r: (LEVEL_ORDER_WITH_INFO.get(r.level, 9), -float(r.sort_score or 0), r.id))
     for r in risks[:MAX_RISK_ALERTS]:
         fac, med, unit = names(r.facility_id, r.medicine_id)
-        p = {"facility": fac, "medicine": med, "level": r.level, "on_hand": fmt_int(r.on_hand),
-             "unit": plural_en(unit), "p_stockout_7d": fmt_pct(r.p_stockout_7d),
-             "days_p50": fmt_dec(r.days_p50) if r.days_p50 is not None else None}
+        p: dict[str, Any] = {"facility": fac, "medicine": med, "level": r.level, "on_hand": fmt_int(r.on_hand),
+                             "unit": plural_en(unit), "p_stockout_7d": fmt_pct(r.p_stockout_7d),
+                             "days_p50": fmt_dec(r.days_p50) if r.days_p50 is not None else None}
         when = f", likely to run out in {p['days_p50']} days" if p["days_p50"] else ""
         msg = (f"{r.level.capitalize()} stock-out risk: {med} at {fac} ({p['on_hand']} {p['unit']} on hand, "
                f"{p['p_stockout_7d']} chance of running out within 7 days{when}).")
@@ -117,7 +120,7 @@ def _candidates(ctx: Any) -> list[dict[str, Any]]:
     return out
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "notify": raise, refresh or clear alerts from this run's outputs.
 
     Candidates come from CRITICAL / HIGH stockout risks, expiry value at risk, spike and outbreak signals

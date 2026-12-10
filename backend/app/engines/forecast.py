@@ -25,7 +25,7 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 from datetime import date, timedelta
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -34,6 +34,9 @@ from sqlalchemy.orm import Session
 from app.db.models import Batch, ConsumptionDaily, Facility, Forecast, ForecastEval, ForecastMetric, IncomingShipment
 from app.engines.evaluation import conformal_offset, diebold_mariano, fva_pct, pinball, quantile_scores
 from app.engines.params import EngineParams
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 HIST_DAYS = 365  # loaded history (seasonal factor needs a year)
 FIT_DAYS = 180  # fitting window
@@ -609,7 +612,7 @@ class ForecastBundle:
     series: dict[tuple[int, int], dict[str, Any]]
 
 
-def stale_set(ctx: Any) -> set[int]:
+def stale_set(ctx: PipelineContext) -> set[int]:
     if "stale_facilities" not in ctx.cache:
         from app.engines.validate import freshness
 
@@ -657,7 +660,7 @@ def compute(session: Session, sim_date: date, params: EngineParams, stale: set[i
     return ForecastBundle(hist, fit, dates, series)
 
 
-def ensure_forecasts(ctx: Any) -> ForecastBundle:
+def ensure_forecasts(ctx: PipelineContext) -> ForecastBundle:
     """Forecasts of this run (computed in memory if the forecast step did not run in this pipeline)."""
     bundle = ctx.cache.get("forecast_bundle")
     if bundle is None:
@@ -666,7 +669,7 @@ def ensure_forecasts(ctx: Any) -> ForecastBundle:
     return bundle
 
 
-def _publish(ctx: Any, bundle: ForecastBundle) -> None:
+def _publish(ctx: PipelineContext, bundle: ForecastBundle) -> None:
     ctx.cache["forecast_bundle"] = bundle
 
 
@@ -802,7 +805,7 @@ def eval_rows(run_id: str, bundle: ForecastBundle) -> list[dict[str, Any]]:
     return rows
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "forecast": fit the demand models and store P10 / P50 / P90 forecasts.
 
     Reads the consumption history and the stale facilities flagged by the validate step, fits the candidate

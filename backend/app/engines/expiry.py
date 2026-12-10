@@ -17,13 +17,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from datetime import date
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from sqlalchemy import insert, select
 
 from app.db.models import Batch, ExpiryRisk, Facility, Medicine
 from app.engines.forecast import ensure_forecasts
+
+if TYPE_CHECKING:
+    from app.engines.pipeline import PipelineContext
 
 PROJECTION_DAYS = 365
 RETURN_WINDOW_DAYS = 90
@@ -100,7 +103,7 @@ def _receivers_by_medicine(series_keys: Iterable[tuple[int, int]],
     return receivers_by_med
 
 
-def run_step(ctx: Any) -> dict[str, Any]:
+def run_step(ctx: PipelineContext) -> dict[str, Any]:
     """Pipeline step "expiry": expected units lost to expiry, per batch.
 
     Reads this run's P50 forecasts and every batch with stock, consumes each series' batches in expiry order
