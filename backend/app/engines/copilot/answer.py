@@ -17,7 +17,7 @@ from typing import Any
 from app.engines.copilot import tools as T
 from app.engines.copilot.nlu import Catalogue, Parse
 from app.engines.copilot.tools import ToolContext
-from app.engines.explain.render import fmt_int
+from app.engines.explain.render import fmt_int, level_word
 
 # ------------------------------------------------------------------ phrases (EN / TA)
 
@@ -233,8 +233,6 @@ class Answer:
         return m["name"] if m else "-"
 
     def lvl(self, level: str | None) -> str:
-        from app.engines.explain.render import level_word
-
         return level_word(level, self.lang) if level else "-"
 
     def status_word(self, status: str) -> str:

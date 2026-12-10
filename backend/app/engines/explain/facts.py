@@ -8,6 +8,7 @@ guard all see the same figures. Facts also carry run_id, affected facility ids, 
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from datetime import date, timedelta
 from typing import Any
@@ -62,7 +63,7 @@ def qty(value: Any, unit: str, kind: str = "int") -> dict[str, Any] | None:
         fv = float(value)
     except (TypeError, ValueError):
         return None
-    if fv != fv or fv in (float("inf"), float("-inf")):
+    if not math.isfinite(fv):
         return None
     raw: int | float = int(value) if isinstance(value, int) else round(fv, 4)
     return {"value": raw, "unit": unit, "text": FORMATTERS[kind](raw)}

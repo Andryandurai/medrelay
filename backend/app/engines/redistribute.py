@@ -1252,7 +1252,7 @@ def _write_alternatives(session: Session, run_id: str, props: list[TransferPropo
                         facs: Mapping[int, Facility], network: set[int],
                         routes: Mapping[tuple[int, int], RouteInfo], stats: Mapping[tuple[int, int], SeriesStats],
                         batches_by_fm: Mapping[tuple[int, int], list[Batch]],
-                        committed_fm: Mapping[tuple[int, int], int], ss_for: Any,
+                        committed_fm: Mapping[tuple[int, int], int], ss_for: Callable[[int, int], float],
                         donors: Mapping[int, DonorInfo], donor_batches: list[DonorBatch],
                         dbs_by_fac: Mapping[int, list[DonorBatch]], receivers: list[ReceiverInfo],
                         med_routes: Mapping[tuple[int, int], RouteInfo], counter: dict[str, int]) -> int:
