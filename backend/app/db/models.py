@@ -144,7 +144,7 @@ class StockLedger(Base):
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     note: Mapped[str | None] = mapped_column(String(200), nullable=True)
 
-    # dispatch / receive look up a transfer's ledger rows by reference (full scan of ~51k rows without it)
+    # transfers.receive looks up a transfer's TRANSFER_OUT rows by reference (full scan of ~51k rows without it)
     __table_args__ = (Index("ix_ledger_ref", "ref_type", "ref_id"),)
 
 
@@ -448,7 +448,7 @@ class AuditLog(Base):
     after: Mapped[dict[str, Any] | None] = mapped_column(JSON, nullable=True)
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # GET /audit?entity=&entity_id= and GET /trace filter by subject; the log only grows
+    # GET /audit?entity=&entity_id= filters by subject; the log only grows
     __table_args__ = (Index("ix_audit_entity", "entity", "entity_id"),)
 
 

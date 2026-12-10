@@ -11,7 +11,9 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.schema import CreateIndex
 
 from app.core.config import get_settings
 from app.db.models import Base
@@ -75,7 +77,21 @@ def get_db() -> Iterator[Session]:
 
 
 def create_all(engine: Engine | None = None) -> None:
-    Base.metadata.create_all(engine or get_engine())
+    """Create missing tables, then any declared index that an existing table lacks.
+
+    `metadata.create_all` skips a table that already exists, together with its indexes, so a working DB copied
+    from an older seed never got indexes added to the models later (ix_ledger_ref, ix_audit_entity).
+    CREATE INDEX IF NOT EXISTS is a no-op when the index is there. Indexes only change speed: if one cannot be
+    built now (e.g. the file is busy) the app still starts, and the next start or reset tries again."""
+    eng = engine or get_engine()
+    Base.metadata.create_all(eng)
+    try:
+        with eng.begin() as conn:
+            for table in Base.metadata.sorted_tables:
+                for ix in table.indexes:
+                    conn.execute(CreateIndex(ix, if_not_exists=True))
+    except OperationalError as exc:
+        logging.getLogger("medrelay.db").warning("could not add missing indexes (%s); continuing without them", exc)
 
 
 def _remove_sqlite_files(p: Path) -> None:

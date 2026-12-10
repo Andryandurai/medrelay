@@ -10,11 +10,16 @@ What it does (everything SIMULATED, deterministic seed, no network, no API keys)
      plus one cached call;
   6. optional --profile: cProfile top functions for the slowest read endpoints;
   7. optional --count: load-independent work per read request (SQL statements, JSON values decoded from
-     DB columns and their size), measured once per endpoint after the timed calls.
+     DB columns and their size), measured once per endpoint after the timed calls;
+  8. optional --digest-only: SHA-256 per engine-output table of the seed (risks, expiry, proposals and their
+     alternatives, procurement, surplus, forecasts, signals, alerts, explanations, the run's step summaries)
+     with the random run-id suffix and wall-clock fields normalised, then exit. Build the seed with two
+     backends (before / after a refactor) and compare the printed digests: equal = identical engine outputs.
 
 Usage (from the repo root; Windows paths work too):
     backend/.venv/Scripts/python.exe scripts/bench_api.py --n 30 --out bench.json
     backend/.venv/Scripts/python.exe scripts/bench_api.py --backend <other checkout>/backend   # before/after
+    backend/.venv/Scripts/python.exe scripts/bench_api.py --digest-only [--backend <other checkout>/backend]
 
 Timings are wall-clock on whatever machine runs it; compare runs made back to back on the same machine.
 """
@@ -29,7 +34,9 @@ import math
 import os
 import platform
 import pstats
+import re
 import shutil
+import sqlite3
 import statistics
 import sys
 import tempfile
@@ -67,6 +74,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--seed", default="", help="reuse this seed DB (copied, never modified) instead of building one")
     ap.add_argument("--dump", default="", help="folder: save each read endpoint's response body (behaviour diffs)")
     ap.add_argument("--count", action="store_true", help="also count SQL statements and JSON decodes per read")
+    ap.add_argument("--digest-only", action="store_true",
+                    help="print normalised SHA-256 digests of the seed's engine outputs, then exit (no timings)")
     args = ap.parse_args(argv)
 
     backend = Path(args.backend).resolve()
@@ -89,14 +98,15 @@ def main(argv: list[str] | None = None) -> int:
             work["json_bytes"] += len(s) if isinstance(s, (str, bytes, bytearray)) else 0
             return _orig_loads(s, *a, **k)
 
-        json.loads = counting_loads  # type: ignore[assignment]
+        json.loads = counting_loads
+
+    from fastapi.testclient import TestClient
+    from sqlalchemy import select
 
     from app.db import session as dbs
     from app.db.models import EngineRun, Facility, Medicine, SimState, StockoutRisk, TransferProposal
     from app.db.seed_demo import build_seed
     from app.sim import impact
-    from fastapi.testclient import TestClient
-    from sqlalchemy import select
 
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     result: dict[str, Any] = {
@@ -114,6 +124,14 @@ def main(argv: list[str] | None = None) -> int:
         result["seed"] = {"wall_s": round(time.perf_counter() - t0, 2), "timings_s": info["timings"],
                           "rows": {k: v for k, v in info["counts"].items() if v}}
     shutil.copyfile(seed_path, work_path)
+    if args.digest_only:
+        result["engine_output_digest"] = engine_output_digest(seed_path)
+        for table, (n_rows, digest) in result["engine_output_digest"].items():
+            print(f"{table:24s} {n_rows:7d} rows  sha256 {digest}", flush=True)
+        if args.out:
+            Path(args.out).write_text(json.dumps(result, indent=2), encoding="utf-8")
+        shutil.rmtree(tmp, ignore_errors=True)
+        return 0
 
     from app.main import app
 
@@ -124,7 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     hdr = {"Authorization": f"Bearer {tok.json()['access_token']}"}
 
     with dbs.session_scope() as s:
-        run = s.get(EngineRun, s.get(SimState, 1).latest_run_id)  # type: ignore[union-attr]
+        run = s.get(EngineRun, s.get(SimState, 1).latest_run_id)
         result["seed"]["pipeline_steps_ms"] = {st["name"]: st["ms"] for st in (run.steps if run else [])}
         fac = {f.scenario_label: f.id for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
         med = {m.scenario_label: m.id for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
@@ -291,6 +309,54 @@ def main(argv: list[str] | None = None) -> int:
         print(f"\nwritten {args.out}")
     shutil.rmtree(tmp, ignore_errors=True)
     return 0
+
+
+ENGINE_TABLES = ("engine_runs", "stockout_risk", "expiry_risk", "transfer_proposals", "proposal_alternatives",
+                 "purchase_suggestions", "surplus", "forecasts", "forecast_eval", "forecast_metrics", "signals",
+                 "alerts", "data_quality_issues", "explanations", "sim_state")
+# Wall-clock values differ between any two builds: timestamps (*_at), durations and per-step / per-solve timings.
+_WALL_KEY = re.compile(r"(^|_)(ms|s|wall|seconds|elapsed|duration)$|_at$|^duration")
+
+
+def _strip_wall(o: Any) -> Any:
+    if isinstance(o, dict):
+        return {k: _strip_wall(v) for k, v in o.items() if not _WALL_KEY.search(str(k))}
+    if isinstance(o, list):
+        return [_strip_wall(v) for v in o]
+    return o
+
+
+def engine_output_digest(db: Path) -> dict[str, tuple[int, str]]:
+    """(rows, first 16 hex digits of a SHA-256) per engine-output table, rows in primary-key order. The run id (random suffix) is replaced
+    by a constant, wall-clock columns / JSON keys are dropped, and `facts_hash` (a hash over facts that contain the
+    run id) is skipped: the facts themselves are compared."""
+    import hashlib
+
+    con = sqlite3.connect(db)
+    try:
+        run_id = str(con.execute("SELECT latest_run_id FROM sim_state").fetchone()[0] or "")
+
+        def norm(v: Any) -> Any:
+            if not isinstance(v, str):
+                return v
+            v = v.replace(run_id, "RUN") if run_id else v
+            if v[:1] in "[{":
+                try:
+                    return json.dumps(_strip_wall(json.loads(v)), sort_keys=True)
+                except ValueError:
+                    return v
+            return v
+
+        out: dict[str, tuple[int, str]] = {}
+        for t in ENGINE_TABLES:
+            info = list(con.execute(f"PRAGMA table_info({t})"))
+            cols = [r[1] for r in info if not _WALL_KEY.search(r[1]) and r[1] != "facts_hash"]
+            pk = [r[1] for r in sorted(info, key=lambda r: r[5]) if r[5] > 0] or ["rowid"]
+            rows = [[norm(v) for v in r] for r in con.execute(f"SELECT {', '.join(cols)} FROM {t} ORDER BY {', '.join(pk)}")]
+            out[t] = (len(rows), hashlib.sha256(json.dumps(rows, default=str).encode()).hexdigest()[:16])
+        return out
+    finally:
+        con.close()
 
 
 def logging_quiet() -> None:

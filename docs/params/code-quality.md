@@ -62,15 +62,22 @@ not clean even with the old lenient configuration (69 errors in 20 files); it is
 | mypy, old configuration (`ignore_missing_imports` only), non-test code | 69 errors in 20 files | 0 |
 | ruff, new rule set (below) on the same code | 14 findings | **0** (whole `app/`, tests included) |
 | mypy, `check_untyped_defs + warn_unused_ignores + no_implicit_optional + strict_equality + warn_redundant_casts`, non-test code | **79 errors in 26 files** | **0 errors in 87 files** |
-| bandit, non-test code | 11 issues (1 High: B701; 10 Low: 8 x B101 assert, 2 x B105) | **1 Low**: `auth.py` `"bearer"` token type (B105 false positive, file owned by another package) |
+| bandit, non-test code | 11 issues (1 High: B701; 10 Low: 8 x B101 assert, 2 x B105) | **1 Low**: `auth.py` `"bearer"` token type (B105 false positive, file owned by another package). Of the 10 cleared: 8 fixed in code, 2 suppressed with a justified `# nosec` |
 | functions with cyclomatic complexity > 15 (ruff C901) | 14 | **12** (3 refactored, 1 grew by 1: section 4) |
 
 **Ruff rule set** (`backend/pyproject.toml`): `E, F, I, B, UP, SIM, C4, PERF, RUF, BLE`.
 Deliberately ignored, with the reason next to each code in `pyproject.toml`: `B008` (FastAPI `Depends()` in
-defaults), `E501` (120-column formatter), `RUF001` (Tamil/Hindi text), `RUF046` (`int(round(x))` keeps
-JSON-safe ints when `x` is a numpy scalar), `RUF023`, `SIM905`, `PERF401`, `SIM108`, `SIM102`, `RUF005`
+defaults), `E501` (long SQL / message lines; no formatter is enforced), `RUF001` (Tamil/Hindi text), `RUF046`
+(`int(round(x))`: redundant with numpy 2.x, where `round()` of a numpy scalar already returns `int`, so the
+cast is a harmless defensive no-op), `RUF023`, `SIM905`, `PERF401`, `SIM108`, `SIM102`, `RUF005`
 (style preferences where the current form reads better). Tests have a per-file ignore list for
-fixture-style rules. With `BLE` on, the 9 remaining `# noqa: BLE001` markers in application code are now
+fixture-style rules.
+
+"ruff clean" therefore means clean **under this ignore list**. What the list hides on the final non-test code
+(`ruff check app --extend-exclude app/tests --select <the ignored codes> --statistics`, review re-run):
+`B008` 163 and `E501` 51 (both already ignored before this package), and 47 findings of the newly enabled
+families that were configured away instead of fixed: `RUF046` 32, `PERF401` 5, `RUF001` 3, `RUF005` 3,
+`SIM102` 1, `SIM108` 1, `SIM905` 1, `RUF023` 1. All are style rules; none is a correctness rule. With `BLE` on, the 9 remaining `# noqa: BLE001` markers in application code are now
 checked (5 handlers that log with `log.exception` do not need one: their reason became a plain comment) and
 any new unexplained broad `except` fails the lint.
 
@@ -131,7 +138,7 @@ helpers (same statement order, same RNG streams):
 Honest status: 12 functions are still above 15. The worst, `history.generate` (41), was left alone: it is
 the seed generator and any split must keep the exact RNG call order for the whole year of history, which
 needs a digest over the full seed (not done in this window). 38 functions (39 before) exceed the stricter
-threshold 10.
+threshold 10 when test code is counted; 37 (38 before) in application code alone (review recount).
 
 ## 5. Tests added (`app/tests/params_quality/`)
 
@@ -139,9 +146,10 @@ threshold 10.
 |---|---|
 | `test_clock_refactor.py` | golden digest of 4 simulated days == pre-refactor code; `simulate_day` stays small |
 | `test_efficiency_contracts.py` | `projected_stock` is deferred but lazily readable; `ix_ledger_ref` / `ix_audit_entity` exist and the planner uses `ix_ledger_ref`; methodology reads only scalar `forecast_eval` columns; `GET /models/eval` paging keeps `total` and order |
+| `test_review_regressions.py` (review) | indexes declared later reach an existing database through `session.create_all` (failed before the review fix); the risk list, briefing and dashboard never select the deferred `projected_stock` and the risk list's SQL count does not grow with the number of rows (no N+1) |
 | `test_static_gates.py` | ruff is clean on the application code this package owns (core/, main.py, auth.py and the shared tests belong to other packages: run `ruff check app` after merging); the three refactored functions stay <= 15 (C901) |
 
-Full suite on the final code: **556 passed, 0 failed, 0 skipped** in 10 min 53 s (547 before + 9 new).
+Full suite on the final code: see section 7 (review run). Builder's run: 556 passed, 0 failed, 0 skipped in 10 min 53 s (547 before + 9 new).
 
 ## 6. How to run
 
@@ -152,3 +160,52 @@ cd backend
 .venv\Scripts\python.exe -m ruff check app; .venv\Scripts\python.exe -m mypy app
 .venv\Scripts\python.exe -m bandit -r app -x app/tests -q
 ```
+
+## 7. Independent review (adversarial re-verification)
+
+Re-run by a second agent on the same machine; details, commands and the efficiency side in
+`docs/params/efficiency.md` section 6.
+
+| Claim | Re-measured |
+|---|---|
+| mypy 79 errors (`574c525`, new config) -> 0 | reproduced with a cold cache (`--cache-dir` fresh): 79 errors in 26 files -> "no issues found in 87 source files" |
+| ruff new rule set 14 -> 0 | reproduced (`ruff check app --config <new pyproject>` on `574c525`: 7 RUF100, 3 RUF022, 1 each SIM105, C416, C420, RUF059) |
+| bandit 11 -> 1 Low | reproduced (8 B101, 1 B701, 2 B105 before) |
+| complexity > 15: 14 -> 12 | reproduced (12 listed by `ruff check app --select C901`) |
+| refactors are behaviour-preserving | engine outputs of a fresh seed: 15 normalised table digests identical to `574c525`; approve + 6 simulated days identical; the clock golden digest equals the `574c525` value |
+| no new `type: ignore` | 12 -> 2, both pre-existing (`api/v1/models.py`) |
+
+Review changes: `app/db/session.py::create_all` now adds missing indexes to existing databases (defect: the
+two new indexes never reached a working DB copied from an older seed); `scripts/bench_api.py --digest-only`
+(engine-output equivalence check, reproducible by anyone); two regression tests
+(`test_review_regressions.py`); corrected statements (approve speed-up not reproduced, index users,
+`RUF046` / `E501` reasons, the hidden-findings count in section 3).
+
+Test-count honesty: `test_efficiency_contracts.py::test_dates_are_plain_dates` asserts a standard-library fact
+(`date(2026, 12, 9).isoformat()`) and guards nothing in MedRelay. It is kept (no test is deleted in this wave)
+but it is not evidence: the package adds 8 meaningful tests, the review 2 more.
+
+**Second review pass (10 Dec, 06:05-06:45 IST).** The first review was interrupted before it committed; a
+third agent re-checked its uncommitted changes, kept them, and re-ran everything on the final tree:
+
+- `ruff check app` and `ruff check ../scripts/bench_api.py`: clean. `mypy app` with a fresh cache: no issues
+  in 87 files (`574c525` with the new config: 79 errors in 26 files). bandit: 11 (1 High, 10 Low) -> 1 Low.
+  C901 > 15: 12. `type: ignore` in application code: 12 -> 2. Hidden by the ignore list: same counts as in
+  section 3.
+- Engine outputs: `bench_api.py --digest-only` on each side, each building its own fresh seed: all 15 table
+  digests identical.
+- Work counters and response bodies on one shared seed: all 24 rows of `efficiency.md` 2.1 reproduced
+  exactly; 23 of 24 bodies byte-identical, `copilot ask` differs only in `ms` and `tools_used[0].ms`.
+- Fixed: the code comments on the two new indexes in `db/models.py` still named dispatch and `GET /trace`
+  (corrected in the docs by the first review); now they name `transfers.receive` and `GET /audit`. This is a
+  comment-only change.
+- `app/tests/params_quality`: 11 passed.
+
+**Full backend suite, review run on the final code** (`python -m pytest app/tests -q -p no:cacheprovider
+-o addopts=""` from `backend/`): **556 passed, 2 failed, 0 skipped** of 558 (547 + 9 package + 2 review), in
+29 min 33 s on a heavily loaded machine (the builder's run took 10 min 53 s). Both failures are wall-clock
+limits, not behaviour: `depth_impact/test_replications.py::test_runtime_r20` (59.0 s against a 45 s limit) and
+`engines1/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365` (34.3 s against 30 s). Re-run alone
+straight after, both pass on this branch and on `574c525`, with similar times (R = 20 fixture 57.3 s vs 63.3 s
+including the world build; pipeline 21.1 s vs 18.2 s). So the failures came from machine load, not from a
+regression. On a shared machine these two limits can fail, whatever the branch.

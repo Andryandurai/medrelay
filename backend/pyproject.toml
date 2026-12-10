@@ -20,9 +20,9 @@ target-version = "py311"
 select = ["E", "F", "I", "B", "UP", "SIM", "C4", "PERF", "RUF", "BLE"]
 ignore = [
     "B008",    # FastAPI's Depends()/Query() in argument defaults is the framework idiom
-    "E501",    # line length is handled by the formatter width (120); long SQL/text lines are allowed
+    "E501",    # (ignored before this package) 51 lines over 120 columns, mostly long SQL / message strings; no formatter is enforced
     "RUF001",  # ambiguous unicode in strings: Tamil / Hindi text and typographic symbols are intended
-    "RUF046",  # int(round(x)): round() of numpy scalars may return numpy types; int() keeps JSON-safe ints
+    "RUF046",  # int(round(x)), 32 sites: redundant today (round() of floats and numpy 2.x scalars returns int), a harmless defensive cast
     "RUF023",  # __slots__ order follows the constructor, not the alphabet
     "SIM905",  # multi-line """...""".split() word lists are more readable than one huge list literal
     "PERF401", # append-in-loop that builds dicts/Paragraphs: clearer than a comprehension; lists are tiny
@@ -30,6 +30,9 @@ ignore = [
     "SIM102",  # nested if inside an if/elif ladder mirrors the state machine
     "RUF005",  # a + [b] list concatenation is idiomatic and clear here
 ]
+
+[tool.ruff.lint.isort]
+known-first-party = ["app"]  # also when ruff runs from the repo root (scripts/bench_api.py imports the backend)
 
 [tool.ruff.lint.mccabe]
 max-complexity = 15  # reported with `ruff check --select C901`; see docs/params/code-quality.md
