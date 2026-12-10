@@ -117,7 +117,7 @@ def run_pipeline(session: Session, trigger: str = "recompute", only: list[str] |
             errors += 1
             status = "error"
             summary = {}
-            err = f"{type(exc).__name__}: {exc}"
+            err = type(exc).__name__  # the class only: messages can hold SQL; details go to the server log
             log.exception("pipeline step %s failed", name)
         steps.append({"name": name, "status": status, "ms": int((time.perf_counter() - t0) * 1000),
                       "summary": summary, "error": err})

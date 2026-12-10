@@ -60,7 +60,7 @@ def test_pipeline_records_skips_errors_and_keeps_going(fresh_session: Session, f
     by = {st["name"]: st for st in run.steps}
     assert by["missing"]["status"] == "skipped" and by["nostep"]["status"] == "skipped"
     assert by["nostep"]["error"] == "no run_step"
-    assert by["boom"]["status"] == "error" and "simulated step failure" in by["boom"]["error"]
+    assert by["boom"]["status"] == "error" and by["boom"]["error"] == "RuntimeError"  # no exception text
     assert by["ok1"]["status"] == by["ok2"]["status"] == "ok" and by["ok2"]["summary"] == {"run_id": run.id}
     assert fake_steps["ran"] == ["ok", "boom", "ok"]  # later steps still ran
     assert run.status == "PARTIAL" and run.finished_at is not None and must(run.duration_ms) >= 0
