@@ -74,7 +74,7 @@ describe('Data trust', () => {
   it('district indicator: mean of the API facility scores, issue count and the lowest facility; links to /data', async () => {
     mockApi(summary)
     renderIt(<DataTrustIndicator />)
-    const link = await screen.findByRole('link', { name: /Data trust 98\.3 out of 100 \(mean of 3 facilities\)/ })
+    const link = await screen.findByRole('link', { name: /Data trust · mean of 3 facilities/ })
     expect(link).toHaveAttribute('href', '/data')
     expect(link).toHaveAccessibleName(expect.stringContaining('1 data issue'))
     expect(link).toHaveTextContent('lowest 95 · PHC-01 (C)')
@@ -83,9 +83,7 @@ describe('Data trust', () => {
   it('a facility-scoped user sees their own facility, not a district mean', async () => {
     mockApi({ ...summary, total: 0, facilities: [summary.facilities[2]] })
     renderIt(<DataTrustIndicator />)
-    const link = await screen.findByRole('link', {
-      name: /Data trust 100 out of 100 \(your facility\); no data issues/,
-    })
+    const link = await screen.findByRole('link', { name: /Data trust · your facility/ })
     expect(link).not.toHaveTextContent('lowest')
   })
 

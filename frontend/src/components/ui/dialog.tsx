@@ -1,7 +1,8 @@
 // Dialog (centred modal) and Drawer (side/bottom sheet). Rendered in a portal; Escape and backdrop close;
 // focus moves into the panel on open and returns to the trigger on close; Tab is trapped inside.
 // Dialog props: open, onClose, title, description?, children, footer?, size? (sm|md|lg), className.
-// Drawer props: open, onClose, title, side? (right|left|bottom), width? (css), children, footer?, className.
+// Drawer props: open, onClose, title, side? (right|left|bottom), width? (css), children, footer?, className,
+// focusableBody? (the scrolling body becomes a named, focusable region, for content with no focusable controls).
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
@@ -10,6 +11,10 @@ import { cn } from '@/lib/utils'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
+/** Rendered controls only: a control inside a display:none block (e.g. a breakpoint-hidden group) cannot take focus,
+ * so it must not be the first or last stop of the Tab trap. jsdom has no checkVisibility and keeps every control. */
+const visible = (el: HTMLElement) => el.checkVisibility?.() ?? true
 
 /** Modal behaviour shared by Dialog, Drawer and the command palette: focus in, Tab trap, Esc, scroll lock, focus return. */
 export function useModal(open: boolean, onClose: () => void) {
@@ -20,7 +25,9 @@ export function useModal(open: boolean, onClose: () => void) {
     if (!open) return
     const prev = document.activeElement as HTMLElement | null
     const panel = panelRef.current
-    const first = panel?.querySelector<HTMLElement>('[data-autofocus]') ?? panel?.querySelector<HTMLElement>(FOCUSABLE)
+    const first =
+      panel?.querySelector<HTMLElement>('[data-autofocus]') ??
+      Array.from(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []).find(visible)
     ;(first ?? panel)?.focus()
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -28,7 +35,7 @@ export function useModal(open: boolean, onClose: () => void) {
         closeRef.current()
       }
       if (e.key === 'Tab' && panel) {
-        const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE))
+        const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(visible)
         if (!items.length) return
         const a = items[0]
         const b = items[items.length - 1]
@@ -130,6 +137,7 @@ type DrawerProps = {
   children?: ReactNode
   footer?: ReactNode
   className?: string
+  focusableBody?: boolean
 }
 
 export function Drawer({
@@ -141,6 +149,7 @@ export function Drawer({
   children,
   footer,
   className,
+  focusableBody,
 }: DrawerProps) {
   const panelRef = useModal(open, onClose)
   const titleId = useId()
@@ -171,7 +180,15 @@ export function Drawer({
           </h2>
           <CloseButton onClose={onClose} />
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        {focusableBody ? (
+          // A scrolling body with no focusable content is a keyboard-scroll target (WCAG 2.1.1).
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          <div className="min-h-0 flex-1 overflow-y-auto" tabIndex={0} role="region" aria-labelledby={titleId}>
+            {children}
+          </div>
+        ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+        )}
         {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-4 py-3">{footer}</div>}
       </div>
     </div>,

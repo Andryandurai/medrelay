@@ -31,6 +31,7 @@ while another request still holds the SQLite file).
 
 | Spec | What it checks |
 | --- | --- |
+| `tests/a11y.spec.ts` | Accessibility with axe-core (`@axe-core/playwright`): the login page and every navigation route, plus a facility, a medicine detail and the 404 page, for the admin and for Pharmacist A (who also sees the no-access page), in light and dark, English and Tamil (124 page audits). Each page must have zero WCAG 2.0, 2.1 and 2.2 level A and AA violations. |
 | `tests/demo-flow.spec.ts` | Demo script steps 1-8: demo-card login, Command Centre (A critical on X, B critical on Y, KPIs, map markers, briefing, top risks), A x X forecast and Why drivers, Studio proposals B->A (X), A->B (Y), C->B (Z) with the constraint checklist, Officer approves (transfer note PDF downloads), Pharmacist B dispatches, Pharmacist A receives, audit log, Time Machine +7 days (A x X not CRITICAL), fever outbreak + 2 days (OUTBREAK signal), Impact (three policies or the not-available state). Writes the screenshots in `docs/screenshots/`. |
 | `tests/rbac.spec.ts` | A pharmacist cannot approve (no button, API 403); an auditor cannot change anything (read-only UI, 403 on every write). |
 | `tests/pages.spec.ts` | Every sidebar page for admin and Pharmacist A: no console errors, no error screen, no horizontal overflow at 1366 px; officer can reach Approve at 390 px; dark mode tiles and Tamil strings. |

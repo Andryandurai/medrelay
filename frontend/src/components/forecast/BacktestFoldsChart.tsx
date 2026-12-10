@@ -69,7 +69,7 @@ export function BacktestFoldsChart({ folds, className }: { folds: BacktestFold[]
   const axisTick = { fill: c.subtle, fontSize: 11 }
 
   return (
-    <figure className={cn('space-y-1', className)} role="group" aria-label={summary}>
+    <figure className={cn('space-y-1', className)} aria-label={summary}>
       <figcaption className="sr-only">{summary}</figcaption>
       <div aria-hidden className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-sm font-semibold">{t('fcBacktest.chartTitle')}</h3>
@@ -94,7 +94,7 @@ export function BacktestFoldsChart({ folds, className }: { folds: BacktestFold[]
       </div>
       <div className="h-44 w-full" aria-hidden>
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <ComposedChart data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <ComposedChart accessibilityLayer={false} data={rows} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
             <CartesianGrid stroke={c.line} vertical={false} />
             <XAxis
               dataKey="date"

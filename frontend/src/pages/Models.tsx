@@ -352,7 +352,10 @@ export default function Models() {
             ) : null}
           </SectionCard>
 
-          <MethodNotes notes={[t('models.notes.selection'), t('models.notes.dm'), t('models.notes.inSample')]} />
+          <MethodNotes
+            label={`${t('models.notes.title')}: ${t('models.bt.title')}`}
+            notes={[t('models.notes.selection'), t('models.notes.dm'), t('models.notes.inSample')]}
+          />
 
           <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[3fr_2fr]">
             <SectionCard title={t('models.det.title')} icon={Activity}>
@@ -372,6 +375,7 @@ export default function Models() {
           </div>
 
           <MethodNotes
+            label={`${t('models.notes.title')}: ${t('models.det.title')}`}
             notes={[
               t('models.notes.lookahead'),
               t('models.notes.null'),

@@ -126,6 +126,18 @@ function samePt(a: Pt, b: Pt): boolean {
 /** Remembered arc statuses per memoryKey; survives route changes (module scope). */
 const arcMemory = new Map<string, Map<string | number, string>>()
 
+/** Names the map's keyboard stop: react-leaflet forwards only className, id and style to the container div, and
+ * Leaflet makes that div focusable (tabindex=0) for its keyboard handler. */
+function MapA11yName({ label }: { label: string }) {
+  const map = useMap()
+  useEffect(() => {
+    const c = map.getContainer()
+    c.setAttribute('role', 'region')
+    c.setAttribute('aria-label', label)
+  }, [map, label])
+  return null
+}
+
 function FitBounds({ points }: { points: LatLngTuple[] }) {
   const map = useMap()
   const key = points.map((p) => p.join(',')).join(';')
@@ -409,14 +421,8 @@ export function NetworkMap({
   return (
     <div className={cn('relative isolate overflow-hidden rounded-xl', className)} style={{ height }}>
       <p className="sr-only">{`${label}. ${summary}.`}</p>
-      <MapContainer
-        center={center}
-        zoom={10}
-        scrollWheelZoom={false}
-        className="h-full w-full"
-        attributionControl
-        aria-label={label}
-      >
+      <MapContainer center={center} zoom={10} scrollWheelZoom={false} className="h-full w-full" attributionControl>
+        <MapA11yName label={label} />
         <TileLayer url={TILE_URL} attribution={ATTRIBUTION} maxZoom={19} className="mr-map-tiles" />
         <FitBounds points={points} />
         {showArcs &&

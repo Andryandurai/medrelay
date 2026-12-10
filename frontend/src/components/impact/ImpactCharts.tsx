@@ -100,6 +100,7 @@ function KpiChart({ kpi, data, index }: { kpi: KpiKey; data: ImpactOut; index: n
       <div className="h-32" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart
+            accessibilityLayer={false}
             data={rows}
             layout="vertical"
             margin={{ top: 2, right: 64, bottom: 2, left: 0 }}

@@ -65,7 +65,14 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
           : null}{' '}
         <span className="font-medium text-ink">{t('models.det.caption', { n: data.n_events })}</span>
       </p>
-      <div className="relative overflow-x-auto rounded-lg border border-line">
+      {/* A wide table (Tamil) scrolls sideways: the scroll box is a keyboard-scroll target (WCAG 2.1.1). */}
+      <div
+        className="relative overflow-x-auto rounded-lg border border-line"
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard-scroll target
+        tabIndex={0}
+        role="region"
+        aria-label={t('models.det.title')}
+      >
         <table className="w-full text-sm">
           <caption className="sr-only">{t('models.det.title')}</caption>
           <thead className="bg-surface-2/70 text-xs text-muted">
@@ -123,7 +130,8 @@ export function DetectorComparison({ data }: { data: SignalsEvalOut }) {
         <div>
           <h3 className="text-sm font-semibold">{t('models.det.timeline')}</h3>
           <p className="mb-2 text-xs text-muted">{t('models.det.timelineHint')}</p>
-          <div className="relative overflow-x-auto">
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <div className="relative overflow-x-auto" tabIndex={0} role="region" aria-label={t('models.det.timeline')}>
             <table className="w-full text-sm">
               <caption className="sr-only">{t('models.det.timeline')}</caption>
               <thead className="text-xs text-muted">

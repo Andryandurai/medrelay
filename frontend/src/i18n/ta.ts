@@ -10,6 +10,7 @@ export const ta: Messages = {
     skip: 'உள்ளடக்கத்துக்குச் செல்',
   },
   nav: {
+    home: 'MedRelay முகப்பு',
     groups: { see: 'பார்', predict: 'கணி', act: 'செயல்', learn: 'கற்றல்' },
     commandCentre: 'கட்டுப்பாட்டு மையம்',
     facility: 'மையம்',
@@ -32,6 +33,7 @@ export const ta: Messages = {
     main: 'முதன்மை வழிசெலுத்தல்',
   },
   topbar: {
+    unreadItem: 'படிக்காதது',
     simDate: 'உருவகத் தேதி',
     plusDay: '+1 நாள்',
     advancing: 'முன்னேறுகிறது…',
@@ -121,6 +123,11 @@ export const ta: Messages = {
     notFound: 'பக்கம் கிடைக்கவில்லை',
     backHome: 'கட்டுப்பாட்டு மையத்துக்குத் திரும்பு',
     simulation: 'உருவகம்',
+    dismiss: 'அகற்று',
+    to: 'நோக்கி',
+    coldChain: 'குளிர் சங்கிலி',
+    facilityBadge: 'மையம் {{label}}',
+    medicineBadge: 'மருந்து {{label}}',
     ved: { V: 'இன்றியமையாதது', E: 'அத்தியாவசியம்', D: 'விரும்பத்தக்கது' },
   },
   cover: {
@@ -262,7 +269,7 @@ export const ta: Messages = {
   },
   trace: {
     button: 'தடம்',
-    buttonLabel: 'இது எப்படிக் கணக்கிடப்பட்டது என்று தடமறி: {{what}}',
+    buttonLabel: 'தடம்: இது எப்படிக் கணக்கிடப்பட்டது — {{what}}',
     title: 'இது எப்படிக் கணக்கிடப்பட்டது',
     subject: {
       risk: 'இருப்பு தீரும் அபாயம்',

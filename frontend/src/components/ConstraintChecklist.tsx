@@ -97,7 +97,7 @@ export function ConstraintChecklist({
   const summary = showSummary && !verdict
   const cascade = cascadeKey !== undefined
   return (
-    <section className={cn('space-y-2', className)} aria-label={title || t('checks.title')}>
+    <div role="group" className={cn('space-y-2', className)} aria-label={title || t('checks.title')}>
       {(title !== '' || summary) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {title !== '' && <h3 className="text-sm font-semibold">{title ?? t('checks.title')}</h3>}
@@ -158,6 +158,6 @@ export function ConstraintChecklist({
           ))}
         </ul>
       )}
-    </section>
+    </div>
   )
 }

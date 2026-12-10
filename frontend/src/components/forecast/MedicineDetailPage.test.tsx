@@ -183,7 +183,7 @@ describe('Medicine detail and Facility pages', () => {
     renderAt('/medicine/1/7')
     expect(await screen.findByText('3–6 days')).toBeInTheDocument()
     expect(screen.getAllByText('CRITICAL').length).toBeGreaterThan(0)
-    const fig = screen.getByRole('group', { name: /Projected stock reaches zero around 13 Dec 2026/ })
+    const fig = screen.getByRole('figure', { name: /Projected stock reaches zero around 13 Dec 2026/ })
     expect(fig).toHaveAccessibleName(expect.stringContaining('1 stockout days'))
     expect(await screen.findByText('Facility A may run out of Medicine X')).toBeInTheDocument()
     expect(screen.getByText('Croston-SBA')).toBeInTheDocument()

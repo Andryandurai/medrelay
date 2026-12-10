@@ -27,6 +27,12 @@ export function RequireAuth() {
 export function RequirePermission({ perm, children }: { perm: Permission; children: ReactNode }) {
   const can = useCan(perm)
   const { t } = useTranslation()
-  if (!can) return <EmptyState icon={Lock} title={t('common.noAccess')} description={perm} />
+  if (!can)
+    return (
+      <>
+        <h1 className="sr-only">{t('common.noAccess')}</h1>
+        <EmptyState icon={Lock} title={t('common.noAccess')} description={perm} />
+      </>
+    )
   return <>{children}</>
 }

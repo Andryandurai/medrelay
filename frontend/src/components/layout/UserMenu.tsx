@@ -53,11 +53,11 @@ export function UserMenu() {
         <button
           type="button"
           {...p}
-          aria-label={`${t('topbar.userMenu')}: ${user.name}`}
           className="inline-flex min-h-11 items-center gap-2 rounded-lg px-1.5 hover:bg-surface-2 sm:pr-3"
         >
+          <span className="sr-only">{t('topbar.userMenu')}: </span>
           <Avatar name={user.name} className={cn(justSwitched && 'animate-pop ring-2 ring-brand')} />
-          <span className="hidden min-w-0 text-left leading-tight md:block">
+          <span className="sr-only min-w-0 text-left leading-tight md:not-sr-only md:block">
             <span className="block max-w-40 truncate text-sm font-semibold">{user.name}</span>
             <span className="block max-w-40 truncate text-xs text-muted">
               {user.title}

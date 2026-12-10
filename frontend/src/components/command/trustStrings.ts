@@ -13,7 +13,6 @@ addStrings(
       issues_zero: 'no data issues',
       issues_one: '{{count}} data issue',
       issues_other: '{{count}} data issues',
-      indicatorAria: 'Data trust {{score}} out of 100 ({{scope}}); {{issues}}; {{lowest}}. Open Data and trust.',
       outOf: '/ 100',
       cardDesc: 'How far the latest engine run can trust this facility’s stock and consumption records.',
       explain:
@@ -72,7 +71,6 @@ addStrings(
       issues_zero: 'தரவுச் சிக்கல் இல்லை',
       issues_one: '{{count}} தரவுச் சிக்கல்',
       issues_other: '{{count}} தரவுச் சிக்கல்கள்',
-      indicatorAria: 'தரவு நம்பகம் 100-க்கு {{score}} ({{scope}}); {{issues}}; {{lowest}}. தரவு மற்றும் நம்பகம் பக்கத்தைத் திற.',
       outOf: '/ 100',
       cardDesc: 'கடைசி இயந்திர இயக்கம் இந்த மையத்தின் இருப்பு மற்றும் நுகர்வுப் பதிவுகளை எவ்வளவு நம்பலாம்.',
       explain:

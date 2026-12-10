@@ -135,14 +135,14 @@ function LiveStrip() {
   if (!health.data) return null
   const h = health.data
   return (
-    <ul aria-label={t('login.live.label')} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/85">
+    <ul aria-label={t('login.live.label')} className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-white">
       <li className="inline-flex items-center gap-1.5">
         <span aria-hidden className="size-2 rounded-full bg-white" />
         {t('login.live.online')}
       </li>
       <li className="tabular-nums">{t('login.live.simDate', { date: formatDate(h.sim_date, i18n.language) })}</li>
       <li>{t(h.llm_enabled ? 'login.live.llm' : 'login.live.template')}</li>
-      {h.version && <li className="font-mono opacity-70">v{h.version}</li>}
+      {h.version && <li className="font-mono">v{h.version}</li>}
     </ul>
   )
 }
@@ -245,12 +245,12 @@ export default function Login() {
           </div>
           <div className="relative space-y-3">
             <LiveStrip />
-            <p className="text-xs text-white/75">{t('app.simulatedLong')}</p>
+            <p className="text-xs text-white/90">{t('app.simulatedLong')}</p>
           </div>
         </section>
 
         {/* Form + demo cards */}
-        <section className="p-5 sm:p-10">
+        <main id="main" className="p-5 sm:p-10">
           <div className="mx-auto flex w-full max-w-3xl flex-col gap-8">
             <div className="flex items-center justify-end gap-2">
               <LanguageSwitch />
@@ -366,7 +366,7 @@ export default function Login() {
               </Button>
             </form>
           </div>
-        </section>
+        </main>
       </div>
     </div>
   )

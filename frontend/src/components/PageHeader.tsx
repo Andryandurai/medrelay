@@ -1,8 +1,11 @@
 // PageHeader: page title row. Props: title, description?, icon? (lucide), actions? (right-aligned nodes),
-// eyebrow? (small text above the title, e.g. a breadcrumb), className.
-import type { ReactNode } from 'react'
+// eyebrow? (small text above the title, e.g. a breadcrumb), docTitle? (plain-text page name for the browser tab
+// when title is a node), className. Sets document.title to "<page> · MedRelay · Simulated data" while mounted.
+import { useEffect, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
+
+const BASE_TITLE = 'MedRelay · Simulated data'
 
 export function PageHeader({
   title,
@@ -10,6 +13,7 @@ export function PageHeader({
   icon: Icon,
   actions,
   eyebrow,
+  docTitle,
   className,
 }: {
   title: ReactNode
@@ -17,8 +21,17 @@ export function PageHeader({
   icon?: LucideIcon
   actions?: ReactNode
   eyebrow?: ReactNode
+  docTitle?: string
   className?: string
 }) {
+  const page = docTitle ?? (typeof title === 'string' ? title : undefined)
+  useEffect(() => {
+    if (!page) return
+    document.title = `${page} · ${BASE_TITLE}`
+    return () => {
+      document.title = BASE_TITLE
+    }
+  }, [page])
   return (
     <header className={cn('mb-5 flex flex-wrap items-end justify-between gap-3', className)}>
       <div className="min-w-0">

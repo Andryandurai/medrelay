@@ -410,6 +410,16 @@
 .leaflet-container a {
   color: var(--mr-brand-ink);
 }
+/* Keyboard focus ring for the map: leaflet.css sets outline-offset and the rounded wrapper clips outlines, so the
+   ring is an inset overlay above the panes. Keyboard focus only. */
+.leaflet-container:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--mr-ring);
+}
 .leaflet-tooltip.mr-map-tooltip {
   background: var(--mr-surface);
   color: var(--mr-ink);

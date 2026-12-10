@@ -100,6 +100,7 @@ export default function MedicineDetail() {
           </div>
         }
         icon={Pill}
+        docTitle={what}
         title={
           f ? (
             <MedicineName medicine={f.medicine} showMeta full />

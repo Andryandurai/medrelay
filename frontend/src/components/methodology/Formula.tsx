@@ -1,7 +1,7 @@
 // Formula: renders one plain-text formula from GET /methodology readably, without a math package: Greek letter
 // names become letters (alpha -> α, tau -> τ, Phi -> Φ ...), sqrt( -> √(, <= >= != -> ≤ ≥ ≠, -> becomes →, "sum"
-// becomes Σ, ^2 / ^-1 become superscripts and short _x / _{...} suffixes become subscripts. The original text is
-// kept as the accessible name (aria-label) so screen readers and copy-paste users get the exact API string.
+// becomes Σ, ^2 / ^-1 become superscripts and short _x / _{...} suffixes become subscripts. The exact API string
+// is kept in an sr-only span, so screen readers read the original text; the prettified copy is aria-hidden.
 // Props: text (string). Exported for tests: prettifyFormula(text) -> (string | {sub|sup: string})[].
 import { Fragment } from 'react'
 
@@ -48,10 +48,8 @@ export function prettifyFormula(text: string): FormulaPart[] {
 export function Formula({ text }: { text: string }) {
   const parts = prettifyFormula(text)
   return (
-    <code
-      aria-label={text}
-      className="block rounded-md bg-surface-2 px-3 py-2 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap text-ink"
-    >
+    <code className="block rounded-md bg-surface-2 px-3 py-2 font-mono text-[13px] leading-6 break-words whitespace-pre-wrap text-ink">
+      <span className="sr-only">{text}</span>
       <span aria-hidden>
         {parts.map((p, i) =>
           typeof p === 'string' ? (

@@ -19,7 +19,10 @@ export function MethodNotes({
   const list = items.filter(Boolean)
   if (list.length === 0) return null
   return (
-    <aside className={cn('rounded-xl border border-line bg-surface-2/60 p-4 text-sm', className)}>
+    <aside
+      aria-label={typeof title === 'string' ? title : t('dataTrust.notes.title')}
+      className={cn('rounded-xl border border-line bg-surface-2/60 p-4 text-sm', className)}
+    >
       <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-subtle uppercase">
         <NotebookText className="size-4" aria-hidden />
         {title ?? t('dataTrust.notes.title')}

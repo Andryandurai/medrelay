@@ -43,7 +43,7 @@ function ProposalCard({
           {p.from_facility.label ? `${p.from_facility.label} · ` : ''}
           {p.from_facility.name}
         </span>
-        <ArrowRight className="size-3.5 text-subtle" aria-label="to" />
+        <ArrowRight className="size-3.5 text-subtle" aria-label={t('common.to')} />
         <span className="font-medium">
           {p.to_facility.label ? `${p.to_facility.label} · ` : ''}
           {p.to_facility.name}

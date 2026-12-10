@@ -316,7 +316,7 @@ export function NetworkPulse({ focusFacilityId, className }: { focusFacilityId?:
                   className="min-h-11 rounded-lg border border-line px-3"
                   onClick={() => setOpenId(f.id)}
                 >
-                  {f.name}: {f.worst_level ?? t('risk.none')}
+                  {f.name}: {f.worst_level ? t(`risk.${f.worst_level}`) : t('risk.none')}
                 </button>
               </li>
             ))}

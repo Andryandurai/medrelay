@@ -440,6 +440,7 @@ export function TraceDrawer({ open, onClose, type, id, title }: TraceDrawerProps
       side="right"
       width="34rem"
       title={`${t('trace.title')} · ${t(`trace.subject.${type}`)}`}
+      focusableBody
     >
       {title && <p className="border-b border-line px-4 py-2 text-sm font-medium">{title}</p>}
       {q.isLoading ? (

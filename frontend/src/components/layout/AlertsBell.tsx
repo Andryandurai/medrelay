@@ -84,6 +84,7 @@ export function AlertsBell() {
                         aria-hidden
                         className={cn('mt-1.5 size-2 shrink-0 rounded-full', a.read ? 'bg-transparent' : 'bg-brand')}
                       />
+                      {!a.read && <span className="sr-only">{t('topbar.unreadItem')}: </span>}
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-center gap-2">
                           {isLevel(a.severity) && <RiskChip level={a.severity} size="sm" />}

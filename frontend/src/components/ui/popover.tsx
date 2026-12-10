@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
 export type PopoverTriggerProps = {
   'aria-expanded': boolean
   'aria-controls': string
-  'aria-haspopup': 'true'
+  'aria-haspopup': 'dialog'
   onClick: () => void
 }
 
@@ -53,7 +53,7 @@ export function Popover({
         {
           'aria-expanded': open,
           'aria-controls': id,
-          'aria-haspopup': 'true',
+          'aria-haspopup': 'dialog',
           onClick: () => setOpen((o) => !o),
         },
         open,

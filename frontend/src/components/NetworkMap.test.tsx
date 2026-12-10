@@ -10,7 +10,12 @@ vi.mock('react-leaflet', () => {
     MapContainer: ({ children }: { children?: ReactNode }) => <div data-testid="map">{children}</div>,
     TileLayer: () => null,
     Tooltip: () => null,
-    useMap: () => ({ project: (ll: [number, number]) => ({ x: ll[1], y: -ll[0] }), setView() {}, fitBounds() {} }),
+    useMap: () => ({
+      project: (ll: [number, number]) => ({ x: ll[1], y: -ll[0] }),
+      setView() {},
+      fitBounds() {},
+      getContainer: () => document.createElement('div'),
+    }),
     Polyline: (p: { className?: string; positions: unknown[] }) => (
       <i data-kind="polyline" className={cls(p)} data-points={p.positions.length} />
     ),

@@ -7,7 +7,7 @@ export function SimulatedRibbon() {
   const { t } = useTranslation()
   return (
     <div
-      role="note"
+      role="region"
       aria-label={`${t('app.simulated')}. ${t('app.simulatedLong')}`}
       className="mr-ribbon fixed inset-x-0 top-0 z-[70] flex h-[var(--mr-ribbon-h)] items-center justify-center gap-2 px-3 text-[11px] font-semibold tracking-[0.12em] uppercase"
     >

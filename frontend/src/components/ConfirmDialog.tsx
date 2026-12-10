@@ -98,12 +98,13 @@ export function ConfirmDialog({
             value={reason}
             required
             invalid={touched && !!missing}
+            aria-describedby={touched && missing ? `${reasonId}-err` : undefined}
             placeholder={reasonPlaceholder}
             onChange={(e) => setReason(e.target.value)}
             onBlur={() => setTouched(true)}
           />
           {touched && missing && (
-            <p className="mt-1 text-xs text-critical-fg" role="alert">
+            <p id={`${reasonId}-err`} className="mt-1 text-xs text-critical-fg" role="alert">
               {t('common.reasonRequired')}
             </p>
           )}

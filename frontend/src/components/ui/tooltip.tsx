@@ -1,7 +1,8 @@
 // Tooltip: CSS-only, shows on hover AND keyboard focus. Props: content (text), side? (top|bottom),
 // align? (center|start|end; use end for triggers near the right edge so it never widens the page), children
-// (the trigger; must be focusable for keyboard users), className. The content is also linked via aria-describedby.
-import { useId, type ReactNode } from 'react'
+// (the trigger; must be focusable for keyboard users), className. The content is linked to a single-element
+// trigger via aria-describedby, so it is announced when the trigger takes focus.
+import { cloneElement, isValidElement, useId, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 
 export function Tooltip({
@@ -18,9 +19,14 @@ export function Tooltip({
   className?: string
 }) {
   const id = useId()
+  const trigger = isValidElement<{ 'aria-describedby'?: string }>(children)
+    ? cloneElement(children, {
+        'aria-describedby': [children.props['aria-describedby'], id].filter(Boolean).join(' '),
+      })
+    : children
   return (
-    <span className={cn('group/tt relative inline-flex', className)} aria-describedby={id}>
-      {children}
+    <span className={cn('group/tt relative inline-flex', className)}>
+      {trigger}
       <span
         role="tooltip"
         id={id}

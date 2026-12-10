@@ -35,7 +35,7 @@ export function Sidebar({
     <div className="flex h-full flex-col">
       {showLogo && (
         <div className={cn('flex h-16 items-center border-b border-line', collapsed ? 'justify-center px-2' : 'px-4')}>
-          <NavLink to="/" onClick={onNavigate} aria-label="MedRelay home" className="rounded-lg">
+          <NavLink to="/" onClick={onNavigate} aria-label={t('nav.home')} className="rounded-lg">
             <Logo collapsed={collapsed} />
           </NavLink>
         </div>

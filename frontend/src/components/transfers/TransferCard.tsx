@@ -112,7 +112,7 @@ export function TransferCard({
       <div className="flex items-start justify-between gap-2">
         <MedicineName medicine={p.medicine} className="text-sm font-semibold" />
         {p.medicine.cold_chain && (
-          <Snowflake className="mt-0.5 size-4 shrink-0 text-brand-ink" aria-label="Cold chain" role="img" />
+          <Snowflake className="mt-0.5 size-4 shrink-0 text-brand-ink" aria-label={t('common.coldChain')} role="img" />
         )}
       </div>
       <div className="mt-1 text-xs text-muted">

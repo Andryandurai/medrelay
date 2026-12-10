@@ -72,7 +72,9 @@ export function AuditDiff({ before, after }: { before: unknown; after: unknown }
                 <tr key={f.key} className={cn('border-t border-line align-top', f.changed && 'bg-brand-soft/40')}>
                   <th scope="row" className="px-2.5 py-1.5 text-left font-mono font-medium whitespace-nowrap">
                     <span className="inline-flex items-center gap-1">
-                      {f.changed && <PencilLine className="size-3 text-brand-ink" aria-label="changed" role="img" />}
+                      {f.changed && (
+                        <PencilLine className="size-3 text-brand-ink" aria-label={t('audit.fieldChanged')} role="img" />
+                      )}
                       {f.key}
                     </span>
                   </th>

@@ -222,7 +222,7 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
   const todayLabel = { value: t('forecast.today'), position: 'insideTopLeft' as const, fill: c.muted, fontSize: 11 }
 
   return (
-    <figure className={cn('space-y-4', className)} role="group" aria-label={fullSummary}>
+    <figure className={cn('space-y-4', className)} aria-label={fullSummary}>
       <figcaption className="sr-only">{fullSummary}</figcaption>
 
       {/* Panel 1: demand (the chart is aria-hidden: the figure's summary speaks for it; the range toggle stays reachable) */}
@@ -255,7 +255,12 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
         </div>
         <div className="h-60 w-full" aria-hidden>
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <ComposedChart data={demand} margin={{ top: 12, right: 12, bottom: 0, left: 0 }} barCategoryGap={1}>
+            <ComposedChart
+              accessibilityLayer={false}
+              data={demand}
+              margin={{ top: 12, right: 12, bottom: 0, left: 0 }}
+              barCategoryGap={1}
+            >
               <CartesianGrid stroke={c.line} vertical={false} />
               <XAxis
                 dataKey="date"
@@ -346,7 +351,7 @@ export function ForecastChart({ data, className }: { data: ForecastOut; classNam
         </div>
         <div className="h-52 w-full">
           <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-            <ComposedChart data={stock} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
+            <ComposedChart accessibilityLayer={false} data={stock} margin={{ top: 16, right: 12, bottom: 0, left: 0 }}>
               <CartesianGrid stroke={c.line} vertical={false} />
               <XAxis
                 dataKey="date"

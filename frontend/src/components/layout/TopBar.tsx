@@ -99,7 +99,7 @@ export function LanguageSwitch() {
           type="button"
           lang={l.code}
           aria-pressed={current === l.code}
-          aria-label={l.label}
+          aria-label={l.short === l.label ? undefined : `${l.short}, ${l.label}`}
           onClick={() => void setLanguage(l.code)}
           className={cn(
             'inline-flex min-h-10 min-w-10 items-center justify-center rounded-md px-2 text-xs font-semibold transition-colors duration-150',

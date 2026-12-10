@@ -44,7 +44,7 @@ export function ActionBadge({
       <Link
         to={studioHref(medicine.id)}
         onClick={(e) => e.stopPropagation()}
-        aria-label={t('expiry.openStudio', { name: medicine.display_name || medicine.name })}
+        aria-label={`${label}: ${t('expiry.openStudio', { name: medicine.display_name || medicine.name })}`}
         className={cn('inline-flex min-h-9 items-center rounded-full', className)}
       >
         <Badge tone={m.tone} className="font-semibold underline-offset-2 hover:underline">

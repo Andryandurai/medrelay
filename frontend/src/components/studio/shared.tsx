@@ -60,7 +60,7 @@ export function RouteLine({
     <span className={cn('inline-flex max-w-full min-w-0 flex-wrap items-center gap-1.5', className)}>
       <span className="sr-only">{t('wf.studio.donor')}: </span>
       <FacilityName facility={from} link={link} />
-      <ArrowRight className="size-3.5 shrink-0 text-subtle" aria-label="to" />
+      <ArrowRight className="size-3.5 shrink-0 text-subtle" />
       <span className="sr-only">{t('wf.studio.receiver')}: </span>
       <FacilityName facility={to} link={link} />
     </span>

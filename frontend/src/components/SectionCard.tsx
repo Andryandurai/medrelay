@@ -1,7 +1,7 @@
 // SectionCard: titled card for a page section. Props: title, description?, actions?, icon?, children,
 // className, bodyClassName (default padded; pass 'p-0' for edge-to-edge tables/maps), id, tourId? (rendered as
 // data-tour, the guided-demo target id; see components/tour/steps.ts).
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -26,16 +26,17 @@ export function SectionCard({
   id?: string
   tourId?: string
 }) {
+  const headingId = useId()
   return (
     <section
       id={id}
       data-tour={tourId}
-      aria-label={typeof title === 'string' ? title : undefined}
+      aria-labelledby={headingId}
       className={cn('flex min-w-0 flex-col rounded-xl border border-line bg-surface shadow-card', className)}
     >
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 text-base font-semibold">
+          <h2 id={headingId} className="flex items-center gap-2 text-base font-semibold">
             {Icon && <Icon className="size-4.5 shrink-0 text-brand" aria-hidden />}
             {title}
           </h2>

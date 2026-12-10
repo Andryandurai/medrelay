@@ -166,8 +166,10 @@ describe('How it works page', () => {
     const card = await screen.findByRole('article', { name: 'Demand forecasting' }, { timeout: 8000 })
     const grid = document.querySelector('[data-tour="tour-methodology"]')
     expect(grid).toContainElement(card)
-    // Formula keeps the exact API text as its accessible name; the visual has a superscript.
-    const f = within(card).getByLabelText(/^ADI = days \/ non-zero days; +CV\^2 = \(sd \/ mean\)\^2$/)
+    // Formula keeps the exact API text for screen readers (sr-only); the visual has a superscript.
+    const f = within(card)
+      .getByText(/^ADI = days \/ non-zero days; +CV\^2 = \(sd \/ mean\)\^2$/)
+      .closest('code')!
     expect(f.querySelector('sup')?.textContent).toBe('2')
     expect(within(card).getByText('median_mase')).toBeInTheDocument()
     expect(within(card).getByText('0.8885')).toBeInTheDocument()

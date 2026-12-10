@@ -40,10 +40,14 @@ export function VedBadge({
 }
 
 function LabelBadge({ label, kind, hidden }: { label: string; kind: 'facility' | 'medicine'; hidden?: boolean }) {
+  const { t } = useTranslation()
   return (
     <span
       aria-hidden={hidden || undefined}
-      aria-label={hidden ? undefined : `${kind === 'facility' ? 'Facility' : 'Medicine'} ${label}`}
+      role={hidden ? undefined : 'img'}
+      aria-label={
+        hidden ? undefined : t(kind === 'facility' ? 'common.facilityBadge' : 'common.medicineBadge', { label })
+      }
       className={cn(
         'inline-flex size-5 shrink-0 items-center justify-center rounded text-[11px] font-bold',
         kind === 'facility' ? 'bg-brand text-brand-fg' : 'bg-ink text-canvas',
@@ -96,6 +100,7 @@ export function MedicineName({
   full?: boolean
   className?: string
 }) {
+  const { t } = useTranslation()
   if (!medicine) return <span className="text-subtle">—</span>
   const display = medicine.display_name || medicine.name
   const m = medicine.label
@@ -118,7 +123,7 @@ export function MedicineName({
       )}
       {showMeta && <VedBadge ved={medicine.ved_class} />}
       {showMeta && medicine.cold_chain && (
-        <Snowflake className="size-3.5 shrink-0 text-brand-ink" aria-label="Cold chain" role="img" />
+        <Snowflake className="size-3.5 shrink-0 text-brand-ink" aria-label={t('common.coldChain')} role="img" />
       )}
     </>
   )

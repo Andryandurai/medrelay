@@ -58,7 +58,7 @@ describe('ConstraintChecklist verdict', () => {
     render(<ConstraintChecklist checks={checks} verdict cascadeKey="1" />)
     expect(screen.getByText('All 2 checks passed')).toBeInTheDocument()
     expect(screen.queryByText('All checks passed')).toBeNull()
-    expect(screen.getByRole('region', { name: 'Constraint checks' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Constraint checks' })).toBeInTheDocument()
   })
   it('shows a fail banner with counts and a neutral checking state', () => {
     const { rerender } = render(

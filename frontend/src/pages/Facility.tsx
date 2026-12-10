@@ -147,6 +147,7 @@ export default function Facility() {
       <PageHeader
         icon={Building2}
         eyebrow={t('nav.facility')}
+        docTitle={f?.name}
         title={
           f ? (
             <span className="inline-flex items-center gap-2">

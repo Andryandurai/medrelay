@@ -74,7 +74,6 @@ export function DataTrustIndicator({ className }: { className?: string }) {
   return (
     <Link
       to="/data"
-      aria-label={t('dqTrust.indicatorAria', { score, scope, issues, lowest })}
       className={cn(
         'inline-flex min-h-11 items-center gap-2.5 rounded-lg border border-line bg-surface px-3 py-1 text-left hover:bg-surface-2',
         className,
@@ -83,7 +82,7 @@ export function DataTrustIndicator({ className }: { className?: string }) {
       <ShieldCheck className="size-4 shrink-0 text-brand" aria-hidden />
       <span className="flex flex-col leading-tight">
         <span className="text-xs text-muted">
-          {t('dqTrust.indicatorLabel')} · {scope}
+          {t('dqTrust.indicatorLabel')} · {scope}{' '}
         </span>
         <span className="text-sm">
           <span className="font-semibold tabular-nums">{score}</span>

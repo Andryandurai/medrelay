@@ -8,6 +8,7 @@ export const en = {
     skip: 'Skip to content',
   },
   nav: {
+    home: 'MedRelay home',
     groups: { see: 'See', predict: 'Predict', act: 'Act', learn: 'Learn' },
     commandCentre: 'Command Centre',
     facility: 'Facility',
@@ -30,6 +31,7 @@ export const en = {
     main: 'Main navigation',
   },
   topbar: {
+    unreadItem: 'Unread',
     simDate: 'Sim date',
     plusDay: '+1 day',
     advancing: 'Advancing…',
@@ -119,6 +121,11 @@ export const en = {
     notFound: 'Page not found',
     backHome: 'Back to Command Centre',
     simulation: 'Simulation',
+    dismiss: 'Dismiss',
+    to: 'to',
+    coldChain: 'Cold chain',
+    facilityBadge: 'Facility {{label}}',
+    medicineBadge: 'Medicine {{label}}',
     ved: { V: 'Vital', E: 'Essential', D: 'Desirable' },
   },
   cover: {

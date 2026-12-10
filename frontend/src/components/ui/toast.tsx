@@ -6,8 +6,10 @@
 // Action buttons and the 'Dismiss' button are 44 px targets.
 import { useEffect, useRef } from 'react'
 import { create } from 'zustand'
+import { useTranslation } from 'react-i18next'
 import { CircleCheck, CircleX, Info, X } from 'lucide-react'
 import { errorMessage } from '@/api/client'
+import i18n from '@/i18n'
 import { cn } from '@/lib/utils'
 
 export type ToastTone = 'success' | 'error' | 'info'
@@ -41,7 +43,7 @@ export function toast(t: ToastInput) {
 }
 toast.success = (title: string, description?: string) => toast({ title, description, tone: 'success' })
 toast.info = (title: string, description?: string) => toast({ title, description, tone: 'info' })
-toast.error = (err: unknown, title = 'Something went wrong') =>
+toast.error = (err: unknown, title = i18n.t('common.error')) =>
   toast({ title, description: typeof err === 'string' ? err : errorMessage(err), tone: 'error' })
 
 const icons = { success: CircleCheck, error: CircleX, info: Info }
@@ -53,6 +55,7 @@ function toastDuration(t: ToastInput): number {
 
 /** One toast. Its timer runs only while it is neither hovered nor focused. */
 function ToastCard({ t, dismiss }: { t: ToastItem; dismiss: (id: number) => void }) {
+  const { t: translate } = useTranslation()
   const hover = useRef(false)
   const focus = useRef(false)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -120,7 +123,7 @@ function ToastCard({ t, dismiss }: { t: ToastItem; dismiss: (id: number) => void
       <button
         type="button"
         onClick={() => dismiss(t.id)}
-        aria-label="Dismiss"
+        aria-label={translate('common.dismiss')}
         className="-my-2 -mr-2 inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-subtle hover:bg-surface-2 hover:text-ink"
       >
         <X className="size-4" aria-hidden />

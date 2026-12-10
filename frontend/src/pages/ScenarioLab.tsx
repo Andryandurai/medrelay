@@ -273,7 +273,6 @@ export default function ScenarioLab() {
                   variant={playing ? 'primary' : 'outline'}
                   onClick={() => setPlaying((p) => !p)}
                   disabled={!canControl || (!playing && busy)}
-                  aria-pressed={playing}
                 >
                   {playing ? <Pause className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
                   {playing ? t('sim.pause') : t('sim.play')}
