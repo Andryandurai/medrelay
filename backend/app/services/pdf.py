@@ -16,14 +16,13 @@ from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from sqlalchemy.orm import Session
 
+from app.core.errors import NotFoundError
 from app.db.models import Batch, Facility, Medicine, PurchaseOrder, TransferProposal, User
 from app.engines.common import facility_label, get_sim_date, medicine_label
 
 
-class PdfNotFound(Exception):
+class PdfNotFound(NotFoundError):
     """The requested document does not exist or is outside the caller's scope (HTTP 404)."""
-
-    status_code = 404
 
 
 def _styles() -> dict[str, ParagraphStyle]:

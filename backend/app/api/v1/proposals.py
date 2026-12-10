@@ -7,7 +7,6 @@ not chosen; also embedded in GET /proposals/{id} as `alternatives`).
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -15,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import http_error, run_service
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission, require_roles
 from app.db.models import EngineRun, ProposalAlternative, TransferProposal, User
@@ -48,17 +48,6 @@ class CreateIn(BaseModel):
     from_facility_id: int
     to_facility_id: int
     qty: int = Field(ge=1)
-
-
-def run_service(db: Session, fn: Callable[[], Any]) -> Any:
-    """Run a state-changing service call; map ServiceError to HTTP and commit on success."""
-    try:
-        out = fn()
-    except svc.ServiceError as exc:
-        db.rollback()
-        raise HTTPException(exc.status_code, str(exc)) from exc
-    db.commit()
-    return out
 
 
 def get_visible(db: Session, proposal_id: int, user: User) -> TransferProposal:
@@ -195,7 +184,7 @@ def check_proposal(proposal_id: int, qty: int | None = Query(None, ge=1), user: 
     try:
         checks = svc.check(db, p, qty)
     except svc.ServiceError as exc:
-        raise HTTPException(exc.status_code, str(exc)) from exc
+        raise http_error(exc) from exc
     return {"checks": checks, "all_passed": svc.all_passed(checks)}
 
 

@@ -31,6 +31,7 @@ from typing import Any, TypeVar, cast
 from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.orm import Session
 
+from app.core.errors import DomainError
 from app.db.models import (
     Batch,
     ConsumptionDaily,
@@ -101,12 +102,13 @@ WARNING_CODES = {
 }
 
 
-class UploadError(Exception):
+class UploadError(DomainError):
     """Request-level problem (unknown kind, file too large ...): status code + message."""
 
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
+        self.status_code = status
         self.message = message
 
 

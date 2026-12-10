@@ -17,6 +17,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import http_error
 from app.core.rbac import facility_scope, get_current_user, has_permission, require_permission
 from app.db.models import UploadBatch, User
 from app.db.session import get_db
@@ -33,16 +34,12 @@ def _reader(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def _raise(exc: svc.UploadError) -> None:
-    raise HTTPException(exc.status, exc.message) from exc
-
-
 @router.get("/templates/{kind}")
 def template(kind: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
     try:
         text = svc.template_csv(db, kind, facility_scope(user))
     except svc.UploadError as exc:
-        _raise(exc)
+        raise http_error(exc) from exc
     return Response(content=text, media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="medrelay_{kind}_template.csv"'})
 
@@ -79,7 +76,7 @@ def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require
     try:
         ub = svc.create_upload(db, kind, file.filename, content, user, facility_scope(user))
     except svc.UploadError as exc:
-        _raise(exc)
+        raise http_error(exc) from exc
     db.commit()
     return svc.upload_out(ub, {user.id: user.name}, full=True)
 
@@ -90,7 +87,7 @@ def apply(upload_id: int = Path(..., ge=1, le=2**63 - 1), recompute: bool = Fals
     try:
         applied = svc.apply_upload(db, upload_id, user, facility_scope(user))
     except svc.UploadError as exc:
-        _raise(exc)
+        raise http_error(exc) from exc
     ub = db.get(UploadBatch, upload_id)
     if ub is None:  # apply_upload already raised 404 for an unknown id; this only narrows the type
         raise HTTPException(404, f"Unknown upload {upload_id}")

@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import http_error
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
@@ -79,7 +80,7 @@ def create_po(body: PoIn, user: User = Depends(require_permission("procurement:m
         po = proc.create_po(db, user, body.suggestion_ids, body.budget_inr)
     except proc.ProcurementError as exc:
         db.rollback()
-        raise HTTPException(exc.status_code, str(exc)) from exc
+        raise http_error(exc) from exc
     db.commit()
     return po_out(db, po)
 
@@ -106,6 +107,6 @@ def po_pdf(po_id: int, user: User = Depends(get_current_user), db: Session = Dep
     try:
         data = pdf.purchase_order_pdf(db, po_id)
     except pdf.PdfNotFound as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise http_error(exc) from exc
     return Response(content=data, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="medrelay-po-{po_id}.pdf"'})

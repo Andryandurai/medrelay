@@ -23,6 +23,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
+from app.core.errors import BadRequestError, ConflictError, DomainError, ForbiddenError, NotFoundError
 from app.core.formatting import iso
 from app.core.rbac import facility_scope, has_permission
 from app.db.models import (
@@ -73,37 +74,37 @@ LIFECYCLE_AFTER_PROPOSAL = ("APPROVED", "DISPATCHED", "IN_TRANSIT", "RECEIVED", 
 # ---------------------------------------------------------------- errors
 
 
-class ServiceError(Exception):
+class ServiceError(DomainError):
     """Base error of the transfer workflow; status_code is the HTTP status the routers return."""
 
     status_code = 409
 
 
-class NotFound(ServiceError):
+class NotFound(ServiceError, NotFoundError):
     """Unknown proposal, facility or medicine (404)."""
 
     status_code = 404
 
 
-class Forbidden(ServiceError):
+class Forbidden(ServiceError, ForbiddenError):
     """The caller may not act on this transfer (403)."""
 
     status_code = 403
 
 
-class BadRequest(ServiceError):
+class BadRequest(ServiceError, BadRequestError):
     """Invalid input, such as a quantity out of range (422)."""
 
     status_code = 422
 
 
-class InvalidTransition(ServiceError):
+class InvalidTransition(ServiceError, ConflictError):
     """The action is not allowed in the proposal's current status (409)."""
 
     status_code = 409
 
 
-class ConstraintFailed(ServiceError):
+class ConstraintFailed(ServiceError, ConflictError):
     """A live constraint check failed (409); `checks` lists every check with its result."""
 
     status_code = 409
