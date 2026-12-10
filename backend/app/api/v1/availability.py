@@ -10,11 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import IdQuery, OptIdQuery
-from app.api.v1.refs import facility_ref
 from app.core.rbac import get_current_user
 from app.db.models import Batch, Facility, Medicine, Route, Surplus, User
 from app.db.session import get_db
 from app.engines.common import get_sim_state
+from app.engines.refs import facility_ref
 
 router = APIRouter(prefix="/availability", tags=["availability"])
 

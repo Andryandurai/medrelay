@@ -877,10 +877,10 @@ def plan_for_db(session: Any, *, include_proposed: bool = False, method: str = "
     """Build today's bundled vehicle plan from the DB (APPROVED transfers, optionally PROPOSED too)."""
     from sqlalchemy import select
 
-    from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
     from app.db.models import Route, TransferProposal, Vehicle
     from app.engines.common import get_sim_date
     from app.engines.params import load_params
+    from app.engines.refs import facility_ref_geo, load_refs, medicine_ref
 
     params = load_params(session)
     facs, meds = load_refs(session)

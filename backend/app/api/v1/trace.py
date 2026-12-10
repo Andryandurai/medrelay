@@ -19,7 +19,6 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.v1.refs import facility_ref, medicine_ref
 from app.core.config import get_settings
 from app.core.formatting import iso
 from app.core.rbac import facility_scope, get_current_user
@@ -45,6 +44,7 @@ from app.db.session import get_db
 from app.engines.common import get_sim_state, on_hand
 from app.engines.forecast import ADI_CUT, CV2_CUT, FIT_DAYS, STATS_DAYS
 from app.engines.params import load_params, params_dict
+from app.engines.refs import facility_ref, medicine_ref
 
 router = APIRouter(prefix="/trace", tags=["trust"])
 

@@ -10,11 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import OptIdQuery, scoped_facility
-from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import get_current_user
 from app.db.models import Batch, ExpiryRisk, Facility, Medicine, User
 from app.db.session import get_db
 from app.engines.pipeline import latest_run_id
+from app.engines.refs import facility_ref, load_refs, medicine_ref
 
 router = APIRouter(prefix="/expiry", tags=["expiry"])
 

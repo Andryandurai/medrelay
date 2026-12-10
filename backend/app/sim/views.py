@@ -9,11 +9,11 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.config import get_settings
 from app.db.models import Batch, ConsumptionDaily, ExpiryRisk, Facility, Medicine, SimState, StockoutRisk
 from app.engines.common import get_sim_state, lead_time_days
 from app.engines.params import load_params
+from app.engines.refs import facility_ref, load_refs, medicine_ref
 
 LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
 IDLE_DAYS = 30

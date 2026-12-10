@@ -10,11 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import MAX_ID, IdPath, OptIdQuery, http_error, scoped_facility
-from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
 from app.db.session import get_db
 from app.engines import procurement as proc
+from app.engines.refs import facility_ref, load_refs, medicine_ref
 from app.services import pdf
 
 router = APIRouter(prefix="/procurement", tags=["procurement"])

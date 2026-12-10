@@ -47,6 +47,7 @@ from app.engines.explain.render import (
     render_macro,
     template_context,
 )
+from app.engines.refs import facility_ref, medicine_ref
 
 if TYPE_CHECKING:
     from app.engines.pipeline import PipelineContext
@@ -144,8 +145,6 @@ def _prune(s: Session) -> None:
 
 
 def _refs(fctx: FactsContext, ids: list[int]) -> list[dict[str, Any]]:
-    from app.api.v1.refs import facility_ref  # shared serializer (plain helper module)
-
     out: list[dict[str, Any]] = []
     seen: set[int] = set()
     for fid in ids:
@@ -427,8 +426,6 @@ def build_briefing(
     session: Session, lang: str = "en", scope_facility_id: int | None = None, allow_llm: bool = True
 ) -> dict[str, Any]:
     """BriefingOut: top 5 risks and actions for the district from the same facts as explanations."""
-    from app.api.v1.refs import facility_ref, medicine_ref
-
     lang = norm_lang(lang)
     fctx = FactsContext(session)
     out: dict[str, Any] = {

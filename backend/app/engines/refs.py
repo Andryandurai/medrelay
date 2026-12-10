@@ -1,4 +1,7 @@
-"""Shared serializers for FacilityRef / MedicineRef (docs/API.md). Not a router."""
+"""Shared serializers for FacilityRef / MedicineRef (docs/API.md).
+
+Used by the routers, the services, the simulator views and the engines, so it lives below the HTTP layer.
+"""
 
 from __future__ import annotations
 

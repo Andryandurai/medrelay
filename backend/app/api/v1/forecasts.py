@@ -10,7 +10,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import IdPath, run_sim_date, scoped_facility
-from app.api.v1.refs import facility_ref, medicine_ref
 from app.api.v1.risks import risk_row
 from app.core.rbac import get_current_user
 from app.db.models import (
@@ -28,6 +27,7 @@ from app.db.models import (
 from app.db.session import get_db
 from app.engines.common import get_sim_date
 from app.engines.pipeline import latest_run_id
+from app.engines.refs import facility_ref, medicine_ref
 
 router = APIRouter(prefix="/forecasts", tags=["forecasts"])
 

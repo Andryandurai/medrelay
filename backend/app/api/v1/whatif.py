@@ -38,7 +38,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import IdQuery, run_sim_date, scoped_facility
-from app.api.v1.refs import facility_ref, medicine_ref
 from app.core.rbac import get_current_user
 from app.db.models import Facility, Forecast, Medicine, StockoutRisk, User
 from app.db.session import get_db
@@ -47,6 +46,7 @@ from app.engines.common import lead_time_days as lead_time_for
 from app.engines.common import rng_for
 from app.engines.params import load_params
 from app.engines.pipeline import latest_run_id
+from app.engines.refs import facility_ref, medicine_ref
 
 router = APIRouter(prefix="/whatif", tags=["whatif"])
 

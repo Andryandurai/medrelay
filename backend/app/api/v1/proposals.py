@@ -25,12 +25,12 @@ from app.api.deps import (
     parse_status,
     run_service,
 )
-from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission, require_roles
 from app.db.models import EngineRun, ProposalAlternative, TransferProposal, User
 from app.db.session import get_db
 from app.engines.common import get_sim_state
 from app.engines.params import VED_WEIGHT, load_params
+from app.engines.refs import facility_ref_geo, load_refs, medicine_ref
 from app.services import transfers as svc
 
 router = APIRouter(prefix="/proposals", tags=["proposals"])

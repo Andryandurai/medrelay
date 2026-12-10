@@ -22,7 +22,6 @@ from typing import Any, cast
 from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
-from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.errors import BadRequestError, ConflictError, DomainError, ForbiddenError, NotFoundError
 from app.core.formatting import iso
 from app.core.rbac import facility_scope, has_permission
@@ -58,6 +57,7 @@ from app.engines.redistribute import (
     safety_stock,
     transit_days,
 )
+from app.engines.refs import facility_ref_geo, load_refs, medicine_ref
 from app.services.audit import write_audit
 
 ENTITY = "transfer_proposal"

@@ -10,11 +10,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import OptIdQuery, scoped_facility
-from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import DataQualityIssue, Facility, User
 from app.db.session import get_db
 from app.engines.pipeline import latest_run_id
+from app.engines.refs import facility_ref, load_refs, medicine_ref
 from app.engines.validate import KIND_CAP, SEVERITY_WEIGHT, trust_scores
 
 router = APIRouter(prefix="/quality", tags=["quality"])

@@ -13,10 +13,10 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import IdPath
-from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import Alert, User
 from app.db.session import get_db
+from app.engines.refs import facility_ref, load_refs, medicine_ref
 
 router = APIRouter(prefix="/alerts", tags=["insights"])
 
