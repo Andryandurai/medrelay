@@ -46,7 +46,7 @@ def _ledger_mismatches(s: Session) -> list[tuple[int, int, int]]:
 def test_scenario0_end_to_end(
     app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
 ) -> None:
-    """The problem statement's table (plan 5.4) -> the expected risks, expiry, proposals, explanation, and the
+    """The problem statement's example table -> the expected risks, expiry, proposals, explanation, and the
     full human-in-the-loop lifecycle through the API with the right roles, audited and reconciled."""
     fac, med, c = seed_ids.fac, seed_ids.med, app_client
 
