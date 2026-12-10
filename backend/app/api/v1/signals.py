@@ -1,5 +1,5 @@
 """GET /signals, GET /signals/eval: spike / outbreak signals of the latest run and the detector
-comparison (space-time scan vs CUSUM vs EWMA vs the D20 rule). See docs/depth/signals.md."""
+comparison (space-time scan vs CUSUM vs EWMA vs the D20 rule). See docs/engines/signals.md."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Approved transfers: dispatch, receipt and the printable note (docs/API.md, Engines II slice)."""
+"""Approved transfers: dispatch, receipt and the printable note (docs/API.md)."""
 
 from __future__ import annotations
 

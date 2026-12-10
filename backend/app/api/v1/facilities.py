@@ -1,4 +1,4 @@
-"""Facilities (simulation slice): network list with risk counts and data freshness."""
+"""Facilities: network list with risk counts and data freshness."""
 
 from __future__ import annotations
 

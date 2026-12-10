@@ -1,4 +1,4 @@
-"""Inventory (simulation slice): on-hand stock by facility x medicine with batches and latest risk."""
+"""Inventory: on-hand stock by facility x medicine with batches and latest risk."""
 
 from __future__ import annotations
 

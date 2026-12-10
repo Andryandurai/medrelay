@@ -1,6 +1,6 @@
 """Printable documents (ReportLab): transfer notes and draft purchase orders.
 
-Every document carries the MedRelay header and a SIMULATED DATA mark (plan Section 12 rule 1).
+Every document carries the MedRelay header and a SIMULATED DATA mark (every figure is simulated).
 """
 
 from __future__ import annotations

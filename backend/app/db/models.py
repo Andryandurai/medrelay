@@ -1,4 +1,4 @@
-"""MedRelay data model (plan Section 5.1).
+"""MedRelay data model.
 
 This file is the shared contract between all engines, routers and the simulator.
 Rules: additive changes only (new columns / tables). Never rename or remove.
@@ -248,7 +248,7 @@ class StockoutRisk(Base):
     sort_score: Mapped[float] = mapped_column(Float, default=0.0)  # VED-weighted urgency
     # [{date,p10,p50,p90}] stock level paths (60 days). Deferred: only GET /forecasts reads it (one row), while
     # list endpoints, explanations and the briefing load every row of a run; decoding these JSON blobs was the
-    # largest cost of those requests (docs/params/efficiency.md). Accessing it still works (lazy load).
+    # largest cost of those requests (docs/evaluation/efficiency.md). Accessing it still works (lazy load).
     projected_stock: Mapped[list[Any]] = mapped_column(JSON, default=list, deferred=True)
 
 
@@ -281,7 +281,7 @@ class Surplus(Base):
 
 
 class Signal(Base):
-    """Demand-spike and outbreak signals (plan 6.8)."""
+    """Demand-spike and outbreak signals."""
 
     __tablename__ = "signals"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -312,7 +312,7 @@ class OutbreakEvent(Base):
 
 
 class TransferProposal(Base):
-    """A proposal AND the transfer it becomes (one row, status lifecycle, plan 4.2).
+    """A proposal AND the transfer it becomes (one row, status lifecycle).
 
     PROPOSED -> APPROVED -> DISPATCHED -> IN_TRANSIT -> RECEIVED -> CLOSED
     also REJECTED, CANCELLED, EXPIRED_PROPOSAL, SUPERSEDED (replaced by a newer engine run).
@@ -465,15 +465,16 @@ class SimState(Base):
 
 
 class AppSetting(Base):
-    """Overrides for engine parameters (plan 12.3); key = EngineParams field name."""
+    """Overrides for engine parameters; key = EngineParams field name."""
 
     __tablename__ = "app_settings"
     key: Mapped[str] = mapped_column(String(60), primary_key=True)
     value: Mapped[Any] = mapped_column(JSON)
 
 
-# ---------------------------------------------------------------- depth wave (new tables only; 9 Dec 20:45)
-# New tables (not new columns) so existing SQLite files keep working: create_all adds missing tables.
+# ---------------------------------------- model evaluation, data quality, optimiser alternatives, audit chain,
+# uploads and copilot log. New tables (not new columns) so existing SQLite files keep working: create_all adds
+# missing tables.
 
 
 class ForecastEval(Base):

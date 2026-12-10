@@ -1,6 +1,6 @@
-"""Transfer proposals (docs/API.md, Engines II slice). Business rules live in app.services.transfers.
+"""Transfer proposals (docs/API.md). Business rules live in app.services.transfers.
 
-Depth wave (docs/depth/optim.md): GET /proposals/solver-stats (per-medicine CP-SAT transparency of the
+Optimiser transparency (docs/engines/optim.md): GET /proposals/solver-stats (per-medicine CP-SAT transparency of the
 latest run) and GET /proposals/{id}/alternatives (other donors considered and the binding reason each was
 not chosen; also embedded in GET /proposals/{id} as `alternatives`).
 """

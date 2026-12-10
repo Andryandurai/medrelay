@@ -1,4 +1,4 @@
-"""What-if stockout risk for one facility x medicine (depth package "impact", docs/depth/impact.md).
+"""What-if stockout risk for one facility x medicine (docs/engines/impact.md).
 
 GET /api/v1/whatif/risk?facility_id=&medicine_id=&demand_mult=1.0&lead_time_days=&on_hand_delta=0&incoming_delta=0
 

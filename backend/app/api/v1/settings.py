@@ -1,4 +1,4 @@
-"""Engine parameters (plan 12.3): GET the current values + defaults, PUT a partial update (settings:manage).
+"""Engine parameters: GET the current values + defaults, PUT a partial update (settings:manage).
 
 PUT validates every value before anything is stored: unknown keys, non-numbers (incl. booleans and
 strings), NaN / infinity, fractions for whole-number parameters and values outside RANGES are all

@@ -1,4 +1,4 @@
-"""Explanations (plan 6.7): GET /explanations/{subject_type}/{subject_id}?lang=en|ta|hi."""
+"""Explanations: GET /explanations/{subject_type}/{subject_id}?lang=en|ta|hi."""
 
 from __future__ import annotations
 

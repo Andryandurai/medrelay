@@ -2,7 +2,7 @@
 
 Every engine section carries the technique, its formulas as text, the assumptions, how it is validated, and
 LIVE numbers read from the latest engine run (step summaries + output tables). Nothing here is hard-coded
-except the method descriptions and references (plan Section 16).
+except the method descriptions and their published references.
 """
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""CSV uploads (plan 3 SHOULD). See app/services/uploads.py for the rules.
+"""CSV uploads. See app/services/uploads.py for the rules.
 
 GET  /uploads/templates/{kind}        CSV template (header + 2 example rows from the current data); any user
 POST /uploads/{kind}                  multipart `file` -> validation report (nothing applied); upload:manage

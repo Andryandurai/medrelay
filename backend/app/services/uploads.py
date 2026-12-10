@@ -1,4 +1,4 @@
-"""CSV uploads (plan 3 SHOULD): templates, dry-run validation report, apply. Standard library csv only.
+"""CSV uploads: templates, dry-run validation report, apply. Standard library csv only.
 
 Flow: GET template -> POST file (parsed + validated, NOTHING applied, report stored in upload_batches)
       -> POST apply (re-validated against the current DB; applied only with zero errors).

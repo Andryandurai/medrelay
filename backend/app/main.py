@@ -32,13 +32,13 @@ SHORT_CACHE = "public, max-age=3600"  # un-hashed files next to index.html (favi
 
 # Router modules under app.api.v1; each defines `router = APIRouter(prefix="/<name>", ...)`.
 ROUTER_MODULES = [
-    "auth", "engine", "settings",  # foundation
-    "facilities", "medicines", "inventory", "availability", "sim",  # simulation slice
-    "forecasts", "risks", "expiry", "models",  # engines I slice
-    "proposals", "transfers", "procurement",  # engines II slice
-    "explanations", "briefing", "alerts", "dashboard", "audit",  # insights slice
-    "impact", "uploads", "copilot",  # later / optional
-    "routing", "whatif", "trace", "methodology", "signals", "quality",  # depth wave
+    "auth", "engine", "settings",  # auth, engine runs and settings
+    "facilities", "medicines", "inventory", "availability", "sim",  # network, stock and simulation clock
+    "forecasts", "risks", "expiry", "models",  # forecasting and risk
+    "proposals", "transfers", "procurement",  # transfers and procurement
+    "explanations", "briefing", "alerts", "dashboard", "audit",  # insights and audit
+    "impact", "uploads", "copilot",  # impact, uploads and copilot
+    "routing", "whatif", "trace", "methodology", "signals", "quality",  # analysis and trust
 ]
 
 LOADED: list[str] = []
@@ -57,11 +57,11 @@ def _load_routers() -> list[APIRouter]:
             mod = importlib.import_module(mod_path)
         except ModuleNotFoundError as exc:
             if exc.name == mod_path:
-                continue  # slice not built yet
+                continue  # optional router module absent: skip
             FAILED[name] = type(exc).__name__
             log.exception("router %s failed to import", name)
             continue
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             FAILED[name] = type(exc).__name__
             log.exception("router %s failed to import", name)
             continue

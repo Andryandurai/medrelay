@@ -1,4 +1,4 @@
-"""Availability finder (simulation slice): where can a medicine be obtained nearby? Any logged-in user."""
+"""Availability finder: where can a medicine be obtained nearby? Any logged-in user."""
 
 from __future__ import annotations
 

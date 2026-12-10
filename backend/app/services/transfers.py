@@ -1,4 +1,4 @@
-"""Transfer workflow (plan 4.2): state machine, live constraint re-checks, ledger and audit.
+"""Transfer workflow: state machine, live constraint re-checks, ledger and audit.
 
 One `transfer_proposals` row is both the proposal and the transfer it becomes (DECISIONS D4):
 

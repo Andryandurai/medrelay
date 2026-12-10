@@ -1,5 +1,5 @@
 """GET /quality/issues, GET /quality/summary: data-quality issues of the latest run (validate step)
-and a per-facility data trust score. See docs/depth/signals.md for the detectors and the formula."""
+and a per-facility data trust score. See docs/engines/signals.md for the detectors and the formula."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""GET /risks: Monte-Carlo stockout risk of the latest engine run (docs/API.md, Engines I slice)."""
+"""GET /risks: Monte-Carlo stockout risk of the latest engine run (docs/API.md)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""GET /forecasts/{facility_id}/{medicine_id}: history + forecast + risk + batches (docs/API.md, Engines I)."""
+"""GET /forecasts/{facility_id}/{medicine_id}: history + forecast + risk + batches (docs/API.md)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The six fictional demo accounts (plan Section 9). Seeded only when DEMO_MODE=true."""
+"""The six fictional demo accounts. Seeded only when DEMO_MODE=true."""
 
 from __future__ import annotations
 

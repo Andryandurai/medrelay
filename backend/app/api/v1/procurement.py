@@ -1,4 +1,4 @@
-"""Procurement planning endpoints (docs/API.md, Engines II slice)."""
+"""Procurement planning endpoints (docs/API.md)."""
 
 from __future__ import annotations
 

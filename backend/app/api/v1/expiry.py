@@ -1,4 +1,4 @@
-"""GET /expiry: FEFO expiry projection of the latest engine run (docs/API.md, Engines I slice)."""
+"""GET /expiry: FEFO expiry projection of the latest engine run (docs/API.md)."""
 
 from __future__ import annotations
 

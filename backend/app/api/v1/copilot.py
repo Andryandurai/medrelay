@@ -1,9 +1,8 @@
-"""AI decision copilot (plan 6.7 / plan 7): POST /copilot/ask, GET /copilot/examples.
+"""AI decision copilot: POST /copilot/ask, GET /copilot/examples.
 
-Any logged-in user (read-only, scoped by RBAC: pharmacists see their own facility in full). The plan listed
-officer/admin; opening it to every role is safe because every tool applies the caller's own scope and
-permissions (recorded in docs/DECISIONS.md and docs/depth/copilot.md). Every question is logged to
-copilot_log (the only write).
+Any logged-in user (read-only, scoped by RBAC: pharmacists see their own facility in full). Opening it
+to every role is safe because every tool applies the caller's own scope and permissions (see
+docs/DECISIONS.md and docs/engines/copilot.md). Every question is logged to copilot_log (the only write).
 """
 
 from __future__ import annotations

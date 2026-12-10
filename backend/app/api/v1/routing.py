@@ -1,4 +1,4 @@
-"""Multi-stop route bundling (docs/depth/optim.md): today's vehicle plan for approved transfers."""
+"""Multi-stop route bundling (docs/engines/optim.md): today's vehicle plan for approved transfers."""
 
 from __future__ import annotations
 

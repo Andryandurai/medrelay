@@ -39,7 +39,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # Working database (writable). Cloud Run: sqlite:////tmp/medrelay.db
+    # Working database (writable). In the container: sqlite:////tmp/medrelay.db
     database_url: str = f"sqlite:///{(DATA_DIR / 'medrelay.db').as_posix()}"
     # Pre-computed seed database; "Reset demo" copies it over the working DB.
     seed_db_path: str = str(DATA_DIR / "seed.db")

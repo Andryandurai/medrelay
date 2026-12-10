@@ -1,4 +1,4 @@
-"""Simulation controls (simulation slice): state, time machine, scenario lab, reset demo."""
+"""Simulation controls: state, time machine, scenario lab, reset demo."""
 
 from __future__ import annotations
 

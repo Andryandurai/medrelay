@@ -1,4 +1,4 @@
-"""Medicine catalogue (simulation slice). VED class is editable by authorised roles (audited)."""
+"""Medicine catalogue. VED class is editable by authorised roles (audited)."""
 
 from __future__ import annotations
 

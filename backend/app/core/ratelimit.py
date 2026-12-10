@@ -3,7 +3,7 @@
 Each key (``ip:<addr>``, ``email:<address>``) keeps the timestamps of its recent failures. Once a key has
 ``max_events`` failures inside ``window_s`` seconds, further attempts are refused with 429 until the oldest
 counted failure leaves the window; ``retry_after`` returns that wait in whole seconds (the Retry-After
-header). State lives in this process only (one container instance, plan 4) and the number of tracked keys
+header). State lives in this process only (one container instance) and the number of tracked keys
 is bounded, so a spray of random emails cannot grow memory without limit.
 """
 

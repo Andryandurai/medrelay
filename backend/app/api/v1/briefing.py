@@ -1,4 +1,4 @@
-"""Daily AI briefing (plan 8.3): GET /briefing?lang=en|ta|hi (perm briefing:read)."""
+"""Daily AI briefing: GET /briefing?lang=en|ta|hi (perm briefing:read)."""
 
 from __future__ import annotations
 

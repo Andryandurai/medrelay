@@ -1,4 +1,4 @@
-"""Model quality endpoints (docs/API.md; depth: docs/depth/forecast.md).
+"""Model quality endpoints (docs/API.md; method notes: docs/engines/forecast.md).
 
 GET /models/metrics                                   forecast backtest quality, probabilistic scores,
                                                       calibration, model selection + spike/outbreak signals
