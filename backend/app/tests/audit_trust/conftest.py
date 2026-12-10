@@ -14,7 +14,7 @@ from app.db.session import get_db, make_engine
 
 
 @pytest.fixture(scope="session")
-def trust_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
+def trust_seed_path(tmp_path_factory) -> Path:
     from app.db.seed_demo import build_seed
 
     out = tmp_path_factory.mktemp("trust-seed") / "seed.db"
@@ -23,7 +23,7 @@ def trust_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-def trust_factory(trust_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:  # type: ignore[no-untyped-def]
+def trust_factory(trust_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:
     dst = tmp_path / "work.db"
     shutil.copyfile(trust_seed_path, dst)
     eng = make_engine("sqlite:///" + dst.as_posix())
@@ -32,14 +32,14 @@ def trust_factory(trust_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:
 
 
 @pytest.fixture
-def tdb(trust_factory) -> Iterator[Session]:  # type: ignore[no-untyped-def]
+def tdb(trust_factory) -> Iterator[Session]:
     s = trust_factory()
     yield s
     s.close()
 
 
 @pytest.fixture
-def tclient(trust_factory) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
+def tclient(trust_factory) -> Iterator[TestClient]:
     from app.main import app
 
     def _get_db() -> Iterator[Session]:

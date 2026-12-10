@@ -1,7 +1,7 @@
 """Tamil copilot answers: the facility / medicine phrases ("X இல்", "Y க்கு") are separate words, wherever the
 template puts them (after the noun in the risk list, at the start of the expiry and purchase sentences).
 
-Regression for the judge review of 10 Dec: the risk list read "...அபாயங்கள்<facility> இல் . மிக அவசரமானவை".
+Regression: the risk list once read "...அபாயங்கள்<facility> இல் . மிக அவசரமானவை".
 """
 
 from __future__ import annotations

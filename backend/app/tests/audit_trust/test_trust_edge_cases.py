@@ -1,6 +1,6 @@
-"""Adversarial review of the trust package: attacks and edge cases the first test pass did not cover.
+"""Audit-trail and data-trust edge cases: attacks and corner cases beyond the main trust tests.
 
-Each test documents a defect found in review (fixed in the same commit) or an attack that must keep failing.
+Each test pins a fixed defect or an attack that must keep failing.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ def _lot_total(s: Session, ids: list[int]) -> int:
     return int(s.scalar(select(func.sum(Batch.qty_on_hand)).where(Batch.id.in_(ids))) or 0)
 
 
-def _book_at(s: Session, ids: list[int], day) -> int:  # type: ignore[no-untyped-def]
+def _book_at(s: Session, ids: list[int], day) -> int:
     return int(s.scalar(select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
         StockLedger.batch_id.in_(ids), StockLedger.sim_date <= day)) or 0)
 
@@ -106,7 +106,7 @@ def test_new_lot_count_uploaded_twice_creates_one_batch(tclient: TestClient, tdb
     assert _ledger_mismatches(tdb) == 0
 
 
-def test_racing_second_apply_is_refused(tclient: TestClient, tdb: Session, trust_factory) -> None:  # type: ignore[no-untyped-def]
+def test_racing_second_apply_is_refused(tclient: TestClient, tdb: Session, trust_factory) -> None:
     """Defect: two apply requests (a double click) both read status VALIDATED before either committed and
     both applied. The status change is now an atomic compare-and-set."""
     ha = login(tclient, "admin@medrelay.demo")
@@ -275,7 +275,7 @@ def test_verify_endpoint_accepts_a_receipt(client: TestClient, db_session: Sessi
     assert client.get("/api/v1/audit/verify", params={"head_id": 1}, headers=h).status_code == 422
 
 
-def test_concurrent_backfill_does_not_500(client: TestClient, db_session: Session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_concurrent_backfill_does_not_500(client: TestClient, db_session: Session, monkeypatch) -> None:
     """Defect: GET /audit/verify read the head before its first write, so two verifies backfilling the same
     unchained rows collided on the audit_chain primary key (500). The loser now rolls back and just verifies."""
     seed_demo_users(db_session)

@@ -14,7 +14,7 @@ from app.engines import redistribute as rd
 from app.tests.redistribution_procurement import scenario
 
 
-def _qty(session, sc, fac, med) -> int:  # type: ignore[no-untyped-def]
+def _qty(session, sc, fac, med) -> int:
     s = session.scalars(select(PurchaseSuggestion).where(
         PurchaseSuggestion.run_id == scenario.RUN, PurchaseSuggestion.facility_id == sc.fac[fac].id,
         PurchaseSuggestion.medicine_id == sc.med[med].id)).first()
@@ -35,7 +35,7 @@ def test_policy_maths() -> None:
     assert none.qty == 0
 
 
-def test_procurement_after_transfers(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_procurement_after_transfers(db_session) -> None:
     sc = scenario.build(db_session, with_users=False)
     ctx = sc.ctx(db_session)
     proc.run_step(ctx)
@@ -49,7 +49,7 @@ def test_procurement_after_transfers(db_session) -> None:  # type: ignore[no-unt
     assert summary["transfer_covered_units"] > 0
 
 
-def test_transfer_cover_recorded(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_transfer_cover_recorded(db_session) -> None:
     sc = scenario.build(db_session, with_users=False)
     ctx = sc.ctx(db_session)
     ctx.params.facility_lead_time_days = 14.0  # longer lead time: a need remains after the transfers
@@ -61,7 +61,7 @@ def test_transfer_cover_recorded(db_session) -> None:  # type: ignore[no-untyped
     assert s.qty % sc.med["X"].pack_size == 0
 
 
-def test_budget_funds_v_before_e_before_d(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_budget_funds_v_before_e_before_d(db_session) -> None:
     sc = scenario.build(db_session, with_users=False)
     proc.run_step(sc.ctx(db_session))
     items = proc.latest_suggestions(db_session, scenario.RUN)
@@ -78,7 +78,7 @@ def test_budget_funds_v_before_e_before_d(db_session) -> None:  # type: ignore[n
     assert all(ok for _, ok in res2["items"])
 
 
-def test_create_po(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_create_po(db_session) -> None:
     sc = scenario.build(db_session)
     proc.run_step(sc.ctx(db_session))
     items = proc.latest_suggestions(db_session, scenario.RUN)

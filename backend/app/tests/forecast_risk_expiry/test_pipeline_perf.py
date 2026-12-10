@@ -1,4 +1,4 @@
-"""Engines I on a full-size synthetic network: speed, idempotency, data validation, spikes."""
+"""Forecast, risk and expiry engines on a full-size synthetic network: speed, idempotency, data validation, spikes."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from app.tests.forecast_risk_expiry import synth
 ENGINES_I = ["validate", "forecast", "risk", "expiry", "surplus", "spikes"]
 
 
-def test_engines_i_fast_on_13x20x365(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_engines_i_fast_on_13x20x365(db_session) -> None:
     synth.build_network(db_session, 13, 20, 365)
     t0 = time.perf_counter()
     run = run_pipeline(db_session, only=ENGINES_I)
@@ -36,14 +36,14 @@ def test_engines_i_fast_on_13x20x365(db_session) -> None:  # type: ignore[no-unt
     assert bad is None
 
 
-def _snapshot(db_session, run_id: str) -> list[tuple]:  # type: ignore[no-untyped-def]
+def _snapshot(db_session, run_id: str) -> list[tuple]:
     rows = db_session.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id)
                               .order_by(StockoutRisk.facility_id, StockoutRisk.medicine_id))
     return [(r.facility_id, r.medicine_id, r.p_stockout_7d, r.p_stockout_14d, r.p_stockout_30d, r.days_p50, r.level)
             for r in rows]
 
 
-def test_idempotent_for_same_sim_date(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_idempotent_for_same_sim_date(db_session) -> None:
     synth.build_network(db_session, 5, 6, 200)
     r1 = run_pipeline(db_session, only=ENGINES_I)
     r2 = run_pipeline(db_session, only=ENGINES_I)
@@ -55,7 +55,7 @@ def test_idempotent_for_same_sim_date(db_session) -> None:  # type: ignore[no-un
         assert s1[name] == s2[name]
 
 
-def test_validate_flags_stale_facility_low_confidence(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_validate_flags_stale_facility_low_confidence(db_session) -> None:
     rng = np.random.default_rng(3)
     synth.add_state(db_session)
     ok = synth.add_facility(db_session, "OK1", "PHC")
@@ -87,7 +87,7 @@ def test_detect_spikes_flags_injected_surge() -> None:
     assert spike[1].sum() <= 3  # plain Poisson rarely flags
 
 
-def test_outbreak_signal_from_nearby_facilities(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_outbreak_signal_from_nearby_facilities(db_session) -> None:
     rng = np.random.default_rng(21)
     synth.add_state(db_session)
     facs = [synth.add_facility(db_session, f"P{i}", "PHC", lat=11.0 + 0.02 * i, lon=78.0) for i in range(4)]
@@ -115,7 +115,7 @@ def test_outbreak_signal_from_nearby_facilities(db_session) -> None:  # type: ig
     assert not [s for s in sigs if s.kind == "SPIKE" and s.facility_id == far_id and s.details.get("max_z", 0) > 5]
 
 
-def test_engines_i_on_empty_network(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_engines_i_on_empty_network(db_session) -> None:
     synth.add_state(db_session)
     synth.add_facility(db_session, "WH", "WAREHOUSE")
     synth.add_medicine(db_session, "M1")
@@ -125,7 +125,7 @@ def test_engines_i_on_empty_network(db_session) -> None:  # type: ignore[no-unty
     assert {s["name"]: s["summary"] for s in run.steps}["forecast"]["series"] == 0
 
 
-def test_nearby_cluster_and_evaluate(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_nearby_cluster_and_evaluate(db_session) -> None:
     from app.engines.spikes import evaluate, nearby_cluster
 
     synth.add_state(db_session)

@@ -1,4 +1,4 @@
-"""Scenario lab effects (plan 5.5) on the seeded Scenario-0 network: supplier delay and cold-chain failure.
+"""Scenario lab effects on the seeded Scenario-0 network: supplier delay and cold-chain failure.
 
 All data simulated. Each test toggles a scenario on (pipeline rerun) and off again and checks that the
 engines react and then return to the Scenario-0 outcome.
@@ -79,7 +79,7 @@ def test_supplier_delay_raises_lead_time_and_risk_and_changes_procurement(seeded
     facs = {f.id: f for f in s.scalars(select(Facility))}
 
     run1 = scenarios.set_scenario(s, "supplier_delay", True)
-    assert run1 is not None and run1.status in ("OK", "PARTIAL")
+    assert run1 is not None and run1.status == "OK", run1 and run1.steps
     risk1, sug1 = _risks(s, run1.id), _suggestions(s, run1.id)
     affected = [k for k in risk0 if k[1] in delayed and k in risk1]
     assert affected
@@ -122,7 +122,7 @@ def test_cold_chain_failure_evacuates_cold_chain_stock(seeded: Session) -> None:
     assert not s.scalars(select(Surplus).where(Surplus.run_id == run0, Surplus.reason == "COLD_CHAIN")).first()
 
     run = scenarios.set_scenario(s, "cold_chain_failure", True)
-    assert run is not None and run.status in ("OK", "PARTIAL")
+    assert run is not None and run.status == "OK", run and run.steps
     assert not failed.fridge_online
 
     # surplus: all of that stock (enough shelf life, nothing committed in the seed) is shareable, reason COLD_CHAIN

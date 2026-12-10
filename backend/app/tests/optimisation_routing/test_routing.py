@@ -15,7 +15,7 @@ COORDS = {1: (0.0, 0.0), 2: (10.0, 0.0), 3: (10.0, 10.0), 4: (0.0, 10.0), 5: (20
 COST = R.CostModel(fixed_inr=300.0, per_km_inr=18.0)
 
 
-def euclid_legs(coords, closed=()):  # type: ignore[no-untyped-def]
+def euclid_legs(coords, closed=()):
     legs = {}
     for a, (xa, ya) in coords.items():
         for b, (xb, yb) in coords.items():
@@ -33,7 +33,7 @@ JOBS = [
 ]
 
 
-def check_plan(plan, jobs, vans, legs, rp):  # type: ignore[no-untyped-def]
+def check_plan(plan, jobs, vans, legs, rp):
     """Independent feasibility checks (not via simulate())."""
     vans_by = {v.id: v for v in vans}
     seen: dict[int, int] = {}
@@ -93,8 +93,8 @@ def test_deterministic() -> None:
     assert a.savings == b.savings and a.baseline == b.baseline
 
 
-def test_fallback_when_ortools_fails(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    def boom(*_a, **_k):  # type: ignore[no-untyped-def]
+def test_fallback_when_ortools_fails(monkeypatch) -> None:
+    def boom(*_a, **_k):
         raise RuntimeError("routing unavailable")
 
     monkeypatch.setattr(R, "solve_ortools", boom)
@@ -108,9 +108,9 @@ def test_fallback_when_ortools_fails(monkeypatch) -> None:  # type: ignore[no-un
     assert [(r.van.id, r.visits) for r in h.routes] == [(r.van.id, r.visits) for r in plan.routes]
 
 
-def test_infeasible_solver_output_is_rejected(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_infeasible_solver_output_is_rejected(monkeypatch) -> None:
     """A (simulated) solver bug delivering before pickup is caught by re-simulation; the heuristic plan wins."""
-    def bad(jobs, idx, vans, legs, cost, rp):  # type: ignore[no-untyped-def]
+    def bad(jobs, idx, vans, legs, cost, rp):
         return {vans[0].id: [(0, "D"), (0, "P")]}, [i for i in idx if i != 0], {"status": "SUCCESS", "ms": 1.0}
 
     monkeypatch.setattr(R, "solve_ortools", bad)
@@ -197,7 +197,7 @@ def test_fit_cost_model() -> None:
 
 
 @st.composite
-def instances(draw):  # type: ignore[no-untyped-def]
+def instances(draw):
     coords = {i: (draw(st.floats(0, 40)), draw(st.floats(0, 40))) for i in range(1, 7)}
     n_vans = draw(st.integers(1, 3))
     vans = [R.Van(k + 1, f"V{k}", draw(st.integers(1, 6)), draw(st.booleans()), draw(st.integers(40, 150)))
@@ -214,7 +214,7 @@ def instances(draw):  # type: ignore[no-untyped-def]
 @given(inst=instances(), shift=st.sampled_from([90.0, 240.0, 480.0]),
        closed=st.sets(st.tuples(st.integers(1, 6), st.integers(1, 6)), max_size=8),
        method=st.sampled_from(["auto", "ortools", "heuristic"]))
-def test_property_any_instance_gives_a_feasible_plan(inst, shift, closed, method) -> None:  # type: ignore[no-untyped-def]
+def test_property_any_instance_gives_a_feasible_plan(inst, shift, closed, method) -> None:
     """Feasible on random instances with random closed roads, for every method (this property, with closures,
     is what exposed a relocate-move bug in the fallback during development)."""
     coords, vans, jobs = inst
@@ -233,7 +233,7 @@ def test_property_any_instance_gives_a_feasible_plan(inst, shift, closed, method
 
 @settings(max_examples=15, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(inst=instances())
-def test_property_bundling_never_costs_more_with_one_depot_and_ample_shift(inst) -> None:  # type: ignore[no-untyped-def]
+def test_property_bundling_never_costs_more_with_one_depot_and_ample_shift(inst) -> None:
     """With one depot, metric roads and no binding shift / capacity / cold-box limits, appending a transfer to
     a route costs at most per_km x its dedicated km (triangle inequality), so the plan is never dearer."""
     coords, _vans, jobs = inst

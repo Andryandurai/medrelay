@@ -18,7 +18,7 @@ def _by_key(res: dict) -> dict[str, dict]:
     return {p["key"]: p for p in res["policies"]}
 
 
-def test_replication0_is_the_single_replay(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_replication0_is_the_single_replay(rep_run) -> None:
     res, single = rep_run["result"], rep_run["single"]
     assert res["policies"] == single["policies"]  # top-level fields unchanged (current UI keeps working)
     for k in ("days", "seed", "label", "start_date", "end_date", "notes"):
@@ -29,7 +29,7 @@ def test_replication0_is_the_single_replay(rep_run) -> None:  # type: ignore[no-
             assert res["replications"]["values"][key][kpi][0] == v
 
 
-def test_replications_differ_and_share_demand_within_a_replication(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_replications_differ_and_share_demand_within_a_replication(depth_session) -> None:
     base = impact._load_base(depth_session, 14)
     d1, d2 = impact._demand_paths(base, 1), impact._demand_paths(base, 2)
     assert not np.array_equal(d1, d2) and not np.array_equal(d1, base.demand)
@@ -38,7 +38,7 @@ def test_replications_differ_and_share_demand_within_a_replication(depth_session
     assert abs(d1.sum() / base.demand.sum() - 1.0) < 0.1
 
 
-def test_uncertainty_intervals(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_uncertainty_intervals(rep_run) -> None:
     res = rep_run["result"]
     vals = res["replications"]["values"]
     for key in POL:
@@ -60,7 +60,7 @@ def test_uncertainty_intervals(rep_run) -> None:  # type: ignore[no-untyped-def]
         assert u["p05"] <= vals[key]["stockout_days"][0] <= u["p95"]
 
 
-def test_paired_differences(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_paired_differences(rep_run) -> None:
     res = rep_run["result"]
     vals = res["replications"]["values"]
     for ref in ("REACTIVE", "STATIC_MAXMIN"):
@@ -83,7 +83,7 @@ def test_paired_differences(rep_run) -> None:  # type: ignore[no-untyped-def]
     assert res["paired"]["MEDRELAY_vs_STATIC_MAXMIN"]["stockout_days"]["crn_variance_reduction"] > 0.2
 
 
-def test_medrelay_wins_on_stockout_days(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_medrelay_wins_on_stockout_days(rep_run) -> None:
     """Target: MedRelay has fewer stockout days than Reactive in >= 80% of replications (measured: 100%)."""
     res = rep_run["result"]
     vs_re = res["paired"]["MEDRELAY_vs_REACTIVE"]["stockout_days"]
@@ -96,7 +96,7 @@ def test_medrelay_wins_on_stockout_days(rep_run) -> None:  # type: ignore[no-unt
     assert res["paired"]["MEDRELAY_vs_REACTIVE"]["service_level"]["win_share"] >= 0.8
 
 
-def test_cost_effectiveness(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_cost_effectiveness(rep_run) -> None:
     res = rep_run["result"]
     vals = res["replications"]["values"]
     for ref in ("REACTIVE", "STATIC_MAXMIN"):
@@ -114,13 +114,13 @@ def test_cost_effectiveness(rep_run) -> None:  # type: ignore[no-untyped-def]
         assert math.isclose(net, round(float((cost - waste).mean() / avoided.mean()), 4), abs_tol=1e-6)
 
 
-def test_runtime_r20(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_runtime_r20(rep_run) -> None:
     """Target ~25 s for 90 days x R = 20 (measured 6.8 s on an idle 12-thread machine, 17-24 s while other jobs
     kept the CPU at 100%). The limit has a margin so the suite does not flake on a shared machine."""
     assert rep_run["elapsed_s"] < 45.0
 
 
-def test_attribution_forecasting_vs_transfers(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_attribution_forecasting_vs_transfers(rep_run) -> None:
     res = rep_run["result"]
     att = res["attribution"]
     assert att["ablation_policy"]["key"] == impact.ABLATION_KEY
@@ -140,7 +140,7 @@ def test_attribution_forecasting_vs_transfers(rep_run) -> None:  # type: ignore[
     assert nt >= float(np.mean(vals["MEDRELAY"]["stockout_days"]))
 
 
-def test_deterministic_and_independent_of_thread_count(depth_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_deterministic_and_independent_of_thread_count(depth_session, monkeypatch) -> None:
     a = impact.simulate(depth_session, 14, replications=4, with_series=False)
     b = impact.simulate(depth_session, 14, replications=4, with_series=False)
     assert a == b
@@ -150,7 +150,7 @@ def test_deterministic_and_independent_of_thread_count(depth_session, monkeypatc
     assert not depth_session.new and not depth_session.dirty and not depth_session.deleted
 
 
-def test_replications_bounds(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_replications_bounds(depth_session) -> None:
     for bad in (0, 51):
         with pytest.raises(ValueError):
             impact.simulate(depth_session, 14, replications=bad)
@@ -168,7 +168,7 @@ def test_stat_helpers() -> None:
     assert one["ci95_low"] is None and one["diff_std"] == 0.0 and one["win_share"] == 1.0
 
 
-def test_sensitivity_tornado(sens_run) -> None:  # type: ignore[no-untyped-def]
+def test_sensitivity_tornado(sens_run) -> None:
     res = sens_run["result"]
     sens = res["sensitivity"]
     assert sens["replications"] == 5
@@ -203,7 +203,7 @@ def test_sensitivity_tornado(sens_run) -> None:  # type: ignore[no-untyped-def]
         assert r["low"]["gap_stockout_days"] > 0 and r["high"]["gap_stockout_days"] > 0
 
 
-def test_scaled_demand_is_monotone(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_scaled_demand_is_monotone(depth_session) -> None:
     base = impact._load_base(depth_session, 14)
     lo = impact._scaled_demand(base, base.demand, 0, 0.8)
     hi = impact._scaled_demand(base, base.demand, 0, 1.2)
@@ -212,7 +212,7 @@ def test_scaled_demand_is_monotone(depth_session) -> None:  # type: ignore[no-un
     assert abs(hi.sum() / (1.2 * base.demand.sum()) - 1.0) < 0.02  # unbiased stochastic rounding
 
 
-def test_api_replications_and_rbac(depth_client) -> None:  # type: ignore[no-untyped-def]
+def test_api_replications_and_rbac(depth_client) -> None:
     impact.clear_cache()
     url = f"{API}/sim/impact?days=14&replications=3"
     assert depth_client.post(url).status_code == 401

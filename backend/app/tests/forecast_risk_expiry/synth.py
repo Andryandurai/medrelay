@@ -1,6 +1,6 @@
 """Small synthetic fixtures for the engines-I tests (fictional names, simulated numbers only).
 
-Independent of the simulation slice: rows are inserted directly.
+Independent of the simulator: rows are inserted directly.
 """
 
 from __future__ import annotations

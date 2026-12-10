@@ -10,7 +10,7 @@ from app.tests.problem_statement.checks import World
 
 
 @pytest.fixture(scope="session")
-def problem_world(tmp_path_factory) -> Iterator[World]:  # type: ignore[no-untyped-def]
+def problem_world(tmp_path_factory) -> Iterator[World]:
     from app.db.seed_demo import build_seed
 
     root = tmp_path_factory.mktemp("problem")

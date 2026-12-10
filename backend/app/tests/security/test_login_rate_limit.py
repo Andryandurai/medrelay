@@ -16,7 +16,7 @@ from app.tests.security.conftest import DEMO_PASSWORD, PASSWORD
 LOGIN = "/api/v1/auth/login"
 
 
-def _post(client: TestClient, email: str, password: str, ip: str | None = None):  # type: ignore[no-untyped-def]
+def _post(client: TestClient, email: str, password: str, ip: str | None = None):
     headers = {"X-Forwarded-For": ip} if ip else {}
     return client.post(LOGIN, json={"email": email, "password": password}, headers=headers)
 

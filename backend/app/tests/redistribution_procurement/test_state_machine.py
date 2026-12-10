@@ -14,25 +14,25 @@ from app.tests.redistribution_procurement import scenario
 
 
 @pytest.fixture
-def sc(db_session):  # type: ignore[no-untyped-def]
+def sc(db_session):
     s = scenario.build(db_session)
     rd.run_step(s.ctx(db_session))
     db_session.commit()
     return s
 
 
-def _find(session, sc, med, src, dst) -> TransferProposal:  # type: ignore[no-untyped-def]
+def _find(session, sc, med, src, dst) -> TransferProposal:
     return session.scalars(select(TransferProposal).where(
         TransferProposal.medicine_id == sc.med[med].id, TransferProposal.from_facility_id == sc.fac[src].id,
         TransferProposal.to_facility_id == sc.fac[dst].id, TransferProposal.status == "PROPOSED")).first()
 
 
-def _audits(session, pid: int) -> list[AuditLog]:  # type: ignore[no-untyped-def]
+def _audits(session, pid: int) -> list[AuditLog]:
     return list(session.scalars(select(AuditLog).where(AuditLog.entity == svc.ENTITY,
                                                        AuditLog.entity_id == str(pid)).order_by(AuditLog.id)))
 
 
-def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:
     admin, ph_a, ph_b = sc.users["ADMIN"], sc.users["PHARMACIST_A"], sc.users["PHARMACIST_B"]
     p = _find(db_session, sc, "X", "B", "A")
     assert p is not None
@@ -87,7 +87,7 @@ def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:  
                         ("IN_TRANSIT", "RECEIVED"), ("RECEIVED", "CLOSED")]
 
 
-def test_receive_mismatch_flagged(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_receive_mismatch_flagged(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "Y", "A", "B")
     svc.approve(db_session, p.id, admin)
@@ -102,7 +102,7 @@ def test_receive_mismatch_flagged(db_session, sc) -> None:  # type: ignore[no-un
         svc.receive(db_session, p2.id, admin, received_qty=p2.qty + 1)
 
 
-def test_reject_needs_reason_and_is_final(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_reject_needs_reason_and_is_final(db_session, sc) -> None:
     officer = sc.users["OFFICER"]
     p = _find(db_session, sc, "Z", "C", "B")
     with pytest.raises(svc.BadRequest):
@@ -115,7 +115,7 @@ def test_reject_needs_reason_and_is_final(db_session, sc) -> None:  # type: igno
     assert a.action == "proposal.reject" and a.reason and a.user_id == officer.id
 
 
-def test_approve_refused_when_recheck_fails_now(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_approve_refused_when_recheck_fails_now(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "Y", "A", "B")
     # the road closes after the proposal was made
@@ -140,7 +140,7 @@ def test_approve_refused_when_recheck_fails_now(db_session, sc) -> None:  # type
         svc.edit_qty(db_session, p.id, admin, p.qty)
 
 
-def test_edit_qty_rechecks_and_audits(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_edit_qty_rechecks_and_audits(db_session, sc) -> None:
     officer = sc.users["OFFICER"]
     p = _find(db_session, sc, "Y", "A", "B")
     old = p.qty
@@ -153,7 +153,7 @@ def test_edit_qty_rechecks_and_audits(db_session, sc) -> None:  # type: ignore[n
     assert a.action == "proposal.edit" and a.before["qty"] == old and a.after["qty"] == old - 10
 
 
-def test_approve_threshold_and_permissions(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_approve_threshold_and_permissions(db_session, sc) -> None:
     officer, ph_a, auditor = sc.users["OFFICER"], sc.users["PHARMACIST_A"], sc.users["AUDITOR"]
     p = _find(db_session, sc, "X", "B", "A")
     with pytest.raises(svc.Forbidden):
@@ -169,7 +169,7 @@ def test_approve_threshold_and_permissions(db_session, sc) -> None:  # type: ign
     assert p.status == "APPROVED"
 
 
-def test_user_request_and_scope(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_user_request_and_scope(db_session, sc) -> None:
     ph_a = sc.users["PHARMACIST_A"]
     with pytest.raises(svc.Forbidden):
         svc.create_request(db_session, ph_a, sc.med["Z"].id, sc.fac["A"].id, sc.fac["B"].id, 5)
@@ -181,7 +181,7 @@ def test_user_request_and_scope(db_session, sc) -> None:  # type: ignore[no-unty
     assert p.created_by == ph_a.id
 
 
-def test_auto_progress_receives_and_expires(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_auto_progress_receives_and_expires(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "Y", "A", "B")
     svc.approve(db_session, p.id, admin)

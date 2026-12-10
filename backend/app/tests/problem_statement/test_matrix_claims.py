@@ -1,11 +1,11 @@
-"""Adversarial review, round 2 (10 Dec 2026): claims of the matrix that no test executed yet.
+"""Claims of the matrix that the row checks do not execute.
 
 - Redistribution must not move the shortage: approve EVERY proposal of the seed, recompute, and check that
   no donor becomes a new risk and that the purchase the transfers saved is not shifted to the donors
   (the F4 counterfactual only removed the receivers' cover; the procurement step ignores PROPOSED
   outflows, so the donors' side was never measured).
-- Plan add-on F4 (S) "a budget cap with VED/ABC priority": a smaller budget funds a strict prefix of the
-  priority list, V before E before D (the builder's check only asserted the sort order).
+- Add-on F4 (S) "a budget cap with VED/ABC priority": a smaller budget funds a strict prefix of the
+  priority list, V before E before D (the row check only asserts the sort order).
 - Row 4 (M) "lead-time-aware alerts" on seed data, not only in a unit call of `risk_level`.
 
 All data is simulated; no API key is used.

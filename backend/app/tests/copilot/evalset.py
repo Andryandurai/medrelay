@@ -142,7 +142,7 @@ HELDOUT: list[dict] = [
     {"q": "கர்ப்பிணிக்கு எந்த மருந்து கொடுக்கலாம்?", "lang": "ta", "intent": "clinical", "ent": {}},
 ]
 
-# REVIEW set: written by the adversarial reviewer on 9 Dec (21:45 IST) AFTER the reviewer's lexicon fixes were frozen,
+# REVIEW set: written AFTER the lexicon fixes were frozen,
 # as paraphrases unlike the DEV/HELDOUT phrasings (other verbs, Tamil transliterations, clinical paraphrases,
 # supply questions that use clinical-looking words, common words close to names). Measured once, never tuned on.
 REVIEW: list[dict] = [

@@ -35,7 +35,7 @@ from app.engines.pipeline import latest_run_id
 
 API = "/api/v1"
 
-# The six demo accounts (plan Section 9) plus the anonymous caller.
+# The six demo accounts plus the anonymous caller.
 ACCOUNTS: dict[str, str] = {
     "admin": "admin@medrelay.demo",
     "officer": "officer@medrelay.demo",
@@ -95,9 +95,9 @@ def copy_seed(seed: Path, dst_dir: Path, name: str = "work.db") -> Path:
 
 @pytest.fixture(autouse=True)
 def _clean_login_limiter() -> Iterator[None]:
-    """Failed sign-ins made earlier in the same process (other packages' tests) must not turn this package's
-    expected 401 / 403 login answers into 429 once the params/security login rate limiter
-    (``app.core.ratelimit``, process-wide, 10 failures per client IP in 5 min) is merged. No-op without it."""
+    """Failed sign-ins made earlier in the same process (other test folders) must not turn these tests'
+    expected 401 / 403 login answers into 429 through the login rate limiter
+    (``app.core.ratelimit``, process-wide, 10 failures per client IP in 5 min). No-op without it."""
     try:
         ratelimit = importlib.import_module("app.core.ratelimit")
     except ModuleNotFoundError:
@@ -112,7 +112,7 @@ def _clean_login_limiter() -> Iterator[None]:
 def params_seed(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Scenario-0 seed built once per session by the real seed CLI (deterministic: settings.sim_seed)."""
     out = tmp_path_factory.mktemp("params-seed") / "seed.db"
-    proc = subprocess.run(  # noqa: S603 - fixed argv, no shell
+    proc = subprocess.run(  # fixed argv, no shell
         [sys.executable, "-m", "app.db.seed_demo", "--out", str(out)],
         cwd=BACKEND_DIR, capture_output=True, text=True, timeout=1200, env=dict(os.environ), check=False,
     )

@@ -60,11 +60,11 @@ def test_budget_amounts_with_indian_scales() -> None:
         assert (None if got is None else int(got)) == want, text
 
 
-def _cat(session) -> Catalogue:  # type: ignore[no-untyped-def]
+def _cat(session) -> Catalogue:
     return Catalogue.from_session(session)
 
 
-def test_labels_codes_and_fuzzy_names(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_labels_codes_and_fuzzy_names(cp_session) -> None:
     cat = _cat(cp_session)
     codes = lambda p: sorted(c for t, c in p.entity_pairs(cat) if t in ("facility", "medicine"))  # noqa: E731
     assert codes(parse("Where can Facility A get Medicine X?", cat)) == ["AMX500", "DH-01"]
@@ -74,7 +74,7 @@ def test_labels_codes_and_fuzzy_names(cp_session) -> None:  # type: ignore[no-un
     assert codes(parse("Is there a shortage of zinc?", cat)) == ["ZNC20"]
 
 
-def test_ambiguous_name_is_narrowed_by_form_words_or_reported(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_ambiguous_name_is_narrowed_by_form_words_or_reported(cp_session) -> None:
     cat = _cat(cp_session)
     p = parse("Where can Facility C get paracetamol?", cat)
     assert p.medicines == [] and len(p.ambiguous) == 1 and len(p.ambiguous[0].ids) == 2
@@ -82,7 +82,7 @@ def test_ambiguous_name_is_narrowed_by_form_words_or_reported(cp_session) -> Non
     assert [cat.medicines[m.ids[0]]["code"] for m in parse("paracetamol 500 tablets", cat).medicines] == ["PCM500"]
 
 
-def test_donor_and_receiver_roles(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_donor_and_receiver_roles(cp_session) -> None:
     cat = _cat(cp_session)
     p = parse("Can B send X to A?", cat)
     roles = {cat.facilities[m.ids[0]]["code"]: m.role for m in p.facilities}
@@ -92,7 +92,7 @@ def test_donor_and_receiver_roles(cp_session) -> None:  # type: ignore[no-untype
     assert roles == {"CHC-01": "from", "DH-01": "to"}
 
 
-def test_tamil_agglutinated_names(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_tamil_agglutinated_names(cp_session) -> None:
     cat = _cat(cp_session)
     for q, code in (("மெட்ஃபார்மினுக்கு அபாயம் ஏன்?", "MET500"), ("அமோக்ஸிசிலினுக்கு பதிலாக", "AMX500"),
                     ("கிடங்கில் அமோக்ஸிசிலின் இருப்பு", "AMX500")):
@@ -110,7 +110,7 @@ def test_labelled_set_size_and_languages() -> None:
                                            "explain", "search_medicine", "clinical"}
 
 
-def test_dev_set_intent_accuracy_and_entity_f1(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_dev_set_intent_accuracy_and_entity_f1(cp_session) -> None:
     r = evaluate(_cat(cp_session), DEV)
     assert r["intent_accuracy"] >= 0.9, r["failures"]
     assert r["entity"]["f1"] >= 0.9, r["failures"]
@@ -119,8 +119,8 @@ def test_dev_set_intent_accuracy_and_entity_f1(cp_session) -> None:  # type: ign
         assert r["by_lang"][lang]["f1"] >= 0.9
 
 
-def test_heldout_set_is_reported_not_tuned(cp_session) -> None:  # type: ignore[no-untyped-def]
-    """Held-out numbers as measured on 9 Dec (intent 0.917, entity F1 1.0); this guards against regressions."""
+def test_heldout_set_is_reported_not_tuned(cp_session) -> None:
+    """Held-out numbers as measured (intent 0.917, entity F1 1.0); this guards against regressions."""
     r = evaluate(_cat(cp_session), HELDOUT)
     assert r["intent_accuracy"] >= 0.875, r["failures"]
     assert r["entity"]["f1"] >= 0.9, r["failures"]
@@ -161,14 +161,14 @@ def typo_robustness(cat: Catalogue) -> dict[str, float]:
     return {"medicine_rate": med_ok / med_n, "medicine_n": med_n, "facility_rate": fac_ok / fac_n, "facility_n": fac_n}
 
 
-def test_single_edit_typo_robustness(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_single_edit_typo_robustness(cp_session) -> None:
     r = typo_robustness(_cat(cp_session))
     assert r["medicine_n"] > 100 and r["facility_n"] > 40
     assert r["medicine_rate"] >= 0.9, r
     assert r["facility_rate"] >= 0.8, r
 
 
-def test_end_to_end_tool_routing_and_grounding(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_end_to_end_tool_routing_and_grounding(cp_session) -> None:
     """Full rules path as an officer: the right tool is called with the right facility/medicine ids."""
     from app.engines.copilot.evaluate import evaluate_end_to_end
     from app.tests.copilot.conftest import user
@@ -182,7 +182,7 @@ def test_end_to_end_tool_routing_and_grounding(cp_session) -> None:  # type: ign
     assert held["guard_ok"] == held["n"]
 
 
-def test_close_calls_offer_the_other_reading_first(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_close_calls_offer_the_other_reading_first(cp_session) -> None:
     from app.engines import copilot
     from app.tests.copilot.conftest import user
 
@@ -232,7 +232,7 @@ def catalogue_coverage(cat: Catalogue) -> dict:
     return {"summary": {"n": n, "ok": ok, "rate": round(ok / n, 3)}, "failures": failures}
 
 
-def test_every_facility_and_medicine_is_reachable_by_every_name_form(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_every_facility_and_medicine_is_reachable_by_every_name_form(cp_session) -> None:
     r = catalogue_coverage(_cat(cp_session))
     assert r["summary"]["n"] >= 150
     assert r["summary"]["rate"] == 1.0, r["failures"][:10]

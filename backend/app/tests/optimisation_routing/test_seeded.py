@@ -10,7 +10,7 @@ from app.engines import redistribute as rd
 from app.tests.conftest import login
 
 
-def _scenario0(session):  # type: ignore[no-untyped-def]
+def _scenario0(session):
     fac = {f.scenario_label: f.id for f in session.scalars(select(Facility)) if f.scenario_label}
     med = {m.scenario_label: m.id for m in session.scalars(select(Medicine)) if m.scenario_label}
     want = [("X", "B", "A"), ("Y", "A", "B"), ("Z", "C", "B")]
@@ -24,7 +24,7 @@ def _scenario0(session):  # type: ignore[no-untyped-def]
     return out
 
 
-def test_plan_after_approving_scenario0(seeded_factory, seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_plan_after_approving_scenario0(seeded_factory, seeded_client) -> None:
     s = seeded_factory()
     ids = [pid for lst in _scenario0(s).values() for pid in lst]
     s.close()
@@ -68,7 +68,7 @@ def test_plan_after_approving_scenario0(seeded_factory, seeded_client) -> None: 
     assert again["vehicles"] == plan2["vehicles"] and again["savings"] == plan2["savings"]
 
 
-def test_routing_rbac(seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_routing_rbac(seeded_client) -> None:
     c = seeded_client
     for email in ("admin@medrelay.demo", "officer@medrelay.demo", "warehouse@medrelay.demo"):
         assert c.get("/api/v1/routing/plan", headers=login(c, email)).status_code == 200
@@ -77,7 +77,7 @@ def test_routing_rbac(seeded_client) -> None:  # type: ignore[no-untyped-def]
     assert c.get("/api/v1/routing/plan").status_code == 401
 
 
-def test_seed_has_solver_stats_and_alternatives(seeded_factory, seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_seed_has_solver_stats_and_alternatives(seeded_factory, seeded_client) -> None:
     c = seeded_client
     body = c.get("/api/v1/proposals/solver-stats", headers=login(c, "officer@medrelay.demo")).json()
     t = body["totals"]

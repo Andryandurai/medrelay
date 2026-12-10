@@ -1,4 +1,4 @@
-"""Engines I endpoints: response shapes (docs/API.md), pharmacist scope and authentication."""
+"""Forecast, risk and expiry endpoints: response shapes (docs/API.md), pharmacist scope and authentication."""
 
 from __future__ import annotations
 

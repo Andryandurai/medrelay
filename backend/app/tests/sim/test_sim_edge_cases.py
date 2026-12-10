@@ -1,4 +1,4 @@
-"""Reviewer tests for the simulation slice: adversarial checks on the time machine, scenarios and contract."""
+"""Simulator edge cases: adversarial checks on the time machine, scenarios and contract."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 import numpy as np
+import pytest
 from sqlalchemy import func, select
 
 from app.db.models import (
@@ -27,12 +28,12 @@ from app.tests.conftest import login
 API = "/api/v1"
 
 
-def _ledger_mismatches(s) -> list:  # type: ignore[no-untyped-def]
+def _ledger_mismatches(s) -> list:
     led = dict(s.execute(select(StockLedger.batch_id, func.sum(StockLedger.qty)).group_by(StockLedger.batch_id)).all())
     return [(b.id, b.qty_on_hand, led.get(b.id)) for b in s.scalars(select(Batch)) if int(led.get(b.id, 0)) != b.qty_on_hand]
 
 
-def _state_snapshot(s) -> tuple:  # type: ignore[no-untyped-def]
+def _state_snapshot(s) -> tuple:
     return (
         sorted((r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
                for r in s.scalars(select(Route))),
@@ -41,12 +42,12 @@ def _state_snapshot(s) -> tuple:  # type: ignore[no-untyped-def]
     )
 
 
-def _codes(s) -> dict[str, Facility]:  # type: ignore[no-untyped-def]
+def _codes(s) -> dict[str, Facility]:
     return {f.code: f for f in s.scalars(select(Facility))}
 
 
-def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Time machine works (and the ledger reconciles) when the transfers slice is absent."""
+def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch) -> None:
+    """Time machine works (and the ledger reconciles) when the transfers service is absent."""
     monkeypatch.setitem(sys.modules, "app.services.transfers", None)  # import -> ImportError
     s = seeded_session
     d0 = s.get(SimState, 1).current_sim_date
@@ -57,7 +58,7 @@ def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch
     assert s.scalar(select(func.count()).select_from(Batch).where(Batch.qty_on_hand < 0)) == 0
 
 
-def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:
     """Several days with every scenario active keep the invariants; toggling off restores routes,
     lead times and fridge state even after time has passed; freshness follows the data gap."""
     s = seeded_session
@@ -86,8 +87,8 @@ def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:  # type
     assert ob.end_date == today - timedelta(days=1)
 
 
-def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:  # type: ignore[no-untyped-def]
-    """Plan 5.5: when a fridge fails its cold-chain stock must move -> routes OUT of the facility stay
+def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:
+    """Cold-chain failure: when a fridge fails its cold-chain stock must move -> routes OUT of the facility stay
     cold-chain capable (receiver checks), routes INTO it do not."""
     s = seeded_session
     by = _codes(s)
@@ -106,7 +107,7 @@ def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:  # type: 
     assert route(dh, failed).cold_chain_ok is True
 
 
-def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None:
     import shutil
 
     from sqlalchemy.orm import sessionmaker
@@ -135,7 +136,7 @@ def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None: 
     assert totals[0] == totals[1]
 
 
-def test_history_realism(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_history_realism(seeded_session) -> None:
     s = seeded_session
     assert s.scalar(select(func.count()).select_from(Batch).where(Batch.qty_on_hand < 0)) == 0
     facs = {f.id: f for f in s.scalars(select(Facility))}
@@ -161,7 +162,7 @@ def test_history_realism(seeded_session) -> None:  # type: ignore[no-untyped-def
     assert 0.8 < mean("chronic", 11) / mean("chronic", 5) < 1.2  # chronic baseline: no seasonal swing
 
 
-def test_no_real_or_unlabelled_names(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_no_real_or_unlabelled_names(seeded_session) -> None:
     names = [f.name for f in seeded_session.scalars(select(Facility))]
     assert sorted(names) == sorted(spec.name for spec in network.FACILITY_SPECS)
     from app.db.models import Supplier
@@ -169,7 +170,7 @@ def test_no_real_or_unlabelled_names(seeded_session) -> None:  # type: ignore[no
     assert all("(simulated)" in sp.name for sp in seeded_session.scalars(select(Supplier)))
 
 
-def test_contract_shapes(seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_contract_shapes(seeded_client) -> None:
     h = login(seeded_client, "admin@medrelay.demo")
     st = seeded_client.get(f"{API}/sim/state", headers=h).json()
     assert set(st) >= {"current_sim_date", "seed", "scenario0_loaded", "active_scenarios", "latest_run_id",
@@ -199,7 +200,7 @@ def test_contract_shapes(seeded_client) -> None:  # type: ignore[no-untyped-def]
         assert all(b["days_to_expiry"] > 0 for b in row["batches"])
 
 
-def test_availability_cold_chain_direction(seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_availability_cold_chain_direction(seeded_client) -> None:
     """With CHC-02's fridge down, insulin held there can still go to the hospital (cold-chain ok),
     but nothing cold-chain can be sent to CHC-02."""
     h = login(seeded_client, "admin@medrelay.demo")
@@ -217,7 +218,7 @@ def test_availability_cold_chain_direction(seeded_client) -> None:  # type: igno
     assert rows and not any(r["cold_chain_ok"] for r in rows)
 
 
-def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:  # type: ignore[no-untyped-def]
+def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:
     from app.db.models import AuditLog
 
     for path, method in (("/facilities", "get"), ("/facilities/1", "get"), ("/medicines", "get"),
@@ -240,7 +241,7 @@ def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:  # type: 
     assert {"SCENARIO_ON", "MEDICINE_EDIT"} <= actions
 
 
-def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> None:
     from app.db.models import Supplier
 
     s = seeded_session
@@ -260,3 +261,91 @@ def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> 
         LeadTime.supplier_id == sup.id)))
     scenarios.set_scenario(s, "supplier_delay", False, rerun=False)
     assert pending() == before
+
+
+def test_dispatch_refuses_when_the_donor_no_longer_holds_the_quantity(seeded_session) -> None:
+    """An approved transfer whose donor stock fell below the approved quantity is not dispatched: the service
+    raises ConstraintFailed, the proposal stays APPROVED and no stock leaves the donor."""
+    from app.db.models import TransferProposal
+    from app.services import transfers
+
+    s = seeded_session
+    p = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
+                  .order_by(TransferProposal.id)).first()
+    assert p is not None, "the seed must hold a proposed transfer"
+    transfers.approve(s, p.id, None)
+    s.commit()
+    donor = list(s.scalars(select(Batch).where(Batch.facility_id == p.from_facility_id,
+                                               Batch.medicine_id == p.medicine_id, Batch.qty_on_hand > 0)))
+    for i, b in enumerate(donor):  # the donor now holds one unit less than the approved quantity
+        b.qty_on_hand = p.qty - 1 if i == 0 else 0
+    s.commit()
+    ledger_rows = s.scalar(select(func.count()).select_from(StockLedger))
+    with pytest.raises(transfers.ConstraintFailed, match="Cannot dispatch now: Donor keeps its safety stock"):
+        transfers.dispatch(s, p.id, None)
+    s.rollback()
+    s.refresh(p)
+    assert p.status == "APPROVED"
+    assert s.scalar(select(func.count()).select_from(StockLedger)) == ledger_rows
+
+
+def test_dispatch_never_takes_more_than_the_usable_donor_stock(seeded_session) -> None:
+    """The last guard before stock moves: when none of the donor's batches is still usable on the dispatch date,
+    dispatch raises 'Donor has only 0 usable units' and writes nothing."""
+    from app.db.models import TransferProposal
+    from app.services import transfers
+
+    s = seeded_session
+    p = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
+                  .order_by(TransferProposal.id)).first()
+    assert p is not None, "the seed must hold a proposed transfer"
+    transfers.approve(s, p.id, None)
+    s.commit()
+    last_expiry = s.scalar(select(func.max(Batch.expiry_date)).where(
+        Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id))
+    ledger_rows = s.scalar(select(func.count()).select_from(StockLedger))
+    with pytest.raises(transfers.ConstraintFailed, match="Donor has only 0 usable units"):
+        transfers.dispatch(s, p.id, None, sim_date=last_expiry)  # every donor batch has expired by then
+    s.rollback()
+    s.refresh(p)
+    assert p.status == "APPROVED"
+    assert s.scalar(select(func.count()).select_from(StockLedger)) == ledger_rows
+
+def test_a_failing_transfer_step_is_reported_and_the_day_still_advances(seeded_session, monkeypatch) -> None:
+    """The time machine isolates a crash in the transfers auto-progress: the day advances and reports
+    TRANSFER_ERROR instead of failing."""
+    from app.services import transfers
+
+    def boom(session: object, sim_date: object) -> list[dict[str, str]]:
+        raise RuntimeError("auto-progress exploded")
+
+    monkeypatch.setattr(transfers, "auto_progress", boom)
+    s = seeded_session
+    d0 = s.get(SimState, 1).current_sim_date
+    res = clock.advance(s, 1)
+    assert res["state"].current_sim_date == d0 + timedelta(days=1)
+    assert any(e["type"] == "TRANSFER_ERROR" and "auto-progress exploded" in e["message"] for e in res["events"])
+    assert _ledger_mismatches(s) == []
+
+
+def test_replenishment_without_usable_warehouse_stock_is_cancelled(seeded_session) -> None:
+    """A due warehouse replenishment that finds no usable warehouse stock is CANCELLED with a RECEIPT_SHORT
+    event, instead of delivering stock that does not exist."""
+    s = seeded_session
+    wh = s.scalars(select(Facility).where(Facility.type == "WAREHOUSE")).one()
+    clinic = s.scalars(select(Facility).where(Facility.type != "WAREHOUSE").order_by(Facility.id)).first()
+    restocked = set(s.scalars(select(IncomingShipment.medicine_id).where(
+        IncomingShipment.facility_id == wh.id, IncomingShipment.status == "PENDING")))
+    med = s.scalars(select(Medicine).where(Medicine.id.not_in(restocked)).order_by(Medicine.id)).first()
+    assert clinic is not None and med is not None, "need a medicine with no delivery due at the warehouse"
+    for b in s.scalars(select(Batch).where(Batch.facility_id == wh.id, Batch.medicine_id == med.id)):
+        b.qty_on_hand = 0  # the warehouse has run out of this medicine
+    d0 = s.get(SimState, 1).current_sim_date
+    sh = IncomingShipment(facility_id=clinic.id, medicine_id=med.id, qty=10, source="REPLENISHMENT",
+                          expected_date=d0, status="PENDING")  # due on the next simulated day
+    s.add(sh)
+    s.commit()
+    res = clock.advance(s, 1)
+    s.refresh(sh)
+    assert sh.status == "CANCELLED"
+    assert any(e["type"] == "RECEIPT_SHORT" and clinic.name in e["message"] for e in res["events"])

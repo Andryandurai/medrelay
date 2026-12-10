@@ -1,9 +1,11 @@
 # MedRelay continuous integration (docs/evaluation/testing.md "CI").
-# backend:  ruff, mypy and bandit on the application code, then the full pytest suite WITHOUT coverage, so the
-#           wall-clock budget tests measure real speed (plan 13 quality gate: pytest, ruff and mypy clean).
+# backend:  ruff, mypy and bandit on the application code, a known-vulnerability audit of the pinned runtime
+#           requirements (pip-audit), then the full pytest suite WITHOUT coverage, so the wall-clock budget tests
+#           measure real speed.
 # coverage: the same suite under branch coverage (runs in parallel), minus the wall-clock budget tests, which are
 #           meaningless under tracing (they run in the backend job); fails below 90 % total coverage.
-# frontend: npm ci, tsc type-check, Vitest, production build on Node 24.
+# frontend: npm ci, tsc type-check, Vitest, production build on Node 24, then an audit of the production
+#           dependencies (npm audit, high and critical advisories fail the job).
 # Playwright E2E stays a local step (it drives the installed Microsoft Edge): see e2e/README.md.
 name: CI
 
@@ -30,8 +32,8 @@ jobs:
       PYTHONHASHSEED: "0"
       DEMO_MODE: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -50,6 +52,9 @@ jobs:
       - name: Bandit (medium and high severity, application code; tests deliberately tamper and are excluded)
         if: always()
         run: python -m bandit -ll -q -r app -x app/tests
+      - name: Dependency audit (pip-audit on the pinned runtime requirements)
+        if: always()
+        run: python -m pip_audit -r requirements.txt --no-deps --disable-pip
       - name: Pytest (full suite, simulated data only, real-speed time budgets)
         if: always()
         run: python -m pytest app/tests -q -p no:cacheprovider -o addopts="" -rfEs
@@ -66,8 +71,8 @@ jobs:
       DEMO_MODE: "true"
       COVERAGE_FILE: ${{ github.workspace }}/backend/tmp/.coverage
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -100,7 +105,7 @@ jobs:
           python -m coverage report --rcfile=.coveragerc | tail -n 3 || true
       - name: Upload coverage XML
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-xml
           path: backend/tmp/coverage.xml
@@ -114,8 +119,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "24"
           cache: npm
@@ -128,3 +133,6 @@ jobs:
         run: npx vitest run
       - name: Production build
         run: npm run build
+      - name: Dependency audit (npm audit, production dependencies, high and critical)
+        if: always()
+        run: npm audit --omit=dev --audit-level=high

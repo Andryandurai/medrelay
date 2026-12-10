@@ -1,4 +1,4 @@
-"""Adversarial review of the probabilistic backtest: degenerate series, JSON safety, leakage of the nested
+"""Edge cases of the probabilistic backtest: degenerate series, JSON safety, leakage of the nested
 evaluation, scoring-rule identities, and out-of-sample (walk-forward) calibration of the production bands."""
 
 from __future__ import annotations

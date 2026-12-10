@@ -1,4 +1,4 @@
-"""Scenario-0-like fixture (plan 5.4) built by inserting engine-output rows directly.
+"""Scenario-0-like fixture built by inserting engine-output rows directly.
 
 Facilities A (district hospital), B (CHC), C (PHC) + the warehouse; medicines X, Y, Z.
              A          B           C

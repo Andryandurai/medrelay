@@ -13,11 +13,11 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.ratelimit import login_limiter
 from app.core.security import hash_password
+from app.db.demo_accounts import DEMO_PASSWORD
 from app.db.models import User
 from app.db.session import get_db
 
 PASSWORD = "Correct-Horse-42"  # test fixture  # nosec B105
-DEMO_PASSWORD = "Demo@12345"  # test fixture  # nosec B105
 # Inline pre-paint script with Windows line endings: the CSP hash must match the browser's LF-normalised text.
 INLINE_SCRIPT = "\r\n      try { document.documentElement.classList.add('dark') } catch (e) {}\r\n    "
 INDEX_HTML = (

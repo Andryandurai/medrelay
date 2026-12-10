@@ -28,6 +28,7 @@ def main() -> None:
     from fastapi.testclient import TestClient
     from sqlalchemy import func, select
 
+    from app.db.demo_accounts import DEMO_PASSWORD
     from app.db.models import AuditLog, Batch, Facility, Medicine, StockLedger, StockoutRisk
     from app.db.session import SessionLocal
     from app.engines.common import get_sim_date, get_sim_state
@@ -51,7 +52,7 @@ def main() -> None:
                     "verify_ok": v["ok"], "verify_rows": v["checked"], "verify_ms": round(1000 * (time.perf_counter() - t0), 1)}
 
     c = TestClient(app)
-    tok = c.post("/api/v1/auth/login", json={"email": "admin@medrelay.demo", "password": "Demo@12345"}).json()
+    tok = c.post("/api/v1/auth/login", json={"email": "admin@medrelay.demo", "password": DEMO_PASSWORD}).json()
     h = {"Authorization": f"Bearer {tok['access_token']}"}
     today = get_sim_date(s)
     facs = list(s.scalars(select(Facility).where(Facility.type != "WAREHOUSE").order_by(Facility.id)))

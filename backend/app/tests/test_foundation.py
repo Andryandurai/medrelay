@@ -1,4 +1,8 @@
+"""App foundation: health, demo sign-in, the pipeline on an empty database, DB reset and HEAD requests."""
+
 from __future__ import annotations
+
+from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
@@ -33,15 +37,16 @@ def test_demo_login_and_me(client: TestClient, db_session: Session) -> None:
     assert len(cards) == 6
 
 
-def test_pipeline_runs_with_missing_steps(db_session: Session) -> None:
+def test_pipeline_runs_on_an_empty_database(db_session: Session) -> None:
     from app.engines.pipeline import run_pipeline
 
     run = run_pipeline(db_session, trigger="test")
-    assert run.status in {"OK", "PARTIAL"}
+    assert run.status == "OK", run.steps  # PARTIAL would mean a step crashed
+    assert all(s["status"] == "ok" for s in run.steps), run.steps
     assert {s["name"] for s in run.steps} >= {"forecast", "risk"}
 
 
-def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypatch) -> None:
     """Regression: on Windows, deleting the working DB failed (WinError 32) when a concurrent
     request still had it open. Reset now restores the seed in place with SQLite's backup API."""
     import shutil
@@ -82,7 +87,10 @@ def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypat
             sess._engine.dispose()
 
 
-def test_head_requests_are_served(client: TestClient) -> None:
+def test_head_requests_are_served(client: TestClient, tmp_path: Path) -> None:
     """Link checkers often use HEAD: health and the SPA fallback must not answer 405."""
+    from app.main import create_app
+
     assert client.head("/api/v1/health").status_code == 200
-    assert client.head("/").status_code in (200, 404)  # 404 only when the SPA is not built in the test env
+    (tmp_path / "index.html").write_text("<!doctype html><title>MedRelay</title>", encoding="utf-8")
+    assert TestClient(create_app(static_dir=tmp_path)).head("/").status_code == 200  # a built SPA, as deployed

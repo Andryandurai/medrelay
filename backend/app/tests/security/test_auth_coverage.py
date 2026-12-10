@@ -1,4 +1,4 @@
-"""Every /api/v1 endpoint requires a valid token, except an explicit public allow-list (plan 12.1 rule 6:
+"""Every /api/v1 endpoint requires a valid token, except an explicit public allow-list (project rule:
 "RBAC on every endpoint (tested)"). Walks the real route table, so a new router cannot forget auth silently."""
 
 from __future__ import annotations

@@ -1,4 +1,4 @@
-"""Reviewer edge cases for Engines I: degenerate series, approved reservations, settings guards."""
+"""Forecast, risk and expiry edge cases: degenerate series, approved reservations, settings guards."""
 
 from __future__ import annotations
 
@@ -83,7 +83,7 @@ def test_risk_monotonic_property(stock: int, rate: float, more: float, spread: f
     assert LEVEL_RANK[more_stock["level"]] <= LEVEL_RANK[base["level"]]
 
 
-def _two_facilities(db_session):  # type: ignore[no-untyped-def]
+def _two_facilities(db_session):
     rng = np.random.default_rng(21)
     synth.add_state(db_session)
     fa = synth.add_facility(db_session, "FA", "DISTRICT_HOSPITAL", label="A")
@@ -97,13 +97,13 @@ def _two_facilities(db_session):  # type: ignore[no-untyped-def]
     return fa, fb, mx, near
 
 
-def _approve(db_session, mx, src, dst, qty: int, batch_id: int | None) -> None:  # type: ignore[no-untyped-def]
+def _approve(db_session, mx, src, dst, qty: int, batch_id: int | None) -> None:
     db_session.add(TransferProposal(medicine_id=mx.id, batch_id=batch_id, from_facility_id=src.id,
                                     to_facility_id=dst.id, qty=qty, status="APPROVED",
                                     created_sim_date=synth.SIM_DATE, approved_sim_date=synth.SIM_DATE))
 
 
-def test_surplus_does_not_reoffer_units_of_an_approved_batch_transfer(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_surplus_does_not_reoffer_units_of_an_approved_batch_transfer(db_session) -> None:
     fa, fb, mx, near = _two_facilities(db_session)
     db_session.commit()
     before = run_pipeline(db_session, only=ENGINES_I)
@@ -118,7 +118,7 @@ def test_surplus_does_not_reoffer_units_of_an_approved_batch_transfer(db_session
     assert ne_after.get(near.id, 0) == 0  # the at-risk units are already on their way
 
 
-def test_surplus_total_respects_reservations_and_safety_stock(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_surplus_total_respects_reservations_and_safety_stock(db_session) -> None:
     fa, fb, mx, _near = _two_facilities(db_session)
     _approve(db_session, mx, fb, fa, 150, None)
     db_session.commit()
@@ -133,7 +133,7 @@ def test_surplus_total_respects_reservations_and_safety_stock(db_session) -> Non
     assert shared <= 500 - 150 - safety + 1e-6
 
 
-def test_risk_counts_approved_outgoing_transfer_at_the_donor(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_risk_counts_approved_outgoing_transfer_at_the_donor(db_session) -> None:
     fa, fb, mx, near = _two_facilities(db_session)
     db_session.commit()
     r1 = run_pipeline(db_session, only=["validate", "forecast", "risk"])
@@ -149,7 +149,7 @@ def test_risk_counts_approved_outgoing_transfer_at_the_donor(db_session) -> None
     assert donor2.level in ("CRITICAL", "HIGH")
 
 
-def test_new_and_all_zero_facilities_produce_clean_outputs(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_new_and_all_zero_facilities_produce_clean_outputs(db_session) -> None:
     rng = np.random.default_rng(4)
     synth.add_state(db_session)
     old = synth.add_facility(db_session, "OLD", "CHC")
@@ -174,7 +174,7 @@ def test_new_and_all_zero_facilities_produce_clean_outputs(db_session) -> None: 
     assert db_session.get(ForecastMetric, (run.id, new.id, m.id)).low_confidence is True
 
 
-def test_zero_paths_and_horizon_settings_do_not_break_the_pipeline(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_zero_paths_and_horizon_settings_do_not_break_the_pipeline(db_session) -> None:
     _two_facilities(db_session)
     db_session.add_all([AppSetting(key="mc_paths", value=0), AppSetting(key="forecast_horizon_days", value=0)])
     db_session.commit()

@@ -1,17 +1,16 @@
-"""Adversarial review of the testing package (docs/evaluation/testing.md section 8): checks whose oracle is NOT the
-code under test.
+"""Checks whose oracle is NOT the code under test (docs/evaluation/testing.md section 8).
 
 * ``test_policy_matches_plan_section7_roles``: the RBAC table ``POLICY`` is verified against the running code by
-  ``test_rbac_matrix``, but it was written from the code. Here it is compared with the plan's own "Roles" column
-  (MedRelay-Plan.pdf Section 7, transcribed in ``PLAN_SECTION7``); every difference must be listed in
+  ``test_rbac_matrix``, but it was written from the code. Here it is compared with the specification's own
+  "Roles" column (transcribed in ``PLAN_SECTION7``); every difference must be listed in
   ``PLAN_DEVIATIONS`` with its reason, so a broader-than-specified rule can never pass silently.
 * ``test_documented_permissions_guard_their_routes``: every docs/API.md row that names a permission is guarded by
   exactly that ``require_permission`` (the API contract as a second, independent oracle).
 * ``test_get_requests_have_no_side_effects``: the matrix, scope and error-contract tests let all GET requests share
   one database copy; this proves that assumption by fingerprinting every table before and after every GET route
   as every principal.
-* ``test_demo_mode_off_*``: plan 12.1 rule 6, "demo accounts only when DEMO_MODE=true".
-* ``test_state_machine_follows_the_plan_lifecycle``: pins each action's audited path (plan Section 4.2 lifecycle,
+* ``test_demo_mode_off_*``: the security rule "demo accounts only when DEMO_MODE=true".
+* ``test_state_machine_follows_the_plan_lifecycle``: pins each action's audited path (the specified lifecycle,
   docs/API.md) instead of accepting any edge of the service's own ``TRANSITIONS`` table.
 * ``test_route_discovery_skips_only_static_mounts``: the matrix ignores method-less routes; only static mounts may be.
 """
@@ -47,7 +46,7 @@ from app.tests.api_contract_rbac.conftest import (
 )
 from app.tests.api_contract_rbac.test_rbac_matrix import ALL, POLICY, _guards, app_routes
 
-# ------------------------------------------------------------------------------- plan Section 7 as the oracle
+# --------------------------------------------------------------- the specification's Roles column as the oracle
 # "all" and "scoped" both mean every signed-in account (scoped = pharmacists see their own facility in full);
 # dispatch/receive say "pharmacist, warehouse": for the Scenario-0 transfer X: B -> A that is the donor's
 # pharmacist (B) and the receiver's pharmacist (A); the warehouse is not a party.
@@ -93,14 +92,14 @@ PLAN_SECTION7: dict[str, frozenset[str] | str] = {
 }
 
 _PHARM_WH_AUD = frozenset({"pharmacist_a", "pharmacist_b", "warehouse", "auditor"})
-# route -> (accounts the API lets through beyond the plan's Roles column, why). All but two are READ access that
-# stays facility-scoped for pharmacists; the two writes are the admin's dispatch/receive. None is a denial the plan
+# route -> (accounts the API lets through beyond the specified Roles column, why). All but two are READ access that
+# stays facility-scoped for pharmacists; the two writes are the admin's dispatch/receive. None is a denial the specification
 # grants (that list is empty and asserted).
 PLAN_DEVIATIONS: dict[str, tuple[frozenset[str], str]] = {
     "GET /api/v1/proposals": (_PHARM_WH_AUD, "pharmacists and the warehouse must see the transfers they dispatch or "
-                              "receive (plan 8 personas), filtered to their facility; auditor = read-only everything"),
+                              "receive (the specified personas), filtered to their facility; auditor = read-only everything"),
     "POST /api/v1/transfers/{proposal_id}/dispatch": (ADMIN, "admin holds transfer:dispatch (rbac.PERMISSIONS): the "
-                                                      "'Everything' persona of plan 8 can act for a facility; audited"),
+                                                      "'Everything' persona of the specification can act for a facility; audited"),
     "POST /api/v1/transfers/{proposal_id}/receive": (ADMIN, "admin holds transfer:receive (same reason); audited"),
     "GET /api/v1/procurement/suggestions": (_PHARM_WH_AUD, "read-only; pharmacists get only their own facility "
                                             "(an explicit other facility_id is replaced by their own)"),
@@ -123,19 +122,19 @@ def test_policy_matches_plan_section7_roles() -> None:
     for route, spec in PLAN_SECTION7.items():
         rule = POLICY[route]
         if spec == PUBLIC:
-            assert rule.public, f"{route}: public in the plan, protected in POLICY"
+            assert rule.public, f"{route}: public in the specification, protected in POLICY"
             continue
-        assert not rule.public, f"{route}: the plan restricts it, POLICY makes it public"
+        assert not rule.public, f"{route}: the specification restricts it, POLICY makes it public"
         assert isinstance(spec, frozenset)
         if extra := frozenset(rule.allow) - spec:
             broader[route] = extra
         if missing := spec - frozenset(rule.allow):
             narrower[route] = missing
-    assert not narrower, f"the API refuses accounts the plan allows: {narrower}"
+    assert not narrower, f"the API refuses accounts the specification allows: {narrower}"
     listed = {route: extra for route, (extra, _why) in PLAN_DEVIATIONS.items()}
     unlisted = {r: sorted(e) for r, e in broader.items() if listed.get(r) != e}
     stale = sorted(set(listed) - set(broader))
-    assert not unlisted, f"broader than plan Section 7 and not listed in PLAN_DEVIATIONS: {unlisted}"
+    assert not unlisted, f"broader than the specified roles and not listed in PLAN_DEVIATIONS: {unlisted}"
     assert not stale, f"PLAN_DEVIATIONS lists differences that no longer exist: {stale}"
     assert all(why for _extra, why in PLAN_DEVIATIONS.values())
 
@@ -210,7 +209,7 @@ def test_get_requests_have_no_side_effects(app_client: TestClient, tokens: dict[
     assert changed == [], f"GET requests changed these tables (shared-copy assumption broken): {changed}"
 
 
-# ------------------------------------------------------------------------------- DEMO_MODE=false (plan 12.1 rule 6)
+# ------------------------------------------------- DEMO_MODE=false (demo accounts exist only in demo mode)
 @contextmanager
 def demo_mode(value: str) -> Iterator[None]:
     old = os.environ.get("DEMO_MODE")
@@ -248,8 +247,8 @@ def test_demo_token_is_refused_when_demo_mode_is_off(app_client: TestClient, tok
     assert r.status_code in (401, 403), r.status_code
 
 
-# ------------------------------------------------------------------------------- lifecycle pinned to the plan
-# (action, status it starts from) -> the audited (before, after) path, from the plan's Section 4.2 lifecycle
+# ---------------------------------------------------------------------- lifecycle pinned to the specification
+# (action, status it starts from) -> the audited (before, after) path, from the specified lifecycle
 # PROPOSED -> APPROVED (or REJECTED) -> DISPATCHED -> IN_TRANSIT -> RECEIVED -> CLOSED, and docs/API.md
 # ("cancel ... 409 unless PROPOSED or APPROVED"). "edit" changes the quantity only.
 LIFECYCLE: dict[tuple[str, str], list[tuple[str, str]]] = {
@@ -293,10 +292,10 @@ def test_state_machine_follows_the_plan_lifecycle(action: str, start: str, fresh
 
 
 def test_terminal_states_have_no_way_out() -> None:
-    """The service's transition table never leaves a terminal state, and every edge is one of the plan's."""
+    """The service's transition table never leaves a terminal state, and every edge is a specified one."""
     plan_edges = {pair for path in LIFECYCLE.values() for pair in path if pair[0] != pair[1]}
-    # engine housekeeping: EXPIRED_PROPOSAL after 48 simulated hours (plan 4.2); SUPERSEDED when a re-plan replaces
-    # an unacted proposal (an addition to the plan, documented in docs/API.md)
+    # engine housekeeping: EXPIRED_PROPOSAL after 48 simulated hours; SUPERSEDED when a re-plan replaces
+    # an unacted proposal (an addition to the specification, documented in docs/API.md)
     plan_edges |= {("PROPOSED", "EXPIRED_PROPOSAL"), ("PROPOSED", "SUPERSEDED")}
     code_edges = {(a, b) for a, targets in svc.TRANSITIONS.items() for b in targets}
     assert code_edges == plan_edges, sorted(code_edges ^ plan_edges)

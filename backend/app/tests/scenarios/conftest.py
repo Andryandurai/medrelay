@@ -13,7 +13,7 @@ from app.db.session import make_engine
 
 
 @pytest.fixture(scope="session")
-def fix_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
+def fix_seed_path(tmp_path_factory) -> Path:
     from app.db.seed_demo import build_seed
 
     out = tmp_path_factory.mktemp("fix-seed") / "seed.db"
@@ -22,7 +22,7 @@ def fix_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-def seeded(fix_seed_path, tmp_path) -> Iterator[Session]:  # type: ignore[no-untyped-def]
+def seeded(fix_seed_path, tmp_path) -> Iterator[Session]:
     dst = tmp_path / "work.db"
     shutil.copyfile(fix_seed_path, dst)
     eng = make_engine("sqlite:///" + dst.as_posix())

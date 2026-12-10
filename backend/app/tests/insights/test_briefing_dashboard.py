@@ -1,3 +1,5 @@
+"""Daily briefing, Command Centre dashboard KPIs and the audit-log endpoint."""
+
 from __future__ import annotations
 
 from fastapi.testclient import TestClient

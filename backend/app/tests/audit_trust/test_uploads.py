@@ -224,7 +224,7 @@ def test_consumption_rules_and_apply(tclient: TestClient, tdb: Session) -> None:
     res = tclient.post(f"/api/v1/uploads/{rep2['id']}/apply?recompute=true", headers=ha).json()
     ap = res["applied"]
     assert ap["consumption_rows"] >= 1
-    assert res["run"]["status"] in ("OK", "PARTIAL")
+    assert res["run"]["status"] == "OK", res["run"]
     tdb.expire_all()
     assert get_sim_state(tdb).latest_run_id == res["run"]["id"]  # forecasts now include the corrected history
     tdb.expire_all()
