@@ -1,11 +1,11 @@
-"""Engine pipeline (plan 4.1). Runs at seed time, on Recompute and after each time-machine advance.
+"""Engine pipeline. Runs at seed time, on Recompute and after each time-machine advance.
 
 Contract for every step module: it defines
 
     def run_step(ctx: PipelineContext) -> dict[str, Any]
 
 which reads inputs from the DB (and/or ctx.cache), writes its outputs to its own tables tagged
-with ctx.run_id, and returns a small JSON-able summary. Steps whose module is not present yet are
+with ctx.run_id, and returns a small JSON-able summary. A step whose module is missing is
 recorded as "skipped"; a step that raises is recorded as "error" and later steps still run
 (run status PARTIAL) so the demo degrades gracefully.
 Determinism: use app.engines.common.rng_for(ctx.sim_date, ...) for all randomness.
@@ -48,7 +48,7 @@ STEPS: list[tuple[str, str]] = [
     ("risk", "app.engines.risk"),  # Monte-Carlo stockout risk
     ("expiry", "app.engines.expiry"),  # FEFO expiry projection
     ("surplus", "app.engines.surplus"),  # shareable units
-    ("spikes", "app.engines.spikes"),  # demand spikes + outbreak signal (SHOULD)
+    ("spikes", "app.engines.spikes"),  # demand spikes + outbreak signal
     ("optimise", "app.engines.redistribute"),  # CP-SAT transfer proposals
     ("procure", "app.engines.procurement"),  # max-min PO suggestions after transfers
     ("explain", "app.engines.explain"),  # facts -> template / LLM text

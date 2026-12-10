@@ -1,4 +1,4 @@
-"""Simulated district network (plan 5.2): 13 fictional facilities, routes and vehicles.
+"""Simulated district network: 13 fictional facilities, routes and vehicles.
 
 Everything here is SIMULATED. Names are invented (flowers, birds, rivers) in the fictional
 "Kaveri Valley District (simulated)"; coordinates lie in a ~60 x 50 km box of central Tamil Nadu
@@ -90,7 +90,7 @@ def facility_cold_chain_ok(f: Facility) -> bool:
 def route_cold_chain_ok(receiver: Facility | None, available: bool, minutes: float, params: EngineParams) -> bool:
     """A cold-chain transfer is possible on this (directed) route: the road is open, the trip fits the
     cold-box limit and the RECEIVING facility has working cold-chain storage. The sender's own fridge is
-    not required, so stock can still be evacuated from a facility whose fridge failed (plan 5.5)."""
+    not required, so stock can still be evacuated from a facility whose fridge failed."""
     return bool(receiver is not None and facility_cold_chain_ok(receiver) and available
                 and minutes <= params.max_cold_chain_hours * 60)
 

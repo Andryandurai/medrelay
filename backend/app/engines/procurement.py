@@ -1,4 +1,4 @@
-"""Procurement planning (plan 6.6) -- pipeline step "procure" (runs AFTER redistribution).
+"""Procurement planning -- pipeline step "procure" (runs AFTER redistribution).
 
 Max-min policy with safety stock, per facility x medicine (the warehouse uses supplier lead times):
 

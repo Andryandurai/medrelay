@@ -1,4 +1,4 @@
-"""Multi-stop route bundling (plan 3: "bundling several transfers into one vehicle trip").
+"""Multi-stop route bundling: several transfers in one vehicle trip.
 
 Approved transfers (optionally also PROPOSED ones, for planning) become a pickup-and-delivery vehicle
 routing problem (VRP-PD) solved with OR-Tools routing:

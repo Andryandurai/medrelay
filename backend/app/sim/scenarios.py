@@ -1,4 +1,4 @@
-"""Scenario lab (plan 9 / S1): toggle simulated disruptions, persist them in sim_state, rerun the pipeline.
+"""Scenario lab: toggle simulated disruptions, persist them in sim_state, rerun the pipeline.
 
 Every scenario applies and reverts cleanly (toggle on then off restores the original state).
 All affected facilities / medicines / routes are chosen deterministically from the simulated network.

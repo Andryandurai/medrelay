@@ -1,4 +1,4 @@
-"""Pipeline step "spikes": demand-spike and outbreak signals (plan 6.8, SHOULD).
+"""Pipeline step "spikes": demand-spike and outbreak signals.
 
 Spike (per facility x medicine, last EVAL_DAYS days, versus the trailing 28 days): observed recorded
 demand above the expected P90 on 2 consecutive days (with the 2-day excess also beyond 3 sd), or a
@@ -271,7 +271,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
     g_obs = np.vstack([obs[agg_rows[k]].any(axis=0) for k in agg_keys]) if agg_keys else None
     g_spike = mask_warmup(g_spike, g_first, g_first_obs)
     rule_outbreaks = find_outbreaks(g_spike, agg_keys, facilities, g_first, hist)
-    # ---- depth: scan statistic and CUSUM / EWMA on the same prospective baseline
+    # ---- detectors: scan statistic and CUSUM / EWMA on the same prospective baseline
     pools = [[r for r, k in enumerate(agg_keys) if k[1] == g] for g in OUTBREAK_GROUPS]
     base = scan.baseline(G, hist.start, g_first_obs if agg_keys else None, pools=pools, observed=g_obs)
     coords = {f.id: (f.lat, f.lon) for f in facilities.values()}

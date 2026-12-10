@@ -1,4 +1,4 @@
-"""Optional Gemini rewrite of a template text (plan 6.7), always behind the numeric guard.
+"""Optional Gemini rewrite of a template text, always behind the numeric guard.
 
 Only used when settings.gemini_api_key is set, never inside the pipeline, ~8 s timeout.
 Only the facts (simulated, no personal data: no user names, emails or ids) and the template text

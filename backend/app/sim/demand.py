@@ -1,10 +1,10 @@
-"""Demand generator (plan 5.3), shared by the 365-day history and the time machine.
+"""Demand generator, shared by the 365-day history and the time machine.
 
 Daily demand ~ negative binomial with mean = base rate (facility type x facility size)
 x weekday factor (low on Sundays at PHCs) x seasonal factor x outbreak multiplier.
-All factors below are SIMULATED assumptions (documented in the sim report / DECISIONS).
-Scenario 0 series (Facilities A/B/C x Medicines X/Y/Z) use a low-noise generator at the plan rates
-so forecasts land near them (plan 5.4).
+All factors below are SIMULATED assumptions (documented in docs/DECISIONS.md).
+Scenario 0 series (Facilities A/B/C x Medicines X/Y/Z) use a low-noise generator at the Scenario 0 rates
+so forecasts land near them.
 """
 
 from __future__ import annotations

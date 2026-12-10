@@ -1,4 +1,4 @@
-"""Scenario 0 (plan 5.4): the judges' A/B/C x X/Y/Z table, applied at the end of the seeded history.
+"""Scenario 0: the A/B/C x X/Y/Z reference table, applied at the end of the seeded history.
 
 Exact on-hand stock is reached with ADJUSTMENT ledger rows (note "Scenario 0 stock count"), so the
 ledger still reconciles. Each A/B/C x X/Y/Z series ends with exactly one batch: B-X expires in exactly

@@ -1,4 +1,4 @@
-"""Outbreak-detection science (plan 6.8, depth): baseline, space-time scan, CUSUM / EWMA, evaluation.
+"""Outbreak detection: baseline, space-time scan, CUSUM / EWMA, evaluation.
 
 All detectors work on facility x therapeutic-group daily demand (summed over the group's medicines)
 and share one prospective baseline, so the comparison between methods is about the detector only.

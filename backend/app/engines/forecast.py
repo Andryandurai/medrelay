@@ -1,4 +1,4 @@
-"""Pipeline step "forecast": demand classification, candidate models, probabilistic backtest (plan 6.1).
+"""Pipeline step "forecast": demand classification, candidate models, probabilistic backtest.
 
 In-house numpy implementations (DECISIONS D2), vectorised over all series and all grid points:
   * classification by ADI / CV^2 (Syntetos-Boylan cut-offs 1.32 / 0.49)
@@ -70,7 +70,7 @@ POOLS: dict[str, tuple[str, ...]] = {
     "LUMPY": ("croston", "tsb"),
 }
 EVAL_STEP = 7  # dense rolling origins every 7 days (error pools and conformal scores)
-ERR_WINDOW = 90  # band = empirical error quantiles of the last 90 days of h-step forecasts (plan 6.1)
+ERR_WINDOW = 90  # band = empirical error quantiles of the last 90 days of h-step forecasts
 WARMUP = 28  # first possible origin (intermittent methods initialise on 28 days)
 MIN_CAL_SCORES = 30  # fewer conformal scores in a (class, model) group -> no adjustment
 MIN_ERR_ORIGINS = 6  # an origin feeds the conformal scores only if its band used >= 6 earlier windows
@@ -387,9 +387,9 @@ def _select(cost: np.ndarray, tie: np.ndarray, cls: np.ndarray, margin: float) -
     """Production policy: best allowed candidate, unless it is not `margin` better than the class default.
 
     The default is fixed per class (ETS for smooth / erratic, Croston-SBA for intermittent / lumpy), so TSB has
-    to clear the margin too. Review fix: an argmin default ("the better of Croston / TSB") bypassed the margin
-    and made 27-30 % of the seed's series switch model at every 14-day refit (73 % of the switches
-    Croston <-> TSB) with no accuracy gain; see docs/depth/forecast.md section 6.
+    to clear the margin too. An argmin default ("the better of Croston / TSB") would bypass the margin: on the
+    seed it made 27-30 % of the series switch model at every 14-day refit (73 % of the switches
+    Croston <-> TSB) with no accuracy gain; see docs/engines/forecast.md section 6.
     """
     S = cost.shape[1]
     ar = np.arange(S)

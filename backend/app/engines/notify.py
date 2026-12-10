@@ -1,4 +1,4 @@
-"""Pipeline step "notify": alerts from the latest engine outputs (plan 6.7 / 8.3).
+"""Pipeline step "notify": alerts from the latest engine outputs.
 
 Alert kinds: STOCKOUT_RISK (CRITICAL/HIGH risks), EXPIRY (value at risk within 30 days),
 SPIKE / OUTBREAK (signals), DATA_GAP (stale facility data).

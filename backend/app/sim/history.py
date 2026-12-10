@@ -1,8 +1,8 @@
-"""365-day simulated history (plan 5.3) built in memory, then bulk-inserted.
+"""365-day simulated history built in memory, then bulk-inserted.
 
-SIMULATED assumptions (documented in the sim report):
+SIMULATED assumptions (documented in docs/DECISIONS.md):
 - Demand: negative binomial per series (see app.sim.demand) for 365 days ending the day before
-  sim today; Scenario 0 series (A/B/C x X/Y/Z) use a low-noise generator at the plan rates.
+  sim today; Scenario 0 series (A/B/C x X/Y/Z) use a low-noise generator at the Scenario 0 rates.
 - Outbreak ground truth: 4 clusters of 3 nearby PHCs, +150 % for 10 days, fever or diarrhoea group,
   plus one recent diarrhoea cluster 35-26 days before sim today (inside the spike evaluation window).
 - Facilities are replenished monthly by the district warehouse (top up to ~45 days of cover based

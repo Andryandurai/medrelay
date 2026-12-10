@@ -1,4 +1,4 @@
-"""Time machine (plan 5.3 / 9): advance the simulated date day by day, then rerun the pipeline.
+"""Time machine: advance the simulated date day by day, then rerun the pipeline.
 
 Per day: receive due REPLENISHMENT / PO shipments, auto-progress transfers (if the transfers service
 exists), write off expired batches, generate and issue demand FEFO (same generator as the history,

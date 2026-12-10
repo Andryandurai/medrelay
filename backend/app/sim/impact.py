@@ -1,4 +1,4 @@
-"""Impact simulator (plan 6.9, SHOULD): replay N simulated days under three policies.
+"""Impact simulator: replay N simulated days under three policies.
 
 Counterfactual replay that starts from the CURRENT database state (facilities, medicines, usable
 batches, routes, pending shipments) and runs entirely IN MEMORY (nothing is written to the DB).
@@ -20,7 +20,7 @@ Policies (facility level; the warehouse supplies every facility after the facili
   real optimiser (app.engines.redistribute.solve_medicine, hard rules: donor safety stock, shelf life,
   cold chain, distance), then max-min procurement for the remaining need.
 
-Uncertainty (depth package "impact", docs/depth/impact.md): the replay is repeated over R independent
+Uncertainty (docs/engines/impact.md): the replay is repeated over R independent
 demand replications (replication 0 = the original single run, so its KPIs are unchanged; replication r >= 1
 uses rng_for("impact", seed, date, "rep", r)). The three policies share the same demand inside a
 replication (common random numbers), so policy differences are PAIRED per replication. Reported: per policy
@@ -995,7 +995,7 @@ def state_fingerprint(session: Session) -> tuple[Any, ...]:
     Besides the stock and shipments it covers the inputs an admin can change WITHOUT a new engine run:
     the engine params (PUT /settings: lead time, service level, max transfer km, ...), the medicines' VED
     class / unit cost / pack size (PATCH /medicines) and the facilities' cold-chain state. Without them a
-    cached replay computed under the old settings was served after a settings change (review finding).
+    cached replay computed under the old settings was served after a settings change.
     """
     st = get_sim_state(session)
     b = session.execute(select(func.count(), func.coalesce(func.sum(Batch.qty_on_hand), 0),

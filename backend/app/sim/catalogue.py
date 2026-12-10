@@ -3,7 +3,7 @@
 NLEM sections/levels: checked against the text of the CDSCO NLEM 2022 report PDF where its text
 was extractable (annexures 2-4); see `NLEM_VERIFIED`. Unit costs, pack sizes, demand rates and
 lead times are simulated assumptions, not real prices.
-VED by rule (plan 5.2): emergency, anti-infective, maternal and insulin = V; other chronic and
+VED by rule: emergency, anti-infective, maternal and insulin = V; other chronic and
 supportive = E; symptomatic = D. Editable later via PATCH /medicines/{id}.
 """
 
@@ -45,13 +45,13 @@ class MedicineSpec:
         return VED_RULE[self.category]
 
 
-# Scenario 0 daily rates for Facility A, B, C (plan 5.4).
+# Scenario 0 daily rates for Facility A, B, C.
 S0_RATES: dict[str, dict[str, float]] = {
     "X": {"A": 1.25, "B": 2.0, "C": 1.0},
     "Y": {"A": 2.0, "B": 2.5, "C": 1.0},
     "Z": {"A": 1.0, "B": 1.5, "C": 1.0},
 }
-# Scenario 0 on-hand stock (plan 5.4 table) and special expiries (days from sim today).
+# Scenario 0 on-hand stock and special expiries (days from sim today).
 S0_STOCK: dict[str, dict[str, int]] = {
     "X": {"A": 5, "B": 100, "C": 20},
     "Y": {"A": 80, "B": 10, "C": 15},

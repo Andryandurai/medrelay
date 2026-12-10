@@ -1,4 +1,4 @@
-"""Pipeline step "validate": data freshness per facility + data-quality detectors (plan 4.1, depth).
+"""Pipeline step "validate": data freshness per facility + data-quality detectors.
 
 Outputs:
   ctx.cache["stale_facilities"]  set of facility ids whose data is older than params.stale_after_days

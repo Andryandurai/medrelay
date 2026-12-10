@@ -1,4 +1,4 @@
-"""Redistribution optimiser (plan 6.5) -- pipeline step "optimise".
+"""Redistribution optimiser -- pipeline step "optimise".
 
 Per medicine, an OR-Tools CP-SAT model chooses integer units x[b,j] of donor batch b for
 receiver j and boolean trips y[i,j] (donor facility i -> receiver j):
@@ -12,7 +12,7 @@ receiver j and boolean trips y[i,j] (donor facility i -> receiver j):
     sum of x out of donor i <= on_hand_i - committed_out_i - safety_stock_i   (hard rule: safety stock)
     minimise alpha*VED*sum unmet + beta*sum expected_waste + gamma*sum trip_cost*y + delta*sum y
 
-Cold-chain failure (plan 5.5): a facility whose fridge is offline cannot keep cold-chain stock. Its
+Cold-chain failure: a facility whose fridge is offline cannot keep cold-chain stock. Its
 cold-chain batches (surplus reason COLD_CHAIN) are evacuated: it keeps no safety stock of them, it is
 a donor even when at risk, it is never a receiver of cold-chain stock, every unit left behind costs
 10 x an unmet unit (alpha x VED x 10, plus beta) so moving it is top priority, and any
@@ -25,7 +25,7 @@ when CP-SAT is unavailable or finds no solution. solve_medicine() is pure (no DB
 pipeline step, the property tests and the impact simulator. build_checks() is the single source of
 the per-proposal constraint checklist (also used by app.services.transfers for live re-checks).
 
-Explainability (depth wave):
+Explainability:
 * Solver transparency: every per-medicine solve records its model size (variables, constraints), wall
   time, status, CP-SAT best bound / gap, branches and conflicts, the objective split into its four terms
   (shortfall, waste, trip cost, trips) and the greedy heuristic's objective on the SAME instance; the step
@@ -80,7 +80,7 @@ CHECK_KEYS = (
     "donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain", "distance",
     "min_quantity", "receiver_not_flooded",
 )
-# Checks that block a dispatch when they fail at dispatch time (hard safety rules, plan 12.1 #4:
+# Checks that block a dispatch when they fail at dispatch time (hard safety rules:
 # donor safety stock, never send stock that would expire before use, cold chain, route/distance).
 HARD_CHECKS = frozenset({"donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain",
                          "distance"})
@@ -138,7 +138,7 @@ class DonorBatch:
 
     @property
     def evacuate(self) -> bool:
-        """Cold-chain stock at a facility whose fridge is offline: it must leave (plan 5.5)."""
+        """Cold-chain stock at a facility whose fridge is offline: it must leave."""
         return self.reason == EVACUATION_REASON
 
 
@@ -276,7 +276,7 @@ def _check(key: str, label: str, passed: bool, detail: str, values: dict[str, An
 def build_checks(*, med: MedInfo, qty: int, donor: DonorInfo, batch_qty: int | None, days_to_expiry: int | None,
                  receiver: ReceiverInfo, route: RouteInfo | None, params: EngineParams,
                  available: int) -> list[dict[str, Any]]:
-    """The 7-item constraint checklist for moving `qty` units (plan 6.5). Pure function.
+    """The 7-item constraint checklist for moving `qty` units. Pure function.
 
     donor.committed_out must exclude the proposal being checked; receiver.need must not count it.
     """
@@ -912,7 +912,7 @@ def facility_lead_days(facility: Facility, medicine_id: int, params: EngineParam
     """Replenishment cover (days) the facility's safety stock is sized for (safety_stock()).
 
     0 for a cold-chain medicine at a facility whose fridge is offline: it cannot keep that stock, so it
-    keeps no safety stock of it and all of it may be evacuated (plan 5.5). Shared with
+    keeps no safety stock of it and all of it may be evacuated. Shared with
     app.services.transfers so live re-checks agree with the optimiser.
     """
     from app.engines.common import lead_time_days
@@ -1010,7 +1010,7 @@ def _collect_donors(mi: MedInfo, surplus_rows: Mapping[int, list[Surplus]], *, f
         level = (stats.get((fid, mid)) or SeriesStats()).level
         if level in NON_DONOR_LEVELS and not evacuating:
             continue  # a facility at CRITICAL / HIGH risk for this medicine never gives it away
-            # (unless its fridge failed: cold-chain stock cannot stay there, plan 5.5)
+            # (unless its fridge failed: cold-chain stock cannot stay there)
         dbs = derive_donor_batches(rows, batches_by_fm.get((fid, mid), []), sim_date, committed_b, at_risk)
         dbs_by_fac[fid] = dbs
         donor = DonorInfo(fid, sum(b.qty_on_hand for b in batches_by_fm.get((fid, mid), [])),
@@ -1120,7 +1120,7 @@ def run_step(ctx: Any) -> dict[str, Any]:
         solvers[res.solver] += 1
         ev_c = evaluate(mi, res, donor_batches, receivers, med_routes, params)
         ev_g: dict[str, float] | None = None
-        if res.solver == "CP-SAT":  # greedy-baseline comparison on the same instance (plan 6, table)
+        if res.solver == "CP-SAT":  # greedy-baseline comparison on the same instance
             greedy = solve_medicine(mi, donor_batches, donors.values(), receivers, med_routes, params,
                                     method="greedy")
             ev_g = evaluate(mi, greedy, donor_batches, receivers, med_routes, params)

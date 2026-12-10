@@ -1,4 +1,4 @@
-"""Engine tunables (plan Section 12.3 defaults), overridable via the app_settings table."""
+"""Engine tunables and their defaults, overridable via the app_settings table."""
 
 from __future__ import annotations
 

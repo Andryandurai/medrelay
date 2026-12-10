@@ -1,4 +1,4 @@
-"""Pipeline step "expiry": FEFO expiry projection per batch (plan 6.3).
+"""Pipeline step "expiry": FEFO expiry projection per batch.
 
 Per facility x medicine the daily forecast P50 is projected (beyond the forecast horizon it continues
 at the mean of the last 28 forecast days) and consumed by batches in expiry order (first expiry, first

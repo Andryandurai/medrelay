@@ -1,4 +1,4 @@
-"""Explanations (plan 6.7): facts -> Jinja2 template -> optional Gemini rewrite behind a numeric guard.
+"""Explanations: facts -> Jinja2 template -> optional Gemini rewrite behind a numeric guard.
 
 Public API:
     run_step(ctx)                       pipeline step "explain" (templates only, never the LLM)

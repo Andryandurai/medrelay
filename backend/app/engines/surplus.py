@@ -1,4 +1,4 @@
-"""Pipeline step "surplus": units a facility can safely share (plan 6.4).
+"""Pipeline step "surplus": units a facility can safely share.
 
     shareable = on_hand - P90 demand over (lead time + review period) - safety_stock - reserved   (>= 0)
     safety_stock = z * sigma_daily * sqrt(L)
@@ -11,7 +11,7 @@ a donor never gives away its own safety stock. P90 over the cover period is the 
 summed daily demand (normal approximation from the forecast P50 and P10-P90 spread).
 The district warehouse is excluded (DECISIONS D5).
 
-Cold-chain failure (plan 5.5): a facility whose fridge is offline cannot keep cold-chain stock, so
+Cold-chain failure: a facility whose fridge is offline cannot keep cold-chain stock, so
 every unit of a cold-chain medicine there that is not already committed is shareable (reason
 COLD_CHAIN, one row per batch with enough shelf life to move); it keeps no safety stock of it.
 """

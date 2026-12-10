@@ -1,4 +1,4 @@
-"""Pipeline step "risk": Monte-Carlo stockout risk per facility x medicine (plan 6.2).
+"""Pipeline step "risk": Monte-Carlo stockout risk per facility x medicine.
 
 For every series: params.mc_paths demand paths over the forecast horizon. Daily demand is negative
 binomial with mean = forecast P50 and the variance implied by the P10-P90 spread (Poisson when that

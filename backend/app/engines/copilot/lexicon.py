@@ -76,7 +76,7 @@ INTENT_CUES: dict[str, list[tuple[re.Pattern[str], float]]] = {
     ],
 }
 
-# Clinical questions are refused (plan 12: no clinical advice or therapeutic substitution).
+# Clinical questions are refused (hard rule: no clinical advice or therapeutic substitution).
 CLINICAL_ALWAYS = [
     _rx(r"\b(dose|doses|dosage|dosing|posology|mg/kg|mg per kg|per kg)\b"),
     _rx(r"\bhow (much|many)\b[^?]{0,30}\b(should|to|can|do)\s+(i|we|you|he|she|they)?\s*"
@@ -86,7 +86,7 @@ CLINICAL_ALWAYS = [
         r"overdose|drug interactions?|safe (for|in|during)|pregnan\w*|breastfeed\w*|allerg\w*)\b"),
     _rx(r"மருந்தளவு|டோஸ்|எவ்வளவு (மாத்திரை|கொடுக்க|சாப்பிட)|சிகிச்சை|நோய் கண்டறி|அறிகுறி|பக்க விளைவு|"
         r"கர்ப்ப|ஒவ்வாமை"),
-    # Added by the adversarial review (paraphrases the first lexicon missed): patient-directed use.
+    # Patient-directed use, asked without a clinical keyword.
     # An individual person + an administration verb or an amount question, in either order.
     _rx(r"\b(a|an|my|the|this|that|his|her|our)\s+(\d+[- ]?(year|month|week)s?[- ]old|patient|child|kid|baby|infant|"
         r"newborn|toddler|woman|man|mother|adult|person|diabetic|asthmatic)\b[^?]{0,40}"

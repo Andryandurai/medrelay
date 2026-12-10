@@ -1,4 +1,4 @@
-"""Facts builders (plan 6.7 "facts first, words second").
+"""Facts builders ("facts first, words second").
 
 One JSON-able dict per subject (risk / proposal / expiry / suggestion). Every number is stored as
 {"value": raw, "unit": unit, "text": formatted} so templates, the UI facts toggle and the numeric

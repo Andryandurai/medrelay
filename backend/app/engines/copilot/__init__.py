@@ -1,7 +1,7 @@
-"""AI decision copilot (plan 6.7 COULD): natural-language questions answered only through read-only tools.
+"""AI decision copilot: natural-language questions answered only through read-only tools.
 
 Public API
-    ask(session, user, question, lang="en", log_question=True) -> CopilotAnswer dict (docs/depth/copilot.md)
+    ask(session, user, question, lang="en", log_question=True) -> CopilotAnswer dict (docs/engines/copilot.md)
     examples(session, user, lang="en")                          -> suggested questions per role
 
 Flow: deterministic NLU (nlu.parse) -> clinical refusal or rules planner (answer.answer) calling read-only

@@ -1,4 +1,4 @@
-"""Serializers for the simulation-slice routers (facilities, inventory, availability, sim state)."""
+"""Serializers for the simulation routers (facilities, inventory, availability, sim state)."""
 
 from __future__ import annotations
 
