@@ -204,6 +204,24 @@ def test_advance_receives_dispatched_transfer(seeded_session) -> None:
     assert _ledger_mismatches(s) == []
 
 
+def test_advance_writes_off_an_expired_batch(seeded_session) -> None:
+    """A batch past its expiry date is written off on the next simulated day: its stock goes to 0 through an
+    EXPIRY_WRITEOFF ledger row, the day reports the event, and the ledger still reconciles."""
+    s = seeded_session
+    b = s.scalars(select(Batch).where(Batch.qty_on_hand > 0).order_by(Batch.qty_on_hand.desc(), Batch.id)).first()
+    assert b is not None
+    b.expiry_date = s.get(SimState, 1).current_sim_date  # already expired on the first advanced day
+    s.commit()
+    res = clock.advance(s, 2)
+    s.refresh(b)
+    assert b.qty_on_hand == 0
+    writeoffs = list(s.scalars(select(StockLedger.qty).where(
+        StockLedger.batch_id == b.id, StockLedger.txn_type == "EXPIRY_WRITEOFF")))
+    assert writeoffs and all(q < 0 for q in writeoffs)  # the amount depends on any same-day issue before it
+    assert any(e["type"] == "EXPIRY_WRITEOFF" for e in res["events"])
+    assert _ledger_mismatches(s) == []
+
+
 def _labels(s):
     facs = {f.scenario_label: f for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
     meds = {m.scenario_label: m for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
