@@ -1,4 +1,4 @@
-"""Engines II endpoints: shapes, RBAC, scope, PDFs."""
+"""Redistribution and procurement endpoints: shapes, RBAC, scope, PDFs."""
 
 from __future__ import annotations
 

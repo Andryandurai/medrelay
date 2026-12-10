@@ -20,8 +20,7 @@ from app.tests.api_contract_rbac.conftest import API, use_database
 @contextmanager
 def spa_client(static: Path | None, monkeypatch: pytest.MonkeyPatch, app_client: TestClient) -> Iterator[TestClient]:
     """A client whose SPA fallback serves ``static`` (None = no frontend build), for both layouts of app/main.py:
-    a module-level app reading ``_STATIC`` at request time, or an app factory ``create_app(static_dir)`` (the
-    params/security refactor), which gets its own app instance around the folder."""
+    a module-level app reading ``_STATIC`` at request time, or an app factory ``create_app(static_dir)``, which gets its own app instance around the folder."""
     factory = getattr(app_main, "create_app", None)
     if factory is None:
         monkeypatch.setattr(app_main, "_STATIC", static)

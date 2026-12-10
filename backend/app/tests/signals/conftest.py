@@ -1,4 +1,4 @@
-"""Fixtures for the signals depth package: one full seed per test session (copied per test)."""
+"""Signal fixtures: one full seed per test session (copied per test)."""
 
 from __future__ import annotations
 

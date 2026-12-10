@@ -1,4 +1,4 @@
-"""Engines I on a full-size synthetic network: speed, idempotency, data validation, spikes."""
+"""Forecast, risk and expiry engines on a full-size synthetic network: speed, idempotency, data validation, spikes."""
 
 from __future__ import annotations
 

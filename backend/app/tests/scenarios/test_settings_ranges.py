@@ -15,7 +15,7 @@ from app.tests.conftest import login
 
 API = "/api/v1/settings"
 
-# (key, below min, at min, at max, above max) for the ranges the plan asks for
+# (key, below min, at min, at max, above max) for the specified ranges
 BOUNDS = [
     ("mc_paths", 99, 100, 5000, 5001),
     ("forecast_horizon_days", 13, 14, 120, 121),

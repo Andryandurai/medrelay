@@ -1,4 +1,4 @@
-"""Fixtures for the impact depth package: one full seed per test session, replays computed once."""
+"""Impact and what-if fixtures: one full seed per test session, replays computed once."""
 
 from __future__ import annotations
 

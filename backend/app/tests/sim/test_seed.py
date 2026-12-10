@@ -244,7 +244,7 @@ def test_seed_scenario0_expected_proposals(seeded_session) -> None:
 
 
 def test_no_stockout_at_a_for_x_7_days_after_approving(seeded_session) -> None:
-    """Plan P9: +7 days after approving Scenario 0's transfers shows no stockout at A for X."""
+    """+7 days after approving Scenario 0's transfers shows no stockout at A for X."""
     from app.db.models import TransferProposal
 
     s = seeded_session

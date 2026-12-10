@@ -1,4 +1,4 @@
-"""Efficiency changes of the params/quality package (docs/evaluation/efficiency.md) keep working as designed."""
+"""The efficiency measures (docs/evaluation/efficiency.md) keep working as designed."""
 
 from __future__ import annotations
 
