@@ -1,6 +1,7 @@
-# Progress (IST, 9 Dec 2026)
+# Progress (IST, 9-10 Dec 2026)
 
-**Deadline: 10 Dec 2026, 17:00 IST (event page)** — target: deployed + public repo by 16:00, submit by 17:30. Hosting: Hugging Face Spaces (planned).
+**Status (10 Dec 2026):** public repository on GitHub; live demo on Render, deployed from `render.yaml` with an
+automatic redeploy on every push to `main` (`DEPLOYMENT.md`). Deadline: 10 Dec 2026, 17:00 IST (event page).
 
 Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 
@@ -16,17 +17,24 @@ Every change is logged in `CHANGELOG.md`; reasons in `DECISIONS.md`.
 | S5 UI demo surface | 14:15–15:30 | ✅ all pages built 13:50 (build OK, 57 tests); real-browser run in integration |
 | Integration: impact simulator, scenario fixes, browser E2E + screenshots | 13:56–15:00 | ✅ done 19:10 (276 backend, 59 frontend, 9 E2E tests) |
 | UI/UX polish ("captivating") | 9 Dec evening | ✅ done 21:45 (32/32 items; Vitest 88, E2E 9) |
-| Depth wave (6 backend packages in worktrees + review) | 9 Dec 20:47–22:45 | 🔄 running |
-| Depth surfaced in the UI + final 3-lens review + fixes | 9 Dec 22:04–~01:40 | 🔄 running |
-| Judging parameters — backend (security, quality+efficiency, testing, problem statement) | 9 Dec 22:34–~00:50 | 🔄 running (worktrees + reviewers) |
-| Judging parameters — frontend (accessibility, lint, coverage, bundle, CSP) | after UI wave | ⬜ |
-| Multi-agent judge panel (6 official parameters by impact tier + 5 shortlisting criteria) → fixes → README + fact-check | night / morning | ⬜ |
+| Depth wave (6 backend packages in worktrees + review) | 9 Dec 20:47–22:45 | ✅ merged 22:03 (6 branches, no conflicts) |
+| Depth surfaced in the UI + final 3-lens review + fixes | 9 Dec 22:04–~01:40 | ✅ done 10 Dec 07:30 (`87ceb21`: backend 1,301 passed + 2 xfailed, Vitest 163/163, Playwright 22/22) |
+| Judging parameters — backend (security, quality+efficiency, testing, problem statement) | 9 Dec 22:34–~00:50 | ✅ merged 10 Dec 07:02 (each branch reviewed adversarially) |
+| Judging parameters — frontend (accessibility, lint, coverage, bundle, CSP) | 10 Dec | 🔄 in progress: lint and format tooling, code structure, docs and accessibility fixes (the SPA's CSP shipped with the security work) |
+| Multi-agent judge panel (6 official parameters by impact tier + 5 shortlisting criteria) → fixes → README + fact-check | night / morning | 🔄 README rewritten for the rubric 10 Dec 07:02; side-by-side panel after the code-quality pass |
 | — FEATURE FREEZE | 15:30 | |
-| S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ⬜ host TBD |
-| S7 rehearsal + screenshots | 16:05–16:20 | ⬜ |
+| S6 publish (after go-ahead) + deploy + smoke | 15:30–16:05 | ✅ published 10 Dec 06:19 (GitHub), deployed on Render from `render.yaml`; submission 1 at 07:28 |
+| S7 rehearsal + screenshots | 16:05–16:20 | 🔄 screenshots 01–18 in `docs/screenshots/` (Playwright); rehearsal before the final submission |
 
-## Tonight
-- After the final wave is committed and saved, the laptop shuts down (user-approved; 5-minute warning). Publishing waits for the user's go-ahead tomorrow.
+## Night of 9-10 Dec
+- The overnight waves ran unattended; publishing waited for the user's go-ahead, given on 10 Dec (published 06:19).
+
+## Known limitations
+- Single-instance SQLite (the schema is PostgreSQL-ready); one container, no horizontal scaling.
+- The free Render instance sleeps after about 15 minutes without traffic and has a small CPU share, so heavy
+  simulations (time machine, recompute, impact replications) are slower online than locally.
+- Uploads accept CSV only (no .xlsx); real inventory data would come in through the CSV upload path.
+- The Tamil wording should be reviewed by a native speaker.
 
 ## Incidents
 - 10:20 the Claude Code session ended and stopped the first build agents (≈2.5 h lost);
