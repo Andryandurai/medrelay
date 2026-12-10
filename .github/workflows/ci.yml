@@ -32,8 +32,8 @@ jobs:
       PYTHONHASHSEED: "0"
       DEMO_MODE: "true"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -71,8 +71,8 @@ jobs:
       DEMO_MODE: "true"
       COVERAGE_FILE: ${{ github.workspace }}/backend/tmp/.coverage
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: pip
@@ -105,7 +105,7 @@ jobs:
           python -m coverage report --rcfile=.coveragerc | tail -n 3 || true
       - name: Upload coverage XML
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: coverage-xml
           path: backend/tmp/coverage.xml
@@ -119,8 +119,8 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: "24"
           cache: npm
