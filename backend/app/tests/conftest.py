@@ -21,6 +21,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import Engine  # noqa: E402
 from sqlalchemy.orm import Session, sessionmaker  # noqa: E402
 
+from app.db.demo_accounts import DEMO_PASSWORD  # noqa: E402
 from app.db.models import Base  # noqa: E402
 from app.db.session import get_db, make_engine  # noqa: E402
 
@@ -63,7 +64,7 @@ def client(session_factory: sessionmaker[Session]) -> Iterator[TestClient]:
     app.dependency_overrides.clear()
 
 
-def login(client: TestClient, email: str, password: str = "Demo@12345") -> dict[str, str]:
+def login(client: TestClient, email: str, password: str = DEMO_PASSWORD) -> dict[str, str]:
     """Helper: log in and return the Authorization header."""
     r = client.post("/api/v1/auth/login", json={"email": email, "password": password})
     assert r.status_code == 200, r.text

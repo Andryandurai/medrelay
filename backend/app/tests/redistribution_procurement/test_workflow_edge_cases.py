@@ -12,6 +12,7 @@ from pypdf import PdfReader
 from sqlalchemy import select
 
 from app.core.security import hash_password
+from app.db.demo_accounts import DEMO_PASSWORD
 from app.db.models import AuditLog, Batch, IncomingShipment, SimState, StockLedger, TransferProposal, User
 from app.engines import procurement as proc
 from app.engines import redistribute as rd
@@ -27,7 +28,7 @@ PH_A, PH_B, PH_C = "pharmacist.a@medrelay.demo", "pharmacist.b@medrelay.demo", "
 def sc(db_session):
     s = scenario.build(db_session)
     # a fictional pharmacist at facility C (not one of the six demo accounts)
-    u = User(email=PH_C, password_hash=hash_password("Demo@12345"), name="Test Pharmacist C", role="PHARMACIST",
+    u = User(email=PH_C, password_hash=hash_password(DEMO_PASSWORD), name="Test Pharmacist C", role="PHARMACIST",
              title="Pharmacist", facility_id=s.fac["C"].id, is_demo=True)
     db_session.add(u)
     s.users["PHARMACIST_C"] = u
