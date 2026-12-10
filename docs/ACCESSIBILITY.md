@@ -66,7 +66,7 @@ selected language so that screen readers switch voice (`frontend/src/i18n/index.
 | `frontend/src/components/NetworkMap.test.tsx` | the map renders its final frame at once under reduced motion |
 | `frontend/src/components/layout/AppShell.test.tsx` | the app shell renders the "SIMULATED DATA" ribbon and the role-aware navigation |
 | `frontend/src/components/copilot/CopilotLauncher.test.tsx`, `CopilotPanel.test.tsx` | the keyboard shortcuts open the copilot and the focus lands in the question box |
-| `e2e/tests/depth.spec.ts` | the new screens at 1366 px and 390 px (no overflow, no console errors), and in dark mode with Tamil and reduced motion (no raw translation keys, nothing animating) |
+| `e2e/tests/analytics-screens.spec.ts` | the analytics screens at 1366 px and 390 px (no overflow, no console errors), and in dark mode with Tamil and reduced motion (no raw translation keys, nothing animating) |
 | `e2e/tests/pages.spec.ts` | every page renders for the admin and a pharmacist at 1366 px, an officer can reach Approve at 390 px, and dark mode with Tamil shows no raw translation keys |
 
 ## Known limits

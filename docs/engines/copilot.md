@@ -35,8 +35,8 @@ question ─► normalise/tokenise ─► labels + alias matching (DB catalogue)
                                                                          response + copilot_log row
 ```
 
-Code: `backend/app/engines/copilot/` (`lexicon.py`, `nlu.py`, `tools.py`, `answer.py`, `llm.py`,
-`evaluate.py`, `__init__.py`), router `backend/app/api/v1/copilot.py`, tests
+Code: `backend/app/engines/copilot/` (`lexicon.py`, `nlu.py`, `tools.py`, `answer.py`, `phrases.py`,
+`llm.py`, `service.py`, `evaluate.py`, `__init__.py`), router `backend/app/api/v1/copilot.py`, tests
 `backend/app/tests/copilot/`.
 
 ## 2. Method
