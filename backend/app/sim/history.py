@@ -59,15 +59,18 @@ def facility_order_offsets(facilities: list[Facility]) -> dict[int, int]:
 
 
 def is_order_day(day_idx: int, offset: int) -> bool:
+    """True on the facility's replenishment days (every REPLENISH_CYCLE_DAYS from its offset)."""
     return (day_idx - offset) % REPLENISH_CYCLE_DAYS == 0
 
 
 def round_up_packs(qty: float, pack: int) -> int:
+    """Quantity rounded up to whole packs (0 for a non-positive quantity)."""
     pack = max(1, int(pack))
     return int(math.ceil(max(0.0, qty) / pack) * pack)
 
 
 def facility_order_qty(mean_daily: float, on_hand: int, pending: int, target_days: float, pack: int) -> int:
+    """Monthly top-up of a facility to target_days of cover, in whole packs; 0 for a small gap."""
     need = target_days * mean_daily - on_hand - pending
     if need <= max(1.0, 0.1 * target_days * mean_daily):
         return 0
@@ -75,12 +78,16 @@ def facility_order_qty(mean_daily: float, on_hand: int, pending: int, target_day
 
 
 def warehouse_order_qty(daily: float, position: int, lead_days: float, pack: int) -> int:
+    """Warehouse supplier order: up to WAREHOUSE_MAX_DAYS of cover beyond the lead time, in packs,
+    only when the position is below the safety level.
+    """
     if position >= daily * (lead_days + WAREHOUSE_SAFETY_DAYS):
         return 0
     return round_up_packs(daily * (lead_days + WAREHOUSE_MAX_DAYS) - position, pack)
 
 
 def sample_lead_days(rng: np.random.Generator, lt: LeadTime | None) -> int:
+    """Simulated supplier lead time in days (mean + delay, normal noise, at least 3; 21 if unknown)."""
     if lt is None:
         return 21
     mean = float(lt.mean_lead_days) + float(lt.delay_days or 0.0)
@@ -88,6 +95,7 @@ def sample_lead_days(rng: np.random.Generator, lt: LeadTime | None) -> int:
 
 
 def lot_number(med_code: str, d: date, seq: int) -> str:
+    """Simulated lot number: medicine code prefix, year-month of receipt and a sequence number."""
     return f"{med_code[:4]}-{d:%y%m}-{seq:04d}"
 
 

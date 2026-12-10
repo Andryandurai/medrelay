@@ -1065,6 +1065,7 @@ def cached_simulate(session: Session, days: int = DEFAULT_DAYS, replications: in
 
 
 def clear_cache() -> None:
+    """Drop every cached replay (thread-safe)."""
     with _LOCK:
         _CACHE.clear()
 

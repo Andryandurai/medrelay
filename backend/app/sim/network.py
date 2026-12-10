@@ -76,6 +76,7 @@ VEHICLE_SPECS: tuple[tuple[str, str, bool, int], ...] = (
 
 
 def facility_cold_chain_ok(f: Facility) -> bool:
+    """True when the facility has cold-chain storage and its fridge is online."""
     return bool(f.has_cold_chain and f.fridge_online)
 
 
@@ -145,6 +146,7 @@ def refresh_route_state(session: Session, params: EngineParams, *, flooded_close
 
 
 def nearest(facs: list[Facility], origin: Facility, k: int) -> list[Facility]:
+    """The k facilities nearest to origin (straight-line distance, then code)."""
     others = [f for f in facs if f.id != origin.id]
     others.sort(key=lambda f: (haversine_km(origin.lat, origin.lon, f.lat, f.lon), f.code))
     return others[:k]

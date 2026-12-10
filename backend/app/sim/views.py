@@ -20,6 +20,7 @@ IDLE_DAYS = 30
 
 
 def freshness(f: Facility, today: date, stale_after: int) -> tuple[int | None, str]:
+    """Days since the facility's last data update and its status (STALE when never updated or too old)."""
     if f.last_data_update is None:
         return None, "STALE"
     days = (today - f.last_data_update).days
@@ -27,6 +28,7 @@ def freshness(f: Facility, today: date, stale_after: int) -> tuple[int | None, s
 
 
 def facility_summaries(session: Session, facility_ids: list[int] | None = None) -> list[dict[str, Any]]:
+    """Per-facility summary rows: latest-run risk counts per level, value at risk (INR), freshness."""
     state = get_sim_state(session)
     params = load_params(session)
     run_id = state.latest_run_id
@@ -117,6 +119,7 @@ def inventory_rows(session: Session, facility_id: int | None = None, medicine_id
 
 
 def sim_state_out(session: Session, state: SimState | None = None) -> dict[str, Any]:
+    """The simulation state as the API returns it: date, seed, scenarios, latest run, demo and LLM flags."""
     from app.sim.scenarios import list_scenarios
 
     st = state or get_sim_state(session)
@@ -130,6 +133,7 @@ def sim_state_out(session: Session, state: SimState | None = None) -> dict[str, 
 
 
 def medicine_out(m: Medicine) -> dict[str, Any]:
+    """A medicine as returned by the API."""
     d = medicine_ref(m) or {}
     d.update(generic_name=m.generic_name, strength=m.strength, dosage_form=m.dosage_form,
              nlem_section=m.nlem_section, level=m.level, abc_class=m.abc_class, unit_cost_inr=m.unit_cost_inr,

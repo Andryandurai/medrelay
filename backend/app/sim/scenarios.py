@@ -58,11 +58,13 @@ def _fac(session: Session, code: str) -> Facility | None:
 
 
 def data_gap_facility_id(session: Session) -> int | None:
+    """Id of the facility the data-gap scenario silences (None if the network lacks it)."""
     f = _fac(session, DATA_GAP_FACILITY)
     return f.id if f else None
 
 
 def list_scenarios(session: Session) -> list[dict[str, Any]]:
+    """Every scenario with its name, description and whether it is active."""
     active = set(get_sim_state(session).active_scenarios or [])
     return [{"key": s.key, "name": s.name, "description": s.description, "active": s.key in active}
             for s in SCENARIOS.values()]
@@ -79,6 +81,7 @@ def _pairs(session: Session, pairs: tuple[tuple[str, str], ...]) -> set[tuple[in
 
 
 def refresh_routes(session: Session, active: set[str]) -> None:
+    """Recompute route travel time, availability and cold-chain flag for the active scenarios."""
     params = load_params(session)
     flooded = "flood" in active
     network.refresh_route_state(
@@ -90,6 +93,7 @@ def refresh_routes(session: Session, active: set[str]) -> None:
 
 
 def outbreak_cluster(session: Session) -> list[Facility]:
+    """The outbreak scenario's PHCs: the centre PHC and its 2 nearest PHCs."""
     phcs = list(session.scalars(select(Facility).where(Facility.type == "PHC").order_by(Facility.id)))
     centre = next((f for f in phcs if f.code == OUTBREAK_CENTRE), phcs[0] if phcs else None)
     if centre is None:

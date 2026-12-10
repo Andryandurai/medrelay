@@ -25,6 +25,7 @@ NO_INCOMING_DAYS = 14
 
 
 def s0_lot(m: Medicine, f: Facility) -> str:
+    """Lot number of a Scenario 0 batch: medicine code prefix, facility code, S0."""
     return f"{m.code[:4]}-{f.code}-S0"
 
 

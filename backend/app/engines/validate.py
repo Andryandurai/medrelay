@@ -71,6 +71,7 @@ def freshness(session: Session, sim_date: date, params: EngineParams) -> tuple[d
 
 
 def quality_flags(session: Session, sim_date: date) -> dict[str, int]:
+    """Counters of data that cannot be right as of sim_date (negative or expired stock, future-dated rows)."""
     def count(stmt: Any) -> int:
         return int(session.scalar(stmt) or 0)
 
@@ -193,6 +194,7 @@ def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
 
 
 def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
+    """CONSUMPTION_OUTLIER issues: unusual daily issues in the last OUTLIER_DAYS days."""
     cd = ConsumptionDaily
     lo = sim_date - timedelta(days=OUTLIER_DAYS)
     rows = session.execute(select(cd.facility_id, cd.medicine_id, cd.date, cd.qty_issued, cd.unmet_qty)
@@ -219,12 +221,14 @@ def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]
 
 
 def batch_issues(session: Session) -> list[dict[str, Any]]:
+    """EXPIRY_BEFORE_RECEIPT issues: batches that expire on or before the day they were received."""
     return [_issue("EXPIRY_BEFORE_RECEIPT", "HIGH", b.facility_id, b.medicine_id, b.received_on, batch_id=b.id,
                    lot_no=b.lot_no, expiry_date=b.expiry_date.isoformat(), received_on=b.received_on.isoformat())
             for b in session.scalars(select(Batch).where(Batch.expiry_date <= Batch.received_on))]
 
 
 def freshness_issues(days: dict[int, int | None], stale: set[int], stale_after: int) -> list[dict[str, Any]]:
+    """STALE_FACILITY issues: HIGH when never updated or stale for more than twice the limit, else MEDIUM."""
     out = []
     for fid in sorted(stale):
         d = days.get(fid)

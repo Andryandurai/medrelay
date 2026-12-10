@@ -466,6 +466,7 @@ def attribute_groups(signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray
 
 
 def siegmund_arl(h: float, k: float = CUSUM_K) -> float:
+    """Siegmund's approximation of the in-control average run length of a CUSUM with threshold h and slack k."""
     x = 2.0 * k * (h + 1.166)
     return (math.exp(x) - x - 1.0) / (2.0 * k * k)
 
@@ -502,6 +503,7 @@ def ewma_arl(h: float, lam: float = EWMA_LAMBDA, m: int = 80) -> float:
 
 @lru_cache(maxsize=64)
 def ewma_h(arl0: float, lam: float = EWMA_LAMBDA) -> float:
+    """EWMA threshold h giving the in-control average run length arl0 (bisection on ewma_arl)."""
     lo, hi = 0.01, 5.0
     for _ in range(30):
         mid = (lo + hi) / 2
@@ -538,6 +540,7 @@ def calibrate_h(kind: str, X: np.ndarray, base: Baseline, rng: np.random.Generat
 
 
 def standardised_residuals(X: np.ndarray, base: Baseline) -> np.ndarray:
+    """(observed - expected) / sqrt(phi x expected) on valid cells, 0 elsewhere."""
     z = (X - base.expected) / np.sqrt(np.maximum(base.phi * base.expected, 0.25))
     return np.where(base.valid, z, 0.0)
 
@@ -558,6 +561,7 @@ def cusum(z: np.ndarray, h: float | np.ndarray, k: float = CUSUM_K) -> tuple[np.
 
 
 def ewma(z: np.ndarray, h: float | np.ndarray, lam: float = EWMA_LAMBDA) -> tuple[np.ndarray, np.ndarray]:
+    """EWMA of the residuals per row with its alarms (statistic above h); returns (alarms, statistic)."""
     N, T = z.shape
     E = np.zeros((N, T))
     alarm = np.zeros((N, T), dtype=bool)
