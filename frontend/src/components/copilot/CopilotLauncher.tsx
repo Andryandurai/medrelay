@@ -4,13 +4,13 @@
 //   palette ('Ask MedRelay: "…"') and the shortcuts offer it. Carries data-tour="tour-copilot-launcher" (guided
 //   demo). Props: className?, variant? ('bar' | 'menu': a full-width row for menus).
 // Every entry point calls useCopilot.getState().openWith().
-// <CopilotHost/>: mounted once in AppShell. Owns the global shortcuts (Ctrl+/ or Cmd+/ anywhere; a bare "/" when not
-//   typing and no modal is open) and the right-side Drawer that lazy-loads <CopilotPanel initialQuestion onClose/>.
+// <CopilotHost/>: mounted once in AppShell. Owns the global shortcut (Ctrl+/ or Cmd+/ anywhere; no single-key
+//   shortcut, WCAG 2.1.4) and the right-side Drawer that lazy-loads <CopilotPanel initialQuestion onClose/>.
 // Open programmatically: useCopilot.getState().openWith(question?) (stores/copilot.ts).
 import { lazy, Suspense, useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { MessageSquareText } from 'lucide-react'
-import { isTypingTarget, useCopilot } from '@/stores/copilot'
+import { useCopilot } from '@/stores/copilot'
 import { cn } from '@/lib/utils'
 import { Drawer } from '../ui/dialog'
 import { Spinner } from '../ui/spinner'
@@ -43,7 +43,7 @@ export function CopilotLauncher({ className, variant = 'bar' }: { className?: st
       onClick={() => openWith()}
       aria-haspopup="dialog"
       aria-expanded={open}
-      aria-keyshortcuts="Control+/ /"
+      aria-keyshortcuts="Control+/ Meta+/"
       aria-label={t('copilotLauncher.label')}
       title={t('copilotLauncher.title')}
       className={cn(
@@ -70,19 +70,13 @@ export function CopilotHost() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || e.key !== '/' || e.altKey) return
+      // Only Ctrl+/ (Cmd+/): a single-character shortcut would fire for speech-input and keyboard users.
+      if (e.defaultPrevented || e.key !== '/' || e.altKey || !(e.ctrlKey || e.metaKey)) return
       const state = useCopilot.getState()
-      const modalOpen = !!document.querySelector('[role="dialog"][aria-modal="true"]')
-      if (e.ctrlKey || e.metaKey) {
-        // Ctrl+/ toggles; it does not open on top of another modal (palette, dialogs).
-        if (!state.open && modalOpen) return
-        e.preventDefault()
-        state.toggle()
-        return
-      }
-      if (state.open || modalOpen || e.shiftKey || isTypingTarget(document.activeElement)) return
+      // Ctrl+/ toggles; it does not open on top of another modal (palette, dialogs).
+      if (!state.open && document.querySelector('[role="dialog"][aria-modal="true"]')) return
       e.preventDefault()
-      state.openWith()
+      state.toggle()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)

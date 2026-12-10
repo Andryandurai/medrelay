@@ -1,4 +1,4 @@
-// Copilot entry points: the top-bar launcher, Ctrl+/ and a bare "/" (not while typing), and the command palette's
+// Copilot entry points: the top-bar launcher, Ctrl+/ (a bare "/" does nothing), and the command palette's
 // 'Ask MedRelay: "<query>"' action, which opens the drawer with that question (the panel asks it: POST /copilot/ask).
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -75,7 +75,7 @@ describe('copilot entry points', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ask MedRelay' })).toBeNull())
   })
 
-  it('Ctrl+/ toggles; a bare "/" opens only when not typing', async () => {
+  it('Ctrl+/ toggles; a bare "/" never opens it (no single-key shortcut, WCAG 2.1.4)', async () => {
     renderShell()
     fireEvent.keyDown(document, { key: '/', ctrlKey: true })
     expect(await screen.findByRole('dialog', { name: 'Ask MedRelay' })).toBeInTheDocument()
@@ -87,7 +87,7 @@ describe('copilot entry points', () => {
     expect(useCopilot.getState().open).toBe(false)
     field.blur()
     fireEvent.keyDown(document.body, { key: '/' })
-    expect(await screen.findByRole('dialog', { name: 'Ask MedRelay' })).toBeInTheDocument()
+    expect(useCopilot.getState().open).toBe(false)
   })
 
   it('the palette offers "Ask MedRelay" for the typed text, after the best match', async () => {

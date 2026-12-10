@@ -27,17 +27,3 @@ export const useCopilot = create<CopilotState>()((set, get) => ({
   close: () => set({ open: false, initialQuestion: undefined }),
   toggle: () => (get().open ? get().close() : get().openWith()),
 }))
-
-/** True when the keyboard focus is in a text field (the bare "/" shortcut must not steal typing). */
-export function isTypingTarget(el: Element | null): boolean {
-  if (!el) return false
-  const h = el as HTMLElement
-  if (h.isContentEditable) return true
-  const tag = el.tagName
-  if (tag === 'TEXTAREA' || tag === 'SELECT') return true
-  if (tag === 'INPUT') {
-    const type = (el as HTMLInputElement).type
-    return !['button', 'checkbox', 'radio', 'range', 'submit', 'reset', 'file', 'color'].includes(type)
-  }
-  return el.getAttribute('role') === 'combobox' || el.getAttribute('role') === 'textbox'
-}
