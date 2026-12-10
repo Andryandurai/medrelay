@@ -1,7 +1,7 @@
 # Testing strategy and results
 
-Measured at commit `52603b4` (10 Dec 2026), including the independent review and its fixes (section 8).
-Simulated data only.
+Measured at commit `52603b4` (10 Dec 2026), including the independent review and its fixes (section 8). The
+suite sizes in the table below and in section 1 are re-measured on the current code. Simulated data only.
 
 What a reviewer can check in a few minutes:
 
@@ -10,9 +10,9 @@ What a reviewer can check in a few minutes:
 | Every API route has a declared access policy, and the code enforces it for every role | **73 routes x 7 principals = 511 RBAC cases, 511 pass.** A new route without a policy entry fails the build. The table is also checked against the plan's own Section 7 "Roles" column (9 broader-than-plan routes, each listed with its reason; 0 narrower) and against docs/API.md | `pytest app/tests/api_contract_rbac/test_rbac_matrix.py app/tests/api_contract_rbac/test_independent_oracles.py` |
 | Pharmacists are confined to their own facility | 21 cross-facility probes (403 for an explicit other facility, 404 for hidden objects), each paired with a passing admin control request; list endpoints filtered | `pytest app/tests/api_contract_rbac/test_rbac_scope.py` |
 | Every test named in plan Section 13 exists with real assertions | 9 / 9 names present (table in section 3) | `pytest app/tests/api_contract_rbac -k "scenario0_end_to_end or ledger_reconciles or redistribution_constraints or risk_monotonic or fefo_projection or procurement_after_transfers or numeric_guard or rbac_matrix or state_machine"` |
-| Backend test suite | **1,182 tests** (547 before this package, 635 added): **1,181 passed, 1 xfailed (the strict xfail that documents the known hole, section 7), 0 failed, 0 skipped** in 25 min 26 s (review run, 10 Dec 2026 06:12-06:38 IST, with three other full suites running on the same laptop; the builder's run of the then 1,160 tests took 9 min 38 s) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
-| Branch coverage of the backend | **96.6 % of lines, 89.7 % of branches** (coverage.py combined 95.0 %; before this package 95.9 % / 88.6 % / 94.3 %). Target was >= 85 % lines. | `scripts\coverage.ps1` |
-| Continuous integration | `.github/workflows/ci.yml`: backend (ruff, mypy, bandit, full pytest at real speed), coverage (pytest under branch coverage, fails below 90 %) and frontend (tsc, Vitest, build) on every push and pull request. Not yet run on GitHub (nothing pushed); its structure is tested locally (`test_ci_workflow.py`). mypy and bandit pass only once `params/quality` is merged (section 5) | GitHub Actions |
+| Backend test suite | **1,303 tests: 1,301 passed, 2 xfailed, 0 failed** (full run on 10 Dec 2026, commit `87ceb21`). Both xfails document known defects and are listed in section 7: `api_contract_rbac/test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off` (strict) and `problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`. When this testing work was first measured (`52603b4`) the suite had 1,182 tests (547 before it, 635 added) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
+| Branch coverage of the backend | **96.6 % of lines, 89.7 % of branches** (coverage.py combined 95.0 %; before this testing work 95.9 % / 88.6 % / 94.3 %). Target was >= 85 % lines. | `scripts\coverage.ps1` |
+| Continuous integration | `.github/workflows/ci.yml`: backend (ruff, mypy, bandit, full pytest at real speed), coverage (pytest under branch coverage, fails below 90 %) and frontend (tsc, Vitest, build) on every push and pull request; its structure is also tested locally (`test_ci_workflow.py`). Status and history in section 5 | [GitHub Actions](https://github.com/Andryandurai/medrelay/actions/workflows/ci.yml) |
 
 ---
 
@@ -21,15 +21,16 @@ What a reviewer can check in a few minutes:
 | Layer | Tool | Count | Where |
 |---|---|---|---|
 | Unit (pure functions, no DB) | pytest | 348 | every `backend/app/tests/<slice>/` |
-| Property-based | pytest + Hypothesis | 16 test functions (this package: 6-200 generated examples each) | `forecast_risk_expiry`, `redistribution_procurement`, `optimisation_routing`, `copilot`, `api_contract_rbac` |
+| Property-based | pytest + Hypothesis | 16 test functions (6-200 generated examples each) | `forecast_risk_expiry`, `redistribution_procurement`, `optimisation_routing`, `copilot`, `api_contract_rbac` |
 | Engine / database integration (real SQLite, synthetic world or the full Scenario-0 seed) | pytest | 134 | `forecast_risk_expiry`, `redistribution_procurement`, `sim`, `insights`, `audit_trust`, `api_contract_rbac` |
 | API (FastAPI `TestClient`, real routing, auth and DB) | pytest | 682 (511 of them are the RBAC matrix) | every slice, `api_contract_rbac` |
 | Scenario 0 end to end (problem statement table -> risks -> proposals -> approval -> dispatch -> receipt -> audit) | pytest | 2 | `api_contract_rbac/test_required_tests.py::test_scenario0_end_to_end`, `optimisation_routing/test_seeded.py::test_plan_after_approving_scenario0` |
-| Frontend component / unit | Vitest + Testing Library (jsdom) | 22 files, 88 `it`/`test` blocks | `frontend/src/**/*.test.ts(x)` |
-| Browser end to end | Playwright on the installed Microsoft Edge | 3 specs, 9 tests (`demo-flow`, `rbac`, `pages`) | `e2e/tests/` (local only, see section 6) |
+| Frontend component / unit | Vitest + Testing Library (jsdom) | 37 files, 163 tests | `frontend/src/**/*.test.ts(x)` |
+| Browser end to end | Playwright on the installed Microsoft Edge | 4 specs, 22 tests (`demo-flow`, `rbac`, `pages`, `depth`) | `e2e/tests/` (local only, see section 6) |
 
-**Backend total: 1,182 collected tests** (`pytest app/tests --collect-only -q`). The layer split is a heuristic
-over the collected items: Hypothesis-decorated -> property; uses a `TestClient` fixture -> API; uses a database
+**Backend total: 1,303 collected tests** (`pytest app/tests --collect-only -q`, 10 Dec 2026). The backend layer
+counts above were measured on the 1,182 tests of `52603b4`; the 121 tests added since then (test folders merged
+later) are not split by layer here. The layer split is a heuristic over the collected items: Hypothesis-decorated -> property; uses a `TestClient` fixture -> API; uses a database
 or seed fixture -> integration; otherwise unit. Some "unit" tests in the depth packages use module fixtures that
 build small worlds, so the integration count is a lower bound.
 
@@ -153,7 +154,7 @@ still acts as the pharmacist (the server reads the role from the database), so e
 (git-ignored), HTML in `backend/htmlcov/` (coverage.py writes a `*` `.gitignore` into it). `scripts\coverage.ps1`
 runs the suite under coverage, prints the per-module table (lowest first) and writes the HTML report.
 
-**Measured on this branch (9 Dec 2026, 22:39-23:19 IST).** *Before* = the existing 547 tests (base `574c525`)
+**Measured on 9 Dec 2026, 22:39-23:19 IST.** *Before* = the existing 547 tests (base `574c525`)
 under coverage. *After* = the same run combined (`coverage combine`, a union, identical to one run of the whole
 suite) with the runs of the new package. 11,171 statements and 3,260 branches in `backend/app` (tests excluded).
 
@@ -215,23 +216,17 @@ runs cancelled). Three jobs run in parallel:
 | `coverage` (same setup) | the same suite under branch coverage (`--cov-config=.coveragerc`, term report + XML artifact + Markdown table in the run summary), **fails below 90 %** total; the 9 wall-clock budget tests are deselected here (they run in `backend`) |
 | `frontend` (ubuntu-latest, Node 24, npm cache) | `npm ci` -> `npm run typecheck` (tsc) -> `npx vitest run` -> `npm run build` |
 
-**Status, honestly.** CI has **not run on GitHub** yet (nothing is pushed; that needs the user's go-ahead).
-`test_ci_workflow.py` checks locally that the YAML can run: triggers, working directories that exist, Python 3.11
+**Status.** CI runs on GitHub Actions on every push ([run history](https://github.com/Andryandurai/medrelay/actions/workflows/ci.yml)). The first run, on
+`0dac3a4` (10 Dec 2026), failed 2 tests in each backend job. Both were documentation checks, not code: the
+problem-statement coverage doc cited a git-ignored file, and it stated the Windows value of one Scenario-0
+quantity (C->B Z is 18 on Windows and 20 on Linux). The coverage doc now cites only tracked files and states
+both values. `test_ci_workflow.py` checks locally that the YAML can run: triggers, working directories that exist, Python 3.11
 (= `requires-python`), dependency files that exist, npm scripts that exist in `package.json`, Node >= the
 `engines` minimum, and that every deselected test exists and really is a timing test. PyYAML is pinned in
-`requirements-dev.txt` (via bandit). The frontend job's commands were run in this worktree on 9 Dec 2026, 23:22 IST:
-`npm ci` OK, `tsc` clean, **Vitest 22 files / 88 tests passed**, `vite build` OK.
+`requirements-dev.txt` (via bandit). The frontend job's commands were last run locally on 10 Dec 2026: `npm ci` OK,
+`tsc` clean, **Vitest 37 files / 163 tests passed**, `vite build` OK.
 
-**On this branch alone two backend steps fail; after merging `params/quality` they pass.** Measured 10 Dec 2026, about 06:15 IST:
-
-| Step | On `params/testing` (base `574c525`) | On the `params/quality` tree (`733f8e6`) |
-|---|---|---|
-| `ruff check app` | all checks passed | all checks passed (its stricter rule set; this package included) |
-| `mypy app` | 254 errors in 38 files (69 in application code, 185 in other packages' tests, 0 in `api_contract_rbac`; this branch's `pyproject.toml` does not exclude `app/tests`) | **Success: no issues found in 87 source files** (its `[tool.mypy]` excludes `app/tests/`) |
-| `bandit -ll -q -r app -x app/tests` | 1 High: B701 `autoescape=False` in `app/engines/explain/render.py` | **no issues** (annotated `# nosec B701` there) |
-
-So merge `params/quality` before (or with) this branch, or CI's `backend` job is red. The tests themselves are
-excluded from bandit on purpose: some tamper with the database deliberately (e.g. B608 in
+The tests are excluded from bandit on purpose: some tamper with the database deliberately (e.g. B608 in
 `audit_trust/test_audit_chain.py`). Playwright E2E is not in CI: it drives the installed Microsoft Edge against a
 locally served build (see section 6). `scripts\test.ps1` runs the same backend gates as the `backend` job.
 
@@ -256,14 +251,17 @@ $env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m p
 ## 7. Known gaps and limitations (honest)
 
 * **Wall-clock budget tests under coverage.** A few slice tests assert run times (`impact_whatif/test_replications.py::test_runtime_r20` < 45 s, `impact/test_impact.py` < 30 s, `sim/test_seed.py::test_full_seed_under_60s`, `forecast_risk_expiry/test_pipeline_perf.py` < 30 s, copilot / insights latency checks). Under coverage instrumentation on the loaded development machine `test_runtime_r20` measured **55.9 s** and failed; without coverage it passes. CI therefore runs the full suite at real speed in the `backend` job and deselects these 9 tests in the `coverage` job (`test_ci_workflow.py` fails if a deselected test is renamed or removed). Local `scripts\coverage.ps1` does not deselect them, so it can report that one timing failure on a slow machine.
-* **Bandit and mypy are red on this branch alone** (details and measurements in section 5): B701 in `app/engines/explain/render.py` and 254 mypy errors (this branch's `pyproject.toml` type-checks the tests too). Both are fixed on `params/quality` (verified on its tree: mypy clean on 87 files, bandit clean with `-x app/tests`), so CI is green for these steps only after that branch is merged.
+* **A known risk-engine defect, kept visible as an xfail** (`problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`): an APPROVED transfer that is never
+  dispatched keeps counting as arriving "tomorrow" (`app/engines/risk.py`), so the risk of the receiving facility
+  stays LOW until the day it runs out. Fix: stop counting an approved transfer's incoming stock once its dispatch is
+  overdue, and raise an alert for approved transfers that are not dispatched in time.
 * **E2E is local only.** Playwright drives the installed Microsoft Edge against a locally built SPA; it is not in CI (`scripts\test.ps1 -E2E` runs it).
 * **The matrix checks access decisions, not business results.** Eight routes use a harmless dummy id or out-of-range parameter for the allowed accounts (404/422 after the guard) to keep the matrix fast; the real behaviour of those endpoints is covered by the slice tests. Resource-dependent rules (dispatch, receive, cancel, create) are checked on the Scenario-0 transfer plus the scope tests, not on every proposal.
 * **Database-backed properties use few examples.** `test_ledger_reconciles` copies the 15 MB seed per example, so it runs 6 derandomized examples (deterministic in CI); the pure-function properties run 40-200 examples. Derandomized means CI does not explore new random cases on each run (a deliberate trade for reproducibility).
 * **Frontend coverage is not measured** (no Vitest coverage provider is installed; adding a dependency was out of scope). Frontend quality is gated by tsc, Vitest and the build.
 * **mypy on the tests.** `api_contract_rbac` itself is mypy-clean (0 errors in the package, re-checked in the review); other packages' tests are not, which is why `params/quality` excludes `app/tests/` from mypy.
 * **Known hole kept visible as a strict xfail** (`test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`): `get_current_user` (`app/core/rbac.py`) does not re-check `User.is_demo` against `DEMO_MODE`, so a demo-account token issued while demo mode was on keeps working after `DEMO_MODE=false` until it expires (login itself is refused, 403, and the picker is 404: both asserted). Plan 12.1 rule 6 says demo accounts only when `DEMO_MODE=true`. Not fixed on `params/security` either (checked `cd70724`). Owner: security. Fix: in `get_current_user`, reject (401) a user with `is_demo` when `get_settings().demo_mode` is false; then remove the xfail marker (strict, so the suite tells you).
-* **After merging `params/security`.** Its process-wide login rate limiter (10 failed sign-ins per client IP in 5 min -> 429) would make this package's wrong-password and `DEMO_MODE=false` login checks order-dependent in the merged suite (all `TestClient` requests share one IP). The package conftest now clears that limiter around every test when `app.core.ratelimit` exists (a no-op until then). Its `create_app()` factory and extra JWT claims are already handled by `test_app_shell.py` and `test_auth_tokens.py`. The merged suite itself was not run here.
+* **Login rate limiter in tests.** The process-wide login limiter (10 failed sign-ins per client IP in 5 min -> 429) would make the wrong-password and `DEMO_MODE=false` login checks order-dependent (all `TestClient` requests share one IP), so the `api_contract_rbac` conftest clears it around every test. The `create_app()` factory and the JWT claims are covered by `test_app_shell.py` and `test_auth_tokens.py`.
 * **Layer counts are a heuristic** (section 1); every test is still counted exactly once.
 * **Suite run time.** Several packages (sim, copilot, forecast_evaluation, impact_whatif, optimisation_routing, signals, audit_trust, api_contract_rbac) each build their own full seed per session (about 30-60 s each on the loaded laptop). Sharing one session seed from the root conftest would cut minutes; left to the owners.
 * **RBAC table must grow with the API.** When a new router lands, `test_every_route_has_a_policy` fails until its routes get a `POLICY` entry (who, gate, request). That is the intended gate. (The `google` router name that `main` registered in `93136f4` was dropped again in `3278802`, so nothing is pending.)
@@ -315,4 +313,4 @@ Hypothesis runs are derandomized; ruff, mypy and bandit are clean on the package
 
 **Limits of this review.** The full coverage run (about 35 min) was not repeated, so the section 4 tables are the
 builder's numbers; the suite was not run on the merged branches (only the specific merge hazards above were
-checked); CI has not run on GitHub; Playwright was not run.
+checked); CI had not run on GitHub yet (its status is in section 5); Playwright was not run.
