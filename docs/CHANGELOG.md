@@ -3,6 +3,12 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 06:19 — Published: https://github.com/Andryandurai/medrelay (public)
+- User's go-ahead to publish, without the private implementation plan PDF: the PDF is untracked locally (kept, ignored)
+  and removed from **every** published commit (filtered history: 102 commits; GitHub returns Not Found for it).
+  Secrets scan of tree and history clean; `.claude-history/`, `submission/`, `.env`, databases never published.
+- Next: Render Blueprint (user signs in once), then each verified push redeploys automatically.
+
 ## 10 Dec 06:05 — Render deployment ready; publish prep
 - `render.yaml` (Blueprint: free Docker web service, Singapore, health check, generated JWT secret, auto-deploy on push)
   and `docs/DEPLOYMENT.md`. One container serves app + API at one URL (no cross-site proxy).
