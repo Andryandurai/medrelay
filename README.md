@@ -172,7 +172,21 @@ scripts\dev.ps1                 # venv, install, seed, API on :8000 + Vite on :5
 Tests: `scripts\test.ps1`; coverage: `scripts\coverage.ps1`; security scans: `scripts\security_scan.ps1`;
 problem-statement checks: `python scripts/verify_problem_statement.py`; end to end: see `e2e/README.md`; smoke test
 against any deployment: `python scripts/smoke.py <URL>`. With Docker:
-`docker build -t medrelay . && docker run -p 8080:8080 medrelay`.
+`docker build -t medrelay . && docker run -p 8080:8080 medrelay`. On Linux or macOS, the setup steps are in
+[`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Testing
+
+| Layer | Tests | Command (after the setup above) |
+|---|---|---|
+| Backend: unit, property-based (Hypothesis), API, engine integration, Scenario 0 end to end and the access-control matrix (73 routes × 7 principals) | 1,303 | `cd backend && python -m pytest app/tests -q` |
+| Frontend components (Vitest and Testing Library) | 163 | `cd frontend && npm ci && npx vitest run` |
+| Browser end to end (Playwright on the installed Microsoft Edge) | 22 | `cd e2e && npm ci && npx playwright test`, with the app served on :8000 (see [`e2e/README.md`](e2e/README.md)) |
+
+The commands work on Windows, Linux and macOS. On Windows, `scripts\test.ps1` runs every gate in one go and
+`scripts\coverage.ps1` reports backend branch coverage. CI (`.github/workflows/ci.yml`) runs the backend gates, the
+suite under branch coverage (at least 90 %) and the frontend checks on every push. Strategy, results and known gaps:
+[`docs/evaluation/testing.md`](docs/evaluation/testing.md).
 
 ## Deploy
 
