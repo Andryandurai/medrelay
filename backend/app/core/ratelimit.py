@@ -113,6 +113,9 @@ class SlidingWindowLimiter:
 
 
 _login_limiter: SlidingWindowLimiter | None = None
+_copilot_limiter: SlidingWindowLimiter | None = None
+COPILOT_MAX_QUESTIONS = 30  # per user and minute: every question writes a log row and may call the LLM
+COPILOT_WINDOW_SECONDS = 60
 
 
 def login_limiter() -> SlidingWindowLimiter:
@@ -122,6 +125,14 @@ def login_limiter() -> SlidingWindowLimiter:
         st = get_settings()
         _login_limiter = SlidingWindowLimiter(st.login_max_failures, st.login_window_seconds)
     return _login_limiter
+
+
+def copilot_limiter() -> SlidingWindowLimiter:
+    """The process-wide limiter for copilot questions (per user)."""
+    global _copilot_limiter
+    if _copilot_limiter is None:
+        _copilot_limiter = SlidingWindowLimiter(COPILOT_MAX_QUESTIONS, COPILOT_WINDOW_SECONDS)
+    return _copilot_limiter
 
 
 def client_ip(request: Request) -> str:

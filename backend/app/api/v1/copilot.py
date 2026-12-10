@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
+from app.core.ratelimit import copilot_limiter
 from app.core.rbac import get_current_user
 from app.db.models import User
 from app.db.session import get_db
@@ -30,7 +31,10 @@ class AskIn(BaseModel):
 
 @router.post("/ask")
 def copilot_ask(body: AskIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
-    """Answer a question with read-only tools under the caller's scope; every question is logged."""
+    """Answer a question with read-only tools under the caller's scope; every question is logged (429 if too many)."""
+    retry, _ = copilot_limiter().acquire(f"user:{user.id}")
+    if retry:
+        raise HTTPException(429, "Too many questions; try again shortly", headers={"Retry-After": str(retry)})
     out = ask(db, user, body.question, lang=body.lang)
     db.commit()
     return out

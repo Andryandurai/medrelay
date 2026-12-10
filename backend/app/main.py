@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.config import BACKEND_DIR, REPO_DIR, get_settings
 from app.core.middleware import IMMUTABLE, NO_CACHE, install_http_hardening
-from app.core.ratelimit import login_limiter
+from app.core.ratelimit import copilot_limiter, login_limiter
 from app.db.session import ensure_database
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -75,6 +75,7 @@ def _load_routers() -> list[APIRouter]:
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     ensure_database()
     login_limiter().clear()  # in-memory state starts empty with every server start (also per TestClient)
+    copilot_limiter().clear()
     yield
 
 

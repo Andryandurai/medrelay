@@ -85,3 +85,18 @@ def test_every_integer_id_parameter_is_bounded(client: TestClient, db_session: S
     for url in (f"/facilities/{2**70}", f"/proposals/{2**70}", f"/availability?medicine_id={2**70}",
                 f"/transfers/{2**70}/note.pdf", "/facilities/0"):
         assert client.get(f"{API}{url}", headers=h).status_code == 422, url  # was 500 (SQLite overflow) / 404
+
+def test_copilot_questions_are_throttled_per_user(client: TestClient, db_session: Session,
+                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.api.v1 import copilot as copilot_router
+    from app.core import ratelimit
+
+    monkeypatch.setattr(ratelimit, "_copilot_limiter", ratelimit.SlidingWindowLimiter(2, 60))
+    monkeypatch.setattr(copilot_router, "ask", lambda db, user, question, lang="en": {"answer": question})
+    h = login(client, _real_admin(db_session).email, PASSWORD)
+    codes = [client.post(f"{API}/copilot/ask", headers=h, json={"question": "Where is X?"}).status_code
+             for _ in range(3)]
+    assert codes == [200, 200, 429]
+    r = client.post(f"{API}/copilot/ask", headers=h, json={"question": "Where is X?"})
+    assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0
+    assert ratelimit.COPILOT_MAX_QUESTIONS == 30  # the production limit: 30 questions per user and minute
