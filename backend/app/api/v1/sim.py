@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
-from app.api.v1.engine import run_out
+from app.api.deps import run_out
 from app.core.rbac import get_current_user, require_permission
 from app.db.models import User
 from app.db.session import SessionLocal, get_db, reset_database

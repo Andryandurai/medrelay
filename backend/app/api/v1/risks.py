@@ -9,32 +9,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import run_sim_date, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
-from app.core.rbac import facility_scope, get_current_user
-from app.db.models import EngineRun, Facility, Medicine, StockoutRisk, User
+from app.core.rbac import get_current_user
+from app.db.models import Facility, Medicine, StockoutRisk, User
 from app.db.session import get_db
-from app.engines.common import get_sim_date
 from app.engines.pipeline import latest_run_id
 
 router = APIRouter(prefix="/risks", tags=["risks"])
 
 LEVELS = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
-
-
-def run_sim_date(db: Session, run_id: str | None) -> date:
-    """The simulated 'today' of a run (falls back to the current sim date)."""
-    run = db.get(EngineRun, run_id) if run_id else None
-    return run.sim_date if run is not None else get_sim_date(db)
-
-
-def scoped_facility(user: User, facility_id: int | None) -> int | None:
-    """Effective facility filter: pharmacists are pinned to their own facility (403 for another one)."""
-    scope = facility_scope(user)
-    if scope is None:
-        return facility_id
-    if facility_id is not None and facility_id != scope:
-        raise HTTPException(403, "You can only view your own facility")
-    return scope
 
 
 def risk_row(r: StockoutRisk, fac: Facility | None, med: Medicine | None, sim_date: date) -> dict[str, Any]:

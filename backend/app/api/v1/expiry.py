@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
-from app.api.v1.risks import scoped_facility
 from app.core.rbac import get_current_user
 from app.db.models import Batch, ExpiryRisk, Facility, Medicine, User
 from app.db.session import get_db

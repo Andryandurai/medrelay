@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import run_out
 from app.core.rbac import get_current_user, require_permission
 from app.db.models import EngineRun, User
 from app.db.session import get_db
@@ -13,15 +14,6 @@ from app.engines.pipeline import run_pipeline
 from app.services.audit import write_audit
 
 router = APIRouter(prefix="/engine", tags=["engine"])
-
-
-def run_out(r: EngineRun) -> dict:
-    return {
-        "id": r.id, "sim_date": r.sim_date.isoformat(), "trigger": r.trigger, "status": r.status,
-        "started_at": r.started_at.isoformat() if r.started_at else None,
-        "finished_at": r.finished_at.isoformat() if r.finished_at else None,
-        "duration_ms": r.duration_ms, "engine_version": r.engine_version, "steps": r.steps or [],
-    }
 
 
 @router.post("/recompute")

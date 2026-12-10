@@ -17,8 +17,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
-from app.api.v1.risks import scoped_facility
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import EngineRun, Facility, ForecastEval, ForecastMetric, Medicine, Signal, User
 from app.db.session import get_db

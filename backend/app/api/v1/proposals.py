@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import http_error, run_service
+from app.api.deps import get_visible, http_error, parse_status, run_service
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission, require_roles
 from app.db.models import EngineRun, ProposalAlternative, TransferProposal, User
@@ -50,13 +50,6 @@ class CreateIn(BaseModel):
     qty: int = Field(ge=1)
 
 
-def get_visible(db: Session, proposal_id: int, user: User) -> TransferProposal:
-    p = db.get(TransferProposal, proposal_id)
-    if p is None or not svc.visible_to(user, p):
-        raise HTTPException(404, f"Proposal {proposal_id} not found")
-    return p
-
-
 # Facility-scoped users (pharmacists) see other facilities only in aggregate: the reason category and
 # shareable units, not their stock levels / safety stock (same rule as the availability finder).
 GENERIC_REASON = {
@@ -90,12 +83,6 @@ def alternatives_out(db: Session, p: TransferProposal, user: User) -> list[dict[
             "run_id": a.run_id,
         })
     return out
-
-
-def parse_status(status: str | None) -> list[str] | None:
-    if not status:
-        return None
-    return [s.strip().upper() for s in status.split(",") if s.strip()]
 
 
 @router.get("")

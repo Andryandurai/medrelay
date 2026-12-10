@@ -7,8 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import run_service
-from app.api.v1.proposals import get_visible, parse_status
+from app.api.deps import get_visible, parse_status, run_service
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import TransferProposal, User
 from app.db.session import get_db
