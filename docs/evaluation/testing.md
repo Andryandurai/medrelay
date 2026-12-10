@@ -297,7 +297,7 @@ fresh seed copy each; the Section 13 tests call the real engine and service func
 re-derives every constraint from raw tables; the package has 0 skips and exactly 1 xfail (strict, listed);
 Hypothesis runs are derandomized; ruff, mypy and bandit are clean on the package.
 
-**Results of this pass** (`C:/Users/Andry/Projects/medrelay-params/testing/backend`, the main venv's Python):
+**Results of this pass** (from `backend/`, with the project's virtualenv):
 
 | Check | Result |
 |---|---|
