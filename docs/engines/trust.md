@@ -320,8 +320,8 @@ Response:
 
 Live numbers on the seed (latest run `seed`):
 
-> **Seed note (10 Dec).** This table and the review bullets below were measured on the `depth/trust` branch seed,
-> before the six depth packages were merged. On the merged seed (`main`) the page shows, for example: forecasting
+> **Seed note (10 Dec).** This table and the review bullets below were measured on the seed of commit `dcadb10`,
+> before the other engine extensions were merged. On the merged seed (`main`) the page shows, for example: forecasting
 > chosen per series (SMOOTH series also use the 28-day moving average and simple exponential smoothing) with mean
 > P90 coverage **0.908** after calibration; risk levels CRITICAL 8, HIGH 11, MEDIUM 17, LOW 212; **16 medicines and
 > 33 proposals**; CP-SAT **121,521 vs greedy 137,297 (11.5 % lower)**, 31 vs 48 trips, unmet need **392 vs 391**

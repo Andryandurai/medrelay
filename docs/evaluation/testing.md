@@ -31,8 +31,8 @@ What a reviewer can check in a few minutes:
 **Backend total: 1,303 collected tests** (`pytest app/tests --collect-only -q`, 10 Dec 2026). The backend layer
 counts above were measured on the 1,182 tests of `52603b4`; the 121 tests added since then (test folders merged
 later) are not split by layer here. The layer split is a heuristic over the collected items: Hypothesis-decorated -> property; uses a `TestClient` fixture -> API; uses a database
-or seed fixture -> integration; otherwise unit. Some "unit" tests in the depth packages use module fixtures that
-build small worlds, so the integration count is a lower bound.
+or seed fixture -> integration; otherwise unit. Some "unit" tests in the engine test folders (`copilot`, `forecast_evaluation`,
+`impact_whatif`, `optimisation_routing`, `signals`, `audit_trust`) use module fixtures that build small worlds, so the integration count is a lower bound.
 
 ### What the new package adds (`backend/app/tests/api_contract_rbac/`, 635 tests)
 
@@ -259,7 +259,7 @@ $env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m p
 * **The matrix checks access decisions, not business results.** Eight routes use a harmless dummy id or out-of-range parameter for the allowed accounts (404/422 after the guard) to keep the matrix fast; the real behaviour of those endpoints is covered by the slice tests. Resource-dependent rules (dispatch, receive, cancel, create) are checked on the Scenario-0 transfer plus the scope tests, not on every proposal.
 * **Database-backed properties use few examples.** `test_ledger_reconciles` copies the 15 MB seed per example, so it runs 6 derandomized examples (deterministic in CI); the pure-function properties run 40-200 examples. Derandomized means CI does not explore new random cases on each run (a deliberate trade for reproducibility).
 * **Frontend coverage is not measured** (no Vitest coverage provider is installed; adding a dependency was out of scope). Frontend quality is gated by tsc, Vitest and the build.
-* **mypy on the tests.** `api_contract_rbac` itself is mypy-clean (0 errors in the package, re-checked in the review); other packages' tests are not, which is why `params/quality` excludes `app/tests/` from mypy.
+* **mypy on the tests.** `api_contract_rbac` itself is mypy-clean (0 errors in the package, re-checked in the review); the other test folders are not, which is why the mypy configuration (`backend/pyproject.toml`) excludes `app/tests/`.
 * **Known hole kept visible as a strict xfail** (`test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`): `get_current_user` (`app/core/rbac.py`) does not re-check `User.is_demo` against `DEMO_MODE`, so a demo-account token issued while demo mode was on keeps working after `DEMO_MODE=false` until it expires (login itself is refused, 403, and the picker is 404: both asserted). Plan 12.1 rule 6 says demo accounts only when `DEMO_MODE=true`. Not fixed on `params/security` either (checked `cd70724`). Owner: security. Fix: in `get_current_user`, reject (401) a user with `is_demo` when `get_settings().demo_mode` is false; then remove the xfail marker (strict, so the suite tells you).
 * **Login rate limiter in tests.** The process-wide login limiter (10 failed sign-ins per client IP in 5 min -> 429) would make the wrong-password and `DEMO_MODE=false` login checks order-dependent (all `TestClient` requests share one IP), so the `api_contract_rbac` conftest clears it around every test. The `create_app()` factory and the JWT claims are covered by `test_app_shell.py` and `test_auth_tokens.py`.
 * **Layer counts are a heuristic** (section 1); every test is still counted exactly once.

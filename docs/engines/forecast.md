@@ -392,7 +392,7 @@ Per series: `GET /api/v1/models/backtest/{facility_id}/{medicine_id}`. To compar
 `app.engines.forecast.BAND_SCALING = "none"`; to compare margins set `SELECT_MARGIN`.
 
 ## 10. For the integrator
-* No changes to `models.py`, `pipeline.py`, `params.py` or other packages' files. `forecast_eval` is already pruned.
+* No changes to `models.py`, `pipeline.py`, `params.py` or any other shared file. `forecast_eval` is already pruned.
 * Suggested DECISIONS entry: "D-forecast: model selection per series by calibrated mean pinball loss over 4 x 14-day
   rolling-origin folds, among class-allowed candidates, with a 5 % margin over the fixed class default (ETS;
   Croston-SBA for intermittent/lumpy); bands = empirical sqrt-standardised h-step error quantiles (last 90 days) +

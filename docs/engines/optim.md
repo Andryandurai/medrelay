@@ -339,8 +339,8 @@ times were measured while other test suites were running on the same machine, so
 
 **Optimiser transparency (14 medicines with donors and receivers):**
 
-> **Seed note (10 Dec).** The table and bullets below were measured on the pre-merge seed of the `depth/optim`
-> branch. On the merged seed (`main`, all six depth packages) the same comparison covers **16 medicines**:
+> **Seed note (10 Dec).** The table and bullets below were measured on the seed of commit `43fe6b9`, before the
+> other engine extensions were merged. On the merged seed (`main`, with all of them) the same comparison covers **16 medicines**:
 > objective **121,521 vs 137,297 (CP-SAT 11.49 % lower)**, unmet units **392 vs 391 (CP-SAT one unit worse)**,
 > waste units 7 vs 5, trips 31 vs 48, trip cost ₹25,896 vs ₹40,407. The Studio's solver strip and the
 > How it works page show the current run's values live, so read the figures below as one measured example.
