@@ -183,10 +183,10 @@ against any deployment: `python scripts/smoke.py <URL>`. With Docker:
 | Frontend components (Vitest and Testing Library) | 163 | `cd frontend && npm ci && npx vitest run` |
 | Browser end to end (Playwright on the installed Microsoft Edge) | 22 | `cd e2e && npm ci && npx playwright test`, with the app served on :8000 (see [`e2e/README.md`](e2e/README.md)) |
 
-The commands work on Windows, Linux and macOS. On Windows, `scripts\test.ps1` runs every gate in one go and
-`scripts\coverage.ps1` reports backend branch coverage. CI (`.github/workflows/ci.yml`) runs the backend gates, the
-suite under branch coverage (at least 90 %) and the frontend checks on every push. Strategy, results and known gaps:
-[`docs/evaluation/testing.md`](docs/evaluation/testing.md).
+The commands run on Windows, Linux and macOS (bash, zsh, cmd or PowerShell 7). On Windows, `scripts\test.ps1` runs
+every gate in one go and `scripts\coverage.ps1` reports backend branch coverage. CI (`.github/workflows/ci.yml`)
+runs the backend gates, the suite under branch coverage (at least 90 %) and the frontend checks on every push.
+Strategy, results and known gaps: [`docs/evaluation/testing.md`](docs/evaluation/testing.md).
 
 ## Deploy
 
