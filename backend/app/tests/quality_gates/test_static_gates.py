@@ -1,5 +1,8 @@
-"""Static-analysis gates of docs/params/code-quality.md, runnable as tests (ruff is fast; mypy is run in CI-style
-scripts because a cold run takes about a minute)."""
+"""Static-analysis gates from docs/evaluation/code-quality.md, runnable as tests.
+
+ruff is fast enough to run here; mypy and bandit run as separate CI steps because a cold mypy run takes about a
+minute.
+"""
 
 from __future__ import annotations
 
@@ -16,24 +19,17 @@ pytestmark = pytest.mark.skipif(importlib.util.find_spec("ruff") is None, reason
 
 
 def _ruff(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run([sys.executable, "-m", "ruff", "check", *args], cwd=BACKEND, capture_output=True,
-                          text=True, timeout=120)
-
-
-# Code owned by other packages of the same wave (core/, main.py, auth.py, the shared tests) is linted by
-# `ruff check app` at merge time; this gate pins the application code this package cleaned.
-OTHER_OWNERS = "app/core,app/main.py,app/api/v1/auth.py,app/tests"
+    return subprocess.run(
+        [sys.executable, "-m", "ruff", *args], cwd=BACKEND, capture_output=True, text=True, timeout=120
+    )
 
 
 def test_ruff_clean_with_the_extended_rule_set() -> None:
-    r = _ruff("app", "--extend-exclude", OTHER_OWNERS)
+    r = _ruff("check", "app")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
-def test_refactored_functions_stay_under_the_complexity_limit() -> None:
-    """simulate_day (26), redistribute.run_step (24) and solve_ortools (15 -> 17 -> split) stay <= 15."""
-    r = _ruff("app/sim/clock.py", "app/engines/routing.py", "app/engines/redistribute.py", "--select", "C901",
-              "--output-format", "concise")
-    names = ("`simulate_day`", "`solve_ortools`", "`run_step`")
-    flagged = [line for line in r.stdout.splitlines() if any(n in line for n in names)]
-    assert not flagged, r.stdout
+def test_no_function_exceeds_the_complexity_limit() -> None:
+    """C901 (max 15) reports nothing; the one reasoned exception carries an inline noqa."""
+    r = _ruff("check", "app", "--select", "C901", "--output-format", "concise")
+    assert r.returncode == 0, r.stdout + r.stderr

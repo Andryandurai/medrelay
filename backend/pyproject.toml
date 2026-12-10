@@ -16,11 +16,12 @@ target-version = "py311"
 
 [tool.ruff.lint]
 # E/F pycodestyle + pyflakes, I isort, B bugbear, UP pyupgrade, SIM simplify, C4 comprehensions,
-# PERF perflint, RUF ruff-specific, BLE blind except (every broad except carries a reason). Rationale and results: docs/params/code-quality.md
-select = ["E", "F", "I", "B", "UP", "SIM", "C4", "PERF", "RUF", "BLE"]
+# PERF perflint, RUF ruff-specific, BLE blind except (every broad except carries a reason), C901 complexity,
+# D100/D101/D104 module, class and package docstrings. Rationale and results: docs/evaluation/code-quality.md
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "PERF", "RUF", "BLE", "C901", "D100", "D101", "D104"]
 ignore = [
     "B008",    # FastAPI's Depends()/Query() in argument defaults is the framework idiom
-    "E501",    # (ignored before this package) 51 lines over 120 columns, mostly long SQL / message strings; no formatter is enforced
+    "E501",    # long SQL and message strings that the formatter does not split (ruff format keeps code within 120)
     "RUF001",  # ambiguous unicode in strings: Tamil / Hindi text and typographic symbols are intended
     "RUF046",  # int(round(x)), 32 sites: redundant today (round() of floats and numpy 2.x scalars returns int), a harmless defensive cast
     "RUF023",  # __slots__ order follows the constructor, not the alphabet
@@ -35,13 +36,18 @@ ignore = [
 known-first-party = ["app"]  # also when ruff runs from the repo root (scripts/bench_api.py imports the backend)
 
 [tool.ruff.lint.mccabe]
-max-complexity = 15  # reported with `ruff check --select C901`; see docs/params/code-quality.md
+max-complexity = 15  # enforced by C901; see docs/evaluation/code-quality.md
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
 
 [tool.ruff.lint.per-file-ignores]
 # Tests and benchmarks: readable data-building loops and literal fixtures matter more than these rules.
-"app/tests/**" = ["PERF401", "RUF005", "RUF007", "RUF015", "RUF017", "RUF059", "SIM905", "SIM300", "C408", "C416", "RUF021", "RUF100"]
-# Owned by other packages in this wave (only unused BLE001 noqa markers): fixed there, not here.
-"app/main.py" = ["RUF100"]
+"app/tests/**" = ["PERF401", "RUF005", "RUF007", "RUF015", "RUF017", "RUF059", "SIM905", "SIM300", "C408", "C416", "RUF021", "D"]
+
+[tool.ruff.format]
+quote-style = "double"
+line-ending = "auto"
 
 [tool.mypy]
 python_version = "3.11"
