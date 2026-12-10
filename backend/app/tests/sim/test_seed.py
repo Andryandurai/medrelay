@@ -20,6 +20,7 @@ from app.db.models import (
     SimState,
     StockLedger,
 )
+from app.services import transfers
 from app.sim import catalogue, clock, scenarios
 
 
@@ -186,15 +187,13 @@ def test_scenarios_toggle_restore(seeded_session) -> None:
 def test_advance_receives_dispatched_transfer(seeded_session) -> None:
     from app.db.models import TransferProposal
 
-    transfers = pytest.importorskip("app.services.transfers")
     s = seeded_session
     facs = {f.scenario_label: f for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
     x = s.scalars(select(Medicine).where(Medicine.scenario_label == "X")).one()
     p = s.scalars(select(TransferProposal).where(
         TransferProposal.status == "PROPOSED", TransferProposal.medicine_id == x.id,
         TransferProposal.from_facility_id == facs["B"].id, TransferProposal.to_facility_id == facs["A"].id)).first()
-    if p is None:
-        pytest.skip("redistribution engine produced no B->A proposal for Medicine X")
+    assert p is not None, "Scenario 0 must propose X from B to A"
     transfers.approve(s, p.id, None)
     transfers.dispatch(s, p.id, None)
     s.commit()
@@ -220,8 +219,7 @@ def test_seed_scenario0_expected_proposals(seeded_session) -> None:
     run_id = s.get(SimState, 1).latest_run_id
     props = {(p.medicine_id, p.from_facility_id, p.to_facility_id) for p in s.scalars(
         select(TransferProposal).where(TransferProposal.run_id == run_id, TransferProposal.status == "PROPOSED"))}
-    if not props:
-        pytest.skip("redistribution engine produced no proposals")
+    assert props, "redistribution produced no proposals"
     assert (meds["X"].id, facs["B"].id, facs["A"].id) in props
     assert (meds["Y"].id, facs["A"].id, facs["B"].id) in props
     assert (meds["Z"].id, facs["C"].id, facs["B"].id) in props
@@ -231,15 +229,13 @@ def test_no_stockout_at_a_for_x_7_days_after_approving(seeded_session) -> None:
     """Plan P9: +7 days after approving Scenario 0's transfers shows no stockout at A for X."""
     from app.db.models import TransferProposal
 
-    transfers = pytest.importorskip("app.services.transfers")
     s = seeded_session
     facs, meds = _labels(s)
     d0 = s.get(SimState, 1).current_sim_date
     props = list(s.scalars(select(TransferProposal).where(
         TransferProposal.status == "PROPOSED", TransferProposal.medicine_id == meds["X"].id,
         TransferProposal.to_facility_id == facs["A"].id)))
-    if not props:
-        pytest.skip("no proposals for Medicine X to Facility A")
+    assert props, "no proposals for Medicine X to Facility A"
     for p in props:
         transfers.approve(s, p.id, None)
         transfers.dispatch(s, p.id, None)
@@ -261,6 +257,5 @@ def test_fever_outbreak_scenario_raises_signal(seeded_session) -> None:
     res = clock.advance(s, 4)
     sig = list(s.scalars(select(Signal).where(Signal.run_id == res["run"].id, Signal.kind == "OUTBREAK",
                                               Signal.therapeutic_group == "fever")))
-    if not any(st["name"] == "spikes" and st["status"] == "ok" for st in res["run"].steps):
-        pytest.skip("spikes step not available")
+    assert any(st["name"] == "spikes" and st["status"] == "ok" for st in res["run"].steps), res["run"].steps
     assert any(set((x.details or {}).get("facility_ids", [])) & cluster for x in sig)
