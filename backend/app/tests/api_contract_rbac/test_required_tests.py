@@ -330,7 +330,9 @@ def test_procurement_after_transfers(
     assert more.qty <= less.qty <= none.qty
     if more.qty > 0:
         assert less.qty - more.qty <= dt + pack
-        assert more.projected_position < more.reorder_point  # only bought because still below the reorder point
+        # Bought only while still below the reorder point. policy() compares the unrounded values and returns
+        # them rounded to 2 decimals, so the returned fields can be equal (mean 0, tiny sd: 0.0 and 0.0).
+        assert more.projected_position <= more.reorder_point
     for pol in (none, less, more):
         assert pol.qty >= 0 and pol.qty % pack == 0 and pol.packs * pack == pol.qty
 
