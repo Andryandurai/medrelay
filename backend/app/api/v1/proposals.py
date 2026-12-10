@@ -143,7 +143,7 @@ def create_proposal(body: CreateIn, user: User = Depends(require_permission("pro
 
 
 @router.get("/solver-stats")
-def solver_stats(user: User = Depends(require_roles("ADMIN", "OFFICER", "AUDITOR", "WAREHOUSE")),
+def solver_stats(_user: User = Depends(require_roles("ADMIN", "OFFICER", "AUDITOR", "WAREHOUSE")),
                  db: Session = Depends(get_db)) -> dict:
     """Latest run's optimiser transparency: per medicine model size, time, status, objective terms and the
     greedy objective on the same instance; totals with the CP-SAT vs greedy improvement (%)."""

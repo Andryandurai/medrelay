@@ -14,7 +14,6 @@ Errors derive from ServiceError; routers map `status_code` to the HTTP response.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
@@ -112,10 +111,6 @@ class ConstraintFailed(ServiceError):
     def __init__(self, message: str, checks: list[dict[str, Any]]):
         super().__init__(message)
         self.checks = checks
-
-
-# Backwards-friendly alias used by routers.
-TransferError = ServiceError
 
 
 # ---------------------------------------------------------------- helpers
@@ -649,7 +644,3 @@ def proposals_out(session: Session, proposals: list[TransferProposal], user: Use
 
 def one_out(session: Session, p: TransferProposal, user: User | None) -> dict[str, Any]:
     return proposals_out(session, [p], user)[0]
-
-
-def ceil_div(a: float, b: float) -> int:
-    return int(math.ceil(a / b)) if b else 0

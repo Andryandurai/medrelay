@@ -74,7 +74,7 @@ def list_signals(
 
 
 @router.get("/eval")
-def signal_eval(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+def signal_eval(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     """Detector comparison of the latest run (outbreak level, full loaded history; network-wide
     metrics computed on simulated ground truth, so they are visible to every role)."""
     run_id = latest_run_id(db)

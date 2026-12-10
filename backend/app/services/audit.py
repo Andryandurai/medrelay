@@ -38,7 +38,6 @@ from app.engines.common import get_sim_date
 
 GENESIS = "0" * 64
 HASH_ALGORITHM = "sha256(prev_hash || canonical_json(row))"
-AUDITED_FIELDS = ("id", "ts", "sim_date", "user_id", "action", "entity", "entity_id", "before", "after", "reason")
 CHECKPOINT_ACTION = "audit.checkpoint"
 MAC_ALGORITHM = "HMAC-SHA256(key = SHA-256('medrelay-audit-checkpoint|' + JWT_SECRET), 'head_id|head_hash')"
 
