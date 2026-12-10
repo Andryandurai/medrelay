@@ -13,7 +13,6 @@ from app.core.errors import DomainError
 from app.core.rbac import facility_scope
 from app.db.models import EngineRun, TransferProposal, User
 from app.engines.common import get_sim_date
-from app.engines.procurement import ProcurementError
 from app.services.transfers import visible_to
 
 T = TypeVar("T")
@@ -27,7 +26,7 @@ MAX_QTY = 1_000_000  # units in one request: far above any facility's stock
 MAX_REASON = 500  # characters of a free-text reason (it is stored and chained into the audit log)
 
 
-def http_error(exc: DomainError | ProcurementError) -> HTTPException:
+def http_error(exc: DomainError) -> HTTPException:
     """The HTTP error for a domain error: its `status_code` becomes the status and its message the `detail`."""
     return HTTPException(exc.status_code, str(exc))
 

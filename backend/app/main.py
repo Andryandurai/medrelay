@@ -32,35 +32,42 @@ SHORT_CACHE = "public, max-age=3600"  # un-hashed files next to index.html (favi
 
 # Router modules under app.api.v1; each defines `router = APIRouter(prefix="/<name>", ...)`.
 ROUTER_MODULES = [
+    # auth, engine runs and settings
     "auth",
     "engine",
-    "settings",  # auth, engine runs and settings
+    "settings",
+    # network, stock and simulation clock
     "facilities",
     "medicines",
     "inventory",
     "availability",
-    "sim",  # network, stock and simulation clock
+    "sim",
+    # forecasting and risk
     "forecasts",
     "risks",
     "expiry",
-    "models",  # forecasting and risk
+    "models",
+    # transfers and procurement
     "proposals",
     "transfers",
-    "procurement",  # transfers and procurement
+    "procurement",
+    # insights and audit
     "explanations",
     "briefing",
     "alerts",
     "dashboard",
-    "audit",  # insights and audit
+    "audit",
+    # impact, uploads and copilot
     "impact",
     "uploads",
-    "copilot",  # impact, uploads and copilot
+    "copilot",
+    # analysis and trust
     "routing",
     "whatif",
     "trace",
     "methodology",
     "signals",
-    "quality",  # analysis and trust
+    "quality",
 ]
 
 LOADED: list[str] = []

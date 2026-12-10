@@ -152,8 +152,11 @@ def _outbreak_events(rng: np.random.Generator, facs: list[Facility], start: date
     return events
 
 
-# One function on purpose (complexity above the C901 cap): a single RNG stream drives all 365 simulated days,
-# so any split must keep every draw in the same order or the seeded data changes.
+# One function on purpose (complexity above the C901 cap). All random values come from one seeded stream, `rng`,
+# in a fixed order: the set-up draws first, then the 365 days in turn. Some daily draws depend on the stock state:
+# a warehouse lead time and lot expiry are drawn only on days when the warehouse orders. A split that moves a draw,
+# or gives a step its own stream, shifts every later value. That changes the seeded batches, stock ledger,
+# consumption and shipments, which app/tests/quality_gates/test_clock_golden_digest.py pins by sha256.
 def generate(  # noqa: C901
     facs: dict[str, Facility],
     meds: dict[str, Medicine],

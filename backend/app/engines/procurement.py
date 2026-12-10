@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
+from app.core.errors import BadRequestError, DomainError, ForbiddenError, NotFoundError
 from app.db.models import (
     Batch,
     Facility,
@@ -48,25 +49,25 @@ VED_RANK = {"V": 0, "E": 1, "D": 2}
 ABC_RANK = {"A": 0, "B": 1, "C": 2}
 
 
-class ProcurementError(Exception):
+class ProcurementError(DomainError):
     """A procurement action that conflicts with the current state; `status_code` is the HTTP status."""
 
     status_code = 409
 
 
-class ProcurementNotFound(ProcurementError):
+class ProcurementNotFound(ProcurementError, NotFoundError):
     """A purchase suggestion that does not exist (HTTP 404)."""
 
     status_code = 404
 
 
-class ProcurementForbidden(ProcurementError):
+class ProcurementForbidden(ProcurementError, ForbiddenError):
     """The user lacks the procurement permission (HTTP 403)."""
 
     status_code = 403
 
 
-class ProcurementBadRequest(ProcurementError):
+class ProcurementBadRequest(ProcurementError, BadRequestError):
     """An invalid procurement request, for example an empty selection (HTTP 422)."""
 
     status_code = 422

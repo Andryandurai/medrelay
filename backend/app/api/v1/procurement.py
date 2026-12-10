@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import MAX_ID, IdPath, OptIdQuery, http_error, scoped_facility
+from app.api.deps import MAX_ID, IdPath, OptIdQuery, http_error, run_service, scoped_facility
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
 from app.db.session import get_db
@@ -116,12 +116,7 @@ def create_po(
     body: PoIn, user: User = Depends(require_permission("procurement:manage")), db: Session = Depends(get_db)
 ) -> dict:
     """Create a purchase order from suggestions within an optional budget (perm procurement:manage; 404/409/422)."""
-    try:
-        po = proc.create_po(db, user, body.suggestion_ids, body.budget_inr)
-    except proc.ProcurementError as exc:
-        db.rollback()
-        raise http_error(exc) from exc
-    db.commit()
+    po = run_service(db, lambda: proc.create_po(db, user, body.suggestion_ids, body.budget_inr))
     return po_out(db, po)
 
 
