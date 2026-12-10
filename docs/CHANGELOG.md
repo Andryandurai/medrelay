@@ -3,6 +3,14 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 06:01 — Overnight interruption; workflows resumed
+- The Claude Code session ended at ~23:41 on 9 Dec, stopping all agents before verification, reviews, merge and the
+  planned shutdown. State kept: depth-screen pages (shared + 5 page agents) done but uncommitted in the main tree (89 files);
+  the 4 parameter builders committed on `params/*`; their reviewers had partial uncommitted changes.
+- 06:01: resumed `medrelay-depth-surface` (verify → 3 reviewers → fixer) and `medrelay-params-backend` (4 reviewers,
+  continuing from their partial changes); finished agents reused from cache. Next: merge, Render/Vercel readiness, README,
+  judge panel, then submission #1.
+
 ## 23:07 — Local preview running; two-submission plan
 - Clean preview of the committed state (`38c22ca`) in worktree `C:\Users\Andry\Projects\medrelay-preview` (frontend
   built there, seed copied), served at **http://127.0.0.1:8090** (health OK, 29 routers, demo login OK).
