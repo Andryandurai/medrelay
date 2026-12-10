@@ -80,3 +80,9 @@ def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypat
         holder.close()
         if sess._engine is not None:
             sess._engine.dispose()
+
+
+def test_head_requests_are_served(client: TestClient) -> None:
+    """Link checkers often use HEAD: health and the SPA fallback must not answer 405."""
+    assert client.head("/api/v1/health").status_code == 200
+    assert client.head("/").status_code in (200, 404)  # 404 only when the SPA is not built in the test env

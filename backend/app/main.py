@@ -55,7 +55,7 @@ app.add_middleware(
 )
 
 
-@app.get(f"{API_PREFIX}/health", tags=["meta"])
+@app.api_route(f"{API_PREFIX}/health", methods=["GET", "HEAD"], tags=["meta"])
 def health() -> dict:
     st = get_settings()
     sim_date = None
@@ -105,7 +105,7 @@ if _STATIC is not None and (_STATIC / "assets").exists():
     app.mount("/assets", StaticFiles(directory=_STATIC / "assets"), name="assets")
 
 
-@app.get("/{full_path:path}", include_in_schema=False, response_model=None)
+@app.api_route("/{full_path:path}", methods=["GET", "HEAD"], include_in_schema=False, response_model=None)
 def spa(full_path: str) -> FileResponse | JSONResponse:
     if full_path.startswith("api/"):
         raise HTTPException(404, "Not found")

@@ -8,7 +8,7 @@ MedRelay is an AI-powered medicine supply intelligence platform for a district h
 and near-expiry stock, **proposes** safe transfers between facilities for human approval, **plans**
 procurement for what remains short, and **explains** every recommendation in plain English or Tamil.
 
-- **Live demo:** _LIVE_URL_ (demo accounts on the login page)
+- **Live demo:** https://medrelay-4rir.onrender.com (one-click demo accounts and a 3-minute guided demo on the login page; the free server may take ~1 minute to wake up)
 - **Challenge:** Essential Medicine Stockouts Before They Happen
 
 ## The problem
