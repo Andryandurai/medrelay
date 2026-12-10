@@ -42,15 +42,16 @@ Frontend:
 
 | Gate | Tool and configuration | Runs in |
 |---|---|---|
-| Python lint | ruff, rule families `E, F, I, B, UP, SIM, C4, PERF, RUF, BLE` (`backend/pyproject.toml`) | CI `backend` job, `scripts/test.ps1`, pre-commit |
-| Python format | `ruff format`, 120 columns | CI `backend` job, pre-commit |
+| Python lint | ruff, rule families `E, F, I, B, UP, SIM, C4, PERF, RUF, BLE`, plus `C901` and `D100`, `D101`, `D104` (module, class and package docstrings, google convention) (`backend/pyproject.toml`) | CI `backend` job, `scripts/test.ps1`, pre-commit |
+| Python format | `ruff format`, 120 columns, double quotes | CI `backend` job, `scripts/test.ps1`, pre-commit, `quality_gates/test_static_gates.py` |
 | Python types | mypy with `check_untyped_defs`, `warn_unused_ignores`, `warn_redundant_casts`, `no_implicit_optional`, `strict_equality` (application code) | CI `backend` job, `scripts/test.ps1` |
 | Security lint | bandit, medium and high severity, application code | CI `backend` job, `scripts/test.ps1` |
-| Complexity | mccabe threshold 15 (`ruff check app --select C901`) | `app/tests/quality_gates/test_static_gates.py` |
+| Complexity | mccabe threshold 15, enforced by `C901` in the lint gate; one reasoned exception, `sim/history.py::generate` (one RNG stream drives all 365 simulated days) | CI `backend` job, `app/tests/quality_gates/test_static_gates.py` |
 | Tests and coverage | the full pytest suite; branch coverage of at least 90 % | CI `backend` and `coverage` jobs |
 | TypeScript | `tsc` in strict mode | CI `frontend` job, `scripts/test.ps1` |
-| Frontend lint and format | ESLint (typescript-eslint, react-hooks, jsx-a11y) and Prettier | CI `frontend` job, pre-commit |
-| Frontend tests and build | Vitest and the production build | CI `frontend` job, `scripts/test.ps1` |
+| Frontend lint and format | ESLint (typescript-eslint, react-hooks, jsx-a11y; zero warnings allowed) and Prettier | CI `frontend` job, `scripts/test.ps1`, pre-commit |
+| Frontend tests and build | Vitest with a line-coverage gate (`vite.config.ts`) and the production build | CI `frontend` job, `scripts/test.ps1` |
+| Accessibility | axe-core in the Playwright suite (`e2e/tests/a11y.spec.ts`): zero WCAG 2.0/2.1/2.2 A and AA violations | local end-to-end run (see `e2e/README.md`) |
 
 Ruff rules switched off on purpose, each with its reason next to the code in `backend/pyproject.toml`: `B008`
 (FastAPI's `Depends()` in argument defaults is the framework idiom), `E501` (long SQL and message strings),
@@ -110,8 +111,20 @@ without a check (a typed helper now raises a clear error instead of an `Attribut
 unions narrowed with `np.asarray`, and stale `type: ignore` comments replaced by real annotations. Eight `assert`
 statements in application code became explicit checks.
 
-Current figures (lint, types, complexity, docstring rules, frontend lint and format) are listed in the README's
-evaluation table and re-measured whenever the gates change.
+Current figures, measured on 10 Dec 2026 after the code-quality pass:
+
+| Check | Result |
+|---|---|
+| `ruff check app` (rule set above, C901 and D100/D101/D104 included) | 0 findings |
+| `ruff format --check app` | 213 files already formatted |
+| `mypy app` | 0 errors in 96 source files |
+| `bandit -ll -q -r app -x app/tests` | no medium or high issue, no warnings |
+| `npm run lint` (ESLint) | 0 errors, 0 warnings |
+| `npm run format:check` (Prettier) | clean |
+| `npm run typecheck` (tsc, strict) | 0 errors |
+| engine outputs, simulator tables and 24 API bodies before and after the refactor | identical |
+
+The README's evaluation table repeats these figures.
 
 ## 6. Tests that guard the structure (`backend/app/tests/quality_gates/`)
 

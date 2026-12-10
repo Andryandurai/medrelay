@@ -3,6 +3,102 @@
 Every change to MedRelay, newest first. Times are IST on 9 Dec 2026. Status lives in
 `PROGRESS.md`, the reasons behind choices in `DECISIONS.md`.
 
+## 10 Dec 10:38–11:15 — Final pass: lint gates, formatting, accessibility, full verification (not pushed)
+- Gates (`69a4125`, `7394d3d`, 10:40–10:44): ruff now enforces C901 (complexity at most 15) and D100/D101/D104
+  (google convention); `sim/history.py::generate` keeps a reasoned `noqa: C901` (one RNG stream for all 365 days);
+  RUF100 is on for every file; `[tool.ruff.format]` settings. CI and `scripts/test.ps1` run `ruff format --check`,
+  ESLint, Prettier and Vitest with its coverage gate; `quality_gates/test_static_gates.py` lints all of `app`, checks
+  C901 app-wide and the formatting. `scripts/bench_api.py` logs in with the shared demo password constant (`1f28ed9`).
+- Formatting, no code change: `ruff format` over `backend/app` and `scripts` (`543025b`, 164 files, the AST of every
+  file identical), Prettier over `frontend/src` and the e2e specs (`b9d4907`, 168 files; same chunk set, 5 chunks
+  differ only by split JSX whitespace).
+- Accessibility (`36c8a29`, 10:45–10:58): `e2e/tests/a11y.spec.ts` with `@axe-core/playwright` 4.14.1 (pinned dev
+  dependency) audits the login page and every route, for the admin and Pharmacist A, light and dark, English and
+  Tamil: 124 page audits, **0 WCAG 2.0/2.1/2.2 A and AA violations**. Fixed at the source with the same look: label
+  in name (language buttons, account menu, data-trust link, expiry badges, Tamil labels), names and landmarks
+  (section headings, login `main`, ribbon and map regions, distinct method notes, an `h1` on the 404 and no-access
+  pages), keyboard (charts in hidden wrappers are no Tab stops, inset map focus ring, Tab trap skips hidden
+  controls, keyboard-scrollable trace drawer and detector tables), announcements (tooltips, the reason error,
+  unread alerts, formulas, per-page titles, i18n for the last English names). The login panel text is slightly
+  brighter (contrast). `docs/ACCESSIBILITY.md` records the check.
+- Leftovers done: the last 51 inert `type: ignore` comments in tests (`39f31c6`, CQ-12); shared FacilityRef /
+  MedicineRef serializers moved below the HTTP layer to `app/engines/refs.py` (`688b9fb`, CQ-10); the copilot
+  evaluation harness moved from the engines package to `app/tests/copilot/harness.py` (`7bd3a65`, TEST-11); a test
+  docstring names the challenge's table instead of a plan section (`598ac3c`).
+- Hypothesis found a pre-existing precision defect in `test_procurement_after_transfers` (mean 0, tiny sd: the
+  policy buys 1 unit, and both rounded fields are 0.0, so a strict `<` failed; same result on the base commit). The
+  assertion compares the rounded fields with `<=` (`db35bed`).
+- Verified on the final code: ruff 0 findings, `ruff format` clean, mypy 0 errors in 96 files, bandit clean; backend
+  1,320 collected, 1,319 passed + 1 known xfail; engine digests (15), simulator tables and 24 API bodies identical to
+  the baseline; problem-statement matrix 13/13; ESLint 0 findings, Prettier clean, tsc clean, Vitest 190/190 (lines
+  89.0 %), build OK; Playwright 34/34 (10.6 min), including the accessibility spec, and the demo-flow and RBAC specs
+  again (3/3) on a fresh backend after the CQ-10 move.
+- Docs: README evaluation rows and testing table (1,320 / 190 / 34 tests, the gates, the axe result),
+  `docs/evaluation/code-quality.md` (gates and current figures), `docs/evaluation/testing.md`, `docs/DECISIONS.md`
+  (D36–D43), `docs/PROGRESS.md`, `e2e/README.md`.
+
+## 10 Dec 10:28–10:36 — Integration: the five code-quality packages merged into `main` (not pushed)
+- `cq/repo` fast-forwarded (`7a20386`); `cq/tests` (`ec1eb01`), `cq/be-engines` (`8e2638c`), `cq/be-services`
+  (`0b1ac49`), `cq/tests-sec1` (`8e243c7`, SEC-1 xfail removed), `cq/repo-sec1-docs` (`45e125c`, SEC-1 docs) and
+  `cq/frontend` (`c496741`) merged with plain merge commits, no conflicts. After each merge: `ruff check app` clean;
+  routers, routes and pipeline steps equal except the intended unlisted `HEAD /api/v1/health`; collected tests
+  1303 → 1309 → 1309 → 1319 → 1319.
+- `81a6a57` (10:30): `api_contract_rbac/test_rbac_scope.py` and `redistribution_procurement/test_workflow_edge_cases.py`
+  expect 403 when a pharmacist asks `/procurement/suggestions` for another facility (pairs with the consistent-403
+  fix `2c66c14`); the oracle note in `test_independent_oracles.py` says the same. 62 passed across the 6 affected files.
+- `89106f9` (10:32): `docs/ACCESSIBILITY.md` names `e2e/tests/analytics-screens.spec.ts` (formerly `depth.spec.ts`);
+  `docs/engines/copilot.md` lists the copilot `phrases.py` and `service.py` modules.
+- Verified on merged `main` (10:36): mypy clean (97 files), bandit 0 warnings, 0 broken doc links; problem statement,
+  quality gates, CI workflow and foundation tests 46 passed + 1 known xfail; security, simulator, pipeline and
+  explanation tests 206 passed; problem-statement matrix 13/13.
+
+## 10 Dec 09:31–10:23 — Code-quality packages (parallel worktrees, behaviour-preserving unless noted)
+- **Frontend** (`cq/frontend`, 09:41–10:23): ESLint 9 (typescript-eslint, react-hooks, jsx-a11y) and Prettier
+  tooling with every lint finding fixed (F1); i18next support notice off (CQ-6); visible regex escapes and the danger
+  button token (CQ-20); needless `Query` casts dropped (CQ-7); API types and hooks split by domain (F2); domain
+  wording and analysis-named files (F3); dead code removed and stricter compiler flags (F4); `frontend/README.md`
+  (F8); `Permission` type and descriptive names (F7); internal-path guards reject backslashes and control characters
+  (SEC-9b); measurable coverage with `@vitest/coverage-v8` (TEST-4); tests for the API client, Tabs, Dialog focus
+  trap, DataTable keyboard use, route guards and the required reason (TEST-7, TEST-8).
+- **Backend services and API** (`cq/be-services`, 09:31–10:18): neutral module wording and docstrings for modules,
+  classes and every route handler (S1, S2, CQ-5); upload validation decomposed (S3); shared `iso()` helper and engine
+  constants (S4, CQ-17); one domain-error base with one HTTP mapping (S5); shared router helpers in
+  `app/api/deps.py` (CQ-11); dead code and unread auth parameters removed (CQ-8); bandit clean (CQ-15); an Optional
+  narrowed instead of ignored (CQ-18). Intended API changes, each with tests: demo tokens refused once `DEMO_MODE`
+  is off (401, SEC-1); 403 for an explicit other facility (consistent scope); unique OpenAPI operation ids with
+  `HEAD /health` unlisted (CQ-1); `POST /sim/reset` only in demo mode (SEC-11b); one simulation write at a time
+  (SEC-7); integer ids bounded (422, SEC-3); per-user copilot throttle (429, SEC-6); bounded request bodies, and NaN
+  no longer disables the purchase-order budget cap (SEC-4); the proposal row is claimed before a transfer
+  transition (SEC-2).
+- **Engines and simulator** (`cq/be-engines`, 09:31–10:19): neutral comments and docstrings (E1, E2); functions
+  above the complexity cap split into helpers (E3); one `haversine_km` in `engines/geo.py` (E4); unread pipeline
+  cache keys dropped (CQ-3); broad `except` handlers log the exception (CQ-2); `LEVEL_SEVERITY` and `LEVEL_ORDER`
+  replace five `LEVEL_RANK` tables with opposite meanings (CQ-4); unused parameters and dead definitions removed
+  (CQ-9); the step contract typed as `PipelineContext` (E5); copilot phrase table in `phrases.py` and the copilot and
+  explanation logic moved into `service.py` modules (E7, E8); the copilot guard log names the intent, not the raw
+  question (SEC-9a); a failed pipeline step records only the exception class (SEC-11a); bandit runs without warnings
+  (CQ-16).
+- **Tests** (`cq/tests`, 09:35–10:16): neutral wording in test docstrings and messages (T2); inert `type: ignore`
+  and dead `noqa` comments removed (CQ-12, CQ-13); the coverage doc cites no git-ignored file and states the
+  platform-dependent Scenario-0 Z quantity (TEST-1, TEST-2: the public CI failures); the demo password imported, not
+  copied (SEC-12); the per-run temp folder removed at exit (TEST-18); `pip-audit` in CI (SEC-10a); workflow actions
+  on Node 24 (TEST-16); stricter tests: happy-path runs must finish OK (TEST-9), HEAD on the SPA root (TEST-14),
+  Scenario-0 tests fail instead of skipping (TEST-5), an expired batch is written off (TEST-6), the failure paths of
+  dispatch and the time machine (TEST-13), and a docs link test (T4).
+- **Repository** (`cq/repo`, 09:31–09:59): dead deployment artefacts removed (R4); `.editorconfig` and check-only
+  pre-commit hooks (R5); `CONTRIBUTING.md` and `ARCHITECTURE.md` (R2); neutral headers and wording across the docs
+  (R3); `docs/API.md` organised by domain (R6); the code-quality doc as a current-state reference (R7); progress
+  refreshed (R8); `docs/ACCESSIBILITY.md`, with the UI polish spec archived (R9); testing evidence refreshed and a
+  README Testing section with cross-platform commands (TEST-3, TEST-10); `SECURITY.md` and the public demo password
+  explained (SEC-10b); the smoke test checks its initial reset and reads the demo password from the API (TEST-17,
+  SEC-12).
+
+## 10 Dec 09:02–09:24 — Docs and tests organised by domain (on `main`)
+- `4652fe3` (09:02, R1): `docs/depth/` → `docs/engines/`, `docs/params/` → `docs/evaluation/`; links updated.
+- `651f6b7` (09:24, T1): backend test folders and files renamed by domain (for example `engines1` →
+  `forecast_risk_expiry`, `params_testing` → `api_contract_rbac`); 1,303 tests collected before and after, every id
+  mapped one to one.
+
 ## 10 Dec 07:56 — Findings sweep (user idea) running alongside the code-quality plan
 - Code-quality audit (3 read-only auditors) → an internal refactor plan (kept local).
 - A findings workflow: 6 directory sweepers + 6 parameter detectives (code quality, security ×2,

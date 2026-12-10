@@ -59,3 +59,15 @@
 |---|---|
 | D34 | Depth packages run in isolated git worktrees (`medrelay-depth/<pkg>`, branches `depth/<pkg>`) so they cannot disturb the concurrent UI wave and its browser tests; merged into `main` after independent review. |
 | D35 | Depth data lives in NEW tables only (no new columns on existing tables), so existing SQLite files keep working: startup `create_all` adds missing tables. |
+
+## Code-quality decisions (10 Dec)
+| # | Decision |
+|---|---|
+| D36 | Backend tests are organised by domain (`forecast_risk_expiry`, `redistribution_procurement`, `copilot`, `security`, `api_contract_rbac`, ...) instead of by build phase; files were renamed one to one, so every test id maps to its old one and the collected set is unchanged apart from new tests. |
+| D37 | Docs are split into `docs/engines/` (how each engine works and what it measured) and `docs/evaluation/` (evidence per judging area), with `ARCHITECTURE.md` and `CONTRIBUTING.md` at the root. |
+| D38 | Frontend lint is ESLint 9 with typescript-eslint, react-hooks (the two classic rules) and jsx-a11y (recommended), at zero warnings. ESLint stays on 9 because eslint-plugin-jsx-a11y 6.10 supports ESLint up to 9. The existing hook-dependency suppressions stay, because changing a dependency array changes effect timing. |
+| D39 | Prettier formats the frontend and the e2e specs with `endOfLine: "auto"`: git stores LF (`.gitattributes`), while Windows working trees may hold CRLF. |
+| D40 | Python is formatted with `ruff format` (120 columns, double quotes); the formatting commit was verified to leave the AST of every file unchanged (docstrings aside). |
+| D41 | Enforced gates: ruff C901 (complexity at most 15) and D100/D101/D104 (module, class and package docstrings, google convention). `sim/history.py::generate` keeps a reasoned `noqa: C901`: one RNG stream drives all 365 simulated days, so a split would have to keep every draw in order. Method and function docstrings (D102/D103) are not enforced yet. |
+| D42 | The copilot and explanation logic moved out of the package `__init__` modules into `copilot/service.py` and `explain/service.py` (the packages re-export the public names), and functions above the complexity cap were split into helpers. Engine outputs (15 digests), simulator tables and 24 API bodies were compared before and after the refactor and are identical. |
+| D43 | Accessibility is checked automatically with axe-core in the Playwright suite (`e2e/tests/a11y.spec.ts`): every route, two roles, light and dark, English and Tamil, zero WCAG 2.0/2.1/2.2 A and AA violations. It runs locally with the other end-to-end tests, because they drive the installed Microsoft Edge. |

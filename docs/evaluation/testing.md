@@ -10,9 +10,9 @@ What a reviewer can check in a few minutes:
 | Every API route has a declared access policy, and the code enforces it for every role | **73 routes x 7 principals = 511 RBAC cases, 511 pass.** A new route without a policy entry fails the build. The table is also checked against the plan's own Section 7 "Roles" column (9 broader-than-plan routes, each listed with its reason; 0 narrower) and against docs/API.md | `pytest app/tests/api_contract_rbac/test_rbac_matrix.py app/tests/api_contract_rbac/test_independent_oracles.py` |
 | Pharmacists are confined to their own facility | 21 cross-facility probes (403 for an explicit other facility, 404 for hidden objects), each paired with a passing admin control request; list endpoints filtered | `pytest app/tests/api_contract_rbac/test_rbac_scope.py` |
 | Every test named in plan Section 13 exists with real assertions | 9 / 9 names present (table in section 3) | `pytest app/tests/api_contract_rbac -k "scenario0_end_to_end or ledger_reconciles or redistribution_constraints or risk_monotonic or fefo_projection or procurement_after_transfers or numeric_guard or rbac_matrix or state_machine"` |
-| Backend test suite | **1,303 tests: 1,301 passed, 2 xfailed, 0 failed** (full run on 10 Dec 2026, commit `87ceb21`). Since then the demo-token check (`api_contract_rbac/test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`) passes, because the defect it documented is fixed (section 7). The remaining xfail documents a known risk-engine defect, also in section 7: `problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`. When this testing work was first measured (`52603b4`) the suite had 1,182 tests (547 before it, 635 added) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
+| Backend test suite | **1,320 tests: 1,319 passed, 1 xfailed, 0 failed** (full run on 10 Dec 2026, after the code-quality pass). The demo-token check (`api_contract_rbac/test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`) passes, because the defect it documented is fixed (section 7). The remaining xfail documents a known risk-engine defect, also in section 7: `problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`. When this testing work was first measured (`52603b4`) the suite had 1,182 tests (547 before it, 635 added) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
 | Branch coverage of the backend | **96.6 % of lines, 89.7 % of branches** (coverage.py combined 95.0 %; before this testing work 95.9 % / 88.6 % / 94.3 %). Target was >= 85 % lines. | `scripts\coverage.ps1` |
-| Continuous integration | `.github/workflows/ci.yml`: backend (ruff, mypy, bandit, full pytest at real speed), coverage (pytest under branch coverage, fails below 90 %) and frontend (tsc, Vitest, build) on every push and pull request; its structure is also tested locally (`test_ci_workflow.py`). Status and history in section 5 | [GitHub Actions](https://github.com/Andryandurai/medrelay/actions/workflows/ci.yml) |
+| Continuous integration | `.github/workflows/ci.yml`: backend (ruff lint and format, mypy, bandit, pip-audit, full pytest at real speed), coverage (pytest under branch coverage, fails below 90 %) and frontend (ESLint, Prettier, tsc, Vitest with a line-coverage gate, build, npm audit) on every push and pull request; its structure is also tested locally (`test_ci_workflow.py`). Status and history in section 5 | [GitHub Actions](https://github.com/Andryandurai/medrelay/actions/workflows/ci.yml) |
 
 ---
 
@@ -25,11 +25,11 @@ What a reviewer can check in a few minutes:
 | Engine / database integration (real SQLite, synthetic world or the full Scenario-0 seed) | pytest | 134 | `forecast_risk_expiry`, `redistribution_procurement`, `sim`, `insights`, `audit_trust`, `api_contract_rbac` |
 | API (FastAPI `TestClient`, real routing, auth and DB) | pytest | 682 (511 of them are the RBAC matrix) | every domain folder, `api_contract_rbac` |
 | Scenario 0 end to end (problem statement table -> risks -> proposals -> approval -> dispatch -> receipt -> audit) | pytest | 2 | `api_contract_rbac/test_required_tests.py::test_scenario0_end_to_end`, `optimisation_routing/test_seeded.py::test_plan_after_approving_scenario0` |
-| Frontend component / unit | Vitest + Testing Library (jsdom) | 37 files, 163 tests | `frontend/src/**/*.test.ts(x)` |
-| Browser end to end | Playwright on the installed Microsoft Edge | 4 specs, 22 tests (`demo-flow`, `rbac`, `pages`, `depth`) | `e2e/tests/` (local only, see section 6) |
+| Frontend component / unit | Vitest + Testing Library (jsdom) | 44 files, 190 tests (line coverage 89.0 %, gate 86 %) | `frontend/src/**/*.test.ts(x)` |
+| Browser end to end | Playwright on the installed Microsoft Edge | 5 specs, 34 tests (`demo-flow`, `rbac`, `pages`, `analytics-screens`, `a11y`: axe-core, zero WCAG 2.x A/AA violations on 124 page audits) | `e2e/tests/` (local only, see section 6) |
 
-**Backend total: 1,303 collected tests** (`pytest app/tests --collect-only -q`, 10 Dec 2026). The backend layer
-counts above were measured on the 1,182 tests of `52603b4`; the 121 tests added since then (test folders merged
+**Backend total: 1,320 collected tests** (`pytest app/tests --collect-only -q`, 10 Dec 2026). The backend layer
+counts above were measured on the 1,182 tests of `52603b4`; the 138 tests added since then (test folders merged
 later) are not split by layer here. The layer split is a heuristic over the collected items: Hypothesis-decorated -> property; uses a `TestClient` fixture -> API; uses a database
 or seed fixture -> integration; otherwise unit. Some "unit" tests in the engine test folders (`copilot`, `forecast_evaluation`,
 `impact_whatif`, `optimisation_routing`, `signals`, `audit_trust`) use module fixtures that build small worlds, so the integration count is a lower bound.
@@ -196,7 +196,7 @@ review did not repeat the full coverage run. It re-measured a spot check (sectio
 
 **Lowest after** (and why): `engines/copilot/llm.py` 78.3 % and `engines/explain/llm.py` 80.0 % (the live Gemini
 calls; tests run with no API key by design, the guard and fallbacks are covered), `main.py` 81.8 % (router
-import-failure branches run at import time), `api/v1/refs.py` 82.8 %, `sim/stock.py` 83.8 %, `engines/surplus.py`
+import-failure branches run at import time), `engines/refs.py` (then `api/v1/refs.py`) 82.8 %, `sim/stock.py` 83.8 %, `engines/surplus.py`
 85.4 %. Every other module is above 85 %.
 
 Reproduce: `scripts\coverage.ps1` (one run of the whole suite). Timing on the loaded development laptop: the 547
@@ -212,9 +212,9 @@ runs cancelled). Three jobs run in parallel:
 
 | Job | Steps |
 |---|---|
-| `backend` (ubuntu-latest, Python 3.11, pip cache) | `pip install -r requirements.txt -r requirements-dev.txt` (pinned) -> `ruff check app` -> `mypy app` -> `bandit -ll -q -r app -x app/tests` -> the full `pytest app/tests` **without** coverage, so the wall-clock budget tests measure real speed. Each step runs even if an earlier one failed (`if: always()`), so one run reports every gate |
+| `backend` (ubuntu-latest, Python 3.11, pip cache) | `pip install -r requirements.txt -r requirements-dev.txt` (pinned) -> `ruff check app` -> `ruff format --check app` -> `mypy app` -> `bandit -ll -q -r app -x app/tests` -> `pip_audit -r requirements.txt` (known vulnerabilities in the pinned runtime requirements) -> the full `pytest app/tests` **without** coverage, so the wall-clock budget tests measure real speed. Each step runs even if an earlier one failed (`if: always()`), so one run reports every gate |
 | `coverage` (same setup) | the same suite under branch coverage (`--cov-config=.coveragerc`, term report + XML artifact + Markdown table in the run summary), **fails below 90 %** total; the 9 wall-clock budget tests are deselected here (they run in `backend`) |
-| `frontend` (ubuntu-latest, Node 24, npm cache) | `npm ci` -> `npm run typecheck` (tsc) -> `npx vitest run` -> `npm run build` |
+| `frontend` (ubuntu-latest, Node 24, npm cache) | `npm ci` -> `npm run lint` (ESLint, 0 warnings) -> `npm run format:check` (Prettier) -> `npm run typecheck` (tsc) -> `npx vitest run --coverage` (fails below 86 % of lines) -> `npm run build` -> `npm audit --omit=dev --audit-level=high` |
 
 **Status.** CI runs on GitHub Actions on every push ([run history](https://github.com/Andryandurai/medrelay/actions/workflows/ci.yml)). The first run, on
 `0dac3a4` (10 Dec 2026), failed 2 tests in each backend job. Both were documentation checks, not code: the
@@ -224,7 +224,8 @@ both values. `test_ci_workflow.py` checks locally that the YAML can run: trigger
 (= `requires-python`), dependency files that exist, npm scripts that exist in `package.json`, Node >= the
 `engines` minimum, and that every deselected test exists and really is a timing test. PyYAML is pinned in
 `requirements-dev.txt` (via bandit). The frontend job's commands were last run locally on 10 Dec 2026: `npm ci` OK,
-`tsc` clean, **Vitest 37 files / 163 tests passed**, `vite build` OK.
+ESLint 0 findings, Prettier clean, `tsc` clean, **Vitest 44 files / 190 tests passed** (89.0 % of lines), `vite build`
+OK.
 
 The tests are excluded from bandit on purpose: some tamper with the database deliberately (e.g. B608 in
 `audit_trust/test_audit_chain.py`). Playwright E2E is not in CI: it drives the installed Microsoft Edge against a
@@ -233,7 +234,7 @@ locally served build (see section 6). `scripts\test.ps1` runs the same backend g
 ## 6. How to run everything
 
 ```powershell
-# Whole local gate (ruff, mypy, bandit, pytest, tsc, Vitest, build); exit code 0 only if all pass.
+# Whole local gate (ruff lint and format, mypy, bandit, pytest, ESLint, Prettier, tsc, Vitest, build); exit 0 only if all pass.
 scripts\test.ps1                 # add -SkipFrontend for the backend only, -E2E to also run Playwright (Edge)
 # Coverage: summary in the console, HTML in backend\htmlcov\index.html
 scripts\coverage.ps1             # or: scripts\coverage.ps1 -Tests app/tests/api_contract_rbac
@@ -244,7 +245,7 @@ scripts\coverage.ps1             # or: scripts\coverage.ps1 -Tests app/tests/api
 .venv\Scripts\python.exe -m pytest app/tests/api_contract_rbac/test_rbac_matrix.py -q
 $env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m pytest app/tests/api_contract_rbac/test_rbac_matrix.py -q
 
-# Frontend (from frontend\): npm ci; npm run typecheck; npx vitest run; npm run build
+# Frontend (from frontend\): npm ci; npm run lint; npm run format:check; npm run typecheck; npx vitest run --coverage; npm run build
 # Browser E2E: see e2e\README.md (build the SPA, start the API on a fresh seed copy, npx playwright test)
 ```
 
