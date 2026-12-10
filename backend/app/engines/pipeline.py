@@ -16,7 +16,6 @@ from __future__ import annotations
 import importlib
 import logging
 import time
-import traceback
 import uuid
 from dataclasses import dataclass, field
 from datetime import date
@@ -114,12 +113,12 @@ def run_pipeline(session: Session, trigger: str = "recompute", only: list[str] |
                 summary = fn(ctx) or {}
             status = "ok"
             err = None
-        except Exception as exc:  # noqa: BLE001 - degrade gracefully, record the error
+        except Exception as exc:  # degrade gracefully, record the error
             errors += 1
             status = "error"
             summary = {}
             err = f"{type(exc).__name__}: {exc}"
-            log.error("pipeline step %s failed:\n%s", name, traceback.format_exc())
+            log.exception("pipeline step %s failed", name)
         steps.append({"name": name, "status": status, "ms": int((time.perf_counter() - t0) * 1000),
                       "summary": summary, "error": err})
     run.steps = steps

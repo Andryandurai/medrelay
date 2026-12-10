@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import timedelta
 from typing import Any
 
@@ -54,6 +55,7 @@ from app.engines.explain.render import (
 
 __all__ = ["SubjectNotFound", "build_briefing", "facts_hash", "get_explanation", "run_step"]
 
+log = logging.getLogger("medrelay.explain")
 TOP_RISKS = 30
 TOP_EXPIRY = 20
 MAX_PROPOSALS = 200
@@ -99,7 +101,8 @@ def run_step(ctx: Any) -> dict[str, Any]:
                 facts = build_facts(fctx, subject_type, row)
                 _, text_en = render(subject_type, facts, "en")
                 _, text_ta = render(subject_type, facts, "ta")
-            except Exception:  # noqa: BLE001 - one bad row must not fail the step
+            except Exception:  # one bad row must not fail the step
+                log.exception("explain %s %s failed", subject_type, row.id)
                 errors += 1
                 continue
             s.add(Explanation(subject_type=subject_type, subject_id=str(row.id), run_id=ctx.run_id, facts=facts,
@@ -167,7 +170,8 @@ def _text_with_cache(s: Session, subject_type: str, subject_id: str, run_id: str
             s.add(row)
         setattr(row, col, out)
         s.flush()
-    except Exception:  # noqa: BLE001 - caching is best effort
+    except Exception:  # caching is best effort
+        log.exception("explanation cache write failed")
         s.rollback()
         _LLM_TRIED.add((fh, lang))
     return out, "LLM"
@@ -185,7 +189,8 @@ def get_explanation(session: Session, subject_type: str, subject_id: Any, lang: 
     fctx = FactsContext(session)
     try:
         facts = build_facts(fctx, subject_type, row)
-    except Exception:  # noqa: BLE001 - never error: fall back to an empty-facts template
+    except Exception:  # never error: fall back to an empty-facts template
+        log.exception("facts for %s %s failed", subject_type, subject_id)
         facts = {"subject_type": subject_type, "subject_id": str(row.id), "run_id": fctx.run_id,
                  "sim_date": fctx.sim_date.isoformat(), "data": "SIMULATED", "values": {}, "drivers": [],
                  "recommended_actions": [], "affected_facility_ids": sorted(subject_facility_ids(subject_type, row))}
