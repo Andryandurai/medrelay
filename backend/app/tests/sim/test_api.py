@@ -21,8 +21,24 @@ def test_facilities_and_detail(seeded_client) -> None:
     assert r.status_code == 200
     rows = r.json()
     assert len(rows) == 13
-    keys = {"id", "code", "name", "label", "type", "block", "lat", "lon", "has_cold_chain", "fridge_online",
-            "last_data_update", "freshness_days", "freshness", "risk_counts", "worst_level", "value_at_risk_inr"}
+    keys = {
+        "id",
+        "code",
+        "name",
+        "label",
+        "type",
+        "block",
+        "lat",
+        "lon",
+        "has_cold_chain",
+        "fridge_online",
+        "last_data_update",
+        "freshness_days",
+        "freshness",
+        "risk_counts",
+        "worst_level",
+        "value_at_risk_inr",
+    }
     assert keys <= set(rows[0])
     assert set(rows[0]["risk_counts"]) == {"CRITICAL", "HIGH", "MEDIUM", "LOW"}
     assert all(x["freshness"] == "OK" for x in rows)
@@ -30,8 +46,17 @@ def test_facilities_and_detail(seeded_client) -> None:
     d = seeded_client.get(f"{API}/facilities/{a['id']}", headers=h).json()
     assert "inventory" in d and len(d["inventory"]) > 0
     row = d["inventory"][0]
-    assert {"facility", "medicine", "on_hand", "batches", "daily_p50", "days_of_cover", "lead_time_days",
-            "risk_level", "idle"} <= set(row)
+    assert {
+        "facility",
+        "medicine",
+        "on_hand",
+        "batches",
+        "daily_p50",
+        "days_of_cover",
+        "lead_time_days",
+        "risk_level",
+        "idle",
+    } <= set(row)
 
 
 def test_pharmacist_scope(seeded_client) -> None:
@@ -50,8 +75,19 @@ def test_inventory_scenario0_values(seeded_client) -> None:
     h = login(seeded_client, "officer@medrelay.demo")
     meds = seeded_client.get(f"{API}/medicines", headers=h).json()
     assert len(meds) == 20
-    assert {"generic_name", "strength", "nlem_section", "level", "abc_class", "unit_cost_inr", "pack_size",
-            "min_remaining_shelf_days", "therapeutic_group", "display_name", "ved_class"} <= set(meds[0])
+    assert {
+        "generic_name",
+        "strength",
+        "nlem_section",
+        "level",
+        "abc_class",
+        "unit_cost_inr",
+        "pack_size",
+        "min_remaining_shelf_days",
+        "therapeutic_group",
+        "display_name",
+        "ved_class",
+    } <= set(meds[0])
     x = next(m for m in meds if m["label"] == "X")
     inv = seeded_client.get(f"{API}/inventory?medicine_id={x['id']}", headers=h).json()
     by_label = {r["facility"]["label"]: r for r in inv if r["facility"]["label"]}
@@ -67,8 +103,15 @@ def test_availability(seeded_client) -> None:
     assert r.status_code == 200
     rows = r.json()
     assert rows
-    assert {"facility", "shareable_units", "on_hand", "distance_km", "travel_minutes", "earliest_expiry",
-            "cold_chain_ok"} <= set(rows[0])
+    assert {
+        "facility",
+        "shareable_units",
+        "on_hand",
+        "distance_km",
+        "travel_minutes",
+        "earliest_expiry",
+        "cold_chain_ok",
+    } <= set(rows[0])
     tm = [row["travel_minutes"] for row in rows]
     assert tm == sorted(tm)
 
@@ -86,8 +129,13 @@ def test_sim_state_and_rbac(seeded_client) -> None:
     h_ph = login(seeded_client, "pharmacist.b@medrelay.demo")
     st = seeded_client.get(f"{API}/sim/state", headers=h_ph).json()
     assert st["current_sim_date"] == "2026-12-09" and st["scenario0_loaded"] is True
-    assert {s["key"] for s in st["scenarios"]} == {"fever_outbreak", "supplier_delay", "flood",
-                                                   "cold_chain_failure", "data_gap"}
+    assert {s["key"] for s in st["scenarios"]} == {
+        "fever_outbreak",
+        "supplier_delay",
+        "flood",
+        "cold_chain_failure",
+        "data_gap",
+    }
     assert seeded_client.post(f"{API}/sim/advance?days=1", headers=h_ph).status_code == 403
     h_aud = login(seeded_client, "auditor@medrelay.demo")
     assert seeded_client.post(f"{API}/sim/scenarios/flood?active=true", headers=h_aud).status_code == 403

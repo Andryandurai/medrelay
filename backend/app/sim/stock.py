@@ -15,11 +15,28 @@ from typing import Any
 class MemBatch:
     """In-memory stand-in for app.db.models.Batch (same attribute names)."""
 
-    __slots__ = ("id", "facility_id", "medicine_id", "lot_no", "expiry_date", "qty_on_hand", "received_on",
-                 "supplier_id")
+    __slots__ = (
+        "id",
+        "facility_id",
+        "medicine_id",
+        "lot_no",
+        "expiry_date",
+        "qty_on_hand",
+        "received_on",
+        "supplier_id",
+    )
 
-    def __init__(self, id: int, facility_id: int, medicine_id: int, lot_no: str, expiry_date: date,  # `id` mirrors the ORM column
-                 qty_on_hand: int, received_on: date, supplier_id: int | None) -> None:
+    def __init__(
+        self,
+        id: int,
+        facility_id: int,
+        medicine_id: int,
+        lot_no: str,
+        expiry_date: date,  # `id` mirrors the ORM column
+        qty_on_hand: int,
+        received_on: date,
+        supplier_id: int | None,
+    ) -> None:
         self.id = id
         self.facility_id = facility_id
         self.medicine_id = medicine_id
@@ -42,6 +59,7 @@ NewBatchFn = Callable[[int, int, str, date, int, date, "int | None"], Any]
 
 class Book:
     """In-memory stock book: FEFO batch lists per facility x medicine plus the ledger rows of every movement."""
+
     def __init__(self, batches: Iterable[Any], ts: datetime, new_batch: NewBatchFn) -> None:
         self.series: dict[tuple[int, int], list[Any]] = defaultdict(list)
         for b in batches:
@@ -54,13 +72,32 @@ class Book:
         self._new_batch = new_batch
 
     # ------------------------------------------------------------------ helpers
-    def _led(self, d: date, b: Any, txn: str, qty: int, ref_type: str | None, ref_id: int | None,
-             note: str | None, user_id: int | None = None) -> None:
-        self.ledger.append({
-            "ts": self.ts, "sim_date": d, "facility_id": b.facility_id, "medicine_id": b.medicine_id,
-            "batch_id": b.id, "txn_type": txn, "qty": int(qty), "ref_type": ref_type, "ref_id": ref_id,
-            "user_id": user_id, "note": note,
-        })
+    def _led(
+        self,
+        d: date,
+        b: Any,
+        txn: str,
+        qty: int,
+        ref_type: str | None,
+        ref_id: int | None,
+        note: str | None,
+        user_id: int | None = None,
+    ) -> None:
+        self.ledger.append(
+            {
+                "ts": self.ts,
+                "sim_date": d,
+                "facility_id": b.facility_id,
+                "medicine_id": b.medicine_id,
+                "batch_id": b.id,
+                "txn_type": txn,
+                "qty": int(qty),
+                "ref_type": ref_type,
+                "ref_id": ref_id,
+                "user_id": user_id,
+                "note": note,
+            }
+        )
 
     def batches(self, f: int, m: int) -> list[Any]:
         return self.series.get((f, m), [])
@@ -72,9 +109,22 @@ class Book:
         return sum(b.qty_on_hand for b in lst if b.expiry_date > d)
 
     # ------------------------------------------------------------------ movements
-    def receive(self, d: date, f: int, m: int, qty: int, lot: str, expiry: date, supplier_id: int | None, *,
-                txn: str = "RECEIPT", ref_type: str | None = "SIM", ref_id: int | None = None,
-                note: str | None = None, received_on: date | None = None) -> Any:
+    def receive(
+        self,
+        d: date,
+        f: int,
+        m: int,
+        qty: int,
+        lot: str,
+        expiry: date,
+        supplier_id: int | None,
+        *,
+        txn: str = "RECEIPT",
+        ref_type: str | None = "SIM",
+        ref_id: int | None = None,
+        note: str | None = None,
+        received_on: date | None = None,
+    ) -> Any:
         if qty <= 0:
             raise ValueError("receive qty must be positive")
         lst = self.series[(f, m)]
@@ -89,8 +139,19 @@ class Book:
         self._led(d, b, txn, qty, ref_type, ref_id, note)
         return b
 
-    def issue(self, d: date, f: int, m: int, qty: int, *, min_shelf_days: int = 0, txn: str = "ISSUE",
-              ref_type: str | None = "SIM", ref_id: int | None = None, note: str | None = None) -> list[tuple[Any, int]]:
+    def issue(
+        self,
+        d: date,
+        f: int,
+        m: int,
+        qty: int,
+        *,
+        min_shelf_days: int = 0,
+        txn: str = "ISSUE",
+        ref_type: str | None = "SIM",
+        ref_id: int | None = None,
+        note: str | None = None,
+    ) -> list[tuple[Any, int]]:
         """FEFO issue of up to qty units from batches usable on day d (expiry > d + min_shelf_days)."""
         taken: list[tuple[Any, int]] = []
         if qty <= 0:

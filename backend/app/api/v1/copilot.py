@@ -41,7 +41,8 @@ def copilot_ask(body: AskIn, user: User = Depends(get_current_user), db: Session
 
 
 @router.get("/examples")
-def copilot_examples(lang: str = Query("en", pattern="^(en|ta)$"), user: User = Depends(get_current_user),
-                     db: Session = Depends(get_db)) -> dict[str, Any]:
+def copilot_examples(
+    lang: str = Query("en", pattern="^(en|ta)$"), user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
     """Example questions for the copilot, in English or Tamil."""
     return examples(db, user, lang=lang)

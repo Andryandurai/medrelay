@@ -81,11 +81,17 @@ def _calibration(rows: list[ForecastEval]) -> list[dict[str, Any]]:
         else:
             before = [_num(r.details, "before", "coverage_" + key) for r in rows]
             mid_before = [_num(r.details, "mid_coverage_before", key) for r in rows]
-        out.append({
-            "q": q, "nominal": q, "adjusted": key != "p50",
-            "observed_before": _mean(_vals(before)), "observed_after": _mean(_vals(after)),
-            "mid_before": _mean(_vals(mid_before)), "mid_after": _mean(_vals(mid_after)),
-        })
+        out.append(
+            {
+                "q": q,
+                "nominal": q,
+                "adjusted": key != "p50",
+                "observed_before": _mean(_vals(before)),
+                "observed_after": _mean(_vals(after)),
+                "mid_before": _mean(_vals(mid_before)),
+                "mid_after": _mean(_vals(mid_after)),
+            }
+        )
     return out
 
 
@@ -117,20 +123,28 @@ def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
     nested = {p: _mean(_vals([_num(r.details, "nested_scaled_pinball", p) for r in live])) for p in POLICIES}
     differs = [(r.details or {}).get("best_unconstrained") != r.selected_model for r in live]
     return {
-        "calibration": {"overall": _calibration(live),
-                        "by_class": {c: _calibration(v) for c, v in sorted(by_class.items())},
-                        "by_lead": _coverage_by_lead(live)},
+        "calibration": {
+            "overall": _calibration(live),
+            "by_class": {c: _calibration(v) for c, v in sorted(by_class.items())},
+            "by_lead": _coverage_by_lead(live),
+        },
         "mean_pinball": _mean(_vals([_num(r.details, "pinball_mean") for r in live])),
         "mean_pinball_before": _mean(_vals([_num(r.details, "before", "pinball_mean") for r in live])),
         "mean_scaled_pinball": _mean(_vals([_num(r.details, "scaled_pinball") for r in live])),
         "mean_crps": _mean(_vals([r.crps for r in live])),
-        "fva": {"median": round(float(statistics.median(fva)), 2) if fva else None,
-                "share_positive": _share([x > 0 for x in fva]), "n": len(fva),
-                "share_significant": _share([p < 0.05 for p in dm_p]),
-                "share_naive_significant": _share([p > 0.95 for p in dm_p])},
+        "fva": {
+            "median": round(float(statistics.median(fva)), 2) if fva else None,
+            "share_positive": _share([x > 0 for x in fva]),
+            "n": len(fva),
+            "share_significant": _share([p < 0.05 for p in dm_p]),
+            "share_naive_significant": _share([p > 0.95 for p in dm_p]),
+        },
         "model_selection": selection,
-        "selection_eval": {"nested_scaled_pinball": nested, "share_unconstrained_best_differs": _share(differs),
-                           "n_series": len(live)},
+        "selection_eval": {
+            "nested_scaled_pinball": nested,
+            "share_unconstrained_best_differs": _share(differs),
+            "n_series": len(live),
+        },
     }
 
 
@@ -139,9 +153,19 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
     """Forecast quality of the latest run: backtest accuracy, probabilistic scores, calibration and signals."""
     run_id = latest_run_id(db)
     scope = facility_scope(user)
-    empty: dict[str, Any] = {"run_id": run_id, "n_series": 0, "share_beating_naive": None, "median_mase": None,
-                             "mean_wape": None, "mean_p90_coverage": None, "by_class": {}, "series": [],
-                             "spike_eval": None, "signals": [], **_probabilistic([])}
+    empty: dict[str, Any] = {
+        "run_id": run_id,
+        "n_series": 0,
+        "share_beating_naive": None,
+        "median_mase": None,
+        "mean_wape": None,
+        "mean_p90_coverage": None,
+        "by_class": {},
+        "series": [],
+        "spike_eval": None,
+        "signals": [],
+        **_probabilistic([]),
+    }
     if run_id is None:
         return empty
     q = select(ForecastMetric).where(ForecastMetric.run_id == run_id)
@@ -159,29 +183,49 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
     for cls in sorted({r.demand_class for r in rows}):
         members = [r for r in rows if r.demand_class == cls]
         sc = [r for r in members if r.mase is not None]
-        by_class[cls] = {"n": len(members), "median_mase": _median([float(m) for r in sc if (m := r.mase) is not None]),
-                         "share_beating_naive": _share([bool(r.beats_naive) for r in sc])}
+        by_class[cls] = {
+            "n": len(members),
+            "median_mase": _median([float(m) for r in sc if (m := r.mase) is not None]),
+            "share_beating_naive": _share([bool(r.beats_naive) for r in sc]),
+        }
     series = []
     for r in rows:
         e = ev_by_key.get((r.facility_id, r.medicine_id))
-        series.append({
-            "facility": facility_ref(facs.get(r.facility_id)), "medicine": medicine_ref(meds.get(r.medicine_id)),
-            "demand_class": r.demand_class, "model": r.model, "mase": r.mase, "wape": r.wape,
-            "p90_coverage": r.p90_coverage, "beats_naive": r.beats_naive,
-            "pinball_mean": _num(e.details, "pinball_mean") if e else None,
-            "crps": e.crps if e else None, "fva_pct": e.fva_pct if e else None,
-        })
+        series.append(
+            {
+                "facility": facility_ref(facs.get(r.facility_id)),
+                "medicine": medicine_ref(meds.get(r.medicine_id)),
+                "demand_class": r.demand_class,
+                "model": r.model,
+                "mase": r.mase,
+                "wape": r.wape,
+                "p90_coverage": r.p90_coverage,
+                "beats_naive": r.beats_naive,
+                "pinball_mean": _num(e.details, "pinball_mean") if e else None,
+                "crps": e.crps if e else None,
+                "fva_pct": e.fva_pct if e else None,
+            }
+        )
 
     sig_rows = list(db.scalars(select(Signal).where(Signal.run_id == run_id).order_by(Signal.date.desc(), Signal.id)))
     if scope is not None:
-        sig_rows = [s for s in sig_rows if s.facility_id == scope
-                    or scope in {int(x) for x in (s.details or {}).get("facility_ids", [])}]
-    signals = [{
-        "kind": s.kind, "facility": facility_ref(facs.get(s.facility_id)) if s.facility_id else None,
-        "medicine": medicine_ref(meds.get(s.medicine_id)) if s.medicine_id else None,
-        "therapeutic_group": s.therapeutic_group, "date": s.date.isoformat(), "score": s.score,
-        "details": s.details or {},
-    } for s in sig_rows]
+        sig_rows = [
+            s
+            for s in sig_rows
+            if s.facility_id == scope or scope in {int(x) for x in (s.details or {}).get("facility_ids", [])}
+        ]
+    signals = [
+        {
+            "kind": s.kind,
+            "facility": facility_ref(facs.get(s.facility_id)) if s.facility_id else None,
+            "medicine": medicine_ref(meds.get(s.medicine_id)) if s.medicine_id else None,
+            "therapeutic_group": s.therapeutic_group,
+            "date": s.date.isoformat(),
+            "score": s.score,
+            "details": s.details or {},
+        }
+        for s in sig_rows
+    ]
     return {
         "run_id": run_id,
         "n_series": len(rows),
@@ -200,30 +244,46 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
 def _metrics_of(e: ForecastEval) -> dict[str, Any]:
     d = e.details or {}
     return {
-        "pinball_p10": e.pinball_p10, "pinball_p50": e.pinball_p50, "pinball_p90": e.pinball_p90,
-        "pinball_mean": d.get("pinball_mean"), "scaled_pinball": d.get("scaled_pinball"), "crps": e.crps,
-        "coverage_p10": e.coverage_p10, "coverage_p50": e.coverage_p50, "coverage_p90": e.coverage_p90,
-        "mase": d.get("mase"), "wape": d.get("wape"), "fva_pct": e.fva_pct, "naive_pinball": d.get("naive_pinball"),
+        "pinball_p10": e.pinball_p10,
+        "pinball_p50": e.pinball_p50,
+        "pinball_p90": e.pinball_p90,
+        "pinball_mean": d.get("pinball_mean"),
+        "scaled_pinball": d.get("scaled_pinball"),
+        "crps": e.crps,
+        "coverage_p10": e.coverage_p10,
+        "coverage_p50": e.coverage_p50,
+        "coverage_p90": e.coverage_p90,
+        "mase": d.get("mase"),
+        "wape": d.get("wape"),
+        "fva_pct": e.fva_pct,
+        "naive_pinball": d.get("naive_pinball"),
     }
 
 
 def _row_out(e: ForecastEval, fac: Facility | None, med: Medicine | None) -> dict[str, Any]:
     d = e.details or {}
     return {
-        "facility": facility_ref(fac), "medicine": medicine_ref(med), "run_id": e.run_id,
-        "demand_class": d.get("demand_class"), "selected_model": e.selected_model,
+        "facility": facility_ref(fac),
+        "medicine": medicine_ref(med),
+        "run_id": e.run_id,
+        "demand_class": d.get("demand_class"),
+        "selected_model": e.selected_model,
         "selected_model_name": MODEL_NAMES.get(e.selected_model, e.selected_model),
         "metrics": _metrics_of(e),
-        "before_calibration": d.get("before"), "mid_coverage": d.get("mid_coverage"),
-        "best_unconstrained": d.get("best_unconstrained"), "nested_scaled_pinball": d.get("nested_scaled_pinball"),
+        "before_calibration": d.get("before"),
+        "mid_coverage": d.get("mid_coverage"),
+        "best_unconstrained": d.get("best_unconstrained"),
+        "nested_scaled_pinball": d.get("nested_scaled_pinball"),
         "dm_vs_naive": d.get("dm_vs_naive"),
-        "band_offsets": d.get("band_offsets"), "candidates": e.candidates or [],
+        "band_offsets": d.get("band_offsets"),
+        "candidates": e.candidates or [],
     }
 
 
 @router.get("/backtest/{facility_id}/{medicine_id}")
-def backtest(facility_id: IdPath, medicine_id: IdPath, user: User = Depends(get_current_user),
-             db: Session = Depends(get_db)) -> dict[str, Any]:
+def backtest(
+    facility_id: IdPath, medicine_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
     """Backtest folds of one series (404 if unknown or not backtested; pharmacists: 403 for another facility)."""
     scoped_facility(user, facility_id)
     fac = db.get(Facility, facility_id)
@@ -239,11 +299,21 @@ def backtest(facility_id: IdPath, medicine_id: IdPath, user: User = Depends(get_
     for f in d.get("folds", []):
         start = date.fromisoformat(f["origin"])
         n = len(f.get("actual", []))
-        folds.append({"origin": f["origin"], "dates": [(start + timedelta(days=k)).isoformat() for k in range(n)],
-                      "actual": f["actual"], "p10": f["p10"], "p50": f["p50"], "p90": f["p90"], "naive": f["naive"]})
+        folds.append(
+            {
+                "origin": f["origin"],
+                "dates": [(start + timedelta(days=k)).isoformat() for k in range(n)],
+                "actual": f["actual"],
+                "p10": f["p10"],
+                "p50": f["p50"],
+                "p90": f["p90"],
+                "naive": f["naive"],
+            }
+        )
     out = _row_out(e, fac, med)
-    out.update(folds=folds, horizon_days=d.get("h"), n_points=d.get("n_points"),
-               calibration_class=d.get("calibration_class"))
+    out.update(
+        folds=folds, horizon_days=d.get("h"), n_points=d.get("n_points"), calibration_class=d.get("calibration_class")
+    )
     return out
 
 
@@ -269,5 +339,8 @@ def eval_rows(
     total = int(db.scalar(select(func.count()).select_from(q.subquery())) or 0)
     rows = list(db.scalars(q.order_by(ForecastEval.facility_id, ForecastEval.medicine_id).limit(limit)))
     facs, meds = load_refs(db)
-    return {"run_id": run_id, "total": total,
-            "items": [_row_out(e, facs.get(e.facility_id), meds.get(e.medicine_id)) for e in rows]}
+    return {
+        "run_id": run_id,
+        "total": total,
+        "items": [_row_out(e, facs.get(e.facility_id), meds.get(e.medicine_id)) for e in rows],
+    }

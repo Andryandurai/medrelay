@@ -23,6 +23,7 @@ DISTRICT_NAME = "Kaveri Valley District (simulated)"
 @dataclass(frozen=True)
 class FacilitySpec:
     """One simulated facility: code, fictional name, type, block, coordinates, cold chain and capacity."""
+
     code: str
     name: str
     type: str
@@ -36,32 +37,126 @@ class FacilitySpec:
 
 
 FACILITY_SPECS: tuple[FacilitySpec, ...] = (
-    FacilitySpec("WH-01", "Kaveri Valley District Drug Warehouse", "WAREHOUSE", None, "Jasmine Hill",
-                 11.120, 78.975, True, 250_000, 0.0),
-    FacilitySpec("DH-01", "Jasmine Hill District HQ Hospital", "DISTRICT_HOSPITAL", "A", "Jasmine Hill",
-                 11.150, 79.020, True, 60_000, 1.0),
-    FacilitySpec("CHC-01", "Kingfisher Bend Community Health Centre", "CHC", "B", "Kingfisher Bend",
-                 11.250, 79.100, True, 25_000, 1.0),
-    FacilitySpec("CHC-02", "Peacock Ridge Community Health Centre", "CHC", None, "Peacock Ridge",
-                 11.320, 78.840, True, 25_000, 1.15),
-    FacilitySpec("CHC-03", "Silver Stream Community Health Centre", "CHC", None, "Silver Stream",
-                 10.970, 78.800, True, 25_000, 0.9),
-    FacilitySpec("PHC-01", "Lotus Pond Primary Health Centre", "PHC", "C", "Kingfisher Bend",
-                 11.060, 79.120, False, 8_000, 1.0),
-    FacilitySpec("PHC-02", "Mynah Grove Primary Health Centre", "PHC", None, "Jasmine Hill",
-                 11.190, 78.930, True, 8_000, 1.1),
-    FacilitySpec("PHC-03", "Marigold Fields Primary Health Centre", "PHC", None, "Peacock Ridge",
-                 11.360, 78.950, False, 8_000, 0.75),
-    FacilitySpec("PHC-04", "Hornbill Ford Primary Health Centre", "PHC", None, "Silver Stream",
-                 10.930, 78.920, False, 8_000, 0.85),
-    FacilitySpec("PHC-05", "Lily Creek Primary Health Centre", "PHC", None, "Peacock Ridge",
-                 11.280, 78.760, False, 8_000, 0.6),
-    FacilitySpec("PHC-06", "Sunbird Meadow Primary Health Centre", "PHC", None, "Silver Stream",
-                 11.020, 78.740, False, 8_000, 0.7),
-    FacilitySpec("PHC-07", "Hibiscus Lane Primary Health Centre", "PHC", None, "Kingfisher Bend",
-                 11.300, 79.220, True, 8_000, 1.25),
-    FacilitySpec("PHC-08", "Heron Banks Primary Health Centre", "PHC", None, "Jasmine Hill",
-                 10.950, 79.200, False, 8_000, 0.95),
+    FacilitySpec(
+        "WH-01",
+        "Kaveri Valley District Drug Warehouse",
+        "WAREHOUSE",
+        None,
+        "Jasmine Hill",
+        11.120,
+        78.975,
+        True,
+        250_000,
+        0.0,
+    ),
+    FacilitySpec(
+        "DH-01",
+        "Jasmine Hill District HQ Hospital",
+        "DISTRICT_HOSPITAL",
+        "A",
+        "Jasmine Hill",
+        11.150,
+        79.020,
+        True,
+        60_000,
+        1.0,
+    ),
+    FacilitySpec(
+        "CHC-01",
+        "Kingfisher Bend Community Health Centre",
+        "CHC",
+        "B",
+        "Kingfisher Bend",
+        11.250,
+        79.100,
+        True,
+        25_000,
+        1.0,
+    ),
+    FacilitySpec(
+        "CHC-02",
+        "Peacock Ridge Community Health Centre",
+        "CHC",
+        None,
+        "Peacock Ridge",
+        11.320,
+        78.840,
+        True,
+        25_000,
+        1.15,
+    ),
+    FacilitySpec(
+        "CHC-03",
+        "Silver Stream Community Health Centre",
+        "CHC",
+        None,
+        "Silver Stream",
+        10.970,
+        78.800,
+        True,
+        25_000,
+        0.9,
+    ),
+    FacilitySpec(
+        "PHC-01", "Lotus Pond Primary Health Centre", "PHC", "C", "Kingfisher Bend", 11.060, 79.120, False, 8_000, 1.0
+    ),
+    FacilitySpec(
+        "PHC-02", "Mynah Grove Primary Health Centre", "PHC", None, "Jasmine Hill", 11.190, 78.930, True, 8_000, 1.1
+    ),
+    FacilitySpec(
+        "PHC-03",
+        "Marigold Fields Primary Health Centre",
+        "PHC",
+        None,
+        "Peacock Ridge",
+        11.360,
+        78.950,
+        False,
+        8_000,
+        0.75,
+    ),
+    FacilitySpec(
+        "PHC-04",
+        "Hornbill Ford Primary Health Centre",
+        "PHC",
+        None,
+        "Silver Stream",
+        10.930,
+        78.920,
+        False,
+        8_000,
+        0.85,
+    ),
+    FacilitySpec(
+        "PHC-05", "Lily Creek Primary Health Centre", "PHC", None, "Peacock Ridge", 11.280, 78.760, False, 8_000, 0.6
+    ),
+    FacilitySpec(
+        "PHC-06",
+        "Sunbird Meadow Primary Health Centre",
+        "PHC",
+        None,
+        "Silver Stream",
+        11.020,
+        78.740,
+        False,
+        8_000,
+        0.7,
+    ),
+    FacilitySpec(
+        "PHC-07",
+        "Hibiscus Lane Primary Health Centre",
+        "PHC",
+        None,
+        "Kingfisher Bend",
+        11.300,
+        79.220,
+        True,
+        8_000,
+        1.25,
+    ),
+    FacilitySpec(
+        "PHC-08", "Heron Banks Primary Health Centre", "PHC", None, "Jasmine Hill", 10.950, 79.200, False, 8_000, 0.95
+    ),
 )
 
 SPEC_BY_CODE: dict[str, FacilitySpec] = {s.code: s for s in FACILITY_SPECS}
@@ -84,8 +179,12 @@ def route_cold_chain_ok(receiver: Facility | None, available: bool, minutes: flo
     """A cold-chain transfer is possible on this (directed) route: the road is open, the trip fits the
     cold-box limit and the RECEIVING facility has working cold-chain storage. The sender's own fridge is
     not required, so stock can still be evacuated from a facility whose fridge failed."""
-    return bool(receiver is not None and facility_cold_chain_ok(receiver) and available
-                and minutes <= params.max_cold_chain_hours * 60)
+    return bool(
+        receiver is not None
+        and facility_cold_chain_ok(receiver)
+        and available
+        and minutes <= params.max_cold_chain_hours * 60
+    )
 
 
 def route_metrics(a: Facility, b: Facility, params: EngineParams) -> tuple[float, float, float]:
@@ -101,9 +200,17 @@ def build_network(session: Session, today: date, params: EngineParams) -> dict[s
     facs: dict[str, Facility] = {}
     for spec in FACILITY_SPECS:
         f = Facility(
-            code=spec.code, name=spec.name, type=spec.type, scenario_label=spec.label, block=spec.block,
-            lat=spec.lat, lon=spec.lon, has_cold_chain=spec.cold_chain, storage_capacity=spec.capacity,
-            last_data_update=today, fridge_online=True,
+            code=spec.code,
+            name=spec.name,
+            type=spec.type,
+            scenario_label=spec.label,
+            block=spec.block,
+            lat=spec.lat,
+            lon=spec.lon,
+            has_cold_chain=spec.cold_chain,
+            storage_capacity=spec.capacity,
+            last_data_update=today,
+            fridge_online=True,
         )
         session.add(f)
         facs[spec.code] = f
@@ -116,23 +223,39 @@ def build_network(session: Session, today: date, params: EngineParams) -> dict[s
                 continue
             km, minutes, cost = route_metrics(a, b, params)
             cc_ok = route_cold_chain_ok(b, True, minutes, params)
-            rows.append({
-                "from_facility_id": a.id, "to_facility_id": b.id, "distance_km": km,
-                "base_travel_minutes": minutes, "travel_minutes": minutes, "cold_chain_ok": cc_ok,
-                "cost_per_trip_inr": cost, "available": True,
-            })
+            rows.append(
+                {
+                    "from_facility_id": a.id,
+                    "to_facility_id": b.id,
+                    "distance_km": km,
+                    "base_travel_minutes": minutes,
+                    "travel_minutes": minutes,
+                    "cold_chain_ok": cc_ok,
+                    "cost_per_trip_inr": cost,
+                    "available": True,
+                }
+            )
     session.execute(insert(Route), rows)
 
-    session.execute(insert(Vehicle), [
-        {"code": code, "base_facility_id": facs[base].id, "cold_chain": cc, "capacity_units": cap}
-        for code, base, cc, cap in VEHICLE_SPECS
-    ])
+    session.execute(
+        insert(Vehicle),
+        [
+            {"code": code, "base_facility_id": facs[base].id, "cold_chain": cc, "capacity_units": cap}
+            for code, base, cc, cap in VEHICLE_SPECS
+        ],
+    )
     session.flush()
     return facs
 
 
-def refresh_route_state(session: Session, params: EngineParams, *, flooded_closed: set[tuple[int, int]] | None = None,
-                        flooded_slow: set[tuple[int, int]] | None = None, slow_factor: float = 3.0) -> None:
+def refresh_route_state(
+    session: Session,
+    params: EngineParams,
+    *,
+    flooded_closed: set[tuple[int, int]] | None = None,
+    flooded_slow: set[tuple[int, int]] | None = None,
+    slow_factor: float = 3.0,
+) -> None:
     """Recompute route travel time / availability / cold-chain flag from base values + scenario state."""
     closed = flooded_closed or set()
     slow = flooded_slow or set()

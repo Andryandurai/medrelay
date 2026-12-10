@@ -42,8 +42,9 @@ def built_spa(tmp_path: Path) -> Path:
     return dist
 
 
-def test_spa_fallback_serves_files_and_never_escapes_the_build(built_spa: Path, app_client: TestClient,
-                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+def test_spa_fallback_serves_files_and_never_escapes_the_build(
+    built_spa: Path, app_client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
     with spa_client(built_spa, monkeypatch, app_client) as c:
         assert "MedRelay SPA" in c.get("/").text
         assert "MedRelay SPA" in c.get("/studio/proposals/4").text  # client-side route -> index.html
@@ -61,8 +62,9 @@ def test_spa_without_build_explains_how_to_start(monkeypatch: pytest.MonkeyPatch
     assert r.status_code == 404 and "Frontend not built" in r.json()["detail"]
 
 
-def test_health_degrades_instead_of_failing(monkeypatch: pytest.MonkeyPatch, app_client: TestClient,
-                                            fresh_db: Path) -> None:
+def test_health_degrades_instead_of_failing(
+    monkeypatch: pytest.MonkeyPatch, app_client: TestClient, fresh_db: Path
+) -> None:
     ok = app_client.get(f"{API}/health").json()
     assert ok["status"] == "ok" and ok["sim_date"] == "2026-12-09" and not ok["routers_failed"]
 
@@ -88,7 +90,8 @@ def test_seed_cli_without_engines(tmp_path: Path, capsys: pytest.CaptureFixture[
 
 
 def test_reset_database_copies_seed_and_falls_back_when_in_place_restore_fails(
-        params_seed: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    params_seed: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     work = tmp_path / "missing" / "work.db"
     with use_database(work, params_seed):
         assert dbs.reset_database() is True and work.exists()  # no working DB yet -> plain copy

@@ -58,13 +58,28 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
     run_id = state.latest_run_id
     scope = facility_scope(user)
     k = district_kpis(db, run_id, scope)
-    kpis = {key: k[key] for key in ("facilities_at_risk", "critical_medicines", "expiry_value_30d_inr",
-                                    "pending_approvals", "units_at_risk_30d", "in_transit")}
+    kpis = {
+        key: k[key]
+        for key in (
+            "facilities_at_risk",
+            "critical_medicines",
+            "expiry_value_30d_inr",
+            "pending_approvals",
+            "units_at_risk_30d",
+            "in_transit",
+        )
+    }
     activity: list[dict[str, Any]] = []
     for r in db.scalars(select(EngineRun).order_by(EngineRun.started_at.desc()).limit(ACTIVITY_RUNS)):
         ts = r.finished_at or r.started_at
-        activity.append({"ts": ts.isoformat() if ts else None, "sim_date": r.sim_date.isoformat(),
-                         "kind": "ENGINE", "text": _run_text(r)})
+        activity.append(
+            {
+                "ts": ts.isoformat() if ts else None,
+                "sim_date": r.sim_date.isoformat(),
+                "kind": "ENGINE",
+                "text": _run_text(r),
+            }
+        )
     aq = select(AuditLog).order_by(AuditLog.ts.desc(), AuditLog.id.desc()).limit(ACTIVITY_AUDIT)
     if scope is not None:
         aq = aq.where(AuditLog.user_id == user.id)
@@ -72,9 +87,18 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
     ids = {a.user_id for a in audits if a.user_id}
     names = {u.id: u.name for u in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
     for a in audits:
-        activity.append({"ts": a.ts.isoformat() if a.ts else None,
-                         "sim_date": a.sim_date.isoformat() if a.sim_date else None,
-                         "kind": "AUDIT", "text": _audit_text(a, names)})
+        activity.append(
+            {
+                "ts": a.ts.isoformat() if a.ts else None,
+                "sim_date": a.sim_date.isoformat() if a.sim_date else None,
+                "kind": "AUDIT",
+                "text": _audit_text(a, names),
+            }
+        )
     activity.sort(key=lambda x: x["ts"] or "", reverse=True)
-    return {"sim_date": state.current_sim_date.isoformat(), "run_id": run_id, "kpis": kpis,
-            "activity": activity[:ACTIVITY_MAX]}
+    return {
+        "sim_date": state.current_sim_date.isoformat(),
+        "run_id": run_id,
+        "kpis": kpis,
+        "activity": activity[:ACTIVITY_MAX],
+    }

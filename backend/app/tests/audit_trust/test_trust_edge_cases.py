@@ -25,8 +25,16 @@ from app.tests.conftest import login
 
 
 def _lot_ids(s: Session, b: Batch) -> list[int]:
-    return list(s.scalars(select(Batch.id).where(Batch.facility_id == b.facility_id, Batch.medicine_id == b.medicine_id,
-                                                 Batch.lot_no == b.lot_no, Batch.expiry_date == b.expiry_date)))
+    return list(
+        s.scalars(
+            select(Batch.id).where(
+                Batch.facility_id == b.facility_id,
+                Batch.medicine_id == b.medicine_id,
+                Batch.lot_no == b.lot_no,
+                Batch.expiry_date == b.expiry_date,
+            )
+        )
+    )
 
 
 def _lot_total(s: Session, ids: list[int]) -> int:
@@ -35,8 +43,14 @@ def _lot_total(s: Session, ids: list[int]) -> int:
 
 
 def _book_at(s: Session, ids: list[int], day) -> int:
-    return int(s.scalar(select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
-        StockLedger.batch_id.in_(ids), StockLedger.sim_date <= day)) or 0)
+    return int(
+        s.scalar(
+            select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
+                StockLedger.batch_id.in_(ids), StockLedger.sim_date <= day
+            )
+        )
+        or 0
+    )
 
 
 def _apply(c: TestClient, upload_id: int, h: dict[str, str]) -> dict:  # type: ignore[type-arg]
@@ -126,8 +140,11 @@ def test_racing_second_apply_is_refused(tclient: TestClient, tdb: Session, trust
     finally:
         racer.close()
     assert _lot_total(tdb, ids) == total + 6
-    n_apply = tdb.scalar(select(func.count()).select_from(AuditLog).where(
-        AuditLog.action == "upload.apply", AuditLog.entity_id == str(up["id"])))
+    n_apply = tdb.scalar(
+        select(func.count())
+        .select_from(AuditLog)
+        .where(AuditLog.action == "upload.apply", AuditLog.entity_id == str(up["id"]))
+    )
     assert n_apply == 1
 
 
@@ -142,8 +159,9 @@ def _csv(rows: list[list[str]]) -> str:
     return buf.getvalue()
 
 
-@pytest.mark.parametrize("lot", ['=HYPERLINK("http://evil","x")', "+1+cmd|' /C calc'!A0", "@SUM(A1:A9)", "-2+3",
-                                 "L" * 33])
+@pytest.mark.parametrize(
+    "lot", ['=HYPERLINK("http://evil","x")', "+1+cmd|' /C calc'!A0", "@SUM(A1:A9)", "-2+3", "L" * 33]
+)
 def test_formula_or_overlong_lot_numbers_are_rejected(tclient: TestClient, tdb: Session, lot: str) -> None:
     """Defect: a lot starting with = + - @ was stored as a new batch and then served back inside the CSV
     template (spreadsheet formula injection); a lot longer than 32 characters was truncated on apply, so the
@@ -186,9 +204,11 @@ def test_trace_does_not_leak_the_counterparty_inventory_to_a_pharmacist(tclient:
     """Defect: a pharmacist party to a proposal saw the OTHER facility's batches, lot numbers, consumption
     history and stock through /trace, which /inventory and /models refuse them."""
     own = tdb.scalars(select(User).where(User.email == "pharmacist.a@medrelay.demo")).one().facility_id
-    prop = tdb.scalars(select(TransferProposal).where(
-        (TransferProposal.from_facility_id == own) | (TransferProposal.to_facility_id == own))
-        .order_by(TransferProposal.id)).first()
+    prop = tdb.scalars(
+        select(TransferProposal)
+        .where((TransferProposal.from_facility_id == own) | (TransferProposal.to_facility_id == own))
+        .order_by(TransferProposal.id)
+    ).first()
     assert prop is not None
     hp = login(tclient, "pharmacist.a@medrelay.demo")
     body = tclient.get(f"/api/v1/trace/proposal/{prop.id}", headers=hp).json()

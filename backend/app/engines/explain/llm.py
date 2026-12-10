@@ -23,8 +23,16 @@ PROMPT_VERSION = "v1_rewrite"
 PROMPT_PATH = Path(__file__).resolve().parent / "prompts" / f"{PROMPT_VERSION}.txt"
 TIMEOUT_S = 8.0
 LANG_NAMES = {"en": "English", "ta": "Tamil", "hi": "Hindi"}
-_PRIVATE_KEYS = {"user", "user_id", "user_name", "email", "created_by", "approved_by", "created_by_name",
-                 "approved_by_name"}
+_PRIVATE_KEYS = {
+    "user",
+    "user_id",
+    "user_name",
+    "email",
+    "created_by",
+    "approved_by",
+    "created_by_name",
+    "approved_by_name",
+}
 
 _pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="medrelay-llm")
 
@@ -46,8 +54,11 @@ def build_prompt(text: str, facts: dict[str, Any], lang: str) -> str:
     """Rewrite prompt: the template text and the facts (private keys removed, at most 6,000 characters)."""
     tmpl = PROMPT_PATH.read_text(encoding="utf-8")
     facts_json = json.dumps(_strip_private(facts), ensure_ascii=False, default=str)[:6000]
-    return (tmpl.replace("{language}", LANG_NAMES.get(lang, "English"))
-            .replace("{facts}", facts_json).replace("{text}", text))
+    return (
+        tmpl.replace("{language}", LANG_NAMES.get(lang, "English"))
+        .replace("{facts}", facts_json)
+        .replace("{text}", text)
+    )
 
 
 def call_llm(prompt: str) -> str | None:
@@ -59,8 +70,7 @@ def call_llm(prompt: str) -> str | None:
     from google.genai import types
 
     # HTTP-level timeout too, so a hung request does not keep a pool thread busy forever.
-    client = genai.Client(api_key=s.gemini_api_key,
-                          http_options=types.HttpOptions(timeout=int(TIMEOUT_S * 1000)))
+    client = genai.Client(api_key=s.gemini_api_key, http_options=types.HttpOptions(timeout=int(TIMEOUT_S * 1000)))
     resp = client.models.generate_content(model=s.gemini_model, contents=prompt)
     return (getattr(resp, "text", None) or "").strip() or None
 

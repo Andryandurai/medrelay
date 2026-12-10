@@ -41,11 +41,13 @@ def test_pharmacist_aggregates_equal_own_facility_rows_only(client: TestClient, 
         for f in client.get(f"/api/v1/models/backtest/{a.id}/{i['medicine']['id']}", headers=h).json()["folds"]:
             for j, (y, hi) in enumerate(zip(f["actual"], f["p90"], strict=True)):
                 hits.setdefault(j + 1, []).append(int(y <= hi + 1e-9))
-    assert [x["p90"] for x in m["calibration"]["by_lead"]] == [round(sum(v) / len(v), 4) for _, v in
-                                                                sorted(hits.items())]
+    assert [x["p90"] for x in m["calibration"]["by_lead"]] == [
+        round(sum(v) / len(v), 4) for _, v in sorted(hits.items())
+    ]
     assert all(len(v) == 4 * len(live) for v in hits.values())
     # a medicine filter without facility_id stays pinned to the pharmacist's facility
     one = client.get(f"/api/v1/models/eval?medicine_id={med.id}", headers=h).json()
     assert one["total"] == 1 and one["items"][0]["facility"]["id"] == a.id
-    assert client.get(f"/api/v1/models/eval?facility_id={net['B'].id}&medicine_id={med.id}",
-                      headers=h).status_code == 403
+    assert (
+        client.get(f"/api/v1/models/eval?facility_id={net['B'].id}&medicine_id={med.id}", headers=h).status_code == 403
+    )

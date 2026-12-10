@@ -95,8 +95,9 @@ def test_eleventh_failed_attempt_gets_429_with_retry_after(client: TestClient, u
     assert blocked.status_code == 429 and "Retry-After" in blocked.headers
 
 
-def test_per_email_limit_holds_across_client_ips(client: TestClient, users: dict[str, User],
-                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+def test_per_email_limit_holds_across_client_ips(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(get_settings(), "forwarded_for_hops", 1)  # each request "from" a different IP
     email = users["real"].email
     for i in range(get_settings().login_max_failures):
@@ -104,8 +105,9 @@ def test_per_email_limit_holds_across_client_ips(client: TestClient, users: dict
     assert _post(client, email, "guess", ip="198.51.100.7").status_code == 429
 
 
-def test_per_ip_limit_holds_across_emails(client: TestClient, users: dict[str, User],
-                                          monkeypatch: pytest.MonkeyPatch) -> None:
+def test_per_ip_limit_holds_across_emails(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(get_settings(), "forwarded_for_hops", 1)
     for i in range(get_settings().login_max_failures):
         assert _post(client, f"nobody{i}@medrelay.test", "guess", ip="192.0.2.50").status_code == 401

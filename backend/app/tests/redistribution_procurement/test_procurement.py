@@ -15,23 +15,47 @@ from app.tests.redistribution_procurement import scenario
 
 
 def _qty(session, sc, fac, med) -> int:
-    s = session.scalars(select(PurchaseSuggestion).where(
-        PurchaseSuggestion.run_id == scenario.RUN, PurchaseSuggestion.facility_id == sc.fac[fac].id,
-        PurchaseSuggestion.medicine_id == sc.med[med].id)).first()
+    s = session.scalars(
+        select(PurchaseSuggestion).where(
+            PurchaseSuggestion.run_id == scenario.RUN,
+            PurchaseSuggestion.facility_id == sc.fac[fac].id,
+            PurchaseSuggestion.medicine_id == sc.med[med].id,
+        )
+    ).first()
     return int(s.qty) if s is not None else 0
 
 
 def test_policy_maths() -> None:
-    pol = proc.policy(mean_daily=2.0, sd_daily=1.0, lead_days=7, review_days=7, z=1.65, on_hand=10, incoming=0,
-                      committed_out=0, transfer_in=0, pack_size=10)
+    pol = proc.policy(
+        mean_daily=2.0,
+        sd_daily=1.0,
+        lead_days=7,
+        review_days=7,
+        z=1.65,
+        on_hand=10,
+        incoming=0,
+        committed_out=0,
+        transfer_in=0,
+        pack_size=10,
+    )
     ss = 1.65 * 1.0 * math.sqrt(7)
     assert pol.safety_stock == pytest.approx(ss, abs=0.01)
     assert pol.reorder_point == pytest.approx(14 + ss, abs=0.01)
     assert pol.max_level == pytest.approx(28 + ss, abs=0.01)
     assert pol.projected_position == pytest.approx(10 - 14)
     assert pol.qty % 10 == 0 and pol.qty >= 28 + ss + 4 and pol.packs == pol.qty // 10
-    none = proc.policy(mean_daily=2.0, sd_daily=1.0, lead_days=7, review_days=7, z=1.65, on_hand=100, incoming=0,
-                       committed_out=0, transfer_in=0, pack_size=10)
+    none = proc.policy(
+        mean_daily=2.0,
+        sd_daily=1.0,
+        lead_days=7,
+        review_days=7,
+        z=1.65,
+        on_hand=100,
+        incoming=0,
+        committed_out=0,
+        transfer_in=0,
+        pack_size=10,
+    )
     assert none.qty == 0
 
 
@@ -55,8 +79,11 @@ def test_transfer_cover_recorded(db_session) -> None:
     ctx.params.facility_lead_time_days = 14.0  # longer lead time: a need remains after the transfers
     rd.run_step(ctx)
     proc.run_step(ctx)
-    s = db_session.scalars(select(PurchaseSuggestion).where(PurchaseSuggestion.facility_id == sc.fac["A"].id,
-                                                            PurchaseSuggestion.medicine_id == sc.med["X"].id)).one()
+    s = db_session.scalars(
+        select(PurchaseSuggestion).where(
+            PurchaseSuggestion.facility_id == sc.fac["A"].id, PurchaseSuggestion.medicine_id == sc.med["X"].id
+        )
+    ).one()
     assert s.transfer_covered_qty > 0
     assert s.qty % sc.med["X"].pack_size == 0
 
@@ -91,8 +118,11 @@ def test_create_po(db_session) -> None:
     assert po.po_number == "PO-20261209-001" and po.status == "DRAFT"
     assert po.total_inr == pytest.approx(items[0].value_inr + items[1].value_inr)
     assert len(po.lines) == 2 and items[0].status == "IN_PO"
-    ships = list(db_session.scalars(select(IncomingShipment).where(IncomingShipment.source == "PO",
-                                                                   IncomingShipment.ref_id == po.id)))
+    ships = list(
+        db_session.scalars(
+            select(IncomingShipment).where(IncomingShipment.source == "PO", IncomingShipment.ref_id == po.id)
+        )
+    )
     assert len(ships) == 2 and all(s.expected_date == scenario.SIM + timedelta(days=7) for s in ships)
     assert db_session.scalars(select(AuditLog).where(AuditLog.action == "po.create")).first() is not None
     with pytest.raises(proc.ProcurementError):

@@ -51,16 +51,25 @@ def list_issues(
         if bad:
             raise HTTPException(422, f"Unknown severity: {', '.join(bad)}")
     facs, meds = load_refs(db)
-    rows = [i for i in _issues(db, run_id, fid)
-            if (wanted is None or i.severity in wanted) and (kind is None or i.kind == kind.upper())]
+    rows = [
+        i
+        for i in _issues(db, run_id, fid)
+        if (wanted is None or i.severity in wanted) and (kind is None or i.kind == kind.upper())
+    ]
     rows.sort(key=lambda i: (SEV_ORDER.get(i.severity, 9), i.kind, i.facility_id or 0, i.id))
-    return [{
-        "id": i.id, "run_id": i.run_id, "kind": i.kind, "severity": i.severity,
-        "date": i.date.isoformat() if i.date else None,
-        "facility": facility_ref(facs.get(i.facility_id)) if i.facility_id is not None else None,
-        "medicine": medicine_ref(meds.get(i.medicine_id)) if i.medicine_id is not None else None,
-        "details": i.details or {},
-    } for i in rows[:limit]]
+    return [
+        {
+            "id": i.id,
+            "run_id": i.run_id,
+            "kind": i.kind,
+            "severity": i.severity,
+            "date": i.date.isoformat() if i.date else None,
+            "facility": facility_ref(facs.get(i.facility_id)) if i.facility_id is not None else None,
+            "medicine": medicine_ref(meds.get(i.medicine_id)) if i.medicine_id is not None else None,
+            "details": i.details or {},
+        }
+        for i in rows[:limit]
+    ]
 
 
 @router.get("/summary")
@@ -68,10 +77,18 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
     """Data trust score per facility from the latest run's issues (facility-scoped)."""
     scope = facility_scope(user)
     run_id = latest_run_id(db)
-    out: dict[str, Any] = {"run_id": run_id, "total": 0, "by_kind": {}, "by_severity": {}, "facilities": [],
-                           "trust_formula": (f"100 - sum over issue kinds of min({KIND_CAP:g}, sum of severity weights "
-                                             f"HIGH {SEVERITY_WEIGHT['HIGH']:g} / MEDIUM {SEVERITY_WEIGHT['MEDIUM']:g}"
-                                             f" / LOW {SEVERITY_WEIGHT['LOW']:g}); floored at 0")}
+    out: dict[str, Any] = {
+        "run_id": run_id,
+        "total": 0,
+        "by_kind": {},
+        "by_severity": {},
+        "facilities": [],
+        "trust_formula": (
+            f"100 - sum over issue kinds of min({KIND_CAP:g}, sum of severity weights "
+            f"HIGH {SEVERITY_WEIGHT['HIGH']:g} / MEDIUM {SEVERITY_WEIGHT['MEDIUM']:g}"
+            f" / LOW {SEVERITY_WEIGHT['LOW']:g}); floored at 0"
+        ),
+    }
     if run_id is None:
         return out
     rows = _issues(db, run_id, scope)
@@ -84,9 +101,13 @@ def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db
     out["total"] = len(rows)
     for f in facs:
         mine = [i for i in rows if i.facility_id == f.id]
-        out["facilities"].append({
-            "facility": facility_ref(f), "trust_score": scores.get(f.id, 100.0), "issues": len(mine),
-            "by_severity": {s: sum(1 for i in mine if i.severity == s) for s in SEVERITIES},
-        })
+        out["facilities"].append(
+            {
+                "facility": facility_ref(f),
+                "trust_score": scores.get(f.id, 100.0),
+                "issues": len(mine),
+                "by_severity": {s: sum(1 for i in mine if i.severity == s) for s in SEVERITIES},
+            }
+        )
     out["facilities"].sort(key=lambda x: (x["trust_score"], x["facility"]["id"]))
     return out

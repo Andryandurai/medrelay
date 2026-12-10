@@ -54,10 +54,12 @@ LABEL = "What-if on simulated data (stock planning support, not a prediction and
 TARGET_P14 = 0.05  # target used by units_for_target: P(stockout within 14 days) <= 5%
 TARGET_DAYS = 14
 MAX_DELTA = 1_000_000
-METHOD = ("Risk-engine Monte Carlo re-run for one series: baseline and scenario share the same demand paths "
-          "(common random numbers, the risk step's RNG key), so every delta is a paired difference; "
-          "demand_mult scales each path with unbiased stochastic rounding floor(m x D + U) (U shared by every "
-          "multiplier), stock changes are applied FEFO / as a non-expiring lot.")
+METHOD = (
+    "Risk-engine Monte Carlo re-run for one series: baseline and scenario share the same demand paths "
+    "(common random numbers, the risk step's RNG key), so every delta is a paired difference; "
+    "demand_mult scales each path with unbiased stochastic rounding floor(m x D + U) (U shared by every "
+    "multiplier), stock changes are applied FEFO / as a non-expiring lot."
+)
 
 
 @dataclass
@@ -121,8 +123,9 @@ def scale_paths(paths: np.ndarray, mult: float, u: np.ndarray | float = 0.5) -> 
     return np.floor(np.asarray(paths, dtype=float) * float(mult) + u)
 
 
-def evaluate(paths: np.ndarray, mean: np.ndarray, batches: list[tuple[int, float]], incoming: np.ndarray,
-             lead_time: float) -> dict[str, Any]:
+def evaluate(
+    paths: np.ndarray, mean: np.ndarray, batches: list[tuple[int, float]], incoming: np.ndarray, lead_time: float
+) -> dict[str, Any]:
     """The risk engine's per-series numbers (same formulas as app.engines.risk.assess) for given demand paths."""
     H = int(mean.size)
     stockout, level = risk.simulate_stock(paths, batches, incoming)
@@ -134,18 +137,29 @@ def evaluate(paths: np.ndarray, mean: np.ndarray, batches: list[tuple[int, float
     inc_lt = float(incoming[: min(int(math.floor(lead_time)) + 1, H)].sum())
     p7, p14, p30 = (float(np.mean(stockout < d)) for d in (7, 14, 30))
     return {
-        "on_hand": on_hand, "incoming_qty": float(np.sum(incoming)), "daily_p50": daily,
-        "days_of_cover": (on_hand / daily) if daily > 0 else None, "lead_time_days": float(lead_time),
-        "p7": p7, "p14": p14, "p30": p30,
-        "days_p10": risk._quantile_day(stockout, 0.10), "days_p50": risk._quantile_day(stockout, 0.50),
+        "on_hand": on_hand,
+        "incoming_qty": float(np.sum(incoming)),
+        "daily_p50": daily,
+        "days_of_cover": (on_hand / daily) if daily > 0 else None,
+        "lead_time_days": float(lead_time),
+        "p7": p7,
+        "p14": p14,
+        "p30": p30,
+        "days_p10": risk._quantile_day(stockout, 0.10),
+        "days_p50": risk._quantile_day(stockout, 0.50),
         "days_p90": risk._quantile_day(stockout, 0.90),
         "level": risk.risk_level(p7, p14, p30, on_hand, inc_lt, demand_lt),
         "projected": np.percentile(level, [10, 50, 90], axis=0),
     }
 
 
-def units_for_target(paths: np.ndarray, batches: list[tuple[int, float]], incoming: np.ndarray,
-                     days: int = TARGET_DAYS, target: float = TARGET_P14) -> int:
+def units_for_target(
+    paths: np.ndarray,
+    batches: list[tuple[int, float]],
+    incoming: np.ndarray,
+    days: int = TARGET_DAYS,
+    target: float = TARGET_P14,
+) -> int:
     """Smallest extra non-expiring stock x with P(stockout within `days`) <= target on these paths (bisection;
     valid because adding stock never makes a path stock out earlier)."""
     d = min(int(days), paths.shape[1])
@@ -174,19 +188,29 @@ def _row(r: dict[str, Any], sim_date: date, dates: list[date], ved: str) -> dict
     days_p50 = r["days_p50"]
     proj = r["projected"]
     return {
-        "on_hand": int(round(r["on_hand"])), "incoming_qty": int(round(r["incoming_qty"])),
+        "on_hand": int(round(r["on_hand"])),
+        "incoming_qty": int(round(r["incoming_qty"])),
         "daily_p50": round(r["daily_p50"], 4),
         "days_of_cover": None if r["days_of_cover"] is None else round(r["days_of_cover"], 2),
         "lead_time_days": round(r["lead_time_days"], 2),
-        "p_stockout_7d": round(r["p7"], 4), "p_stockout_14d": round(r["p14"], 4),
+        "p_stockout_7d": round(r["p7"], 4),
+        "p_stockout_14d": round(r["p14"], 4),
         "p_stockout_30d": round(r["p30"], 4),
-        "days_p10": r["days_p10"], "days_p50": days_p50, "days_p90": r["days_p90"],
+        "days_p10": r["days_p10"],
+        "days_p50": days_p50,
+        "days_p90": r["days_p90"],
         "stockout_date_p50": (sim_date + timedelta(days=int(days_p50))).isoformat() if days_p50 is not None else None,
         "level": r["level"],
         "sort_score": round(risk.sort_score(r["level"], r["p7"], r["p14"], r["p30"], ved), 4),
-        "projected_stock": [{"date": d.isoformat(), "p10": round(float(proj[0, k]), 1),
-                             "p50": round(float(proj[1, k]), 1), "p90": round(float(proj[2, k]), 1)}
-                            for k, d in enumerate(dates)],
+        "projected_stock": [
+            {
+                "date": d.isoformat(),
+                "p10": round(float(proj[0, k]), 1),
+                "p50": round(float(proj[1, k]), 1),
+                "p90": round(float(proj[2, k]), 1),
+            }
+            for k, d in enumerate(dates)
+        ],
     }
 
 
@@ -194,9 +218,18 @@ def _diff(a: float | None, b: float | None, nd: int = 4) -> float | None:
     return None if a is None or b is None else round(float(b) - float(a), nd)
 
 
-def compute_whatif(inp: SeriesInputs, sim_date: date, rng: np.random.Generator, paths: int, ved: str, *,
-                   demand_mult: float = 1.0, lead_time_days: float | None = None, on_hand_delta: float = 0.0,
-                   incoming_delta: float = 0.0) -> dict[str, Any]:
+def compute_whatif(
+    inp: SeriesInputs,
+    sim_date: date,
+    rng: np.random.Generator,
+    paths: int,
+    ved: str,
+    *,
+    demand_mult: float = 1.0,
+    lead_time_days: float | None = None,
+    on_hand_delta: float = 0.0,
+    incoming_delta: float = 0.0,
+) -> dict[str, Any]:
     """Baseline vs scenario on common demand paths (pure; used by the endpoint and the tests)."""
     H = len(inp.dates)
     mean, var = risk.demand_moments(inp.p10, inp.p50, inp.p90)
@@ -213,17 +246,36 @@ def compute_whatif(inp: SeriesInputs, sim_date: date, rng: np.random.Generator, 
     base = evaluate(base_paths, mean, b_batches, b_inc, inp.lead_time)
     scen = evaluate(s_paths, mean * float(demand_mult), s_batches, s_inc, lt_s)
     b_row, s_row = _row(base, sim_date, inp.dates, ved), _row(scen, sim_date, inp.dates, ved)
-    delta = {k: _diff(b_row[k], s_row[k]) for k in (
-        "on_hand", "incoming_qty", "daily_p50", "days_of_cover", "lead_time_days", "p_stockout_7d",
-        "p_stockout_14d", "p_stockout_30d", "days_p10", "days_p50", "days_p90", "sort_score")}
+    delta = {
+        k: _diff(b_row[k], s_row[k])
+        for k in (
+            "on_hand",
+            "incoming_qty",
+            "daily_p50",
+            "days_of_cover",
+            "lead_time_days",
+            "p_stockout_7d",
+            "p_stockout_14d",
+            "p_stockout_30d",
+            "days_p10",
+            "days_p50",
+            "days_p90",
+            "sort_score",
+        )
+    }
     delta["level_from"], delta["level_to"] = b_row["level"], s_row["level"]
     delta["level_rank_change"] = risk.LEVEL_RANK[s_row["level"]] - risk.LEVEL_RANK[b_row["level"]]
     return {
-        "inputs": {"demand_mult": float(demand_mult), "lead_time_days": round(lt_s, 2),
-                   "baseline_lead_time_days": round(inp.lead_time, 2), "on_hand_delta": on_hand_delta,
-                   "incoming_delta": incoming_delta,
-                   "incoming_delta_date": (sim_date + timedelta(days=arrival)).isoformat() if incoming_delta > 0
-                   else None, "paths": int(paths), "horizon_days": H},
+        "inputs": {
+            "demand_mult": float(demand_mult),
+            "lead_time_days": round(lt_s, 2),
+            "baseline_lead_time_days": round(inp.lead_time, 2),
+            "on_hand_delta": on_hand_delta,
+            "incoming_delta": incoming_delta,
+            "incoming_delta_date": (sim_date + timedelta(days=arrival)).isoformat() if incoming_delta > 0 else None,
+            "paths": int(paths),
+            "horizon_days": H,
+        },
         "baseline": b_row,
         "scenario": s_row,
         "delta": delta,
@@ -240,10 +292,11 @@ def compute_whatif(inp: SeriesInputs, sim_date: date, rng: np.random.Generator, 
 
 def load_series(db: Session, run_id: str, sim_date: date, fac: Facility, medicine_id: int) -> SeriesInputs | None:
     """The what-if inputs of one series from a run, or None when the run has no forecast for it."""
-    rows = db.execute(select(Forecast.date, Forecast.p10, Forecast.p50, Forecast.p90)
-                      .where(Forecast.run_id == run_id, Forecast.facility_id == fac.id,
-                             Forecast.medicine_id == medicine_id)
-                      .order_by(Forecast.date)).all()
+    rows = db.execute(
+        select(Forecast.date, Forecast.p10, Forecast.p50, Forecast.p90)
+        .where(Forecast.run_id == run_id, Forecast.facility_id == fac.id, Forecast.medicine_id == medicine_id)
+        .order_by(Forecast.date)
+    ).all()
     if not rows:
         return None
     H = len(rows)
@@ -252,9 +305,11 @@ def load_series(db: Session, run_id: str, sim_date: date, fac: Facility, medicin
     params = load_params(db)
     return SeriesInputs(
         dates=[r[0] for r in rows],
-        p10=np.array([float(r[1]) for r in rows]), p50=np.array([float(r[2]) for r in rows]),
+        p10=np.array([float(r[1]) for r in rows]),
+        p50=np.array([float(r[2]) for r in rows]),
         p90=np.array([float(r[3]) for r in rows]),
-        batches=batches.get(key, []), incoming=incoming.get(key, np.zeros(H)),
+        batches=batches.get(key, []),
+        incoming=incoming.get(key, np.zeros(H)),
         lead_time=float(lead_time_for(db, fac, medicine_id, params)[0]),
     )
 
@@ -266,8 +321,12 @@ def whatif_risk(
     demand_mult: float = Query(1.0, ge=0.0, le=5.0, description="Multiplier on every simulated demand path"),
     lead_time_days: float | None = Query(None, gt=0.0, le=180.0, description="Replenishment lead time override"),
     on_hand_delta: int = Query(0, ge=-MAX_DELTA, le=MAX_DELTA, description="+ adds a lot, - removes units FEFO"),
-    incoming_delta: int = Query(0, ge=-MAX_DELTA, le=MAX_DELTA, description="+ extra delivery after the lead "
-                                "time, - removes pending units (latest first)"),
+    incoming_delta: int = Query(
+        0,
+        ge=-MAX_DELTA,
+        le=MAX_DELTA,
+        description="+ extra delivery after the lead time, - removes pending units (latest first)",
+    ),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
@@ -285,18 +344,42 @@ def whatif_risk(
         raise HTTPException(404, "No forecast for this facility and medicine in the latest run")
     params = load_params(db)
     paths = max(1, int(params.mc_paths))
-    out = compute_whatif(inp, sim_date, rng_for(sim_date, "risk", facility_id, medicine_id), paths,
-                         med.ved_class or "E", demand_mult=demand_mult, lead_time_days=lead_time_days,
-                         on_hand_delta=on_hand_delta, incoming_delta=incoming_delta)
-    stored = db.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id,
-                                                   StockoutRisk.facility_id == facility_id,
-                                                   StockoutRisk.medicine_id == medicine_id)).first()
-    out_stored = None if stored is None else {
-        "level": stored.level, "p_stockout_7d": stored.p_stockout_7d, "p_stockout_14d": stored.p_stockout_14d,
-        "p_stockout_30d": stored.p_stockout_30d, "days_p50": stored.days_p50, "on_hand": stored.on_hand}
+    out = compute_whatif(
+        inp,
+        sim_date,
+        rng_for(sim_date, "risk", facility_id, medicine_id),
+        paths,
+        med.ved_class or "E",
+        demand_mult=demand_mult,
+        lead_time_days=lead_time_days,
+        on_hand_delta=on_hand_delta,
+        incoming_delta=incoming_delta,
+    )
+    stored = db.scalars(
+        select(StockoutRisk).where(
+            StockoutRisk.run_id == run_id,
+            StockoutRisk.facility_id == facility_id,
+            StockoutRisk.medicine_id == medicine_id,
+        )
+    ).first()
+    out_stored = (
+        None
+        if stored is None
+        else {
+            "level": stored.level,
+            "p_stockout_7d": stored.p_stockout_7d,
+            "p_stockout_14d": stored.p_stockout_14d,
+            "p_stockout_30d": stored.p_stockout_30d,
+            "days_p50": stored.days_p50,
+            "on_hand": stored.on_hand,
+        }
+    )
     return {
-        "label": LABEL, "run_id": run_id, "sim_date": sim_date.isoformat(),
-        "facility": facility_ref(fac), "medicine": medicine_ref(med),
+        "label": LABEL,
+        "run_id": run_id,
+        "sim_date": sim_date.isoformat(),
+        "facility": facility_ref(fac),
+        "medicine": medicine_ref(med),
         **out,
         "stored": out_stored,
         "method": METHOD,

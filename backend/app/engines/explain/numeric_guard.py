@@ -41,35 +41,103 @@ _SCALES: list[tuple[re.Pattern[str], int]] = [
 
 # Number words. "one" / Tamil "ஒரு" / Hindi "एक" are excluded: too common as an article or pronoun.
 _UNITS_EN = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9}
-_TENS_EN = {"twenty": 20, "thirty": 30, "forty": 40, "fifty": 50, "sixty": 60, "seventy": 70, "eighty": 80,
-            "ninety": 90}
+_TENS_EN = {
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+}
 _WORDS = {
-    **{k: v for k, v in _UNITS_EN.items() if k != "one"}, **_TENS_EN, "zero": 0, "ten": 10,
-    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14, "fifteen": 15, "sixteen": 16,
-    "seventeen": 17, "eighteen": 18, "nineteen": 19, "dozen": 12,
+    **{k: v for k, v in _UNITS_EN.items() if k != "one"},
+    **_TENS_EN,
+    "zero": 0,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "dozen": 12,
     # Tamil
-    "இரண்டு": 2, "மூன்று": 3, "நான்கு": 4, "ஐந்து": 5, "ஆறு": 6, "ஏழு": 7, "எட்டு": 8, "ஒன்பது": 9,
-    "பத்து": 10, "இருபது": 20, "முப்பது": 30, "நாற்பது": 40, "ஐம்பது": 50, "அறுபது": 60, "எழுபது": 70,
-    "எண்பது": 80, "தொண்ணூறு": 90,
+    "இரண்டு": 2,
+    "மூன்று": 3,
+    "நான்கு": 4,
+    "ஐந்து": 5,
+    "ஆறு": 6,
+    "ஏழு": 7,
+    "எட்டு": 8,
+    "ஒன்பது": 9,
+    "பத்து": 10,
+    "இருபது": 20,
+    "முப்பது": 30,
+    "நாற்பது": 40,
+    "ஐம்பது": 50,
+    "அறுபது": 60,
+    "எழுபது": 70,
+    "எண்பது": 80,
+    "தொண்ணூறு": 90,
     # Hindi
-    "दो": 2, "तीन": 3, "चार": 4, "पांच": 5, "पाँच": 5, "छह": 6, "छः": 6, "सात": 7, "आठ": 8, "नौ": 9, "दस": 10,
-    "बीस": 20, "पच्चीस": 25, "तीस": 30, "चालीस": 40, "पचास": 50, "साठ": 60, "सत्तर": 70, "अस्सी": 80,
+    "दो": 2,
+    "तीन": 3,
+    "चार": 4,
+    "पांच": 5,
+    "पाँच": 5,
+    "छह": 6,
+    "छः": 6,
+    "सात": 7,
+    "आठ": 8,
+    "नौ": 9,
+    "दस": 10,
+    "बीस": 20,
+    "पच्चीस": 25,
+    "तीस": 30,
+    "चालीस": 40,
+    "पचास": 50,
+    "साठ": 60,
+    "सत्तर": 70,
+    "अस्सी": 80,
     "नब्बे": 90,
 }
 # Scale words written without digits ("a thousand", "lakhs of rupees") count as numbers too.
 _SCALE_WORDS = {
-    "hundred": 100, "hundreds": 100, "thousand": 1_000, "thousands": 1_000, "lakh": 100_000,
-    "lakhs": 100_000, "lac": 100_000, "lacs": 100_000, "million": 1_000_000, "millions": 1_000_000,
-    "crore": 10_000_000, "crores": 10_000_000, "billion": 1_000_000_000,
-    "நூறு": 100, "ஆயிரம்": 1_000, "லட்சம்": 100_000, "இலட்சம்": 100_000, "கோடி": 10_000_000,
-    "सौ": 100, "हज़ार": 1_000, "हजार": 1_000, "लाख": 100_000, "करोड़": 10_000_000, "करोड": 10_000_000,
+    "hundred": 100,
+    "hundreds": 100,
+    "thousand": 1_000,
+    "thousands": 1_000,
+    "lakh": 100_000,
+    "lakhs": 100_000,
+    "lac": 100_000,
+    "lacs": 100_000,
+    "million": 1_000_000,
+    "millions": 1_000_000,
+    "crore": 10_000_000,
+    "crores": 10_000_000,
+    "billion": 1_000_000_000,
+    "நூறு": 100,
+    "ஆயிரம்": 1_000,
+    "லட்சம்": 100_000,
+    "இலட்சம்": 100_000,
+    "கோடி": 10_000_000,
+    "सौ": 100,
+    "हज़ार": 1_000,
+    "हजार": 1_000,
+    "लाख": 100_000,
+    "करोड़": 10_000_000,
+    "करोड": 10_000_000,
 }
 # Word boundaries that also work for Tamil/Devanagari (combining marks are not \w in Python's re).
 _LB, _RB = r"(?<![\w஀-௿ऀ-ॿ])", r"(?![\w஀-௿ऀ-ॿ])"
 _ALT = "|".join(re.escape(w) for w in sorted({*_WORDS, *_SCALE_WORDS}, key=len, reverse=True))
 _WORD_RE = re.compile(_LB + "(" + _ALT + ")" + _RB, re.IGNORECASE)
-_COMPOUND_RE = re.compile(_LB + "(" + "|".join(_TENS_EN) + r")[\s-]+(" + "|".join(_UNITS_EN) + ")" + _RB,
-                          re.IGNORECASE)
+_COMPOUND_RE = re.compile(_LB + "(" + "|".join(_TENS_EN) + r")[\s-]+(" + "|".join(_UNITS_EN) + ")" + _RB, re.IGNORECASE)
 _GAP_RE = re.compile(r"^[\s-]*(?:and[\s-]+)?$", re.IGNORECASE)
 
 _ID_KEYS = {"id", "code", "facts_hash"}
@@ -117,7 +185,7 @@ def extract_numbers(text: str | None) -> list[Decimal]:
             values = [_dec(p) for p in pieces[:-1]] + [_dec(pieces[-1] + ("." + frac if frac else ""))]
         else:
             values = [_dec(int_part.replace(",", "") + ("." + frac if frac else ""))]
-        rest = s[m.end():m.end() + 16]
+        rest = s[m.end() : m.end() + 16]
         for pat, mult in _SCALES:
             if pat.match(rest) and values and values[-1] is not None:
                 values[-1] = values[-1] * mult
@@ -205,6 +273,7 @@ def _show(d: Decimal) -> str:
 @dataclass
 class GuardResult:
     """Numeric-guard verdict: accepted or not, the numbers found and those missing from the facts."""
+
     ok: bool
     numbers: list[str] = field(default_factory=list)
     unknown: list[str] = field(default_factory=list)

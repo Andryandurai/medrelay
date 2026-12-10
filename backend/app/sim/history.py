@@ -105,6 +105,7 @@ def lot_number(med_code: str, d: date, seq: int) -> str:
 @dataclass
 class HistoryResult:
     """The in-memory 365-day history: batches, stock book, consumption, shipments, outbreaks, profiles."""
+
     batches: list[MemBatch]
     book: Book
     consumption: list[dict[str, Any]]
@@ -124,25 +125,44 @@ def _outbreak_events(rng: np.random.Generator, facs: list[Facility], start: date
         cluster = [centre, *network.nearest(phcs, centre, 2)]
         group = "fever" if i % 2 == 0 else "diarrhoea"
         d0 = start + timedelta(days=s)
-        events.append(demand.Outbreak(start=d0, end=d0 + timedelta(days=9),
-                                      facility_ids=frozenset(f.id for f in cluster), group=group,
-                                      multiplier=demand.OUTBREAK_MULTIPLIER))
+        events.append(
+            demand.Outbreak(
+                start=d0,
+                end=d0 + timedelta(days=9),
+                facility_ids=frozenset(f.id for f in cluster),
+                group=group,
+                multiplier=demand.OUTBREAK_MULTIPLIER,
+            )
+        )
     # one recent diarrhoea cluster inside the spike detector's evaluation window (ends 26 days before
     # today); diarrhoea medicines are not Scenario 0 medicines, so the A/B/C x X/Y/Z picture is unchanged
     # (the tight PHC-03 / PHC-02 / PHC-05 triangle, the only PHC triple within a 15 km radius)
     centre = next((f for f in phcs if f.code == RECENT_OUTBREAK_CENTRE), phcs[0])
     cluster = [centre, *network.nearest(phcs, centre, 2)]
     d0 = start + timedelta(days=HISTORY_DAYS - RECENT_OUTBREAK_DAYS_AGO)
-    events.append(demand.Outbreak(start=d0, end=d0 + timedelta(days=9), facility_ids=frozenset(f.id for f in cluster),
-                                  group="diarrhoea", multiplier=demand.OUTBREAK_MULTIPLIER))
+    events.append(
+        demand.Outbreak(
+            start=d0,
+            end=d0 + timedelta(days=9),
+            facility_ids=frozenset(f.id for f in cluster),
+            group="diarrhoea",
+            multiplier=demand.OUTBREAK_MULTIPLIER,
+        )
+    )
     return events
 
 
 # One function on purpose (complexity above the C901 cap): a single RNG stream drives all 365 simulated days,
 # so any split must keep every draw in the same order or the seeded data changes.
-def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[str, Supplier],  # noqa: C901
-             lead_times: dict[int, LeadTime], today: date, rng: np.random.Generator,
-             params: EngineParams) -> HistoryResult:
+def generate(  # noqa: C901
+    facs: dict[str, Facility],
+    meds: dict[str, Medicine],
+    sups: dict[str, Supplier],
+    lead_times: dict[int, LeadTime],
+    today: date,
+    rng: np.random.Generator,
+    params: EngineParams,
+) -> HistoryResult:
     """Simulate 365 days ending today - 1. Pure in-memory; the caller bulk-inserts the result."""
     start = today - timedelta(days=HISTORY_DAYS)
     days = demand.date_range(start, HISTORY_DAYS)
@@ -196,8 +216,9 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
         f = facs.get(code)
         if f is None:
             continue
-        stocked = [m for m in plain_meds
-                   if demand.is_stocked(network.SPEC_BY_CODE[f.code], catalogue.SPEC_BY_CODE[m.code])]
+        stocked = [
+            m for m in plain_meds if demand.is_stocked(network.SPEC_BY_CODE[f.code], catalogue.SPEC_BY_CODE[m.code])
+        ]
         for idx in rng.choice(len(stocked), size=min(5, len(stocked)), replace=False):
             over_pairs.add((f.id, stocked[int(idx)].id))
 
@@ -215,8 +236,17 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
         exp = rec + timedelta(days=int(rng.integers(365, 900)))
         if exp <= d0 + timedelta(days=60):
             exp = d0 + timedelta(days=int(rng.integers(120, 400)))
-        book.receive(d0, p.facility_id, p.medicine_id, qty, next_lot(m, rec), exp, sup_of_med.get(m.id),
-                     note="Opening balance", received_on=rec)
+        book.receive(
+            d0,
+            p.facility_id,
+            p.medicine_id,
+            qty,
+            next_lot(m, rec),
+            exp,
+            sup_of_med.get(m.id),
+            note="Opening balance",
+            received_on=rec,
+        )
     profs_by_med: dict[int, list[int]] = {}
     for i, p in enumerate(profiles):
         profs_by_med.setdefault(p.medicine_id, []).append(i)
@@ -227,14 +257,16 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
             continue
         rec = d0 - timedelta(days=int(rng.integers(10, 90)))
         exp = rec + timedelta(days=int(rng.integers(450, 900)))
-        book.receive(d0, wh.id, m.id, qty, next_lot(m, rec), exp, sup_of_med.get(m.id),
-                     note="Opening balance", received_on=rec)
+        book.receive(
+            d0, wh.id, m.id, qty, next_lot(m, rec), exp, sup_of_med.get(m.id), note="Opening balance", received_on=rec
+        )
 
     # ---- near-expiry imbalance injections (received ~25 days before today)
     near_day_idx = HISTORY_DAYS - 25
     candidates = [i for i, p in enumerate(profiles) if not med_by_id[p.medicine_id].scenario_label]
-    near_inject = sorted(int(x) for x in rng.choice(candidates, size=min(N_NEAR_EXPIRY, len(candidates)),
-                                                     replace=False))
+    near_inject = sorted(
+        int(x) for x in rng.choice(candidates, size=min(N_NEAR_EXPIRY, len(candidates)), replace=False)
+    )
 
     offsets = facility_order_offsets(fac_list)
     pending_fac: list[dict[str, Any]] = []  # REPLENISHMENT shipments not yet arrived
@@ -247,19 +279,43 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
         # 1. supplier deliveries to the warehouse
         for sh in [s for s in pending_wh if s["expected_date"] <= d]:
             pending_wh.remove(sh)
-            book.receive(d, sh["facility_id"], sh["medicine_id"], sh["qty"], sh["lot_no"], sh["expiry_date"],
-                         sh["supplier_id"], ref_type="PO", note="Supplier delivery")
+            book.receive(
+                d,
+                sh["facility_id"],
+                sh["medicine_id"],
+                sh["qty"],
+                sh["lot_no"],
+                sh["expiry_date"],
+                sh["supplier_id"],
+                ref_type="PO",
+                note="Supplier delivery",
+            )
             sh["status"] = "RECEIVED"
             shipments.append(sh)
         # 2. warehouse -> facility replenishment arrivals
         for sh in [s for s in pending_fac if s["expected_date"] <= d]:
             pending_fac.remove(sh)
             fcode = fac_by_id[sh["facility_id"]].code
-            taken = book.issue(d, wh.id, sh["medicine_id"], sh["qty"], min_shelf_days=MIN_SHELF_FOR_SUPPLY,
-                               note=f"Replenishment dispatch to {fcode}")
+            taken = book.issue(
+                d,
+                wh.id,
+                sh["medicine_id"],
+                sh["qty"],
+                min_shelf_days=MIN_SHELF_FOR_SUPPLY,
+                note=f"Replenishment dispatch to {fcode}",
+            )
             for b, n in taken:
-                book.receive(d, sh["facility_id"], sh["medicine_id"], n, b.lot_no, b.expiry_date, b.supplier_id,
-                             note="Replenishment from district warehouse", received_on=d)
+                book.receive(
+                    d,
+                    sh["facility_id"],
+                    sh["medicine_id"],
+                    n,
+                    b.lot_no,
+                    b.expiry_date,
+                    b.supplier_id,
+                    note="Replenishment from district warehouse",
+                    received_on=d,
+                )
             got = int(sum(n for _b, n in taken))
             sh["status"] = "RECEIVED" if got > 0 else "CANCELLED"
             if got > 0:
@@ -272,9 +328,17 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
                 m = med_by_id[p.medicine_id]
                 qty = round_up_packs(max(20.0, float(mus[i].mean()) * float(rng.uniform(60, 120))), m.pack_size)
                 exp = today + timedelta(days=int(rng.integers(20, 80)))
-                book.receive(d, p.facility_id, p.medicine_id, qty, next_lot(m, d - timedelta(days=500)), exp,
-                             sup_of_med.get(m.id), note="Bulk receipt of older programme stock (simulated imbalance)",
-                             received_on=d)
+                book.receive(
+                    d,
+                    p.facility_id,
+                    p.medicine_id,
+                    qty,
+                    next_lot(m, d - timedelta(days=500)),
+                    exp,
+                    sup_of_med.get(m.id),
+                    note="Bulk receipt of older programme stock (simulated imbalance)",
+                    received_on=d,
+                )
         # 3. expiry write-offs
         for _b, n in book.write_off_expired(d):
             stats["written_off_units"] += n
@@ -285,8 +349,17 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
             if q > 0:
                 issued = int(sum(n for _b, n in book.issue(d, p.facility_id, p.medicine_id, q)))
             unmet = q - issued
-            consumption.append({"facility_id": p.facility_id, "medicine_id": p.medicine_id, "date": d,
-                                "qty_issued": issued, "demand": q, "stockout_flag": unmet > 0, "unmet_qty": unmet})
+            consumption.append(
+                {
+                    "facility_id": p.facility_id,
+                    "medicine_id": p.medicine_id,
+                    "date": d,
+                    "qty_issued": issued,
+                    "demand": q,
+                    "stockout_flag": unmet > 0,
+                    "unmet_qty": unmet,
+                }
+            )
             if unmet > 0:
                 stats["stockout_days"] += 1
                 stats["unmet_units"] += unmet
@@ -296,15 +369,31 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
             if not is_order_day(t, offsets[p.facility_id]):
                 continue
             m = med_by_id[p.medicine_id]
-            pend = sum(s["qty"] for s in pending_fac
-                       if s["facility_id"] == p.facility_id and s["medicine_id"] == p.medicine_id)
-            qty = facility_order_qty(recent_mean(i, t + 1), book.on_hand(p.facility_id, p.medicine_id, d), pend,
-                                     target_days(p.facility_id, p.medicine_id), m.pack_size)
+            pend = sum(
+                s["qty"] for s in pending_fac if s["facility_id"] == p.facility_id and s["medicine_id"] == p.medicine_id
+            )
+            qty = facility_order_qty(
+                recent_mean(i, t + 1),
+                book.on_hand(p.facility_id, p.medicine_id, d),
+                pend,
+                target_days(p.facility_id, p.medicine_id),
+                m.pack_size,
+            )
             if qty > 0:
-                pending_fac.append({"facility_id": p.facility_id, "medicine_id": p.medicine_id, "qty": qty,
-                                    "expected_date": d + timedelta(days=int(round(params.facility_lead_time_days))),
-                                    "source": "REPLENISHMENT", "ref_id": None, "status": "PENDING",
-                                    "lot_no": None, "expiry_date": None, "supplier_id": None})
+                pending_fac.append(
+                    {
+                        "facility_id": p.facility_id,
+                        "medicine_id": p.medicine_id,
+                        "qty": qty,
+                        "expected_date": d + timedelta(days=int(round(params.facility_lead_time_days))),
+                        "source": "REPLENISHMENT",
+                        "ref_id": None,
+                        "status": "PENDING",
+                        "lot_no": None,
+                        "expiry_date": None,
+                        "supplier_id": None,
+                    }
+                )
         if t % WAREHOUSE_REVIEW_DAYS == 0:
             for m in sorted(meds.values(), key=lambda x: x.id):
                 idxs = profs_by_med.get(m.id, [])
@@ -317,11 +406,20 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
                 qty = warehouse_order_qty(daily, pos, lead, m.pack_size)
                 if qty > 0:
                     arr = d + timedelta(days=sample_lead_days(rng, lt))
-                    pending_wh.append({"facility_id": wh.id, "medicine_id": m.id, "qty": qty, "expected_date": arr,
-                                       "source": "PO", "ref_id": None, "status": "PENDING",
-                                       "lot_no": next_lot(m, arr),
-                                       "expiry_date": arr + timedelta(days=int(rng.integers(365, 900))),
-                                       "supplier_id": lt.supplier_id if lt else None})
+                    pending_wh.append(
+                        {
+                            "facility_id": wh.id,
+                            "medicine_id": m.id,
+                            "qty": qty,
+                            "expected_date": arr,
+                            "source": "PO",
+                            "ref_id": None,
+                            "status": "PENDING",
+                            "lot_no": next_lot(m, arr),
+                            "expiry_date": arr + timedelta(days=int(rng.integers(365, 900))),
+                            "supplier_id": lt.supplier_id if lt else None,
+                        }
+                    )
 
     # ---- next monthly cycle for every facility series without a pending shipment
     for i, p in enumerate(profiles):
@@ -334,21 +432,53 @@ def generate(facs: dict[str, Facility], meds: dict[str, Medicine], sups: dict[st
         m = med_by_id[p.medicine_id]
         qty = round_up_packs(target_days(p.facility_id, p.medicine_id) * recent_mean(i, HISTORY_DAYS), m.pack_size)
         if qty > 0:
-            pending_fac.append({"facility_id": p.facility_id, "medicine_id": p.medicine_id, "qty": qty,
-                                "expected_date": today + timedelta(days=k + int(round(params.facility_lead_time_days))),
-                                "source": "REPLENISHMENT", "ref_id": None, "status": "PENDING",
-                                "lot_no": None, "expiry_date": None, "supplier_id": None})
+            pending_fac.append(
+                {
+                    "facility_id": p.facility_id,
+                    "medicine_id": p.medicine_id,
+                    "qty": qty,
+                    "expected_date": today + timedelta(days=k + int(round(params.facility_lead_time_days))),
+                    "source": "REPLENISHMENT",
+                    "ref_id": None,
+                    "status": "PENDING",
+                    "lot_no": None,
+                    "expiry_date": None,
+                    "supplier_id": None,
+                }
+            )
     shipments.extend(pending_fac)
     shipments.extend(pending_wh)
 
     annual_value: dict[int, float] = {}
     for i, p in enumerate(profiles):
         annual_value[p.medicine_id] = annual_value.get(p.medicine_id, 0.0) + float(dem[i].sum()) * float(
-            med_by_id[p.medicine_id].unit_cost_inr)
+            med_by_id[p.medicine_id].unit_cost_inr
+        )
 
-    ob_rows = [{"start_date": o.start, "end_date": o.end, "facility_ids": sorted(o.facility_ids),
-                "therapeutic_group": o.group, "multiplier": o.multiplier, "source": "HISTORY"} for o in outbreaks]
-    stats.update(profiles=n_p, overstock_pairs=len(over_pairs), near_expiry_injections=len(near_inject),
-                 outbreak_events=len(ob_rows))
-    return HistoryResult(batches=all_batches, book=book, consumption=consumption, shipments=shipments,
-                         outbreaks=ob_rows, profiles=profiles, annual_value=annual_value, stats=stats)
+    ob_rows = [
+        {
+            "start_date": o.start,
+            "end_date": o.end,
+            "facility_ids": sorted(o.facility_ids),
+            "therapeutic_group": o.group,
+            "multiplier": o.multiplier,
+            "source": "HISTORY",
+        }
+        for o in outbreaks
+    ]
+    stats.update(
+        profiles=n_p,
+        overstock_pairs=len(over_pairs),
+        near_expiry_injections=len(near_inject),
+        outbreak_events=len(ob_rows),
+    )
+    return HistoryResult(
+        batches=all_batches,
+        book=book,
+        consumption=consumption,
+        shipments=shipments,
+        outbreaks=ob_rows,
+        profiles=profiles,
+        annual_value=annual_value,
+        stats=stats,
+    )

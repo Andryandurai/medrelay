@@ -14,8 +14,9 @@ from app.db.models import StockLedger, TransferProposal
 from app.tests.api_contract_rbac.conftest import API, SeedIds, headers
 
 
-def test_parallel_dispatches_move_stock_once(app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                                             fresh_db: Path) -> None:
+def test_parallel_dispatches_move_stock_once(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     pid = seed_ids.p_x_ba
     approved = app_client.post(f"{API}/proposals/{pid}/approve", headers=headers(tokens, "officer"))
     assert approved.status_code == 200, approved.text
@@ -31,6 +32,9 @@ def test_parallel_dispatches_move_stock_once(app_client: TestClient, tokens: dic
     assert codes == [200, 409, 409, 409], codes
     with dbs.session_scope() as s:
         qty = s.scalars(select(TransferProposal.qty).where(TransferProposal.id == pid)).one()
-        moved = s.scalar(select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
-            StockLedger.txn_type == "TRANSFER_OUT", StockLedger.ref_id == pid))
+        moved = s.scalar(
+            select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
+                StockLedger.txn_type == "TRANSFER_OUT", StockLedger.ref_id == pid
+            )
+        )
     assert moved == -qty  # one dispatch's worth of stock left the donor

@@ -5,18 +5,24 @@ from __future__ import annotations
 
 PHRASES: dict[str, dict[str, str]] = {
     "en": {
-        "clinical": ("I can't help with clinical questions such as dosing, diagnosis, treatment or substituting one "
-                     "medicine for another. Please ask a doctor or pharmacist. I can tell you about stock, risk, "
-                     "transfers, expiry and procurement."),
-        "help": ("I answer questions about medicine stock in the simulated district: stock-out risk, where to get a "
-                 "medicine, transfer proposals, expiry, procurement and the daily briefing. Try one of the suggestions."),
+        "clinical": (
+            "I can't help with clinical questions such as dosing, diagnosis, treatment or substituting one "
+            "medicine for another. Please ask a doctor or pharmacist. I can tell you about stock, risk, "
+            "transfers, expiry and procurement."
+        ),
+        "help": (
+            "I answer questions about medicine stock in the simulated district: stock-out risk, where to get a "
+            "medicine, transfer proposals, expiry, procurement and the daily briefing. Try one of the suggestions."
+        ),
         "scope": "You can view only your own facility ({own}). {asked} is outside your scope.",
         "no_permission": "The district briefing is for district roles. Here is a summary of your facility instead.",
         "need_medicine": "Which medicine do you mean? For example:",
-        "ambiguous": "\"{text}\" matches more than one product: {options}. Which one do you mean?",
+        "ambiguous": '"{text}" matches more than one product: {options}. Which one do you mean?',
         "no_run": "No engine run is available yet, so there is no risk data.",
-        "risk_pair": ("{med} at {fac}: {level} risk. {on_hand} {unit} on hand, about {daily} used per day "
-                      "({cover} days of cover); {p7} chance of a stock-out within {w7} days."),
+        "risk_pair": (
+            "{med} at {fac}: {level} risk. {on_hand} {unit} on hand, about {daily} used per day "
+            "({cover} days of cover); {p7} chance of a stock-out within {w7} days."
+        ),
         "risk_pair_date": " Median stock-out date: {date}.",
         "risk_pair_none": "{med} at {fac}: no stock-out risk row in the latest run.",
         "incoming": " A transfer is already in the pipeline: {qty} {unit} from {src} ({status}).",
@@ -42,16 +48,22 @@ PHRASES: dict[str, dict[str, str]] = {
         "prop_lvl": " ({level} receiver)",
         "prop_none": "No {status} transfer proposals{filters}.",
         "prop_top": "First: {item}.",
-        "expiry_list": ("{n} batches{where} may expire unused within {h} days: {units} units, {value} at risk. "
-                        "Largest: {med} at {fac} ({u1} {unit}, expires {date})."),
+        "expiry_list": (
+            "{n} batches{where} may expire unused within {h} days: {units} units, {value} at risk. "
+            "Largest: {med} at {fac} ({u1} {unit}, expires {date})."
+        ),
         "expiry_none": "No batches{where} are expected to expire unused within {h} days.",
-        "proc": ("Purchase plan{where} with a budget of {budget}: {n} suggestions need {required}; {funded} is funded "
-                 "and {unfunded} is not ({nu} items unfunded)."),
+        "proc": (
+            "Purchase plan{where} with a budget of {budget}: {n} suggestions need {required}; {funded} is funded "
+            "and {unfunded} is not ({nu} items unfunded)."
+        ),
         "proc_top": " Top priority: {qty} {unit} of {med} for {fac} ({value}).",
         "proc_none": "No purchase suggestions{where} in the latest run.",
         "brief": "{headline} Top items: {items}.",
-        "fac_summary": ("{fac}: {nr} critical or high stock-out risks, {ne} batches at risk of expiry within {h} days "
-                        "({value}), {np} open transfer proposals."),
+        "fac_summary": (
+            "{fac}: {nr} critical or high stock-out risks, {ne} batches at risk of expiry within {h} days "
+            "({value}), {np} open transfer proposals."
+        ),
         "explain_none": "I could not find that item in your scope.",
         "explain_pick": "Which item should I explain? For example:",
         "search": "{n} matching medicines: {list}.",
@@ -62,41 +74,82 @@ PHRASES: dict[str, dict[str, str]] = {
         "where_for": " for {med}",
         "involving": " involving {fac}",
         "status_open": "open",
-        "status_PROPOSED": "pending", "status_APPROVED": "approved", "status_DISPATCHED": "dispatched",
-        "status_IN_TRANSIT": "in transit", "status_RECEIVED": "received", "status_CLOSED": "closed",
+        "status_PROPOSED": "pending",
+        "status_APPROVED": "approved",
+        "status_DISPATCHED": "dispatched",
+        "status_IN_TRANSIT": "in transit",
+        "status_RECEIVED": "received",
+        "status_CLOSED": "closed",
         "status_REJECTED": "rejected",
-        "both_products": "\"{text}\" covers more than one product, so each is shown.",
+        "both_products": '"{text}" covers more than one product, so each is shown.',
         # suggestions
-        "s_where": "Where can {fac} get {med}?", "s_where_me": "Where can I get {med}?",
-        "s_why": "Why is {med} at {level} risk at {fac}?", "s_risk_fac": "Which medicines are critical at {fac}?",
-        "s_risk_med": "Is {med} at risk at {fac}?", "s_props": "Show pending transfers for {med}",
-        "s_expiry": "What expires in the next 30 days?", "s_proc": "What should we buy with the current budget?",
-        "s_brief": "What should I focus on today?", "s_crit": "Which medicines are critical this week?",
+        "s_where": "Where can {fac} get {med}?",
+        "s_where_me": "Where can I get {med}?",
+        "s_why": "Why is {med} at {level} risk at {fac}?",
+        "s_risk_fac": "Which medicines are critical at {fac}?",
+        "s_risk_med": "Is {med} at risk at {fac}?",
+        "s_props": "Show pending transfers for {med}",
+        "s_expiry": "What expires in the next 30 days?",
+        "s_proc": "What should we buy with the current budget?",
+        "s_brief": "What should I focus on today?",
+        "s_crit": "Which medicines are critical this week?",
         # card labels
-        "c_level": "Risk level", "c_on_hand": "On hand", "c_cover": "Days of cover", "c_p7": "Stock-out ≤ 7 days",
-        "c_date": "Median stock-out date", "c_qty": "Quantity", "c_from": "From", "c_to": "To", "c_status": "Status",
-        "c_dist": "Distance (km)", "c_checks": "All checks passed", "c_share": "Shareable units",
-        "c_time": "Travel (min)", "c_route": "Road open", "c_cold": "Cold-chain route", "c_exp": "Earliest expiry",
-        "c_units_risk": "Units at risk", "c_value": "Value at risk", "c_expires": "Expires", "c_action": "Action",
-        "c_budget": "Budget", "c_required": "Required", "c_funded": "Funded", "c_unfunded": "Unfunded",
-        "c_items": "Suggestions", "c_priority": "Priority", "c_packs": "Packs", "c_severity": "Severity",
-        "c_ved": "VED", "c_form": "Form", "c_code": "Code", "c_group": "Group", "yes": "yes", "no": "no",
+        "c_level": "Risk level",
+        "c_on_hand": "On hand",
+        "c_cover": "Days of cover",
+        "c_p7": "Stock-out ≤ 7 days",
+        "c_date": "Median stock-out date",
+        "c_qty": "Quantity",
+        "c_from": "From",
+        "c_to": "To",
+        "c_status": "Status",
+        "c_dist": "Distance (km)",
+        "c_checks": "All checks passed",
+        "c_share": "Shareable units",
+        "c_time": "Travel (min)",
+        "c_route": "Road open",
+        "c_cold": "Cold-chain route",
+        "c_exp": "Earliest expiry",
+        "c_units_risk": "Units at risk",
+        "c_value": "Value at risk",
+        "c_expires": "Expires",
+        "c_action": "Action",
+        "c_budget": "Budget",
+        "c_required": "Required",
+        "c_funded": "Funded",
+        "c_unfunded": "Unfunded",
+        "c_items": "Suggestions",
+        "c_priority": "Priority",
+        "c_packs": "Packs",
+        "c_severity": "Severity",
+        "c_ved": "VED",
+        "c_form": "Form",
+        "c_code": "Code",
+        "c_group": "Group",
+        "yes": "yes",
+        "no": "no",
         "c_receiver": "Receiver risk",
     },
     "ta": {
-        "clinical": ("மருந்தளவு, நோய் கண்டறிதல், சிகிச்சை அல்லது ஒரு மருந்துக்குப் பதிலாக மற்றொன்று போன்ற மருத்துவக் "
-                     "கேள்விகளுக்கு என்னால் உதவ முடியாது. மருத்துவர் அல்லது மருந்தாளரிடம் கேளுங்கள். இருப்பு, அபாயம், "
-                     "இடமாற்றம், காலாவதி, கொள்முதல் பற்றி நான் சொல்ல முடியும்."),
-        "help": ("உருவகப்படுத்தப்பட்ட மாவட்டத்தின் மருந்து இருப்பு பற்றிய கேள்விகளுக்கு பதில் தருகிறேன்: இருப்பு தீரும் அபாயம், "
-                 "மருந்து எங்கே கிடைக்கும், இடமாற்ற முன்மொழிவுகள், காலாவதி, கொள்முதல், தினசரி சுருக்கம். பரிந்துரைகளில் "
-                 "ஒன்றை முயலுங்கள்."),
+        "clinical": (
+            "மருந்தளவு, நோய் கண்டறிதல், சிகிச்சை அல்லது ஒரு மருந்துக்குப் பதிலாக மற்றொன்று போன்ற மருத்துவக் "
+            "கேள்விகளுக்கு என்னால் உதவ முடியாது. மருத்துவர் அல்லது மருந்தாளரிடம் கேளுங்கள். இருப்பு, அபாயம், "
+            "இடமாற்றம், காலாவதி, கொள்முதல் பற்றி நான் சொல்ல முடியும்."
+        ),
+        "help": (
+            "உருவகப்படுத்தப்பட்ட மாவட்டத்தின் மருந்து இருப்பு பற்றிய கேள்விகளுக்கு பதில் தருகிறேன்: இருப்பு தீரும் அபாயம், "
+            "மருந்து எங்கே கிடைக்கும், இடமாற்ற முன்மொழிவுகள், காலாவதி, கொள்முதல், தினசரி சுருக்கம். பரிந்துரைகளில் "
+            "ஒன்றை முயலுங்கள்."
+        ),
         "scope": "உங்கள் சொந்த மையத்தை ({own}) மட்டுமே பார்க்க முடியும். {asked} உங்கள் வரம்புக்கு வெளியே உள்ளது.",
         "no_permission": "மாவட்டச் சுருக்கம் மாவட்டப் பணியாளர்களுக்கு மட்டும். உங்கள் மையத்தின் சுருக்கம் இதோ.",
         "need_medicine": "எந்த மருந்து? உதாரணமாக:",
-        "ambiguous": "\"{text}\" ஒன்றுக்கு மேற்பட்ட பொருட்களுடன் பொருந்துகிறது: {options}. எது வேண்டும்?",
+        "ambiguous": '"{text}" ஒன்றுக்கு மேற்பட்ட பொருட்களுடன் பொருந்துகிறது: {options}. எது வேண்டும்?',
         "no_run": "இன்னும் இயந்திர ஓட்டம் இல்லை; அபாயத் தரவு இல்லை.",
-        "risk_pair": ("{fac} இல் {med}: {level} அபாயம். கையிருப்பு {on_hand} {unit}, நாளொன்றுக்கு சுமார் {daily} "
-                      "({cover} நாட்களுக்குப் போதும்); {w7} நாட்களுக்குள் தீர்ந்துபோகும் வாய்ப்பு {p7}."),
+        "risk_pair": (
+            "{fac} இல் {med}: {level} அபாயம். கையிருப்பு {on_hand} {unit}, நாளொன்றுக்கு சுமார் {daily} "
+            "({cover} நாட்களுக்குப் போதும்); {w7} நாட்களுக்குள் தீர்ந்துபோகும் வாய்ப்பு {p7}."
+        ),
         "risk_pair_date": " நடுநிலை தீரும் தேதி: {date}.",
         "risk_pair_none": "{fac} இல் {med}: சமீபத்திய ஓட்டத்தில் அபாயப் பதிவு இல்லை.",
         "incoming": " ஏற்கனவே இடமாற்றம் நடைமுறையில் உள்ளது: {src} இலிருந்து {qty} {unit} ({status}).",
@@ -122,16 +175,22 @@ PHRASES: dict[str, dict[str, str]] = {
         "prop_lvl": " (பெறுநர் அபாயம்: {level})",
         "prop_none": "{status} இடமாற்ற முன்மொழிவுகள் இல்லை{filters}.",
         "prop_top": "முதலாவது: {item}.",
-        "expiry_list": ("{where} {n} தொகுதிகள் {h} நாட்களுக்குள் பயன்படுத்தப்படாமல் காலாவதியாகலாம்: {units} அலகுகள், "
-                        "மதிப்பு {value}. பெரியது: {fac} இல் {med} ({u1} {unit}, காலாவதி {date})."),
+        "expiry_list": (
+            "{where} {n} தொகுதிகள் {h} நாட்களுக்குள் பயன்படுத்தப்படாமல் காலாவதியாகலாம்: {units} அலகுகள், "
+            "மதிப்பு {value}. பெரியது: {fac} இல் {med} ({u1} {unit}, காலாவதி {date})."
+        ),
         "expiry_none": "{where} {h} நாட்களுக்குள் காலாவதியாகும் அபாயத்தில் தொகுதிகள் இல்லை.",
-        "proc": ("{where} {budget} பட்ஜெட்டில் கொள்முதல் திட்டம்: {n} பரிந்துரைகளுக்கு {required} தேவை; {funded} நிதி "
-                 "உள்ளது, {unfunded} இல்லை ({nu} பொருட்களுக்கு நிதி இல்லை)."),
+        "proc": (
+            "{where} {budget} பட்ஜெட்டில் கொள்முதல் திட்டம்: {n} பரிந்துரைகளுக்கு {required} தேவை; {funded} நிதி "
+            "உள்ளது, {unfunded} இல்லை ({nu} பொருட்களுக்கு நிதி இல்லை)."
+        ),
         "proc_top": " முதல் முன்னுரிமை: {fac} க்கு {med} {qty} {unit} ({value}).",
         "proc_none": "{where} சமீபத்திய ஓட்டத்தில் கொள்முதல் பரிந்துரைகள் இல்லை.",
         "brief": "{headline} முக்கியமானவை: {items}.",
-        "fac_summary": ("{fac}: மிக அதிக/அதிக அபாயங்கள் {nr}, {h} நாட்களுக்குள் காலாவதி அபாயத்தில் {ne} தொகுதிகள் "
-                        "({value}), திறந்த இடமாற்ற முன்மொழிவுகள் {np}."),
+        "fac_summary": (
+            "{fac}: மிக அதிக/அதிக அபாயங்கள் {nr}, {h} நாட்களுக்குள் காலாவதி அபாயத்தில் {ne} தொகுதிகள் "
+            "({value}), திறந்த இடமாற்ற முன்மொழிவுகள் {np}."
+        ),
         "explain_none": "உங்கள் வரம்பில் அதைக் கண்டுபிடிக்க முடியவில்லை.",
         "explain_pick": "எதை விளக்க வேண்டும்? உதாரணமாக:",
         "search": "பொருந்தும் மருந்துகள் {n}: {list}.",
@@ -142,23 +201,58 @@ PHRASES: dict[str, dict[str, str]] = {
         "where_for": " {med} க்கு",
         "involving": " ({fac} தொடர்பானவை)",
         "status_open": "திறந்த",
-        "status_PROPOSED": "நிலுவையில்", "status_APPROVED": "ஒப்புதல் பெற்ற", "status_DISPATCHED": "அனுப்பப்பட்ட",
-        "status_IN_TRANSIT": "வழியில்", "status_RECEIVED": "பெறப்பட்ட", "status_CLOSED": "முடிந்த",
+        "status_PROPOSED": "நிலுவையில்",
+        "status_APPROVED": "ஒப்புதல் பெற்ற",
+        "status_DISPATCHED": "அனுப்பப்பட்ட",
+        "status_IN_TRANSIT": "வழியில்",
+        "status_RECEIVED": "பெறப்பட்ட",
+        "status_CLOSED": "முடிந்த",
         "status_REJECTED": "நிராகரிக்கப்பட்ட",
-        "both_products": "\"{text}\" ஒன்றுக்கு மேற்பட்ட பொருட்களைக் குறிக்கிறது; ஒவ்வொன்றும் காட்டப்படுகிறது.",
-        "s_where": "{fac} க்கு {med} எங்கே கிடைக்கும்?", "s_where_me": "{med} எனக்கு எங்கே கிடைக்கும்?",
-        "s_why": "{fac} இல் {med} ஏன் {level} அபாயத்தில் உள்ளது?", "s_risk_fac": "{fac} இல் எந்த மருந்துகள் நெருக்கடியில் உள்ளன?",
-        "s_risk_med": "{fac} இல் {med} அபாயத்தில் உள்ளதா?", "s_props": "{med} நிலுவையில் உள்ள இடமாற்றங்களைக் காட்டு",
-        "s_expiry": "அடுத்த 30 நாட்களில் எவை காலாவதியாகும்?", "s_proc": "தற்போதைய பட்ஜெட்டில் என்ன வாங்க வேண்டும்?",
-        "s_brief": "இன்று எதில் கவனம் செலுத்த வேண்டும்?", "s_crit": "இந்த வாரம் எந்த மருந்துகள் நெருக்கடியில் உள்ளன?",
-        "c_level": "அபாய நிலை", "c_on_hand": "கையிருப்பு", "c_cover": "போதுமான நாட்கள்", "c_p7": "7 நாட்களுக்குள் தீரும் வாய்ப்பு",
-        "c_date": "நடுநிலை தீரும் தேதி", "c_qty": "அளவு", "c_from": "இருந்து", "c_to": "க்கு", "c_status": "நிலை",
-        "c_dist": "தூரம் (கி.மீ)", "c_checks": "எல்லா சோதனைகளும் சரி", "c_share": "பகிரக்கூடிய அலகுகள்",
-        "c_time": "பயணம் (நிமி)", "c_route": "சாலை திறந்துள்ளது", "c_cold": "குளிர் சங்கிலி வழி", "c_exp": "முதல் காலாவதி",
-        "c_units_risk": "அபாயத்தில் அலகுகள்", "c_value": "அபாய மதிப்பு", "c_expires": "காலாவதி", "c_action": "செயல்",
-        "c_budget": "பட்ஜெட்", "c_required": "தேவை", "c_funded": "நிதி உள்ளது", "c_unfunded": "நிதி இல்லை",
-        "c_items": "பரிந்துரைகள்", "c_priority": "முன்னுரிமை", "c_packs": "பொதிகள்", "c_severity": "தீவிரம்",
-        "c_ved": "VED", "c_form": "வடிவம்", "c_code": "குறியீடு", "c_group": "குழு", "yes": "ஆம்", "no": "இல்லை",
+        "both_products": '"{text}" ஒன்றுக்கு மேற்பட்ட பொருட்களைக் குறிக்கிறது; ஒவ்வொன்றும் காட்டப்படுகிறது.',
+        "s_where": "{fac} க்கு {med} எங்கே கிடைக்கும்?",
+        "s_where_me": "{med} எனக்கு எங்கே கிடைக்கும்?",
+        "s_why": "{fac} இல் {med} ஏன் {level} அபாயத்தில் உள்ளது?",
+        "s_risk_fac": "{fac} இல் எந்த மருந்துகள் நெருக்கடியில் உள்ளன?",
+        "s_risk_med": "{fac} இல் {med} அபாயத்தில் உள்ளதா?",
+        "s_props": "{med} நிலுவையில் உள்ள இடமாற்றங்களைக் காட்டு",
+        "s_expiry": "அடுத்த 30 நாட்களில் எவை காலாவதியாகும்?",
+        "s_proc": "தற்போதைய பட்ஜெட்டில் என்ன வாங்க வேண்டும்?",
+        "s_brief": "இன்று எதில் கவனம் செலுத்த வேண்டும்?",
+        "s_crit": "இந்த வாரம் எந்த மருந்துகள் நெருக்கடியில் உள்ளன?",
+        "c_level": "அபாய நிலை",
+        "c_on_hand": "கையிருப்பு",
+        "c_cover": "போதுமான நாட்கள்",
+        "c_p7": "7 நாட்களுக்குள் தீரும் வாய்ப்பு",
+        "c_date": "நடுநிலை தீரும் தேதி",
+        "c_qty": "அளவு",
+        "c_from": "இருந்து",
+        "c_to": "க்கு",
+        "c_status": "நிலை",
+        "c_dist": "தூரம் (கி.மீ)",
+        "c_checks": "எல்லா சோதனைகளும் சரி",
+        "c_share": "பகிரக்கூடிய அலகுகள்",
+        "c_time": "பயணம் (நிமி)",
+        "c_route": "சாலை திறந்துள்ளது",
+        "c_cold": "குளிர் சங்கிலி வழி",
+        "c_exp": "முதல் காலாவதி",
+        "c_units_risk": "அபாயத்தில் அலகுகள்",
+        "c_value": "அபாய மதிப்பு",
+        "c_expires": "காலாவதி",
+        "c_action": "செயல்",
+        "c_budget": "பட்ஜெட்",
+        "c_required": "தேவை",
+        "c_funded": "நிதி உள்ளது",
+        "c_unfunded": "நிதி இல்லை",
+        "c_items": "பரிந்துரைகள்",
+        "c_priority": "முன்னுரிமை",
+        "c_packs": "பொதிகள்",
+        "c_severity": "தீவிரம்",
+        "c_ved": "VED",
+        "c_form": "வடிவம்",
+        "c_code": "குறியீடு",
+        "c_group": "குழு",
+        "yes": "ஆம்",
+        "no": "இல்லை",
         "c_receiver": "பெறுநர் அபாயம்",
     },
 }

@@ -96,8 +96,19 @@ def test_explanation_endpoint_template_scope_and_404(client: TestClient, db_sess
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["method"] == "TEMPLATE" and body["text"] and body["subject_type"] == "risk"
-    assert set(body) >= {"subject_type", "subject_id", "run_id", "lang", "text", "method", "headline", "drivers",
-                         "affected_facilities", "recommended_actions", "facts"}
+    assert set(body) >= {
+        "subject_type",
+        "subject_id",
+        "run_id",
+        "lang",
+        "text",
+        "method",
+        "headline",
+        "drivers",
+        "affected_facilities",
+        "recommended_actions",
+        "facts",
+    }
     assert client.get(f"/api/v1/explanations/proposal/{w['proposals'][0]}?lang=ta", headers=h).status_code == 200
     assert client.get("/api/v1/explanations/risk/999999", headers=h).status_code == 404
     assert client.get("/api/v1/explanations/nonsense/1", headers=h).status_code == 404

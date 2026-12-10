@@ -22,14 +22,22 @@ def sc(db_session):
 
 
 def _find(session, sc, med, src, dst) -> TransferProposal:
-    return session.scalars(select(TransferProposal).where(
-        TransferProposal.medicine_id == sc.med[med].id, TransferProposal.from_facility_id == sc.fac[src].id,
-        TransferProposal.to_facility_id == sc.fac[dst].id, TransferProposal.status == "PROPOSED")).first()
+    return session.scalars(
+        select(TransferProposal).where(
+            TransferProposal.medicine_id == sc.med[med].id,
+            TransferProposal.from_facility_id == sc.fac[src].id,
+            TransferProposal.to_facility_id == sc.fac[dst].id,
+            TransferProposal.status == "PROPOSED",
+        )
+    ).first()
 
 
 def _audits(session, pid: int) -> list[AuditLog]:
-    return list(session.scalars(select(AuditLog).where(AuditLog.entity == svc.ENTITY,
-                                                       AuditLog.entity_id == str(pid)).order_by(AuditLog.id)))
+    return list(
+        session.scalars(
+            select(AuditLog).where(AuditLog.entity == svc.ENTITY, AuditLog.entity_id == str(pid)).order_by(AuditLog.id)
+        )
+    )
 
 
 def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:
@@ -48,8 +56,9 @@ def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:
 
     svc.approve(db_session, p.id, admin)
     assert p.status == "APPROVED" and p.approved_by == admin.id and p.eta_sim_date is not None
-    ship = db_session.scalars(select(IncomingShipment).where(IncomingShipment.source == "TRANSFER",
-                                                             IncomingShipment.ref_id == p.id)).one()
+    ship = db_session.scalars(
+        select(IncomingShipment).where(IncomingShipment.source == "TRANSFER", IncomingShipment.ref_id == p.id)
+    ).one()
     assert ship.qty == qty and ship.status == "PENDING" and ship.facility_id == sc.fac["A"].id
     assert ship.expected_date == scenario.SIM + timedelta(days=1)
     with pytest.raises(svc.InvalidTransition):
@@ -71,8 +80,7 @@ def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:
         svc.receive(db_session, p.id, ph_b)
     svc.receive(db_session, p.id, ph_a)
     assert p.status == "CLOSED" and p.received_qty == qty and not p.mismatch
-    tgt = db_session.scalars(select(Batch).where(Batch.facility_id == sc.fac["A"].id,
-                                                 Batch.lot_no == bx.lot_no)).one()
+    tgt = db_session.scalars(select(Batch).where(Batch.facility_id == sc.fac["A"].id, Batch.lot_no == bx.lot_no)).one()
     assert tgt.qty_on_hand == qty and tgt.expiry_date == bx.expiry_date
     assert ship.status == "RECEIVED"
     assert scenario.ledger_reconciles(db_session) == []
@@ -80,11 +88,21 @@ def test_full_lifecycle_audited_and_ledger_reconciles(db_session, sc) -> None:
         svc.dispatch(db_session, p.id, admin)
 
     actions = [a.action for a in _audits(db_session, p.id)]
-    assert actions == ["proposal.approve", "transfer.dispatch", "transfer.in_transit", "transfer.receive",
-                       "transfer.close"]
+    assert actions == [
+        "proposal.approve",
+        "transfer.dispatch",
+        "transfer.in_transit",
+        "transfer.receive",
+        "transfer.close",
+    ]
     statuses = [(a.before["status"], a.after["status"]) for a in _audits(db_session, p.id)]
-    assert statuses == [("PROPOSED", "APPROVED"), ("APPROVED", "DISPATCHED"), ("DISPATCHED", "IN_TRANSIT"),
-                        ("IN_TRANSIT", "RECEIVED"), ("RECEIVED", "CLOSED")]
+    assert statuses == [
+        ("PROPOSED", "APPROVED"),
+        ("APPROVED", "DISPATCHED"),
+        ("DISPATCHED", "IN_TRANSIT"),
+        ("IN_TRANSIT", "RECEIVED"),
+        ("RECEIVED", "CLOSED"),
+    ]
 
 
 def test_receive_mismatch_flagged(db_session, sc) -> None:

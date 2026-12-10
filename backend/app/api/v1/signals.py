@@ -60,15 +60,21 @@ def list_signals(
         if not _visible(s, scope):
             continue
         fids = _facility_ids(s)
-        out.append({
-            "id": s.id, "run_id": s.run_id, "kind": s.kind, "date": s.date.isoformat(),
-            "therapeutic_group": s.therapeutic_group, "score": s.score,
-            "method": (s.details or {}).get("method", "RULE"),
-            "facility": facility_ref(facs.get(s.facility_id)) if s.facility_id is not None else None,
-            "medicine": medicine_ref(meds.get(s.medicine_id)) if s.medicine_id is not None else None,
-            "facilities": [facility_ref(facs.get(f)) for f in fids if f in facs],
-            "details": s.details or {},
-        })
+        out.append(
+            {
+                "id": s.id,
+                "run_id": s.run_id,
+                "kind": s.kind,
+                "date": s.date.isoformat(),
+                "therapeutic_group": s.therapeutic_group,
+                "score": s.score,
+                "method": (s.details or {}).get("method", "RULE"),
+                "facility": facility_ref(facs.get(s.facility_id)) if s.facility_id is not None else None,
+                "medicine": medicine_ref(meds.get(s.medicine_id)) if s.medicine_id is not None else None,
+                "facilities": [facility_ref(facs.get(f)) for f in fids if f in facs],
+                "details": s.details or {},
+            }
+        )
         if len(out) >= limit:
             break
     return out
@@ -80,19 +86,48 @@ def signal_eval(_user: User = Depends(get_current_user), db: Session = Depends(g
     metrics computed on simulated ground truth, so they are visible to every role)."""
     run_id = latest_run_id(db)
     run = db.get(EngineRun, run_id) if run_id else None
-    empty: dict[str, Any] = {"run_id": run_id, "methods": [], "selected": None, "stored": {}, "n_events": 0,
-                             "eval_start": None, "eval_end": None, "events": {}, "parameters": {}}
+    empty: dict[str, Any] = {
+        "run_id": run_id,
+        "methods": [],
+        "selected": None,
+        "stored": {},
+        "n_events": 0,
+        "eval_start": None,
+        "eval_end": None,
+        "events": {},
+        "parameters": {},
+    }
     if run is None:
         return empty
-    summ = next((st.get("summary") or {} for st in (run.steps or [])
-                 if st.get("name") == "spikes" and st.get("status") == "ok"), None)
+    summ = next(
+        (
+            st.get("summary") or {}
+            for st in (run.steps or [])
+            if st.get("name") == "spikes" and st.get("status") == "ok"
+        ),
+        None,
+    )
     if not summ or "methods" not in summ:
         return empty
     return {
         "run_id": run_id,
-        "methods": [{k: m.get(k) for k in ("method", "precision", "recall", "f1", "detection_lag_days",
-                                           "false_alarms_per_30d", "false_alarms", "n_signals", "n_events")}
-                    for m in summ["methods"]],
+        "methods": [
+            {
+                k: m.get(k)
+                for k in (
+                    "method",
+                    "precision",
+                    "recall",
+                    "f1",
+                    "detection_lag_days",
+                    "false_alarms_per_30d",
+                    "false_alarms",
+                    "n_signals",
+                    "n_events",
+                )
+            }
+            for m in summ["methods"]
+        ],
         "selected": summ.get("method"),
         # what is actually stored as OUTBREAK rows: the selected detector plus the D20 rule's
         # non-duplicate rows, scored the same way
@@ -101,6 +136,9 @@ def signal_eval(_user: User = Depends(get_current_user), db: Session = Depends(g
         "eval_start": summ.get("outbreak_eval_start"),
         "eval_end": (run.sim_date - timedelta(days=1)).isoformat(),
         "events": summ.get("method_events", {}),
-        "parameters": {"scan": summ.get("scan"), "series_detectors": summ.get("series_detectors"),
-                       "spike_detectors": summ.get("spike_detectors")},
+        "parameters": {
+            "scan": summ.get("scan"),
+            "series_detectors": summ.get("series_detectors"),
+            "spike_detectors": summ.get("spike_detectors"),
+        },
     }

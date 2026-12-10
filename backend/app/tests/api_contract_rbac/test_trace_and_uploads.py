@@ -20,14 +20,20 @@ from app.services import uploads as upl
 from app.tests.api_contract_rbac.conftest import API, SeedIds, headers, must
 
 
-def test_trace_every_subject_type(app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                                  fresh_db: Path) -> None:
+def test_trace_every_subject_type(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     with SessionLocal() as s:
         run = latest_run_id(s)
         expiry_id = s.scalars(select(ExpiryRisk.id).where(ExpiryRisk.run_id == run)).first()
         suggestion_id = s.scalars(select(PurchaseSuggestion.id).where(PurchaseSuggestion.run_id == run)).first()
-    subjects = {"risk": seed_ids.risk_x["A"], "proposal": seed_ids.p_x_ba, "expiry": expiry_id,
-                "suggestion": suggestion_id, "forecast": f"{seed_ids.fac['A']}:{seed_ids.med['X']}"}
+    subjects = {
+        "risk": seed_ids.risk_x["A"],
+        "proposal": seed_ids.p_x_ba,
+        "expiry": expiry_id,
+        "suggestion": suggestion_id,
+        "forecast": f"{seed_ids.fac['A']}:{seed_ids.med['X']}",
+    }
     h = headers(tokens, "admin")
     for kind, sid in subjects.items():
         assert sid is not None, kind
@@ -46,8 +52,9 @@ def _rows(text: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(text)))
 
 
-def test_upload_round_trip_and_errors(app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                                      fresh_db: Path) -> None:
+def test_upload_round_trip_and_errors(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     admin, auditor = headers(tokens, "admin"), headers(tokens, "auditor")
     for kind in upl.KINDS:
         t = app_client.get(f"{API}/uploads/templates/{kind}", headers=admin)
@@ -60,8 +67,9 @@ def test_upload_round_trip_and_errors(app_client: TestClient, tokens: dict[str, 
     assert t.status_code == 200 and {r["facility_code"] for r in _rows(t.text)} <= {code_a}
 
     tpl = app_client.get(f"{API}/uploads/templates/stock_count", headers=admin).text
-    r = app_client.post(f"{API}/uploads/stock_count", headers=admin,
-                        files={"file": ("count.csv", tpl.encode("utf-8"), "text/csv")})
+    r = app_client.post(
+        f"{API}/uploads/stock_count", headers=admin, files={"file": ("count.csv", tpl.encode("utf-8"), "text/csv")}
+    )
     assert r.status_code == 200, r.text
     up = r.json()
     assert up["status"] == "VALIDATED" and up["rows_error"] == 0, up
@@ -75,8 +83,12 @@ def test_upload_round_trip_and_errors(app_client: TestClient, tokens: dict[str, 
     assert app_client.get(f"{API}/uploads/{up['id']}", headers=auditor).json()["id"] == up["id"]
 
     # a file with broken rows is validated (never applied) and reports per-row errors
-    bad = "facility_code,medicine_code,lot_no,expiry_date,counted_qty,count_date\nNOPE,NOPE,L1,2027-01-01,-5,2099-01-01\n"
-    r = app_client.post(f"{API}/uploads/stock_count", headers=admin, files={"file": ("bad.csv", bad.encode(), "text/csv")})
+    bad = (
+        "facility_code,medicine_code,lot_no,expiry_date,counted_qty,count_date\nNOPE,NOPE,L1,2027-01-01,-5,2099-01-01\n"
+    )
+    r = app_client.post(
+        f"{API}/uploads/stock_count", headers=admin, files={"file": ("bad.csv", bad.encode(), "text/csv")}
+    )
     assert r.status_code == 200 and r.json()["rows_error"] >= 1
     assert app_client.post(f"{API}/uploads/{r.json()['id']}/apply", headers=admin).status_code == 409
     # oversize upload is refused before parsing

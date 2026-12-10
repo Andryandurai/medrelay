@@ -46,6 +46,7 @@ def field(label: str, value: Any) -> dict[str, Any]:
 
 class Answer:
     """One copilot answer being built: text parts, cards and follow-up suggestions for a parsed question."""
+
     def __init__(self, ctx: ToolContext, p: Parse, cat: Catalogue) -> None:
         self.ctx, self.p, self.cat, self.lang = ctx, p, cat, ctx.lang
         self.parts: list[str] = []
@@ -84,8 +85,11 @@ class Answer:
         return "-" if v is None else phrase(self.lang, "yes" if v else "no")
 
     def own_fid(self) -> int | None:
-        return self.ctx.scope if self.ctx.scope is not None else (
-            self.ctx.user.facility_id if self.ctx.user is not None and self.p.own_facility else None)
+        return (
+            self.ctx.scope
+            if self.ctx.scope is not None
+            else (self.ctx.user.facility_id if self.ctx.user is not None and self.p.own_facility else None)
+        )
 
     def scope_denied(self, out: dict[str, Any]) -> bool:
         if out.get("denied") != "scope":
@@ -99,23 +103,32 @@ class Answer:
     # cards -------------------------------------------------------------------
     def risk_card(self, r: dict[str, Any]) -> None:
         f, m = r["facility"], r["medicine"]
-        self.card("risk", f"{self.mname(m)} · {self.fname(f)}", [
-            field(phrase(self.lang, "c_level"), self.lvl(r["level"])),
-            field(phrase(self.lang, "c_on_hand"), f"{num(r['on_hand'])} {r['unit_word']}"),
-            field(phrase(self.lang, "c_cover"), num(r["days_of_cover"])),
-            field(phrase(self.lang, "c_p7"), r["p_stockout_7d_pct"]),
-            field(phrase(self.lang, "c_date"), r["stockout_date_p50"] or "-"),
-        ], f"/medicine/{f['id']}/{m['id']}")
+        self.card(
+            "risk",
+            f"{self.mname(m)} · {self.fname(f)}",
+            [
+                field(phrase(self.lang, "c_level"), self.lvl(r["level"])),
+                field(phrase(self.lang, "c_on_hand"), f"{num(r['on_hand'])} {r['unit_word']}"),
+                field(phrase(self.lang, "c_cover"), num(r["days_of_cover"])),
+                field(phrase(self.lang, "c_p7"), r["p_stockout_7d_pct"]),
+                field(phrase(self.lang, "c_date"), r["stockout_date_p50"] or "-"),
+            ],
+            f"/medicine/{f['id']}/{m['id']}",
+        )
 
     def proposal_card(self, x: dict[str, Any]) -> None:
-        self.card("proposal", f"{self.mname(x['medicine'])}: {self.fname(x['from_facility'])} → "
-                              f"{self.fname(x['to_facility'])}", [
-            field(phrase(self.lang, "c_qty"), f"{num(x['qty'])} {x['unit_word']}"),
-            field(phrase(self.lang, "c_status"), self.status_word(x["status"])),
-            field(phrase(self.lang, "c_receiver"), self.lvl(x["receiver_level"])),
-            field(phrase(self.lang, "c_dist"), num(x["distance_km"])),
-            field(phrase(self.lang, "c_checks"), self.yn(x["all_checks_passed"])),
-        ], f"/redistribution?proposal={x['proposal_id']}")
+        self.card(
+            "proposal",
+            f"{self.mname(x['medicine'])}: {self.fname(x['from_facility'])} → {self.fname(x['to_facility'])}",
+            [
+                field(phrase(self.lang, "c_qty"), f"{num(x['qty'])} {x['unit_word']}"),
+                field(phrase(self.lang, "c_status"), self.status_word(x["status"])),
+                field(phrase(self.lang, "c_receiver"), self.lvl(x["receiver_level"])),
+                field(phrase(self.lang, "c_dist"), num(x["distance_km"])),
+                field(phrase(self.lang, "c_checks"), self.yn(x["all_checks_passed"])),
+            ],
+            f"/redistribution?proposal={x['proposal_id']}",
+        )
 
 
 # ------------------------------------------------------------------ handlers
@@ -196,8 +209,14 @@ def handle_risk(a: Answer) -> None:
         for mid in mids[:2]:
             _risk_pair(a, fid, mid)
         return
-    out = tools.call(ctx, "get_risk", facility_id=fid, medicine_id=mids[0] if mids else None, level=p.level,
-                 horizon_days=p.horizon_days if not p.level else None)
+    out = tools.call(
+        ctx,
+        "get_risk",
+        facility_id=fid,
+        medicine_id=mids[0] if mids else None,
+        level=p.level,
+        horizon_days=p.horizon_days if not p.level else None,
+    )
     if a.scope_denied(out):
         return
     eff_fid = ctx.scope if ctx.scope is not None else fid
@@ -215,8 +234,18 @@ def handle_risk(a: Answer) -> None:
     if not items:
         a.say("risk_none", what=what, where=where)
     else:
-        top = "; ".join(phrase(a.lang, "risk_item", med=r["medicine"]["name"], fac=r["facility"]["name"],
-                          level=a.lvl(r["level"]), p7=r["p_stockout_7d_pct"], w7="7") for r in items[:3])
+        top = "; ".join(
+            phrase(
+                a.lang,
+                "risk_item",
+                med=r["medicine"]["name"],
+                fac=r["facility"]["name"],
+                level=a.lvl(r["level"]),
+                p7=r["p_stockout_7d_pct"],
+                w7="7",
+            )
+            for r in items[:3]
+        )
         a.say("risk_list", n=fmt_int(out["total"]), what=what, where=where, top=top)
         for r in items[:5]:
             a.risk_card(r)
@@ -242,16 +271,30 @@ def _risk_pair(a: Answer, fid: int, mid: int, out: dict[str, Any] | None = None)
         a.say("risk_pair_none", med=a.mname(med), fac=a.fname(fac))
         return
     r = items[0]
-    a.say("risk_pair", med=a.mname(med), fac=a.fname(fac), level=a.lvl(r["level"]), on_hand=num(r["on_hand"]),
-          unit=r["unit_word"], daily=num(r["daily_p50"]), cover=num(r["days_of_cover"]), p7=r["p_stockout_7d_pct"],
-          w7="7")
+    a.say(
+        "risk_pair",
+        med=a.mname(med),
+        fac=a.fname(fac),
+        level=a.lvl(r["level"]),
+        on_hand=num(r["on_hand"]),
+        unit=r["unit_word"],
+        daily=num(r["daily_p50"]),
+        cover=num(r["days_of_cover"]),
+        p7=r["p_stockout_7d_pct"],
+        w7="7",
+    )
     if r["stockout_date_p50"]:
         a.say("risk_pair_date", date=r["stockout_date_p50"])
     a.risk_card(r)
     props = tools.call(ctx, "list_proposals", medicine_id=mid, to_facility_id=fid)
     for x in props.get("items", [])[:1]:
-        a.say("incoming", qty=num(x["qty"]), unit=x["unit_word"], src=a.fname(x["from_facility"]),
-              status=a.status_word(x["status"]))
+        a.say(
+            "incoming",
+            qty=num(x["qty"]),
+            unit=x["unit_word"],
+            src=a.fname(x["from_facility"]),
+            status=a.status_word(x["status"]),
+        )
         a.proposal_card(x)
     if r["level"] in ("CRITICAL", "HIGH"):
         a.suggest("s_why", med=a.mname(med), fac=a.fname(fac), level=a.lvl(r["level"]))
@@ -266,19 +309,35 @@ def _say_need(a: Answer, near: int, mid: int, med: dict[str, Any] | None) -> Non
     ctx = a.ctx
     need = tools.call(ctx, "get_risk", facility_id=near, medicine_id=mid)
     for r in need.get("items", [])[:1]:
-        a.say("avail_need", fac=a.fname(ctx.fac(near)), level=a.lvl(r["level"]), med=a.mname(med),
-              p7=r["p_stockout_7d_pct"], w7="7")
+        a.say(
+            "avail_need",
+            fac=a.fname(ctx.fac(near)),
+            level=a.lvl(r["level"]),
+            med=a.mname(med),
+            p7=r["p_stockout_7d_pct"],
+            w7="7",
+        )
         a.risk_card(r)
 
 
 def _say_proposal(a: Answer, mid: int, near: int, from_ids: list[int]) -> None:
     """The latest transfer proposal of the medicine to the receiver (from the named donor, if any)."""
-    props = tools.call(a.ctx, "list_proposals", medicine_id=mid, to_facility_id=near,
-                   from_facility_id=from_ids[0] if from_ids else None)
+    props = tools.call(
+        a.ctx,
+        "list_proposals",
+        medicine_id=mid,
+        to_facility_id=near,
+        from_facility_id=from_ids[0] if from_ids else None,
+    )
     if props.get("items"):
         x = props["items"][0]
-        a.say("avail_proposed", qty=num(x["qty"]), unit=x["unit_word"], src=a.fname(x["from_facility"]),
-              status=a.status_word(x["status"]))
+        a.say(
+            "avail_proposed",
+            qty=num(x["qty"]),
+            unit=x["unit_word"],
+            src=a.fname(x["from_facility"]),
+            status=a.status_word(x["status"]),
+        )
         a.proposal_card(x)
     elif not props.get("denied"):
         a.say("avail_not_proposed")
@@ -313,12 +372,23 @@ def handle_availability(a: Answer) -> None:
             dist = phrase(a.lang, "avail_dist", km=num(x["distance_km"]), min=num(x["travel_minutes"]))
             if x.get("route_available") is False:
                 dist += phrase(a.lang, "avail_closed")
-        srcs.append(phrase(a.lang, "avail_source", fac=x["facility"]["name"], units=num(x["shareable_units"]),
-                      unit=out["unit_word"], dist=dist))
-        fields = [field(phrase(a.lang, "c_share"), f"{num(x['shareable_units'])} {out['unit_word']}"),
-                  field(phrase(a.lang, "c_dist"), num(x["distance_km"])), field(phrase(a.lang, "c_time"), num(x["travel_minutes"])),
-                  field(phrase(a.lang, "c_route"), a.yn(x["route_available"])),
-                  field(phrase(a.lang, "c_exp"), x["earliest_expiry"] or "-")]
+        srcs.append(
+            phrase(
+                a.lang,
+                "avail_source",
+                fac=x["facility"]["name"],
+                units=num(x["shareable_units"]),
+                unit=out["unit_word"],
+                dist=dist,
+            )
+        )
+        fields = [
+            field(phrase(a.lang, "c_share"), f"{num(x['shareable_units'])} {out['unit_word']}"),
+            field(phrase(a.lang, "c_dist"), num(x["distance_km"])),
+            field(phrase(a.lang, "c_time"), num(x["travel_minutes"])),
+            field(phrase(a.lang, "c_route"), a.yn(x["route_available"])),
+            field(phrase(a.lang, "c_exp"), x["earliest_expiry"] or "-"),
+        ]
         if med and med["cold_chain"]:
             fields.append(field(phrase(a.lang, "c_cold"), a.yn(x["cold_chain_ok"])))
         link = f"/availability?medicine={mid}" + (f"&near={near}" if near is not None else "")
@@ -346,8 +416,11 @@ def handle_proposals(a: Answer) -> None:
     frm = p.facility_ids("from")
     to = p.facility_ids("to")
     other = [m.ids[0] for m in p.facilities if m.role is None]
-    args: dict[str, Any] = {"medicine_id": mid, "status": list(p.statuses) if p.statuses else None,
-                            "proposal_id": p.ids.get("proposal")}
+    args: dict[str, Any] = {
+        "medicine_id": mid,
+        "status": list(p.statuses) if p.statuses else None,
+        "proposal_id": p.ids.get("proposal"),
+    }
     if frm:
         args["from_facility_id"] = frm[0]
     if to:
@@ -357,7 +430,7 @@ def handle_proposals(a: Answer) -> None:
     out = tools.call(ctx, "list_proposals", **args)
     if a.scope_denied(out):
         return
-    status = (" / ".join(a.status_word(s) for s in p.statuses) if p.statuses else phrase(a.lang, "status_open"))
+    status = " / ".join(a.status_word(s) for s in p.statuses) if p.statuses else phrase(a.lang, "status_open")
     names = []
     if mid is not None:
         names.append(a.mname(ctx.med(mid)))
@@ -372,13 +445,25 @@ def handle_proposals(a: Answer) -> None:
         return
     x = items[0]
     lvl = phrase(a.lang, "prop_lvl", level=a.lvl(x["receiver_level"])) if x["receiver_level"] else ""
-    item = phrase(a.lang, "prop_item", qty=num(x["qty"]), unit=x["unit_word"], med=a.mname(x["medicine"]),
-             src=a.fname(x["from_facility"]), dst=a.fname(x["to_facility"]), lvl=lvl)
+    item = phrase(
+        a.lang,
+        "prop_item",
+        qty=num(x["qty"]),
+        unit=x["unit_word"],
+        med=a.mname(x["medicine"]),
+        src=a.fname(x["from_facility"]),
+        dst=a.fname(x["to_facility"]),
+        lvl=lvl,
+    )
     a.say("prop_list", n=fmt_int(out["total"]), status=status, filters=filt, top=phrase(a.lang, "prop_top", item=item))
     for x in items[:5]:
         a.proposal_card(x)
-    a.suggest("s_why", med=a.mname(items[0]["medicine"]), fac=a.fname(items[0]["to_facility"]),
-              level=a.lvl(items[0]["receiver_level"] or "HIGH"))
+    a.suggest(
+        "s_why",
+        med=a.mname(items[0]["medicine"]),
+        fac=a.fname(items[0]["to_facility"]),
+        level=a.lvl(items[0]["receiver_level"] or "HIGH"),
+    )
 
 
 def handle_expiry(a: Answer) -> None:
@@ -390,22 +475,38 @@ def handle_expiry(a: Answer) -> None:
     if a.scope_denied(out):
         return
     eff = ctx.scope if ctx.scope is not None else fid
-    where = (phrase(a.lang, "where_at", fac=a.fname(ctx.fac(eff))) if eff is not None else "")
+    where = phrase(a.lang, "where_at", fac=a.fname(ctx.fac(eff))) if eff is not None else ""
     items = out.get("items", [])
     if not items:
         a.say("expiry_none", where=where, h=num(out["horizon_days"]))
         a.suggest("s_expiry")
         return
     e = items[0]
-    a.say("expiry_list", n=fmt_int(out["total"]), where=where, h=num(out["horizon_days"]),
-          units=num(out["units_at_risk"]), value=out["value_at_risk"], med=a.mname(e["medicine"]),
-          fac=a.fname(e["facility"]), u1=num(e["units_at_risk"]), unit=e["unit_word"], date=e["expiry_date"])
+    a.say(
+        "expiry_list",
+        n=fmt_int(out["total"]),
+        where=where,
+        h=num(out["horizon_days"]),
+        units=num(out["units_at_risk"]),
+        value=out["value_at_risk"],
+        med=a.mname(e["medicine"]),
+        fac=a.fname(e["facility"]),
+        u1=num(e["units_at_risk"]),
+        unit=e["unit_word"],
+        date=e["expiry_date"],
+    )
     for e in items[:5]:
-        a.card("expiry", f"{a.mname(e['medicine'])} · {a.fname(e['facility'])}", [
-            field(phrase(a.lang, "c_units_risk"), f"{num(e['units_at_risk'])} {e['unit_word']}"),
-            field(phrase(a.lang, "c_value"), e["value_at_risk"]), field(phrase(a.lang, "c_expires"), e["expiry_date"]),
-            field(phrase(a.lang, "c_action"), e["action"]),
-        ], f"/expiry?medicine_id={e['medicine']['id']}")
+        a.card(
+            "expiry",
+            f"{a.mname(e['medicine'])} · {a.fname(e['facility'])}",
+            [
+                field(phrase(a.lang, "c_units_risk"), f"{num(e['units_at_risk'])} {e['unit_word']}"),
+                field(phrase(a.lang, "c_value"), e["value_at_risk"]),
+                field(phrase(a.lang, "c_expires"), e["expiry_date"]),
+                field(phrase(a.lang, "c_action"), e["action"]),
+            ],
+            f"/expiry?medicine_id={e['medicine']['id']}",
+        )
     a.suggest("s_props", med=a.mname(items[0]["medicine"]))
 
 
@@ -419,29 +520,60 @@ def handle_procurement(a: Answer) -> None:
     eff = ctx.scope if ctx.scope is not None else fid
     where = ""
     if eff is not None:
-        where = (" " + phrase(a.lang, "where_for", med=a.fname(ctx.fac(eff))).strip()) if a.lang == "en" else \
-            phrase(a.lang, "where_for", med=a.fname(ctx.fac(eff)))
+        where = (
+            (" " + phrase(a.lang, "where_for", med=a.fname(ctx.fac(eff))).strip())
+            if a.lang == "en"
+            else phrase(a.lang, "where_for", med=a.fname(ctx.fac(eff)))
+        )
     if not out.get("total"):
         a.say("proc_none", where=where)
         return
-    a.say("proc", where=where, budget=out["budget"], n=fmt_int(out["total"]), required=out["total_required"],
-          funded=out["funded"], unfunded=out["unfunded"], nu=fmt_int(out["n_unfunded"]))
+    a.say(
+        "proc",
+        where=where,
+        budget=out["budget"],
+        n=fmt_int(out["total"]),
+        required=out["total_required"],
+        funded=out["funded"],
+        unfunded=out["unfunded"],
+        nu=fmt_int(out["n_unfunded"]),
+    )
     items = out.get("items", [])
     if items:
         x = items[0]
-        a.say("proc_top", qty=num(x["qty"]), unit=x["unit_word"], med=a.mname(x["medicine"]),
-              fac=a.fname(x["facility"]), value=x["value"])
-    a.card("procurement", phrase(a.lang, "c_items"), [
-        field(phrase(a.lang, "c_budget"), out["budget"]), field(phrase(a.lang, "c_required"), out["total_required"]),
-        field(phrase(a.lang, "c_funded"), out["funded"]), field(phrase(a.lang, "c_unfunded"), out["unfunded"]),
-        field(phrase(a.lang, "c_items"), fmt_int(out["total"])),
-    ], "/procurement")
+        a.say(
+            "proc_top",
+            qty=num(x["qty"]),
+            unit=x["unit_word"],
+            med=a.mname(x["medicine"]),
+            fac=a.fname(x["facility"]),
+            value=x["value"],
+        )
+    a.card(
+        "procurement",
+        phrase(a.lang, "c_items"),
+        [
+            field(phrase(a.lang, "c_budget"), out["budget"]),
+            field(phrase(a.lang, "c_required"), out["total_required"]),
+            field(phrase(a.lang, "c_funded"), out["funded"]),
+            field(phrase(a.lang, "c_unfunded"), out["unfunded"]),
+            field(phrase(a.lang, "c_items"), fmt_int(out["total"])),
+        ],
+        "/procurement",
+    )
     for x in items[:3]:
-        a.card("procurement", f"{a.mname(x['medicine'])} · {a.fname(x['facility'])}", [
-            field(phrase(a.lang, "c_qty"), f"{num(x['qty'])} {x['unit_word']}"), field(phrase(a.lang, "c_packs"), num(x["packs"])),
-            field(phrase(a.lang, "c_value"), x["value"]), field(phrase(a.lang, "c_priority"), num(x["priority"])),
-            field(phrase(a.lang, "c_funded"), a.yn(x["budget_ok"])),
-        ], "/procurement")
+        a.card(
+            "procurement",
+            f"{a.mname(x['medicine'])} · {a.fname(x['facility'])}",
+            [
+                field(phrase(a.lang, "c_qty"), f"{num(x['qty'])} {x['unit_word']}"),
+                field(phrase(a.lang, "c_packs"), num(x["packs"])),
+                field(phrase(a.lang, "c_value"), x["value"]),
+                field(phrase(a.lang, "c_priority"), num(x["priority"])),
+                field(phrase(a.lang, "c_funded"), a.yn(x["budget_ok"])),
+            ],
+            "/procurement",
+        )
     a.suggest("s_expiry")
 
 
@@ -466,8 +598,15 @@ def handle_briefing(a: Answer) -> None:
             link = f"/medicine/{i['facility']['id']}/{i['medicine']['id']}"
         else:
             link = _ACTION_LINKS.get(act.get("type") or "", "/")
-        a.card("briefing", i["title"], [field(phrase(a.lang, "c_severity"), a.lvl(i["severity"])),
-                                        field(phrase(a.lang, "c_action"), act.get("label") or "-")], link)
+        a.card(
+            "briefing",
+            i["title"],
+            [
+                field(phrase(a.lang, "c_severity"), a.lvl(i["severity"])),
+                field(phrase(a.lang, "c_action"), act.get("label") or "-"),
+            ],
+            link,
+        )
     a.suggest("s_crit")
     a.suggest("s_expiry")
 
@@ -478,8 +617,15 @@ def _facility_summary(a: Answer) -> None:
     risks = tools.call(ctx, "get_risk", facility_id=fid)
     exp = tools.call(ctx, "expiry_at_risk", facility_id=fid, horizon_days=30)
     props = tools.call(ctx, "list_proposals", facility_id=fid, status=["PROPOSED"])
-    a.say("fac_summary", fac=a.fname(ctx.fac(fid)), nr=fmt_int(risks.get("total", 0)), ne=fmt_int(exp.get("total", 0)),
-          h=num(exp.get("horizon_days", 30)), value=exp.get("value_at_risk", "-"), np=fmt_int(props.get("total", 0)))
+    a.say(
+        "fac_summary",
+        fac=a.fname(ctx.fac(fid)),
+        nr=fmt_int(risks.get("total", 0)),
+        ne=fmt_int(exp.get("total", 0)),
+        h=num(exp.get("horizon_days", 30)),
+        value=exp.get("value_at_risk", "-"),
+        np=fmt_int(props.get("total", 0)),
+    )
     for r in risks.get("items", [])[:3]:
         a.risk_card(r)
     for x in props.get("items", [])[:2]:
@@ -498,8 +644,13 @@ def _locate_subject(a: Answer) -> tuple[str, int, str] | None:
     if p.scores.get("proposals", 0) > 0:
         frm, to = p.facility_ids("from"), p.facility_ids("to")
         if frm or to:
-            out = tools.call(ctx, "list_proposals", medicine_id=mid, from_facility_id=frm[0] if frm else None,
-                         to_facility_id=to[0] if to else None)
+            out = tools.call(
+                ctx,
+                "list_proposals",
+                medicine_id=mid,
+                from_facility_id=frm[0] if frm else None,
+                to_facility_id=to[0] if to else None,
+            )
         else:
             out = tools.call(ctx, "list_proposals", medicine_id=mid, facility_id=fid)
         if not a.scope_denied(out) and out.get("items"):
@@ -524,8 +675,11 @@ def handle_explain(a: Answer) -> None:
     subject: tuple[str, int, str] | None = None
     for kind in ("proposal", "risk", "expiry"):
         if kind in p.ids:
-            link = f"/redistribution?proposal={p.ids[kind]}" if kind == "proposal" else (
-                "/expiry" if kind == "expiry" else "/")
+            link = (
+                f"/redistribution?proposal={p.ids[kind]}"
+                if kind == "proposal"
+                else ("/expiry" if kind == "expiry" else "/")
+            )
             subject = (kind, p.ids[kind], link)
             break
     if subject is None:
@@ -565,15 +719,30 @@ def handle_search(a: Answer) -> None:
     if not items:
         a.say("search_none")
         return
-    lst = "; ".join(phrase(a.lang, "search_item", med=x["medicine"]["name"], ved=x["ved"],
-                      cold=phrase(a.lang, "cold") if x["cold_chain"] else "") for x in items[:6])
+    lst = "; ".join(
+        phrase(
+            a.lang,
+            "search_item",
+            med=x["medicine"]["name"],
+            ved=x["ved"],
+            cold=phrase(a.lang, "cold") if x["cold_chain"] else "",
+        )
+        for x in items[:6]
+    )
     a.say("search", n=fmt_int(out["total"]), list=lst)
     for x in items[:4]:
-        a.card("risk", x["medicine"]["name"], [
-            field(phrase(a.lang, "c_code"), x["code"]), field(phrase(a.lang, "c_form"), x["dosage_form"]),
-            field(phrase(a.lang, "c_ved"), x["ved"]), field(phrase(a.lang, "c_cold"), a.yn(x["cold_chain"])),
-            field(phrase(a.lang, "c_group"), x["therapeutic_group"]),
-        ], f"/availability?medicine={x['medicine']['id']}")
+        a.card(
+            "risk",
+            x["medicine"]["name"],
+            [
+                field(phrase(a.lang, "c_code"), x["code"]),
+                field(phrase(a.lang, "c_form"), x["dosage_form"]),
+                field(phrase(a.lang, "c_ved"), x["ved"]),
+                field(phrase(a.lang, "c_cold"), a.yn(x["cold_chain"])),
+                field(phrase(a.lang, "c_group"), x["therapeutic_group"]),
+            ],
+            f"/availability?medicine={x['medicine']['id']}",
+        )
     name = items[0]["medicine"]["name"]
     if ctx.scope is not None:
         a.suggest("s_where_me", med=name)
@@ -581,9 +750,16 @@ def handle_search(a: Answer) -> None:
 
 
 HANDLERS = {
-    "clinical": handle_clinical, "help": handle_help, "risk": handle_risk, "availability": handle_availability,
-    "proposals": handle_proposals, "expiry": handle_expiry, "procurement": handle_procurement,
-    "briefing": handle_briefing, "explain": handle_explain, "search_medicine": handle_search,
+    "clinical": handle_clinical,
+    "help": handle_help,
+    "risk": handle_risk,
+    "availability": handle_availability,
+    "proposals": handle_proposals,
+    "expiry": handle_expiry,
+    "procurement": handle_procurement,
+    "briefing": handle_briefing,
+    "explain": handle_explain,
+    "search_medicine": handle_search,
 }
 
 
@@ -611,8 +787,11 @@ def _alternative_question(a: Answer, intent: str) -> str | None:
         return phrase(a.lang, "s_risk_fac", fac=fac) if fac else phrase(a.lang, "s_crit")
     if intent == "proposals" and med:
         return phrase(a.lang, "s_props", med=med)
-    return {"expiry": phrase(a.lang, "s_expiry"), "procurement": phrase(a.lang, "s_proc"),
-            "briefing": phrase(a.lang, "s_brief")}.get(intent)
+    return {
+        "expiry": phrase(a.lang, "s_expiry"),
+        "procurement": phrase(a.lang, "s_proc"),
+        "briefing": phrase(a.lang, "s_brief"),
+    }.get(intent)
 
 
 def answer(ctx: ToolContext, p: Parse, cat: Catalogue) -> Answer:

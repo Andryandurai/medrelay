@@ -81,8 +81,10 @@ class Settings(BaseSettings):
             self._jwt_secret_generated = True
             if not _warned_generated:
                 _warned_generated = True
-                log.warning("JWT_SECRET is unset or a public placeholder: using a random per-process secret "
-                            "(sign-ins and audit receipts do not survive a restart). Set JWT_SECRET in production.")
+                log.warning(
+                    "JWT_SECRET is unset or a public placeholder: using a random per-process secret "
+                    "(sign-ins and audit receipts do not survive a restart). Set JWT_SECRET in production."
+                )
         elif len(self.jwt_secret) < MIN_SECRET_CHARS:
             log.warning("JWT_SECRET is shorter than %d characters; use a longer random value.", MIN_SECRET_CHARS)
         return self
@@ -104,7 +106,7 @@ class Settings(BaseSettings):
     def sqlite_path(self) -> Path | None:
         prefix = "sqlite:///"
         if self.database_url.startswith(prefix):
-            return Path(self.database_url[len(prefix):])
+            return Path(self.database_url[len(prefix) :])
         return None
 
 

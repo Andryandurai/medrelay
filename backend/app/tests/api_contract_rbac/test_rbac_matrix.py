@@ -79,10 +79,19 @@ AUDIT_READERS = roles("ADMIN", "AUDITOR")
 POLICY: dict[str, Rule] = {
     # ---- public: meta, login, demo-account picker, API docs, SPA shell
     "GET /api/v1/health": Rule(ALL, fixed(f"{API}/health"), public=True, gate="public"),
-    "POST /api/v1/auth/login": Rule(ALL, fixed(f"{API}/auth/login", json={
-        "email": ACCOUNTS["admin"], "password": DEMO_PASSWORD}), public=True, gate="public"),
-    "GET /api/v1/auth/demo-accounts": Rule(ALL, fixed(f"{API}/auth/demo-accounts"), public=True, gate="public",
-                                           note="only while DEMO_MODE=true (404 otherwise)"),
+    "POST /api/v1/auth/login": Rule(
+        ALL,
+        fixed(f"{API}/auth/login", json={"email": ACCOUNTS["admin"], "password": DEMO_PASSWORD}),
+        public=True,
+        gate="public",
+    ),
+    "GET /api/v1/auth/demo-accounts": Rule(
+        ALL,
+        fixed(f"{API}/auth/demo-accounts"),
+        public=True,
+        gate="public",
+        note="only while DEMO_MODE=true (404 otherwise)",
+    ),
     "GET /api/v1/openapi.json": Rule(ALL, fixed(f"{API}/openapi.json"), public=True, gate="public"),
     "GET /api/v1/docs": Rule(ALL, fixed(f"{API}/docs"), public=True, gate="public"),
     "GET /docs/oauth2-redirect": Rule(ALL, fixed("/docs/oauth2-redirect"), public=True, gate="public"),
@@ -96,45 +105,61 @@ POLICY: dict[str, Rule] = {
     "GET /api/v1/facilities/{facility_id}": Rule(ALL, lambda ids, who: (f"{API}/facilities/{ids.own(who)}", {})),
     "GET /api/v1/medicines": Rule(ALL, fixed(f"{API}/medicines")),
     "GET /api/v1/inventory": Rule(ALL, fixed(f"{API}/inventory")),
-    "GET /api/v1/availability": Rule(ALL, lambda ids, who: (f"{API}/availability",
-                                                            {"params": {"medicine_id": ids.med["X"]}})),
+    "GET /api/v1/availability": Rule(
+        ALL, lambda ids, who: (f"{API}/availability", {"params": {"medicine_id": ids.med["X"]}})
+    ),
     "GET /api/v1/sim/state": Rule(ALL, fixed(f"{API}/sim/state")),
     "GET /api/v1/forecasts/{facility_id}/{medicine_id}": Rule(
-        ALL, lambda ids, who: (f"{API}/forecasts/{ids.own(who)}/{ids.med['X']}", {})),
+        ALL, lambda ids, who: (f"{API}/forecasts/{ids.own(who)}/{ids.med['X']}", {})
+    ),
     "GET /api/v1/risks": Rule(ALL, fixed(f"{API}/risks")),
     "GET /api/v1/expiry": Rule(ALL, fixed(f"{API}/expiry")),
     "GET /api/v1/models/metrics": Rule(ALL, fixed(f"{API}/models/metrics")),
     "GET /api/v1/models/backtest/{facility_id}/{medicine_id}": Rule(
-        ALL, lambda ids, who: (f"{API}/models/backtest/{ids.own(who)}/{ids.med['X']}", {})),
+        ALL, lambda ids, who: (f"{API}/models/backtest/{ids.own(who)}/{ids.med['X']}", {})
+    ),
     "GET /api/v1/models/eval": Rule(ALL, fixed(f"{API}/models/eval")),
     "GET /api/v1/proposals": Rule(ALL, fixed(f"{API}/proposals")),
     "GET /api/v1/proposals/{proposal_id}": Rule(ALL, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}", {})),
     "GET /api/v1/proposals/{proposal_id}/alternatives": Rule(
-        ALL, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/alternatives", {})),
+        ALL, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/alternatives", {})
+    ),
     "GET /api/v1/proposals/{proposal_id}/check": Rule(
-        ALL, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/check", {"params": {"qty": 5}})),
+        ALL, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/check", {"params": {"qty": 5}})
+    ),
     "GET /api/v1/transfers": Rule(ALL, fixed(f"{API}/transfers")),
     "GET /api/v1/transfers/{proposal_id}/note.pdf": Rule(
-        ALL, lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/note.pdf", {})),
+        ALL, lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/note.pdf", {})
+    ),
     "GET /api/v1/procurement/suggestions": Rule(ALL, fixed(f"{API}/procurement/suggestions")),
     "GET /api/v1/procurement/pos": Rule(ALL, fixed(f"{API}/procurement/pos")),
-    "GET /api/v1/procurement/po/{po_id}.pdf": Rule(ALL, fixed(f"{API}/procurement/po/999999.pdf"),
-                                                   note="no PO in a fresh seed: 404 for every account"),
+    "GET /api/v1/procurement/po/{po_id}.pdf": Rule(
+        ALL, fixed(f"{API}/procurement/po/999999.pdf"), note="no PO in a fresh seed: 404 for every account"
+    ),
     "GET /api/v1/explanations/{subject_type}/{subject_id}": Rule(
-        ALL, lambda ids, who: (f"{API}/explanations/risk/{ids.risk_x[_label(who)]}", {})),
+        ALL, lambda ids, who: (f"{API}/explanations/risk/{ids.risk_x[_label(who)]}", {})
+    ),
     "GET /api/v1/alerts": Rule(ALL, fixed(f"{API}/alerts")),
     "POST /api/v1/alerts/{alert_id}/read": Rule(
-        ALL, lambda ids, who: (f"{API}/alerts/{ids.alert_at[_label(who)]}/read", {}),
-        note="read flag is per user (Alert.read_by), so a read-only auditor changes nothing shared"),
+        ALL,
+        lambda ids, who: (f"{API}/alerts/{ids.alert_at[_label(who)]}/read", {}),
+        note="read flag is per user (Alert.read_by), so a read-only auditor changes nothing shared",
+    ),
     "GET /api/v1/dashboard/summary": Rule(ALL, fixed(f"{API}/dashboard/summary")),
     "GET /api/v1/uploads/templates/{kind}": Rule(ALL, fixed(f"{API}/uploads/templates/stock_count")),
-    "POST /api/v1/copilot/ask": Rule(ALL, fixed(f"{API}/copilot/ask", json={"question": "Which medicines are critical?"}),
-                                     note="every copilot tool applies the caller's own scope"),
+    "POST /api/v1/copilot/ask": Rule(
+        ALL,
+        fixed(f"{API}/copilot/ask", json={"question": "Which medicines are critical?"}),
+        note="every copilot tool applies the caller's own scope",
+    ),
     "GET /api/v1/copilot/examples": Rule(ALL, fixed(f"{API}/copilot/examples")),
-    "GET /api/v1/whatif/risk": Rule(ALL, lambda ids, who: (f"{API}/whatif/risk", {
-        "params": {"facility_id": ids.own(who), "medicine_id": ids.med["X"]}})),
+    "GET /api/v1/whatif/risk": Rule(
+        ALL,
+        lambda ids, who: (f"{API}/whatif/risk", {"params": {"facility_id": ids.own(who), "medicine_id": ids.med["X"]}}),
+    ),
     "GET /api/v1/trace/{subject_type}/{subject_id}": Rule(
-        ALL, lambda ids, who: (f"{API}/trace/proposal/{ids.p_x_ba}", {})),
+        ALL, lambda ids, who: (f"{API}/trace/proposal/{ids.p_x_ba}", {})
+    ),
     "GET /api/v1/methodology": Rule(ALL, fixed(f"{API}/methodology")),
     "GET /api/v1/signals": Rule(ALL, fixed(f"{API}/signals")),
     "GET /api/v1/signals/eval": Rule(ALL, fixed(f"{API}/signals/eval")),
@@ -144,63 +169,121 @@ POLICY: dict[str, Rule] = {
     "POST /api/v1/engine/recompute": Rule(APPROVERS, fixed(f"{API}/engine/recompute"), gate="perm"),
     "PUT /api/v1/settings": Rule(ADMIN_ONLY, fixed(f"{API}/settings", json={}), gate="perm"),
     "PATCH /api/v1/medicines/{medicine_id}": Rule(
-        ADMIN_ONLY, lambda ids, who: (f"{API}/medicines/{ids.med['X']}", {"json": {"ved_class": "V"}}), gate="perm"),
-    "POST /api/v1/sim/advance": Rule(ADMIN_ONLY, fixed(f"{API}/sim/advance", params={"days": 0}), gate="perm",
-                                     note="days=0 -> 422 after the permission check (keeps the matrix fast)"),
-    "POST /api/v1/sim/scenarios/{key}": Rule(ADMIN_ONLY, fixed(f"{API}/sim/scenarios/no_such_scenario",
-                                                             params={"active": "true"}), gate="perm"),
+        ADMIN_ONLY, lambda ids, who: (f"{API}/medicines/{ids.med['X']}", {"json": {"ved_class": "V"}}), gate="perm"
+    ),
+    "POST /api/v1/sim/advance": Rule(
+        ADMIN_ONLY,
+        fixed(f"{API}/sim/advance", params={"days": 0}),
+        gate="perm",
+        note="days=0 -> 422 after the permission check (keeps the matrix fast)",
+    ),
+    "POST /api/v1/sim/scenarios/{key}": Rule(
+        ADMIN_ONLY, fixed(f"{API}/sim/scenarios/no_such_scenario", params={"active": "true"}), gate="perm"
+    ),
     "POST /api/v1/sim/reset": Rule(ADMIN_ONLY, fixed(f"{API}/sim/reset"), gate="perm"),
-    "POST /api/v1/sim/impact": Rule(ADMIN_ONLY, fixed(f"{API}/sim/impact", params={"days": 1}), gate="perm",
-                                    note="days=1 -> 422 after the permission check"),
+    "POST /api/v1/sim/impact": Rule(
+        ADMIN_ONLY,
+        fixed(f"{API}/sim/impact", params={"days": 1}),
+        gate="perm",
+        note="days=1 -> 422 after the permission check",
+    ),
     "POST /api/v1/proposals": Rule(
         roles("ADMIN", "OFFICER", "PHARMACIST"),
-        lambda ids, who: (f"{API}/proposals", {"json": {"medicine_id": ids.med["X"], "from_facility_id": ids.fac["C"],
-                                                        "to_facility_id": ids.own(who), "qty": 1}}),
-        gate="perm", note="pharmacists may request only TO their own facility (403 otherwise)"),
-    "GET /api/v1/proposals/solver-stats": Rule(roles("ADMIN", "OFFICER", "AUDITOR", "WAREHOUSE"),
-                                               fixed(f"{API}/proposals/solver-stats"), gate="roles"),
+        lambda ids, who: (
+            f"{API}/proposals",
+            {
+                "json": {
+                    "medicine_id": ids.med["X"],
+                    "from_facility_id": ids.fac["C"],
+                    "to_facility_id": ids.own(who),
+                    "qty": 1,
+                }
+            },
+        ),
+        gate="perm",
+        note="pharmacists may request only TO their own facility (403 otherwise)",
+    ),
+    "GET /api/v1/proposals/solver-stats": Rule(
+        roles("ADMIN", "OFFICER", "AUDITOR", "WAREHOUSE"), fixed(f"{API}/proposals/solver-stats"), gate="roles"
+    ),
     "PATCH /api/v1/proposals/{proposal_id}": Rule(
-        APPROVERS, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}", {"json": {"qty": 10}}), gate="perm"),
+        APPROVERS, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}", {"json": {"qty": 10}}), gate="perm"
+    ),
     "POST /api/v1/proposals/{proposal_id}/approve": Rule(
-        APPROVERS, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/approve", {}), gate="perm",
-        note="officer only up to the approval threshold (proposal:approve_any above it)"),
+        APPROVERS,
+        lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/approve", {}),
+        gate="perm",
+        note="officer only up to the approval threshold (proposal:approve_any above it)",
+    ),
     "POST /api/v1/proposals/{proposal_id}/reject": Rule(
-        APPROVERS, lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/reject", {"json": {"reason": "rbac matrix"}}),
-        gate="perm"),
+        APPROVERS,
+        lambda ids, who: (f"{API}/proposals/{ids.p_x_ba}/reject", {"json": {"reason": "rbac matrix"}}),
+        gate="perm",
+    ),
     # Transfer actions on the Scenario-0 proposal X: B -> A. Permission AND facility: the donor facility's users
     # (or an admin) dispatch, the receiving facility's users (or an admin) receive; warehouse staff hold the
     # permission but are neither donor nor receiver here, so they get 403 too.
     "POST /api/v1/transfers/{proposal_id}/dispatch": Rule(
         frozenset({"admin", "pharmacist_b"}),
-        lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/dispatch", {}), gate="handler"),
+        lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/dispatch", {}),
+        gate="handler",
+    ),
     "POST /api/v1/transfers/{proposal_id}/receive": Rule(
         frozenset({"admin", "pharmacist_a"}),
-        lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/receive", {}), gate="handler"),
+        lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/receive", {}),
+        gate="handler",
+    ),
     "POST /api/v1/transfers/{proposal_id}/cancel": Rule(
-        APPROVERS, lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/cancel", {"json": {"reason": "rbac matrix"}}),
-        gate="handler", note="approvers (proposal:reject) or the user who created the request"),
-    "POST /api/v1/procurement/po": Rule(APPROVERS, fixed(f"{API}/procurement/po", json={"suggestion_ids": []}),
-                                        gate="perm"),
-    "GET /api/v1/briefing": Rule(roles("ADMIN", "OFFICER", "WAREHOUSE", "AUDITOR"), fixed(f"{API}/briefing"),
-                                 gate="perm"),
+        APPROVERS,
+        lambda ids, who: (f"{API}/transfers/{ids.p_x_ba}/cancel", {"json": {"reason": "rbac matrix"}}),
+        gate="handler",
+        note="approvers (proposal:reject) or the user who created the request",
+    ),
+    "POST /api/v1/procurement/po": Rule(
+        APPROVERS, fixed(f"{API}/procurement/po", json={"suggestion_ids": []}), gate="perm"
+    ),
+    "GET /api/v1/briefing": Rule(
+        roles("ADMIN", "OFFICER", "WAREHOUSE", "AUDITOR"), fixed(f"{API}/briefing"), gate="perm"
+    ),
     "GET /api/v1/audit": Rule(AUDIT_READERS, fixed(f"{API}/audit"), gate="perm"),
     "GET /api/v1/audit/verify": Rule(AUDIT_READERS, fixed(f"{API}/audit/verify"), gate="perm"),
     "GET /api/v1/audit/chain/{audit_id}": Rule(AUDIT_READERS, fixed(f"{API}/audit/chain/1"), gate="perm"),
-    "POST /api/v1/audit/checkpoint": Rule(AUDIT_READERS, fixed(f"{API}/audit/checkpoint"), gate="perm",
-                                          note="seals the audit hash chain; no business data changes"),
-    "GET /api/v1/uploads": Rule(AUDIT_READERS, fixed(f"{API}/uploads"), gate="handler",
-                                note="upload:manage or audit:read"),
-    "GET /api/v1/uploads/evaluation": Rule(AUDIT_READERS, fixed(f"{API}/uploads/evaluation",
-                                                              params={"per_rule": 1, "clean_rows": 10}),
-                                           gate="handler", note="upload:manage or audit:read"),
-    "GET /api/v1/uploads/{upload_id}": Rule(AUDIT_READERS, fixed(f"{API}/uploads/999999"), gate="handler",
-                                            note="upload:manage or audit:read"),
-    "POST /api/v1/uploads/{kind}": Rule(ADMIN_ONLY, fixed(f"{API}/uploads/stock_count", files={
-        "file": ("rbac.csv", b"facility_code,medicine_code,lot_no,expiry_date,counted_qty,count_date\n",
-                 "text/csv")}), gate="perm"),
+    "POST /api/v1/audit/checkpoint": Rule(
+        AUDIT_READERS,
+        fixed(f"{API}/audit/checkpoint"),
+        gate="perm",
+        note="seals the audit hash chain; no business data changes",
+    ),
+    "GET /api/v1/uploads": Rule(
+        AUDIT_READERS, fixed(f"{API}/uploads"), gate="handler", note="upload:manage or audit:read"
+    ),
+    "GET /api/v1/uploads/evaluation": Rule(
+        AUDIT_READERS,
+        fixed(f"{API}/uploads/evaluation", params={"per_rule": 1, "clean_rows": 10}),
+        gate="handler",
+        note="upload:manage or audit:read",
+    ),
+    "GET /api/v1/uploads/{upload_id}": Rule(
+        AUDIT_READERS, fixed(f"{API}/uploads/999999"), gate="handler", note="upload:manage or audit:read"
+    ),
+    "POST /api/v1/uploads/{kind}": Rule(
+        ADMIN_ONLY,
+        fixed(
+            f"{API}/uploads/stock_count",
+            files={
+                "file": (
+                    "rbac.csv",
+                    b"facility_code,medicine_code,lot_no,expiry_date,counted_qty,count_date\n",
+                    "text/csv",
+                )
+            },
+        ),
+        gate="perm",
+    ),
     "POST /api/v1/uploads/{upload_id}/apply": Rule(ADMIN_ONLY, fixed(f"{API}/uploads/999999/apply"), gate="perm"),
-    "GET /api/v1/routing/plan": Rule(roles("ADMIN", "OFFICER", "WAREHOUSE"), fixed(f"{API}/routing/plan"),
-                                     gate="roles"),
+    "GET /api/v1/routing/plan": Rule(
+        roles("ADMIN", "OFFICER", "WAREHOUSE"), fixed(f"{API}/routing/plan"), gate="roles"
+    ),
 }
 
 
@@ -308,8 +391,16 @@ def matrix_db(params_seed: Path, tmp_path_factory: pytest.TempPathFactory) -> It
 
 
 @pytest.mark.parametrize(("route", "principal"), CASES, ids=[f"{r} | {w}" for r, w in CASES])
-def test_rbac_matrix(route: str, principal: str, app_client: TestClient, tokens: dict[str, str],
-                     seed_ids: SeedIds, params_seed: Path, matrix_db: Path, tmp_path: Path) -> None:
+def test_rbac_matrix(
+    route: str,
+    principal: str,
+    app_client: TestClient,
+    tokens: dict[str, str],
+    seed_ids: SeedIds,
+    params_seed: Path,
+    matrix_db: Path,
+    tmp_path: Path,
+) -> None:
     rule = POLICY[route]
     method = route.split(" ", 1)[0]
     url, kw = rule.req(seed_ids, principal)

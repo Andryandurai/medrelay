@@ -24,8 +24,14 @@ def _b64(obj: dict) -> str:
 def _claims(**over: object) -> dict:
     st = get_settings()
     now = int(time.time())
-    base: dict = {"sub": "1", "role": "ADMIN", "iss": st.jwt_issuer, "aud": st.jwt_audience,
-                  "iat": now, "exp": now + 600}
+    base: dict = {
+        "sub": "1",
+        "role": "ADMIN",
+        "iss": st.jwt_issuer,
+        "aud": st.jwt_audience,
+        "iat": now,
+        "exp": now + 600,
+    }
     base.update(over)
     return {k: v for k, v in base.items() if v is not None}
 
@@ -65,16 +71,19 @@ def test_token_signed_with_another_key_is_rejected() -> None:
     assert decode_token(_signed(_claims(), key=DEV_JWT_SECRET)) is None  # the public dev default
 
 
-@pytest.mark.parametrize("claims", [
-    {"exp": int(time.time()) - 5},       # expired
-    {"exp": None},                        # no expiry at all
-    {"iat": None},                        # no issued-at
-    {"iss": "someone-else"},              # wrong issuer
-    {"iss": None},                        # no issuer
-    {"aud": "another-app"},               # wrong audience
-    {"aud": None},                        # no audience
-    {"sub": None},                        # no subject
-])
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"exp": int(time.time()) - 5},  # expired
+        {"exp": None},  # no expiry at all
+        {"iat": None},  # no issued-at
+        {"iss": "someone-else"},  # wrong issuer
+        {"iss": None},  # no issuer
+        {"aud": "another-app"},  # wrong audience
+        {"aud": None},  # no audience
+        {"sub": None},  # no subject
+    ],
+)
 def test_bad_claims_are_rejected(claims: dict) -> None:
     assert decode_token(_signed(_claims(**claims))) is None
 
@@ -115,8 +124,9 @@ def test_explicit_strong_secret_is_kept() -> None:
     assert st.jwt_secret == strong and not st.jwt_secret_generated
 
 
-def test_generated_secret_is_warned_about_but_never_logged(caplog: pytest.LogCaptureFixture,
-                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+def test_generated_secret_is_warned_about_but_never_logged(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(config, "_warned_generated", False)
     with caplog.at_level(logging.WARNING, logger="medrelay.config"):
         st = Settings(jwt_secret=DEV_JWT_SECRET)

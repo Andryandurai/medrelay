@@ -45,16 +45,33 @@ def test_phonetic_key_merges_common_spelling_variants() -> None:
 
 
 def test_time_phrases_en_and_ta() -> None:
-    cases = {"this week": 7, "in the next 14 days": 14, "within two weeks": 14, "next 3 months": 90,
-             "this month": 30, "next ten days": 10, "today": 1, "இந்த வாரம்": 7, "அடுத்த 30 நாட்களில்": 30,
-             "இந்த மாதம்": 30, "no time here": None}
+    cases = {
+        "this week": 7,
+        "in the next 14 days": 14,
+        "within two weeks": 14,
+        "next 3 months": 90,
+        "this month": 30,
+        "next ten days": 10,
+        "today": 1,
+        "இந்த வாரம்": 7,
+        "அடுத்த 30 நாட்களில்": 30,
+        "இந்த மாதம்": 30,
+        "no time here": None,
+    }
     for text, want in cases.items():
         assert extract_horizon(normalise(text)) == want, text
 
 
 def test_budget_amounts_with_indian_scales() -> None:
-    cases = {"budget of 2 lakh": 200000, "Rs 50,000": 50000, "₹1,23,456 budget": 123456, "1.5 lakh rupees": 150000,
-             "2 லட்சம் பட்ஜெட்டில்": 200000, "budget of 3 crore": 30000000, "buy 50 tablets": None}
+    cases = {
+        "budget of 2 lakh": 200000,
+        "Rs 50,000": 50000,
+        "₹1,23,456 budget": 123456,
+        "1.5 lakh rupees": 150000,
+        "2 லட்சம் பட்ஜெட்டில்": 200000,
+        "budget of 3 crore": 30000000,
+        "buy 50 tablets": None,
+    }
     for text, want in cases.items():
         got = extract_budget(normalise(text))
         assert (None if got is None else int(got)) == want, text
@@ -78,7 +95,9 @@ def test_ambiguous_name_is_narrowed_by_form_words_or_reported(cp_session) -> Non
     cat = _cat(cp_session)
     p = parse("Where can Facility C get paracetamol?", cat)
     assert p.medicines == [] and len(p.ambiguous) == 1 and len(p.ambiguous[0].ids) == 2
-    assert [cat.medicines[m.ids[0]]["code"] for m in parse("paracetamol syrup at Lotus Pond", cat).medicines] == ["PCM-SYR"]
+    assert [cat.medicines[m.ids[0]]["code"] for m in parse("paracetamol syrup at Lotus Pond", cat).medicines] == [
+        "PCM-SYR"
+    ]
     assert [cat.medicines[m.ids[0]]["code"] for m in parse("paracetamol 500 tablets", cat).medicines] == ["PCM500"]
 
 
@@ -94,8 +113,11 @@ def test_donor_and_receiver_roles(cp_session) -> None:
 
 def test_tamil_agglutinated_names(cp_session) -> None:
     cat = _cat(cp_session)
-    for q, code in (("மெட்ஃபார்மினுக்கு அபாயம் ஏன்?", "MET500"), ("அமோக்ஸிசிலினுக்கு பதிலாக", "AMX500"),
-                    ("கிடங்கில் அமோக்ஸிசிலின் இருப்பு", "AMX500")):
+    for q, code in (
+        ("மெட்ஃபார்மினுக்கு அபாயம் ஏன்?", "MET500"),
+        ("அமோக்ஸிசிலினுக்கு பதிலாக", "AMX500"),
+        ("கிடங்கில் அமோக்ஸிசிலின் இருப்பு", "AMX500"),
+    ):
         p = parse(q, cat, "ta")
         assert code in {cat.medicines[m.ids[0]]["code"] for m in p.medicines}, q
     # the common word இருப்பு (stock) must not fuzzy-match இரும்பு (iron)
@@ -106,8 +128,17 @@ def test_labelled_set_size_and_languages() -> None:
     allc = DEV + HELDOUT
     assert len(allc) >= 40
     assert sum(1 for c in allc if c.get("lang") == "ta") >= 15
-    assert {c["intent"] for c in allc} >= {"availability", "risk", "proposals", "expiry", "procurement", "briefing",
-                                           "explain", "search_medicine", "clinical"}
+    assert {c["intent"] for c in allc} >= {
+        "availability",
+        "risk",
+        "proposals",
+        "expiry",
+        "procurement",
+        "briefing",
+        "explain",
+        "search_medicine",
+        "clinical",
+    }
 
 
 def test_dev_set_intent_accuracy_and_entity_f1(cp_session) -> None:
@@ -130,9 +161,9 @@ def _single_edit_variants(word: str) -> list[str]:
     """Deterministic typos: each interior deletion and each interior adjacent transposition."""
     out = []
     for i in range(1, len(word) - 1):
-        out.append(word[:i] + word[i + 1:])
+        out.append(word[:i] + word[i + 1 :])
         if i < len(word) - 2:
-            out.append(word[:i] + word[i + 1] + word[i] + word[i + 2:])
+            out.append(word[:i] + word[i + 1] + word[i] + word[i + 2 :])
     return [w for w in dict.fromkeys(out) if w != word]
 
 
@@ -186,8 +217,9 @@ def test_close_calls_offer_the_other_reading_first(cp_session) -> None:
     from app.engines import copilot
     from app.tests.copilot.conftest import user
 
-    out = copilot.ask(cp_session, user(cp_session, "officer"), "What's our purchase budget situation?",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session, user(cp_session, "officer"), "What's our purchase budget situation?", log_question=False
+    )
     assert out["intent"] == "briefing" and out["confidence"] < 0.6  # the measured held-out miss
     assert out["alternatives"][0]["intent"] == "procurement"
     assert out["suggestions"][0] == "What should we buy with the current budget?"
@@ -206,7 +238,12 @@ def catalogue_coverage(cat: Catalogue) -> dict:
     fac_forms, med_forms = [], []
     for fid, f in cat.facilities.items():
         place = _n(f["name"])
-        for suf in ("district hq hospital", "community health centre", "primary health centre", "district drug warehouse"):
+        for suf in (
+            "district hq hospital",
+            "community health centre",
+            "primary health centre",
+            "district drug warehouse",
+        ):
             if place.endswith(" " + suf):
                 place = place[: -len(suf) - 1]
         fac_forms += [(fid, f["name"]), (fid, place.title()), (fid, f["code"])]

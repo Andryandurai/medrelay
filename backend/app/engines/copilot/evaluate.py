@@ -60,8 +60,16 @@ def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
         if not ok_intent:
             confusion[(c["intent"], p.intent)] += 1
         if not ok_intent or fp_c or fn_c:
-            failures.append({"q": c["q"], "lang": lang, "expected": c["intent"], "got": p.intent,
-                             "missing": sorted(gold - pred), "extra": sorted(pred - gold)})
+            failures.append(
+                {
+                    "q": c["q"],
+                    "lang": lang,
+                    "expected": c["intent"],
+                    "got": p.intent,
+                    "missing": sorted(gold - pred),
+                    "extra": sorted(pred - gold),
+                }
+            )
 
     def prf(t: int, f_p: int, f_n: int) -> dict[str, float]:
         prec = t / (t + f_p) if t + f_p else 1.0
@@ -71,22 +79,33 @@ def evaluate(cat: Catalogue, cases: list[dict[str, Any]]) -> dict[str, Any]:
 
     n = len(cases)
     return {
-        "n": n, "intent_accuracy": round(correct / n, 3) if n else 0.0,
+        "n": n,
+        "intent_accuracy": round(correct / n, 3) if n else 0.0,
         "intent_top2_accuracy": round(top2 / n, 3) if n else 0.0,
         "entity": {**prf(tp, fp, fn), "tp": tp, "fp": fp, "fn": fn},
-        "by_lang": {lang: {"n": c["n"], "intent_accuracy": round(c["intent_ok"] / c["n"], 3),
-                           **prf(c["tp"], c["fp"], c["fn"])} for lang, c in sorted(per_lang.items())},
-        "by_entity_type": {t: prf(c["tp"], c["fp"], c["fn"]) | {"support": c["tp"] + c["fn"]}
-                           for t, c in sorted(per_type.items())},
+        "by_lang": {
+            lang: {"n": c["n"], "intent_accuracy": round(c["intent_ok"] / c["n"], 3), **prf(c["tp"], c["fp"], c["fn"])}
+            for lang, c in sorted(per_lang.items())
+        },
+        "by_entity_type": {
+            t: prf(c["tp"], c["fp"], c["fn"]) | {"support": c["tp"] + c["fn"]} for t, c in sorted(per_type.items())
+        },
         "confusion": [{"expected": e, "got": g, "count": k} for (e, g), k in confusion.most_common()],
         "failures": failures,
     }
 
 
 # Primary read-only tool expected for each intent (end-to-end routing check).
-INTENT_TOOL = {"availability": "nearest_availability", "risk": "get_risk", "proposals": "list_proposals",
-               "expiry": "expiry_at_risk", "procurement": "procurement_summary", "briefing": "district_briefing",
-               "explain": "explain", "search_medicine": "search_medicine"}
+INTENT_TOOL = {
+    "availability": "nearest_availability",
+    "risk": "get_risk",
+    "proposals": "list_proposals",
+    "expiry": "expiry_at_risk",
+    "procurement": "procurement_summary",
+    "briefing": "district_briefing",
+    "explain": "explain",
+    "search_medicine": "search_medicine",
+}
 _FAC_ARGS = ("facility_id", "near_facility_id", "from_facility_id", "to_facility_id")
 
 
@@ -114,7 +133,9 @@ def evaluate_end_to_end(session: Any, user: Any, cases: list[dict[str, Any]]) ->
         if c["intent"] == "clinical":
             ok = names == []
         elif c["intent"] in INTENT_TOOL:
-            ok = INTENT_TOOL[c["intent"]] in names or ("medicine_ambiguous" in ent and bool(out["entities"]["ambiguous"]))
+            ok = INTENT_TOOL[c["intent"]] in names or (
+                "medicine_ambiguous" in ent and bool(out["entities"]["ambiguous"])
+            )
         else:
             ok = True
         n_route += 1
@@ -133,9 +154,14 @@ def evaluate_end_to_end(session: Any, user: Any, cases: list[dict[str, Any]]) ->
             g = True
         if not ok or not g:
             misses.append({"q": c["q"], "intent": c["intent"], "tools": names, "routed": ok, "grounded": g})
-    return {"n": len(cases), "routing_accuracy": round(routed / n_route, 3) if n_route else 1.0,
-            "grounding_accuracy": round(grounded / n_ground, 3) if n_ground else 1.0, "n_grounding": n_ground,
-            "guard_ok": guard_ok, "misses": misses}
+    return {
+        "n": len(cases),
+        "routing_accuracy": round(routed / n_route, 3) if n_route else 1.0,
+        "grounding_accuracy": round(grounded / n_ground, 3) if n_ground else 1.0,
+        "n_grounding": n_ground,
+        "guard_ok": guard_ok,
+        "misses": misses,
+    }
 
 
 def _as_list(v: Any) -> list[Any]:

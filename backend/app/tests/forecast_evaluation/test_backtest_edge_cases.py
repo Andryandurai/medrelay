@@ -16,8 +16,15 @@ from app.engines.evaluation import crps_from_quantiles, diebold_mariano, pinball
 
 def _bundle(Y: np.ndarray, fit: fc.FitResult) -> fc.ForecastBundle:
     keys = [(1, m) for m in range(Y.shape[0])]
-    hist = fc.History(keys=keys, index={k: i for i, k in enumerate(keys)}, start=date(2026, 6, 12),
-                      end=date(2026, 12, 8), demand=Y, issued=Y, observed=Y > 0)
+    hist = fc.History(
+        keys=keys,
+        index={k: i for i, k in enumerate(keys)},
+        start=date(2026, 6, 12),
+        end=date(2026, 12, 8),
+        demand=Y,
+        issued=Y,
+        observed=Y > 0,
+    )
     return fc.ForecastBundle(hist, fit, [date(2026, 12, 9) + timedelta(days=k) for k in range(fit.p50.shape[1])], {})
 
 
@@ -68,7 +75,7 @@ def test_nested_evaluation_does_not_peek_at_later_folds() -> None:
     base = fc.fit_and_forecast(Y, 30)
     o = base.ev["fold_origins"]
     Y2 = Y.copy()
-    Y2[:, o[3]:] = Y2[:, o[3]:] * 2.0 + 5.0  # change only the last fold's data
+    Y2[:, o[3] :] = Y2[:, o[3] :] * 2.0 + 5.0  # change only the last fold's data
     alt = fc.fit_and_forecast(Y2, 30)
     # per-fold losses of folds 0..2 identical for every candidate (so the choices for folds 1..3 are identical)
     for key in ("cand_lo", "cand_mid", "cand_hi"):
@@ -92,7 +99,9 @@ def test_scoring_rule_identities() -> None:
     # quantile_scores means agree with the element-wise definitions
     p10, p50, p90 = x - 1.0, x, x + 1.5
     qs = quantile_scores(y, p10, p50, p90)
-    assert np.isclose(qs["pinball_mean"], (pinball(y, p10, .1) + pinball(y, p50, .5) + pinball(y, p90, .9)).mean() / 3)
+    assert np.isclose(
+        qs["pinball_mean"], (pinball(y, p10, 0.1) + pinball(y, p50, 0.5) + pinball(y, p90, 0.9)).mean() / 3
+    )
     assert np.isclose(qs["coverage_p90"], np.mean(y <= p90))
 
 
@@ -130,8 +139,8 @@ def test_walk_forward_production_bands_are_calibrated_out_of_sample() -> None:
     Y = rng.negative_binomial(5, 5 / (5 + 15 * week), (S, T)).astype(float)  # NB(mean 15 x weekday, size 5)
     hits10, hits90 = [], []
     for c in (T - 56, T - 42, T - 28, T - 14):
-        fit = fc.fit_and_forecast(Y[:, c - 180:c], 14)
-        act = Y[:, c:c + 14]
+        fit = fc.fit_and_forecast(Y[:, c - 180 : c], 14)
+        act = Y[:, c : c + 14]
         hits10.append(act <= fit.p10 + 1e-9)
         hits90.append(act <= fit.p90 + 1e-9)
     c10, c90 = float(np.mean(hits10)), float(np.mean(hits90))
@@ -145,7 +154,7 @@ def test_selection_is_stable_across_refits_on_stationary_intermittent_demand() -
     rng = np.random.default_rng(23)
     S, T = 60, 194
     Y = ((rng.random((S, T)) < 0.25) * rng.integers(1, 4, (S, T))).astype(float)
-    a = fc.fit_and_forecast(Y[:, :T - 14], 14).family
+    a = fc.fit_and_forecast(Y[:, : T - 14], 14).family
     b = fc.fit_and_forecast(Y, 14).family
     assert set(a) | set(b) <= {"croston", "tsb"}
     assert float(np.mean(a != b)) < 0.15, float(np.mean(a != b))

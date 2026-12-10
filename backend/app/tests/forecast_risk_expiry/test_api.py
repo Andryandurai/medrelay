@@ -14,11 +14,41 @@ from app.engines.pipeline import run_pipeline
 from app.tests.conftest import login
 from app.tests.forecast_risk_expiry import synth
 
-RISK_KEYS = {"id", "run_id", "facility", "medicine", "on_hand", "incoming_qty", "daily_p50", "days_of_cover",
-             "lead_time_days", "p_stockout_7d", "p_stockout_14d", "p_stockout_30d", "days_p10", "days_p50",
-             "days_p90", "stockout_date_p50", "level", "sort_score"}
-EXPIRY_KEYS = {"id", "batch_id", "lot_no", "facility", "medicine", "expiry_date", "days_to_expiry", "qty_on_hand",
-               "expected_consumed_before_expiry", "units_at_risk", "value_at_risk_inr", "action", "expiry_week"}
+RISK_KEYS = {
+    "id",
+    "run_id",
+    "facility",
+    "medicine",
+    "on_hand",
+    "incoming_qty",
+    "daily_p50",
+    "days_of_cover",
+    "lead_time_days",
+    "p_stockout_7d",
+    "p_stockout_14d",
+    "p_stockout_30d",
+    "days_p10",
+    "days_p50",
+    "days_p90",
+    "stockout_date_p50",
+    "level",
+    "sort_score",
+}
+EXPIRY_KEYS = {
+    "id",
+    "batch_id",
+    "lot_no",
+    "facility",
+    "medicine",
+    "expiry_date",
+    "days_to_expiry",
+    "qty_on_hand",
+    "expected_consumed_before_expiry",
+    "units_at_risk",
+    "value_at_risk_inr",
+    "action",
+    "expiry_week",
+}
 
 
 @pytest.fixture
@@ -26,16 +56,19 @@ def net(db_session: Session) -> dict:
     facs, meds = synth.build_network(db_session, 4, 4, 200, seed=3)
     seed_demo_users(db_session)
     db_session.commit()
-    run = run_pipeline(db_session, trigger="seed",
-                       only=["validate", "forecast", "risk", "expiry", "surplus", "spikes"])
+    run = run_pipeline(db_session, trigger="seed", only=["validate", "forecast", "risk", "expiry", "surplus", "spikes"])
     assert run.status == "OK", run.steps
     by_label = {f.scenario_label: f for f in facs if f.scenario_label}
     return {"facs": facs, "meds": meds, "A": by_label["A"], "B": by_label["B"], "run_id": run.id}
 
 
 def test_requires_login(client: TestClient, net: dict) -> None:
-    for path in ("/api/v1/risks", "/api/v1/expiry", "/api/v1/models/metrics",
-                 f"/api/v1/forecasts/{net['A'].id}/{net['meds'][0].id}"):
+    for path in (
+        "/api/v1/risks",
+        "/api/v1/expiry",
+        "/api/v1/models/metrics",
+        f"/api/v1/forecasts/{net['A'].id}/{net['meds'][0].id}",
+    ):
         assert client.get(path).status_code == 401, path
 
 
@@ -85,8 +118,9 @@ def test_pharmacist_scope(client: TestClient, net: dict) -> None:
 def test_expiry_shape_and_totals(client: TestClient, net: dict) -> None:
     h = login(client, "admin@medrelay.demo")
     out = client.get("/api/v1/expiry?horizon=365", headers=h).json()
-    assert {"horizon_days", "total_units_at_risk", "total_value_at_risk_inr", "value_at_risk_30d_inr",
-            "items"} == set(out)
+    assert {"horizon_days", "total_units_at_risk", "total_value_at_risk_inr", "value_at_risk_30d_inr", "items"} == set(
+        out
+    )
     assert out["horizon_days"] == 365
     assert out["items"] and set(out["items"][0]) == EXPIRY_KEYS
     assert out["total_units_at_risk"] == sum(i["units_at_risk"] for i in out["items"])
@@ -111,8 +145,19 @@ def test_forecast_detail_shape(client: TestClient, net: dict, db_session: Sessio
     r = client.get(f"/api/v1/forecasts/{fac.id}/{med.id}?history_days=60", headers=h)
     assert r.status_code == 200, r.text
     out = r.json()
-    assert {"facility", "medicine", "run_id", "sim_date", "history", "forecast", "projected_stock", "incoming",
-            "risk", "model", "batches"} == set(out)
+    assert {
+        "facility",
+        "medicine",
+        "run_id",
+        "sim_date",
+        "history",
+        "forecast",
+        "projected_stock",
+        "incoming",
+        "risk",
+        "model",
+        "batches",
+    } == set(out)
     assert out["run_id"] == net["run_id"] and out["sim_date"] == synth.SIM_DATE.isoformat()
     assert len(out["history"]) == 60
     assert set(out["history"][0]) == {"date", "qty_issued", "demand_recorded", "stockout"}
@@ -120,10 +165,29 @@ def test_forecast_detail_shape(client: TestClient, net: dict, db_session: Sessio
     assert out["forecast"][0]["date"] == synth.SIM_DATE.isoformat()
     assert len(out["projected_stock"]) == 60
     assert set(out["risk"]) == RISK_KEYS
-    assert {"name", "demand_class", "adi", "cv2", "mase", "wape", "p90_coverage", "beats_naive", "trend_pct",
-            "seasonal_factor", "low_confidence"} == set(out["model"])
-    assert out["batches"] and {"id", "lot_no", "expiry_date", "qty_on_hand", "days_to_expiry",
-                               "expected_consumed_before_expiry", "units_at_risk", "action"} == set(out["batches"][0])
+    assert {
+        "name",
+        "demand_class",
+        "adi",
+        "cv2",
+        "mase",
+        "wape",
+        "p90_coverage",
+        "beats_naive",
+        "trend_pct",
+        "seasonal_factor",
+        "low_confidence",
+    } == set(out["model"])
+    assert out["batches"] and {
+        "id",
+        "lot_no",
+        "expiry_date",
+        "qty_on_hand",
+        "days_to_expiry",
+        "expected_consumed_before_expiry",
+        "units_at_risk",
+        "action",
+    } == set(out["batches"][0])
     assert client.get(f"/api/v1/forecasts/{fac.id}/99999", headers=h).status_code == 404
 
 
@@ -131,15 +195,33 @@ def test_models_metrics_shape(client: TestClient, net: dict) -> None:
     h = login(client, "auditor@medrelay.demo")
     m = client.get("/api/v1/models/metrics", headers=h).json()
     # depth/forecast added keys additively (calibration, mean_pinball, ...): superset check
-    assert {"run_id", "n_series", "share_beating_naive", "median_mase", "mean_wape", "mean_p90_coverage",
-            "by_class", "series", "spike_eval", "signals"} <= set(m)
+    assert {
+        "run_id",
+        "n_series",
+        "share_beating_naive",
+        "median_mase",
+        "mean_wape",
+        "mean_p90_coverage",
+        "by_class",
+        "series",
+        "spike_eval",
+        "signals",
+    } <= set(m)
     assert m["run_id"] == net["run_id"]
     assert m["n_series"] == len(m["series"]) == 16  # 3 facilities x 4 + warehouse x 4
     assert sum(v["n"] for v in m["by_class"].values()) == m["n_series"]
     assert 0 <= m["share_beating_naive"] <= 1
     assert set(m["spike_eval"]) >= {"precision", "recall", "n_events", "n_signals"}  # spikes summary passed through
-    assert set(m["series"][0]) >= {"facility", "medicine", "demand_class", "model", "mase", "wape", "p90_coverage",
-                                   "beats_naive"}
+    assert set(m["series"][0]) >= {
+        "facility",
+        "medicine",
+        "demand_class",
+        "model",
+        "mase",
+        "wape",
+        "p90_coverage",
+        "beats_naive",
+    }
 
 
 def test_endpoints_before_any_run(client: TestClient, db_session: Session) -> None:

@@ -46,14 +46,14 @@ SHORT_ALIAS = 5  # single-word aliases up to this many letters (phonetic key) ge
 def normalise(text: str) -> str:
     """NFC, case-folded text with typographic quotes and dashes made plain and zero-width joiners removed."""
     s = unicodedata.normalize("NFC", text or "").casefold()
-    s = (s.replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-")
-         .replace("‌", "").replace("‍", ""))
+    s = s.replace("’", "'").replace("‘", "'").replace("–", "-").replace("—", "-").replace("‌", "").replace("‍", "")
     return re.sub(r"\s+", " ", s).strip()
 
 
 @dataclass(frozen=True)
 class Token:
     """One token of the normalised question, with its character span."""
+
     text: str
     start: int
     end: int
@@ -110,6 +110,7 @@ def max_edits(n: int) -> int:
 @dataclass(frozen=True)
 class Alias:
     """One searchable name of a facility or medicine: its tokens, match keys and weight."""
+
     kind: str  # facility / medicine
     ids: tuple[int, ...]
     text: str
@@ -123,6 +124,7 @@ class Alias:
 @dataclass
 class Catalogue:
     """The facilities, medicines and aliases the parser can recognise."""
+
     facilities: dict[int, dict[str, Any]]
     medicines: dict[int, dict[str, Any]]
     aliases: list[Alias] = field(default_factory=list)
@@ -130,11 +132,22 @@ class Catalogue:
 
     @classmethod
     def from_session(cls, session: Session) -> Catalogue:
-        facs = [{"id": f.id, "code": f.code, "name": f.name, "label": f.scenario_label, "type": f.type}
-                for f in session.scalars(select(Facility).order_by(Facility.id))]
-        meds = [{"id": m.id, "code": m.code, "generic_name": m.generic_name, "strength": m.strength,
-                 "dosage_form": m.dosage_form, "unit": m.unit, "label": m.scenario_label}
-                for m in session.scalars(select(Medicine).order_by(Medicine.id))]
+        facs = [
+            {"id": f.id, "code": f.code, "name": f.name, "label": f.scenario_label, "type": f.type}
+            for f in session.scalars(select(Facility).order_by(Facility.id))
+        ]
+        meds = [
+            {
+                "id": m.id,
+                "code": m.code,
+                "generic_name": m.generic_name,
+                "strength": m.strength,
+                "dosage_form": m.dosage_form,
+                "unit": m.unit,
+                "label": m.scenario_label,
+            }
+            for m in session.scalars(select(Medicine).order_by(Medicine.id))
+        ]
         return cls.from_rows(facs, meds)
 
     @classmethod
@@ -210,8 +223,9 @@ def _add_medicine_aliases(cat: Catalogue, meds: list[dict[str, Any]], add: Calla
         add("medicine", tuple(sorted(ids)), main, 1.0)
         for ta in lexicon.SHARED_TAMIL_NAMES.get(main, []):
             add("medicine", tuple(sorted(ids)), ta, 1.0)
-    strengths = sorted({normalise(m["strength"]) for m in meds if len(m.get("strength") or "") >= 3},
-                       key=len, reverse=True)
+    strengths = sorted(
+        {normalise(m["strength"]) for m in meds if len(m.get("strength") or "") >= 3}, key=len, reverse=True
+    )
     if strengths:
         cat.strength_re = re.compile("|".join(re.escape(x) for x in strengths))
     by_code = {m["code"]: m for m in meds}
@@ -232,6 +246,7 @@ def _add_medicine_aliases(cat: Catalogue, meds: list[dict[str, Any]], add: Calla
 @dataclass
 class Mention:
     """A facility or medicine found in the question: token span, match score and optional from / to role."""
+
     kind: str
     ids: tuple[int, ...]
     start: int  # token index
@@ -244,6 +259,7 @@ class Mention:
 @dataclass
 class Parse:
     """The parsed question: intent and scores, mentioned facilities and medicines, filters and the clinical flag."""
+
     question: str
     norm: str
     lang: str
@@ -290,14 +306,21 @@ class Parse:
 
     def entities_out(self, cat: Catalogue) -> dict[str, Any]:
         return {
-            "facilities": [{**cat.facility_ref(m.ids[0]), "match": m.surface, "score": round(m.score, 3),
-                            "role": m.role} for m in self.facilities],
-            "medicines": [{**cat.medicine_ref(m.ids[0]), "match": m.surface, "score": round(m.score, 3)}
-                          for m in self.medicines],
-            "ambiguous": [{"match": m.surface, "candidates": [cat.medicine_ref(i) for i in m.ids]}
-                          for m in self.ambiguous],
-            "level": self.level, "horizon_days": self.horizon_days, "budget_inr": self.budget_inr,
-            "statuses": list(self.statuses) if self.statuses else None, "ids": dict(self.ids),
+            "facilities": [
+                {**cat.facility_ref(m.ids[0]), "match": m.surface, "score": round(m.score, 3), "role": m.role}
+                for m in self.facilities
+            ],
+            "medicines": [
+                {**cat.medicine_ref(m.ids[0]), "match": m.surface, "score": round(m.score, 3)} for m in self.medicines
+            ],
+            "ambiguous": [
+                {"match": m.surface, "candidates": [cat.medicine_ref(i) for i in m.ids]} for m in self.ambiguous
+            ],
+            "level": self.level,
+            "horizon_days": self.horizon_days,
+            "budget_inr": self.budget_inr,
+            "statuses": list(self.statuses) if self.statuses else None,
+            "ids": dict(self.ids),
             "own_facility": self.own_facility,
         }
 
@@ -345,7 +368,7 @@ def _alias_candidates(toks: list[Token], cat: Catalogue) -> list[Mention]:
     for al in cat.aliases:
         n = len(al.tokens)
         for i in range(0, n_tok - n + 1):
-            window = texts[i:i + n]
+            window = texts[i : i + n]
             score = 0.0
             if tuple(window) == al.tokens:
                 score = 1.0
@@ -363,18 +386,34 @@ def _alias_candidates(toks: list[Token], cat: Catalogue) -> list[Mention]:
             if size == n:
                 continue
             for i in range(0, n_tok - size + 1):
-                window = texts[i:i + size]
+                window = texts[i : i + size]
                 wj = "".join(window)
                 if wj == al.joined:
                     out.append(Mention(al.kind, al.ids, i, i + size, 0.98 * al.weight, " ".join(window)))
-                elif (not al.exact_only and size <= 2 and len(al.joined) >= 7 and not is_tamil(wj)
-                      and not any(w in lexicon.STOPWORDS or w.isdigit() for w in window)):
+                elif (
+                    not al.exact_only
+                    and size <= 2
+                    and len(al.joined) >= 7
+                    and not is_tamil(wj)
+                    and not any(w in lexicon.STOPWORDS or w.isdigit() for w in window)
+                ):
                     kj, ka = phonetic(wj), phonetic(al.joined)
                     m = max_edits(len(ka))
-                    if (wj[:1] == al.joined[:1] or kj[:1] == ka[:1]) and abs(len(kj) - len(ka)) <= m and \
-                            (d := osa_distance(kj, ka)) <= m:
-                        out.append(Mention(al.kind, al.ids, i, i + size,
-                                           (0.95 - 0.5 * d / max(len(kj), len(ka))) * al.weight, " ".join(window)))
+                    if (
+                        (wj[:1] == al.joined[:1] or kj[:1] == ka[:1])
+                        and abs(len(kj) - len(ka)) <= m
+                        and (d := osa_distance(kj, ka)) <= m
+                    ):
+                        out.append(
+                            Mention(
+                                al.kind,
+                                al.ids,
+                                i,
+                                i + size,
+                                (0.95 - 0.5 * d / max(len(kj), len(ka))) * al.weight,
+                                " ".join(window),
+                            )
+                        )
     return out
 
 
@@ -401,6 +440,7 @@ def _label_candidates(question: str, norm: str, toks: list[Token], cat: Catalogu
             add("medicine", med_by_label.get(m.group(1).lower()), m.start(), m.end(), 1.05)
     # bare upper-case labels in the original text (offsets equal when normalisation kept the length)
     if len(normalise(question)) == len(question.strip()) and question == question.strip():
+
         def designator(pos: int) -> bool:  # "vitamin C", "hepatitis B", "class X": a letter naming something else
             prev = re.search(r"([A-Za-z]+)[^A-Za-z0-9]*$", question[:pos])
             return prev is not None and prev.group(1).lower() in lexicon.LETTER_NOUNS
@@ -445,8 +485,9 @@ def _narrow_medicine(m: Mention, norm: str, toks: list[Token], cat: Catalogue) -
         strength_nums = set(re.findall(r"\d+", med["strength"]))
         sc = 0
         for cue_words in lexicon.FORM_CUES.values():
-            if any((w in words) or (is_tamil(w) and w in norm) for w in cue_words) and \
-                    any(w in form for w in cue_words):
+            if any((w in words) or (is_tamil(w) and w in norm) for w in cue_words) and any(
+                w in form for w in cue_words
+            ):
                 sc += 2
         sc += len(nums & strength_nums)
         if sc > best_score:
@@ -460,7 +501,7 @@ GIVE_VERBS = {"send", "sends", "give", "gives", "spare", "share", "lend", "suppl
 
 
 def _role(toks: list[Token], m: Mention) -> str | None:
-    before = [t.text for t in toks[max(0, m.start - 2):m.start]]
+    before = [t.text for t in toks[max(0, m.start - 2) : m.start]]
     if m.end < len(toks) and toks[m.end].text in GIVE_VERBS:
         return "from"
     if before and before[-1] in lexicon.FROM_BEFORE:
@@ -560,7 +601,8 @@ def is_clinical(norm: str, toks: list[Token], mentions: list[Mention]) -> bool:
     if any(rx.search(norm) for rx in lexicon.CLINICAL_ALWAYS):
         return True
     has_med = any(m.kind == "medicine" for m in mentions) or bool(
-        re.search(r"\b(medicine|drug|tablet|syrup|injection)s?\b|மருந்து", norm))
+        re.search(r"\b(medicine|drug|tablet|syrup|injection)s?\b|மருந்து", norm)
+    )
     for rx in lexicon.CLINICAL_SUBSTITUTION:
         for hit in rx.finditer(norm):
             span = _span_tokens(toks, hit.start(), hit.end())

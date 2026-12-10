@@ -91,8 +91,10 @@ def nearby_cluster(active: list[int], facilities: dict[int, Facility]) -> tuple[
         here = (facilities[seed].lat, facilities[seed].lon)
         members = [g for g in active if dist(here, g) <= 2 * RADIUS_KM]
         while len(members) >= MIN_FACILITIES:
-            cen = (sum(facilities[g].lat for g in members) / len(members),
-                   sum(facilities[g].lon for g in members) / len(members))
+            cen = (
+                sum(facilities[g].lat for g in members) / len(members),
+                sum(facilities[g].lon for g in members) / len(members),
+            )
             far_d, far = max((dist(cen, g), g) for g in members)
             if far_d <= RADIUS_KM:
                 if len(members) > len(best):
@@ -103,8 +105,9 @@ def nearby_cluster(active: list[int], facilities: dict[int, Facility]) -> tuple[
     return best, centre
 
 
-def find_outbreaks(g_spike: np.ndarray, agg_keys: list[tuple[int, str]], facilities: dict[int, Facility],
-                   first: int, hist: Any) -> list[dict[str, Any]]:
+def find_outbreaks(
+    g_spike: np.ndarray, agg_keys: list[tuple[int, str]], facilities: dict[int, Facility], first: int, hist: Any
+) -> list[dict[str, Any]]:
     """>= MIN_FACILITIES facilities within RADIUS_KM with group-level spikes in a WINDOW_DAYS window."""
     group_days: dict[str, dict[int, set[int]]] = {}
     for r, (fid, group) in enumerate(agg_keys):
@@ -114,7 +117,7 @@ def find_outbreaks(g_spike: np.ndarray, agg_keys: list[tuple[int, str]], facilit
     out: list[dict[str, Any]] = []
     E = g_spike.shape[1]
     for group, fac_days in sorted(group_days.items()):
-        last_emit = -10**9
+        last_emit = -(10**9)
         for c in range(E):
             if c - last_emit < WINDOW_DAYS:
                 continue
@@ -124,18 +127,29 @@ def find_outbreaks(g_spike: np.ndarray, agg_keys: list[tuple[int, str]], facilit
             best, centre = nearby_cluster(active, facilities)
             if len(best) >= MIN_FACILITIES:
                 last_emit = c
-                out.append({
-                    "kind": "OUTBREAK", "facility_id": centre, "medicine_id": None, "therapeutic_group": group,
-                    "date": hist.date_at(first + c), "score": float(len(best)),
-                    "details": {"facility_ids": sorted(best), "n_facilities": len(best),
-                                "window_start": hist.date_at(first + c - WINDOW_DAYS + 1).isoformat(),
-                                "window_end": hist.date_at(first + c).isoformat(), "radius_km": RADIUS_KM},
-                })
+                out.append(
+                    {
+                        "kind": "OUTBREAK",
+                        "facility_id": centre,
+                        "medicine_id": None,
+                        "therapeutic_group": group,
+                        "date": hist.date_at(first + c),
+                        "score": float(len(best)),
+                        "details": {
+                            "facility_ids": sorted(best),
+                            "n_facilities": len(best),
+                            "window_start": hist.date_at(first + c - WINDOW_DAYS + 1).isoformat(),
+                            "window_end": hist.date_at(first + c).isoformat(),
+                            "radius_km": RADIUS_KM,
+                        },
+                    }
+                )
     return out
 
 
-def evaluate(signals: list[dict[str, Any]], events: list[OutbreakEvent], eval_start: date, eval_end: date
-             ) -> dict[str, Any]:
+def evaluate(
+    signals: list[dict[str, Any]], events: list[OutbreakEvent], eval_start: date, eval_end: date
+) -> dict[str, Any]:
     outbreaks = [s for s in signals if s["kind"] == "OUTBREAK"]
     relevant = [e for e in events if e.end_date >= eval_start and e.start_date <= eval_end]
 
@@ -157,24 +171,35 @@ def evaluate(signals: list[dict[str, Any]], events: list[OutbreakEvent], eval_st
 
 
 def _rule_signal(o: dict[str, Any]) -> dict[str, Any]:
-    return {"group": o["therapeutic_group"], "date": o["date"], "facility_ids": o["details"]["facility_ids"],
-            "_row": o}
+    return {"group": o["therapeutic_group"], "date": o["date"], "facility_ids": o["details"]["facility_ids"], "_row": o}
 
 
 def _scan_row(sig: dict[str, Any], n_rep: int, p_alarm: float) -> dict[str, Any]:
     first, peak = sig["first"], sig["peak"]
     return {
-        "kind": "OUTBREAK", "facility_id": int(first["centre_facility_id"]), "medicine_id": None,
-        "therapeutic_group": sig["group"], "date": sig["date"], "score": round(float(peak["llr"]), 3),
+        "kind": "OUTBREAK",
+        "facility_id": int(first["centre_facility_id"]),
+        "medicine_id": None,
+        "therapeutic_group": sig["group"],
+        "date": sig["date"],
+        "score": round(float(peak["llr"]), 3),
         "details": {
-            "method": "SCAN", "facility_ids": sig["facility_ids"], "n_facilities": len(sig["facility_ids"]),
-            "window_start": first["window_start"], "window_end": first["window_end"],
-            "radius_km": first["radius_km"], "observed": round(first["observed"], 1),
+            "method": "SCAN",
+            "facility_ids": sig["facility_ids"],
+            "n_facilities": len(sig["facility_ids"]),
+            "window_start": first["window_start"],
+            "window_end": first["window_end"],
+            "radius_km": first["radius_km"],
+            "observed": round(first["observed"], 1),
             "expected": round(first["expected"], 1),
             "relative_risk": None if first["relative_risk"] is None else round(first["relative_risk"], 3),
-            "llr": round(first["llr"], 3), "p_value": float(f"{first['p_value']:.3g}"),
-            "p_value_mc": round(first["p_value_mc"], 4), "n_replications": n_rep, "p_alarm": round(p_alarm, 5),
-            "alarm_days": sig["alarm_days"], "last_alarm": sig["last_date"].isoformat(),
+            "llr": round(first["llr"], 3),
+            "p_value": float(f"{first['p_value']:.3g}"),
+            "p_value_mc": round(first["p_value_mc"], 4),
+            "n_replications": n_rep,
+            "p_alarm": round(p_alarm, 5),
+            "alarm_days": sig["alarm_days"],
+            "last_alarm": sig["last_date"].isoformat(),
             "p_value_gumbel": float(f"{first['p_value_gumbel']:.3g}"),
             "peak": {k: (float(f"{v:.4g}") if isinstance(v, float) else v) for k, v in peak.items()},
             "co_elevated_groups": sig.get("co_elevated_groups", []),
@@ -185,19 +210,45 @@ def _scan_row(sig: dict[str, Any], n_rep: int, p_alarm: float) -> dict[str, Any]
 def _series_row(sig: dict[str, Any], threshold: float) -> dict[str, Any]:
     d = sig["date"].isoformat()
     return {
-        "kind": "OUTBREAK", "facility_id": sig["facility_ids"][0], "medicine_id": None,
-        "therapeutic_group": sig["group"], "date": sig["date"], "score": sig["statistic"],
-        "details": {"method": sig["method"].upper(), "facility_ids": sig["facility_ids"], "n_facilities": 1,
-                    "window_start": d, "window_end": d, "radius_km": 0.0, "statistic": sig["statistic"],
-                    "threshold": round(threshold, 3), "alarm_days": sig["alarm_days"],
-                    "last_alarm": sig["last_date"].isoformat()},
+        "kind": "OUTBREAK",
+        "facility_id": sig["facility_ids"][0],
+        "medicine_id": None,
+        "therapeutic_group": sig["group"],
+        "date": sig["date"],
+        "score": sig["statistic"],
+        "details": {
+            "method": sig["method"].upper(),
+            "facility_ids": sig["facility_ids"],
+            "n_facilities": 1,
+            "window_start": d,
+            "window_end": d,
+            "radius_km": 0.0,
+            "statistic": sig["statistic"],
+            "threshold": round(threshold, 3),
+            "alarm_days": sig["alarm_days"],
+            "last_alarm": sig["last_date"].isoformat(),
+        },
     }
 
 
 def _metrics_row(method: str, ev: dict[str, Any]) -> dict[str, Any]:
-    return {"method": method, **{k: ev[k] for k in ("precision", "recall", "f1", "detection_lag_days",
-                                                    "false_alarms_per_30d", "false_alarms", "n_signals",
-                                                    "n_events")}, "events": ev["events"]}
+    return {
+        "method": method,
+        **{
+            k: ev[k]
+            for k in (
+                "precision",
+                "recall",
+                "f1",
+                "detection_lag_days",
+                "false_alarms_per_30d",
+                "false_alarms",
+                "n_signals",
+                "n_events",
+            )
+        },
+        "events": ev["events"],
+    }
 
 
 def _outbreak_rows(keep: list[int], hist: History, medicines: dict[int, Medicine]) -> dict[tuple[int, str], list[int]]:
@@ -211,13 +262,19 @@ def _outbreak_rows(keep: list[int], hist: History, medicines: dict[int, Medicine
     return agg_rows
 
 
-def _uncovered_rule_signals(rule_sigs: list[dict[str, Any]],
-                            selected_sigs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _uncovered_rule_signals(
+    rule_sigs: list[dict[str, Any]], selected_sigs: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
     """Rule signals the selected detector has not already raised (same group, a shared facility, a date
     within MERGE_GAP_DAYS)."""
+
     def covered(o: dict[str, Any]) -> bool:
-        return any(x["group"] == o["group"] and set(x["facility_ids"]) & set(o["facility_ids"])
-                   and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS for x in selected_sigs)
+        return any(
+            x["group"] == o["group"]
+            and set(x["facility_ids"]) & set(o["facility_ids"])
+            and abs((x["date"] - o["date"]).days) <= scan.MERGE_GAP_DAYS
+            for x in selected_sigs
+        )
 
     return [r for r in rule_sigs if not covered(r)]
 
@@ -235,8 +292,11 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
     hist = bundle.history
     facilities = {f.id: f for f in s.scalars(select(Facility))}
     medicines = {m.id: m for m in s.scalars(select(Medicine))}
-    keep = [i for i, (f, m) in enumerate(hist.keys)
-            if f in facilities and m in medicines and facilities[f].type != "WAREHOUSE"]
+    keep = [
+        i
+        for i, (f, m) in enumerate(hist.keys)
+        if f in facilities and m in medicines and facilities[f].type != "WAREHOUSE"
+    ]
     D = hist.demand[keep] if keep else np.zeros((0, hist.n_days))
     obs = hist.observed[keep] if keep else np.zeros((0, hist.n_days), bool)
     first_obs = np.where(obs.any(axis=1), obs.argmax(axis=1), hist.n_days)
@@ -266,15 +326,25 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
             if c is not None and c == prev + 1:
                 prev = c
                 continue
-            seg = z[r, start:prev + 1]
-            near = bool(cus_alarm[r, max(0, start - 2):prev + 3].any())
+            seg = z[r, start : prev + 1]
+            near = bool(cus_alarm[r, max(0, start - 2) : prev + 3].any())
             cusum_confirmed += int(near)
-            signals.append({
-                "kind": "SPIKE", "facility_id": fid, "medicine_id": mid, "therapeutic_group": group,
-                "date": hist.date_at(first + start), "score": round(float(seg.max()), 3),
-                "details": {"days": prev - start + 1, "last_date": hist.date_at(first + prev).isoformat(),
-                            "max_z": round(float(seg.max()), 3), "detectors": ["RULE", "CUSUM"] if near else ["RULE"]},
-            })
+            signals.append(
+                {
+                    "kind": "SPIKE",
+                    "facility_id": fid,
+                    "medicine_id": mid,
+                    "therapeutic_group": group,
+                    "date": hist.date_at(first + start),
+                    "score": round(float(seg.max()), 3),
+                    "details": {
+                        "days": prev - start + 1,
+                        "last_date": hist.date_at(first + prev).isoformat(),
+                        "max_z": round(float(seg.max()), 3),
+                        "detectors": ["RULE", "CUSUM"] if near else ["RULE"],
+                    },
+                }
+            )
             if c is not None:
                 start = prev = c
     n_rule_spikes = len(signals)
@@ -300,30 +370,50 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
         rows = [r for r, k in enumerate(agg_keys) if k[1] == group]
         if not rows:
             continue
-        sub = scan.Baseline(base.expected[rows], base.phi[rows], base.valid[rows],
-                            None if base.observed is None else base.observed[rows])
-        res = scan.space_time_scan(G[rows], sub, [agg_keys[r][0] for r in rows], coords,
-                                   rng_for("scan", group, ctx.sim_date), start=hist.start)
+        sub = scan.Baseline(
+            base.expected[rows],
+            base.phi[rows],
+            base.valid[rows],
+            None if base.observed is None else base.observed[rows],
+        )
+        res = scan.space_time_scan(
+            G[rows], sub, [agg_keys[r][0] for r in rows], coords, rng_for("scan", group, ctx.sim_date), start=hist.start
+        )
         scan_raw += scan.scan_signals(res, group, hist.start, p_alarm)
-    scan_sigs = scan.attribute_groups(sorted(scan_raw, key=lambda x: (x["date"], x["group"])), G, base.expected,
-                                      agg_keys, hist.start)
+    scan_sigs = scan.attribute_groups(
+        sorted(scan_raw, key=lambda x: (x["date"], x["group"])), G, base.expected, agg_keys, hist.start
+    )
     arl0 = 30.0 * max(len(agg_keys), 1) / scan.TARGET_FA_PER_30D
     zg = scan.standardised_residuals(G, base)
-    h_c = scan.calibrate_h("cusum", G, base, rng_for("cusum-h", ctx.sim_date), scan.TARGET_FA_PER_30D,
-                           start=hist.start, pools=pools)
-    h_e = scan.calibrate_h("ewma", G, base, rng_for("ewma-h", ctx.sim_date), scan.TARGET_FA_PER_30D,
-                           start=hist.start, pools=pools)
+    h_c = scan.calibrate_h(
+        "cusum", G, base, rng_for("cusum-h", ctx.sim_date), scan.TARGET_FA_PER_30D, start=hist.start, pools=pools
+    )
+    h_e = scan.calibrate_h(
+        "ewma", G, base, rng_for("ewma-h", ctx.sim_date), scan.TARGET_FA_PER_30D, start=hist.start, pools=pools
+    )
     a_c, s_c = scan.cusum(zg, h_c)
     a_e, s_e = scan.ewma(zg, h_e)
-    cusum_sigs = scan.attribute_groups(scan.series_signals(a_c, s_c, agg_keys, hist.start, scan.WARMUP_DAYS, "cusum",
-                                                           G, base.expected), G, base.expected, agg_keys, hist.start)
-    ewma_sigs = scan.attribute_groups(scan.series_signals(a_e, s_e, agg_keys, hist.start, scan.WARMUP_DAYS, "ewma",
-                                                          G, base.expected), G, base.expected, agg_keys, hist.start)
+    cusum_sigs = scan.attribute_groups(
+        scan.series_signals(a_c, s_c, agg_keys, hist.start, scan.WARMUP_DAYS, "cusum", G, base.expected),
+        G,
+        base.expected,
+        agg_keys,
+        hist.start,
+    )
+    ewma_sigs = scan.attribute_groups(
+        scan.series_signals(a_e, s_e, agg_keys, hist.start, scan.WARMUP_DAYS, "ewma", G, base.expected),
+        G,
+        base.expected,
+        agg_keys,
+        hist.start,
+    )
     rule_sigs = [_rule_signal(o) for o in rule_outbreaks]
     events = list(s.scalars(select(OutbreakEvent)))
     # every method is scored from the first day a detector can fire (baseline AND phi estimable)
     has_eval = bool(base.valid.any())
-    ev_from = int(np.flatnonzero(base.valid.any(axis=0))[0]) if has_eval else min(scan.WARMUP_DAYS, max(hist.n_days - 1, 0))
+    ev_from = (
+        int(np.flatnonzero(base.valid.any(axis=0))[0]) if has_eval else min(scan.WARMUP_DAYS, max(hist.n_days - 1, 0))
+    )
     ev_start = hist.date_at(ev_from)
     ev_end = hist.end
     by_method = {"scan": scan_sigs, "cusum": cusum_sigs, "ewma": ewma_sigs, "rule": rule_sigs}
@@ -352,8 +442,11 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
     signals += [o for o in rows_out if o["date"] >= eval_start]
     if signals:
         s.execute(insert(Signal), [{"run_id": ctx.run_id, **sig} for sig in signals])
-    sel = evals[selected] if has_eval else evaluate(
-        rule_outbreaks, events, hist.date_at(g_first) if g_spike.shape[1] else ctx.sim_date, hist.end)
+    sel = (
+        evals[selected]
+        if has_eval
+        else evaluate(rule_outbreaks, events, hist.date_at(g_first) if g_spike.shape[1] else ctx.sim_date, hist.end)
+    )
     return {
         "spikes": sum(1 for x in signals if x["kind"] == "SPIKE"),
         "outbreaks": sum(1 for x in signals if x["kind"] == "OUTBREAK"),
@@ -369,19 +462,46 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
         "false_alarms_per_30d": sel.get("false_alarms_per_30d"),
         "method": selected,
         "stored_methods": stored_methods,
-        "stored_eval": {k: stored_eval[k] for k in ("precision", "recall", "f1", "detection_lag_days",
-                                                    "false_alarms_per_30d", "false_alarms", "n_signals", "n_events")},
+        "stored_eval": {
+            k: stored_eval[k]
+            for k in (
+                "precision",
+                "recall",
+                "f1",
+                "detection_lag_days",
+                "false_alarms_per_30d",
+                "false_alarms",
+                "n_signals",
+                "n_events",
+            )
+        },
         "methods": [{k: v for k, v in m.items() if k != "events"} for m in table],
         "method_events": {m["method"]: m["events"] for m in table},
-        "spike_detectors": {"rule": n_rule_spikes, "cusum_confirmed": cusum_confirmed,
-                            "cusum_episodes": cusum_episodes, "cusum_arl0_days": SPIKE_ARL0},
-        "scan": {"replications": scan.N_REPLICATIONS, "p_alarm": round(p_alarm, 5),
-                 "recurrence_days": scan.RECURRENCE_DAYS, "radius_km": scan.RADIUS_KM,
-                 "windows": list(scan.WINDOWS), "guard_days": scan.GUARD_DAYS, "level_days": scan.LEVEL_DAYS},
-        "series_detectors": {"target_fa_per_30d": scan.TARGET_FA_PER_30D, "arl0_days_gaussian": round(arl0, 1),
-                             "cusum_k": scan.CUSUM_K, "cusum_h": round(h_c, 3),
-                             "cusum_h_gaussian": round(scan.cusum_h(arl0), 3), "ewma_lambda": scan.EWMA_LAMBDA,
-                             "ewma_h": round(h_e, 4), "ewma_h_gaussian": round(scan.ewma_h(arl0), 4)},
+        "spike_detectors": {
+            "rule": n_rule_spikes,
+            "cusum_confirmed": cusum_confirmed,
+            "cusum_episodes": cusum_episodes,
+            "cusum_arl0_days": SPIKE_ARL0,
+        },
+        "scan": {
+            "replications": scan.N_REPLICATIONS,
+            "p_alarm": round(p_alarm, 5),
+            "recurrence_days": scan.RECURRENCE_DAYS,
+            "radius_km": scan.RADIUS_KM,
+            "windows": list(scan.WINDOWS),
+            "guard_days": scan.GUARD_DAYS,
+            "level_days": scan.LEVEL_DAYS,
+        },
+        "series_detectors": {
+            "target_fa_per_30d": scan.TARGET_FA_PER_30D,
+            "arl0_days_gaussian": round(arl0, 1),
+            "cusum_k": scan.CUSUM_K,
+            "cusum_h": round(h_c, 3),
+            "cusum_h_gaussian": round(scan.cusum_h(arl0), 3),
+            "ewma_lambda": scan.EWMA_LAMBDA,
+            "ewma_h": round(h_e, 4),
+            "ewma_h_gaussian": round(scan.ewma_h(arl0), 4),
+        },
     }
 
 

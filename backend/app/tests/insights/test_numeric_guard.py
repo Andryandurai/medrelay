@@ -14,14 +14,20 @@ from app.tests.insights.world import build_world
 
 def test_extract_numbers_formats() -> None:
     nums = numeric_guard.extract_numbers("₹1,23,456 and 1,234 units, 1.5 days, 12% and INR 500; ௧௨ in Tamil 120ல்")
-    assert {Decimal("123456"), Decimal("1234"), Decimal("1.5"), Decimal("12"), Decimal("500"),
-            Decimal("120")} <= set(nums)
+    assert {Decimal("123456"), Decimal("1234"), Decimal("1.5"), Decimal("12"), Decimal("500"), Decimal("120")} <= set(
+        nums
+    )
 
 
 def test_guard_accepts_facts_numbers_and_rejects_fabricated() -> None:
-    facts = {"values": {"on_hand": {"value": 1234, "unit": "tablet", "text": "1,234"},
-                        "p": {"value": 0.62, "unit": "probability", "text": "62%"},
-                        "v": {"value": 123456.0, "unit": "INR", "text": "₹1,23,456"}}, "facility_id": 77}
+    facts = {
+        "values": {
+            "on_hand": {"value": 1234, "unit": "tablet", "text": "1,234"},
+            "p": {"value": 0.62, "unit": "probability", "text": "62%"},
+            "v": {"value": 123456.0, "unit": "INR", "text": "₹1,23,456"},
+        },
+        "facility_id": 77,
+    }
     assert numeric_guard.check("1,234 tablets left, 62% chance, ₹1,23,456 at risk", facts).ok
     bad = numeric_guard.check("1,234 tablets left and 15 days of cover", facts)
     assert not bad.ok and "15" in bad.unknown
@@ -35,8 +41,9 @@ def llm_on(monkeypatch: pytest.MonkeyPatch) -> None:
     explain._LLM_TRIED.clear()
 
 
-def test_fabricated_llm_text_is_rejected_and_template_used(db_session: Session, llm_on: None,
-                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fabricated_llm_text_is_rejected_and_template_used(
+    db_session: Session, llm_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     w = build_world(db_session)
     calls: list[str] = []
 
@@ -54,8 +61,9 @@ def test_fabricated_llm_text_is_rejected_and_template_used(db_session: Session, 
     assert len(calls) == 1
 
 
-def test_faithful_llm_rewrite_passes_and_is_cached(db_session: Session, llm_on: None,
-                                                   monkeypatch: pytest.MonkeyPatch) -> None:
+def test_faithful_llm_rewrite_passes_and_is_cached(
+    db_session: Session, llm_on: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
     w = build_world(db_session)
     tmpl = get_explanation(db_session, "risk", w["risks"][0], "en", allow_llm=False)
     on_hand = tmpl["facts"]["values"]["on_hand"]["text"]

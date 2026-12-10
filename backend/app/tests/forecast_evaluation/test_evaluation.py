@@ -21,14 +21,17 @@ from app.engines.evaluation import (
 )
 
 
-@pytest.mark.parametrize(("y", "q", "tau", "expected"), [
-    (10.0, 8.0, 0.9, 1.8),   # under-forecast: tau * (y - q)
-    (10.0, 8.0, 0.1, 0.2),
-    (5.0, 8.0, 0.9, 0.3),    # over-forecast: (1 - tau) * (q - y)
-    (5.0, 8.0, 0.1, 2.7),
-    (5.0, 8.0, 0.5, 1.5),    # half the absolute error
-    (7.0, 7.0, 0.9, 0.0),
-])
+@pytest.mark.parametrize(
+    ("y", "q", "tau", "expected"),
+    [
+        (10.0, 8.0, 0.9, 1.8),  # under-forecast: tau * (y - q)
+        (10.0, 8.0, 0.1, 0.2),
+        (5.0, 8.0, 0.9, 0.3),  # over-forecast: (1 - tau) * (q - y)
+        (5.0, 8.0, 0.1, 2.7),
+        (5.0, 8.0, 0.5, 1.5),  # half the absolute error
+        (7.0, 7.0, 0.9, 0.0),
+    ],
+)
 def test_pinball_hand_computed(y: float, q: float, tau: float, expected: float) -> None:
     assert float(pinball(y, q, tau)) == pytest.approx(expected)
 
@@ -41,7 +44,8 @@ def test_pinball_vectorised_and_mean_matches_hand_sum() -> None:
     s = quantile_scores(y, q - 1, q, q + 1)
     assert set(s) >= {"pinball_p10", "pinball_p50", "pinball_p90", "pinball_mean", "crps", "coverage_p90", "mid_p90"}
     assert float(s["pinball_mean"]) == pytest.approx(
-        (float(s["pinball_p10"]) + float(s["pinball_p50"]) + float(s["pinball_p90"])) / 3)
+        (float(s["pinball_p10"]) + float(s["pinball_p50"]) + float(s["pinball_p90"])) / 3
+    )
 
 
 def test_crps_of_a_point_forecast_is_the_absolute_error() -> None:
@@ -106,7 +110,7 @@ def test_diebold_mariano_size_with_overlapping_horizons() -> None:
     rate far below the i.i.d. formula (measured 0.113 vs 0.336 at nominal 0.05; small-sample oversizing remains)."""
     rng = np.random.default_rng(1)
     e = rng.normal(size=(4000, 56 + 13))
-    d = np.stack([e[:, k:k + 56] for k in range(14)]).sum(axis=0)
+    d = np.stack([e[:, k : k + 56] for k in range(14)]).sum(axis=0)
     _, p_hac = diebold_mariano(d, h=14)
     _, p_iid = diebold_mariano(d, h=1)
     assert float((p_hac < 0.05).mean()) < 0.15

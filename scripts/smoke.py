@@ -12,8 +12,12 @@ import sys
 import httpx
 
 ACCOUNTS = [
-    "admin@medrelay.demo", "officer@medrelay.demo", "pharmacist.a@medrelay.demo",
-    "pharmacist.b@medrelay.demo", "warehouse@medrelay.demo", "auditor@medrelay.demo",
+    "admin@medrelay.demo",
+    "officer@medrelay.demo",
+    "pharmacist.a@medrelay.demo",
+    "pharmacist.b@medrelay.demo",
+    "warehouse@medrelay.demo",
+    "auditor@medrelay.demo",
 ]
 
 
@@ -56,8 +60,13 @@ def main(base: str) -> int:
 
         r = c.get(f"{api}/proposals", params={"status": "PROPOSED"}, headers=h(officer))
         props = r.json() if r.status_code == 200 else []
-        ba = [p for p in props if p["from_facility"].get("label") == "B" and p["to_facility"].get("label") == "A"
-              and p["medicine"].get("label") == "X"]
+        ba = [
+            p
+            for p in props
+            if p["from_facility"].get("label") == "B"
+            and p["to_facility"].get("label") == "A"
+            and p["medicine"].get("label") == "X"
+        ]
         ok = check("4a proposal B->A for X exists", bool(ba), f"{len(props)} proposals")
         pid = ba[0]["id"] if ok else None
         if pid is not None:

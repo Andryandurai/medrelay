@@ -33,15 +33,32 @@ SCOPE_CASES: list[tuple[str, Build, int]] = [
     ("facility-detail", _get(lambda i: f"{API}/facilities/{i.fac['B']}"), 403),
     ("forecast", _get(lambda i: f"{API}/forecasts/{i.fac['B']}/{i.med['X']}"), 403),
     ("backtest", _get(lambda i: f"{API}/models/backtest/{i.fac['B']}/{i.med['X']}"), 403),
-    ("whatif", lambda i: ("GET", f"{API}/whatif/risk", {"params": {"facility_id": i.fac["B"],
-                                                                     "medicine_id": i.med["X"]}}), 403),
+    (
+        "whatif",
+        lambda i: ("GET", f"{API}/whatif/risk", {"params": {"facility_id": i.fac["B"], "medicine_id": i.med["X"]}}),
+        403,
+    ),
     ("inventory-filter", lambda i: ("GET", f"{API}/inventory", {"params": {"facility_id": i.fac["B"]}}), 403),
     ("risks-filter", lambda i: ("GET", f"{API}/risks", {"params": {"facility_id": i.fac["B"]}}), 403),
     ("expiry-filter", lambda i: ("GET", f"{API}/expiry", {"params": {"facility_id": i.fac["B"]}}), 403),
     ("models-eval-filter", lambda i: ("GET", f"{API}/models/eval", {"params": {"facility_id": i.fac["B"]}}), 403),
     ("quality-filter", lambda i: ("GET", f"{API}/quality/issues", {"params": {"facility_id": i.fac["B"]}}), 403),
-    ("request-to-other-facility", lambda i: ("POST", f"{API}/proposals", {"json": {
-        "medicine_id": i.med["X"], "from_facility_id": i.fac["C"], "to_facility_id": i.fac["B"], "qty": 1}}), 403),
+    (
+        "request-to-other-facility",
+        lambda i: (
+            "POST",
+            f"{API}/proposals",
+            {
+                "json": {
+                    "medicine_id": i.med["X"],
+                    "from_facility_id": i.fac["C"],
+                    "to_facility_id": i.fac["B"],
+                    "qty": 1,
+                }
+            },
+        ),
+        403,
+    ),
     ("proposal-detail", _get(lambda i: f"{API}/proposals/{i.p_other}"), 404),
     ("proposal-check", _get(lambda i: f"{API}/proposals/{i.p_other}/check"), 404),
     ("proposal-alternatives", _get(lambda i: f"{API}/proposals/{i.p_other}/alternatives"), 404),
@@ -62,9 +79,17 @@ def scope_db(params_seed: Path, tmp_path_factory: pytest.TempPathFactory) -> Pat
 
 
 @pytest.mark.parametrize(("case", "build", "status"), SCOPE_CASES, ids=[c[0] for c in SCOPE_CASES])
-def test_pharmacist_cannot_reach_another_facility(case: str, build: Build, status: int, app_client: TestClient,
-                                                  tokens: dict[str, str], seed_ids: SeedIds, params_seed: Path,
-                                                  scope_db: Path, tmp_path: Path) -> None:
+def test_pharmacist_cannot_reach_another_facility(
+    case: str,
+    build: Build,
+    status: int,
+    app_client: TestClient,
+    tokens: dict[str, str],
+    seed_ids: SeedIds,
+    params_seed: Path,
+    scope_db: Path,
+    tmp_path: Path,
+) -> None:
     method, url, kw = build(seed_ids)
     # read-only requests share one copy; a state-changing control request gets its own copy
     with use_database(scope_db, params_seed):
@@ -94,11 +119,13 @@ def _facility_ids(obj: Any, keys: tuple[str, ...] = ("facility",)) -> set[int | 
     return found
 
 
-def test_pharmacist_lists_are_filtered_to_own_facility(app_client: TestClient, tokens: dict[str, str],
-                                                       seed_ids: SeedIds, params_seed: Path, tmp_path: Path) -> None:
+def test_pharmacist_lists_are_filtered_to_own_facility(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, params_seed: Path, tmp_path: Path
+) -> None:
     a, b = seed_ids.fac["A"], seed_ids.fac["B"]
     h = headers(tokens, "pharmacist_a")
     with use_database(copy_seed(params_seed, tmp_path), params_seed):
+
         def get(path: str, **params: Any) -> Any:
             r = app_client.get(f"{API}{path}", headers=h, params=params)
             assert r.status_code == 200, (path, r.text[:300])
@@ -118,7 +145,10 @@ def test_pharmacist_lists_are_filtered_to_own_facility(app_client: TestClient, t
         other = app_client.get(f"{API}/procurement/suggestions", headers=h, params={"facility_id": b})
         assert other.status_code == 403, other.text[:300]
         # proposals / transfers: only those where Facility A is the donor or the receiver
-        lists: tuple[tuple[str, dict[str, Any]], ...] = (("/proposals", {}), ("/transfers", {"status": "PROPOSED,APPROVED"}))
+        lists: tuple[tuple[str, dict[str, Any]], ...] = (
+            ("/proposals", {}),
+            ("/transfers", {"status": "PROPOSED,APPROVED"}),
+        )
         for path, params in lists:
             rows = get(path, **params)
             assert rows, path
@@ -127,25 +157,33 @@ def test_pharmacist_lists_are_filtered_to_own_facility(app_client: TestClient, t
         assert all({p["from_facility"]["id"], p["to_facility"]["id"]} == {a, b} for p in rows)
 
 
-def test_requester_can_cancel_own_request_but_not_others(app_client: TestClient, tokens: dict[str, str],
-                                                         seed_ids: SeedIds, params_seed: Path,
-                                                         tmp_path: Path) -> None:
+def test_requester_can_cancel_own_request_but_not_others(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, params_seed: Path, tmp_path: Path
+) -> None:
     """Cancel is allowed to approvers OR the user who created the request (transfers service)."""
     with use_database(copy_seed(params_seed, tmp_path), params_seed):
-        body = {"medicine_id": seed_ids.med["X"], "from_facility_id": seed_ids.fac["C"],
-                "to_facility_id": seed_ids.fac["A"], "qty": 2}
+        body = {
+            "medicine_id": seed_ids.med["X"],
+            "from_facility_id": seed_ids.fac["C"],
+            "to_facility_id": seed_ids.fac["A"],
+            "qty": 2,
+        }
         r = app_client.post(f"{API}/proposals", json=body, headers=headers(tokens, "pharmacist_a"))
         assert r.status_code == 200, r.text
         pid = r.json()["id"]
         assert r.json()["source"] == "USER" and r.json()["status"] == "PROPOSED"
         # pharmacist B (not the requester; also not a party) cannot see it; warehouse sees it but may not cancel
-        r = app_client.post(f"{API}/transfers/{pid}/cancel", json={"reason": "x"},
-                            headers=headers(tokens, "pharmacist_b"))
+        r = app_client.post(
+            f"{API}/transfers/{pid}/cancel", json={"reason": "x"}, headers=headers(tokens, "pharmacist_b")
+        )
         assert r.status_code == 404
         r = app_client.post(f"{API}/transfers/{pid}/cancel", json={"reason": "x"}, headers=headers(tokens, "warehouse"))
         assert r.status_code == 403
-        r = app_client.post(f"{API}/transfers/{pid}/cancel", json={"reason": "no longer needed"},
-                            headers=headers(tokens, "pharmacist_a"))
+        r = app_client.post(
+            f"{API}/transfers/{pid}/cancel",
+            json={"reason": "no longer needed"},
+            headers=headers(tokens, "pharmacist_a"),
+        )
         assert r.status_code == 200 and r.json()["status"] == "CANCELLED", r.text
         audit = app_client.get(f"{API}/audit", params={"entity_id": pid}, headers=headers(tokens, "auditor")).json()
         assert {"proposal.cancel"} <= {row["action"] for row in audit}

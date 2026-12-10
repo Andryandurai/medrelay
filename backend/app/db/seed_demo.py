@@ -38,7 +38,7 @@ CHUNK = 20_000
 
 def _bulk(session: Session, model: Any, rows: list[dict[str, Any]]) -> None:
     for i in range(0, len(rows), CHUNK):
-        part = rows[i:i + CHUNK]
+        part = rows[i : i + CHUNK]
         if part:
             session.execute(insert(model), part)
 
@@ -73,8 +73,7 @@ def build_into(session: Session, *, run_engines: bool = True, log: Any = print) 
     _bulk(session, OutbreakEvent, res.outbreaks)
     state = session.get(SimState, 1)
     if state is None:
-        state = SimState(id=1, current_sim_date=today, seed=st.sim_seed, active_scenarios=[],
-                         scenario0_loaded=True)
+        state = SimState(id=1, current_sim_date=today, seed=st.sim_seed, active_scenarios=[], scenario0_loaded=True)
         session.add(state)
     else:
         state.current_sim_date = today
@@ -95,8 +94,11 @@ def build_into(session: Session, *, run_engines: bool = True, log: Any = print) 
         from app.engines.pipeline import run_pipeline
 
         run = run_pipeline(session, trigger="seed")
-        run_info = {"run_id": run.id, "status": run.status,
-                    "steps": {s["name"]: s["status"] for s in (run.steps or [])}}
+        run_info = {
+            "run_id": run.id,
+            "status": run.status,
+            "steps": {s["name"]: s["status"] for s in (run.steps or [])},
+        }
         timings["pipeline_s"] = time.perf_counter() - t3
     timings["total_s"] = time.perf_counter() - t0
 
@@ -104,8 +106,13 @@ def build_into(session: Session, *, run_engines: bool = True, log: Any = print) 
         model.__tablename__: int(session.scalar(select(func.count()).select_from(model)) or 0)
         for model in Base.__subclasses__()
     }
-    return {"timings": {k: round(v, 2) for k, v in timings.items()}, "counts": counts, "history": res.stats,
-            "scenario0": s0, "run": run_info}
+    return {
+        "timings": {k: round(v, 2) for k, v in timings.items()},
+        "counts": counts,
+        "history": res.stats,
+        "scenario0": s0,
+        "run": run_info,
+    }
 
 
 def build_seed(out: str | Path, *, run_engines: bool = True, log: Any = print) -> dict[str, Any]:

@@ -73,8 +73,12 @@ def test_constraints_rederived_from_primary_data(problem_world: World) -> None:
         transit = max(1, math.ceil(route.travel_minutes / 1440.0))
         if (b.expiry_date - today).days - transit < med.min_remaining_shelf_days:
             bad.append(f"#{p['id']}: arrives with under {med.min_remaining_shelf_days} days of shelf life")
-        if med.cold_chain and not (route.cold_chain_ok and facs[dst].has_cold_chain and facs[dst].fridge_online
-                                   and route.travel_minutes <= 60 * params["max_cold_chain_hours"] + 1e-6):
+        if med.cold_chain and not (
+            route.cold_chain_ok
+            and facs[dst].has_cold_chain
+            and facs[dst].fridge_online
+            and route.travel_minutes <= 60 * params["max_cold_chain_hours"] + 1e-6
+        ):
             bad.append(f"#{p['id']}: cold-chain medicine without a cold chain end to end")
         if q < 1 or not (p["shortfall_covered_units"] > 0 or p["waste_avoided_inr"] > 0):
             bad.append(f"#{p['id']}: covers no predicted shortfall and avoids no waste")
@@ -114,12 +118,16 @@ def test_forecast_counts_approved_and_in_transit_transfers(problem_world: World)
         assert p["received_sim_date"] == tomorrow, p
 
 
-@pytest.mark.xfail(strict=False, reason=(
-    "Known app defect: an APPROVED transfer that is never "
-    "dispatched keeps counting as arriving 'tomorrow' (app/engines/risk.py, overdue incoming -> tomorrow), so "
-    "A x X shows LOW on 10-13 Dec while its stock falls 4 -> 1 and turns CRITICAL only on 14 Dec, the day it "
-    "has already run out. Fix: stop counting an approved transfer's incoming once its dispatch is overdue "
-    "(or count it only after dispatch) and raise an alert for approved transfers not dispatched in time."))
+@pytest.mark.xfail(
+    strict=False,
+    reason=(
+        "Known app defect: an APPROVED transfer that is never "
+        "dispatched keeps counting as arriving 'tomorrow' (app/engines/risk.py, overdue incoming -> tomorrow), so "
+        "A x X shows LOW on 10-13 Dec while its stock falls 4 -> 1 and turns CRITICAL only on 14 Dec, the day it "
+        "has already run out. Fix: stop counting an approved transfer's incoming once its dispatch is overdue "
+        "(or count it only after dispatch) and raise an alert for approved transfers not dispatched in time."
+    ),
+)
 def test_an_undispatched_approval_does_not_silence_the_warning(problem_world: World) -> None:
     """Prevent-before-it-happens, adversarial path: the officer approves B -> A but B never dispatches."""
     f = problem_world.fresh()
@@ -133,7 +141,8 @@ def test_an_undispatched_approval_does_not_silence_the_warning(problem_world: Wo
             seen.append((api.get("/sim/state")["current_sim_date"], ax.get("level"), ax.get("on_hand")))
         assert api.get(f"/proposals/{ba['id']}")["status"] == "APPROVED"  # never dispatched
         assert any(level in ("CRITICAL", "HIGH") for _, level, _ in seen), (
-            f"no warning for A x X before it runs out while the approved transfer is not dispatched: {seen}")
+            f"no warning for A x X before it runs out while the approved transfer is not dispatched: {seen}"
+        )
 
 
 def test_quantity_edit_before_approval_is_rechecked_live_and_audited(problem_world: World) -> None:
@@ -174,13 +183,27 @@ def test_idle_stock_badge_matches_consumption(problem_world: World) -> None:
     with f() as s:
         today = s.get(SimState, 1).current_sim_date  # type: ignore[union-attr]
         types = {x.id: x.type for x in s.scalars(select(Facility))}
-        issued = {(int(a), int(b)): int(n or 0) for a, b, n in s.execute(
-            select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, func.sum(ConsumptionDaily.qty_issued))
-            .where(ConsumptionDaily.date >= today - timedelta(days=30))
-            .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id))}
+        issued = {
+            (int(a), int(b)): int(n or 0)
+            for a, b, n in s.execute(
+                select(
+                    ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, func.sum(ConsumptionDaily.qty_issued)
+                )
+                .where(ConsumptionDaily.date >= today - timedelta(days=30))
+                .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)
+            )
+        }
     assert len(inv) >= 13 * 20 - 20  # the whole network, not one facility
-    wrong = [r for r in inv if r["idle"] != (types[r["facility"]["id"]] != "WAREHOUSE" and r["on_hand"] > 0
-                                             and issued.get((r["facility"]["id"], r["medicine"]["id"]), 0) == 0)]
+    wrong = [
+        r
+        for r in inv
+        if r["idle"]
+        != (
+            types[r["facility"]["id"]] != "WAREHOUSE"
+            and r["on_hand"] > 0
+            and issued.get((r["facility"]["id"], r["medicine"]["id"]), 0) == 0
+        )
+    ]
     assert not wrong, wrong[:3]
 
 
@@ -194,13 +217,17 @@ def test_doc_cites_only_tests_files_and_endpoints_that_exist() -> None:
         hit = next((root / path for root in ROOTS if (root / path).is_file()), None)
         if hit is None:
             missing.append(path)
-        elif name and not re.search(rf"^\s*(?:async\s+)?(?:def|class)\s+{name}\b|^{name}\s*[:=]",
-                                    hit.read_text(encoding="utf-8"), re.M):
+        elif name and not re.search(
+            rf"^\s*(?:async\s+)?(?:def|class)\s+{name}\b|^{name}\s*[:=]", hit.read_text(encoding="utf-8"), re.M
+        ):
             missing.append(f"{path}::{name}")
     from app.main import app
 
-    routes = [(m.upper(), re.compile("^" + re.sub(r"\{[^}]+\}", "[^/]+", path) + "$"))
-              for path, ops in app.openapi()["paths"].items() for m in ops]
+    routes = [
+        (m.upper(), re.compile("^" + re.sub(r"\{[^}]+\}", "[^/]+", path) + "$"))
+        for path, ops in app.openapi()["paths"].items()
+        for m in ops
+    ]
     cited = re.findall(r"`(GET|POST|PATCH|PUT|DELETE) (/[^`\s?*]+)(?=[`?\s])", text)
     assert len(cited) >= 15
     for method, path in cited:
@@ -230,8 +257,11 @@ def test_doc_headline_numbers_equal_a_fresh_seed(problem_world: World) -> None:
         f"stockout P50 {ax['days_p50']:g} days (P10 {ax['days_p10']:g}, P90 {ax['days_p90']:g}) = "
         f"{ax['stockout_date_p50']}, P(7 days) {ax['p_stockout_7d']}",
         f"{net['CRITICAL']} CRITICAL, {net['HIGH']} HIGH of {net['series_scored']} series",
-        *(f"{ev['F2'][fm]['units_at_risk']} at risk (plan: \"about {ev['F2'][fm]['plan_says_about']}\"), "
-          f"INR {ev['F2'][fm]['value_at_risk_inr']}" for fm in ("BxX", "CxZ")),
+        *(
+            f'{ev["F2"][fm]["units_at_risk"]} at risk (plan: "about {ev["F2"][fm]["plan_says_about"]}"), '
+            f"INR {ev['F2'][fm]['value_at_risk_inr']}"
+            for fm in ("BxX", "CxZ")
+        ),
         # "10 batches at risk" once counted the batches that merely expire within 90 days
         f"{ev['F2']['network']['batches_at_risk']} batches expire within 90 days; the "
         f"{ev['F2']['network']['batches_with_units_at_risk']} with units at risk hold "
@@ -244,7 +274,8 @@ def test_doc_headline_numbers_equal_a_fresh_seed(problem_world: World) -> None:
         f"stockout days {k['REACTIVE']['stockout_days']} (reactive) / {k['STATIC_MAXMIN']['stockout_days']} "
         f"(static max-min) / **{k['MEDRELAY']['stockout_days']}** (MedRelay)",
         f"(INR {k['MEDRELAY']['transport_cost_inr']:,.0f}) is far larger than the waste it avoids (INR {wasted})",
-        f"{ev['DATA']['batches']:,} batches", f"{ev['DATA']['stock_ledger']:,} ledger rows",
+        f"{ev['DATA']['batches']:,} batches",
+        f"{ev['DATA']['stock_ledger']:,} ledger rows",
         f"{ev['DATA']['consumption_daily']:,} consumption rows",
         f"{rb['distance_km']} km vs {rb['baseline_one_round_trip_each']['distance_km']:,} km",
     ]

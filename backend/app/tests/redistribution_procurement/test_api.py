@@ -23,9 +23,13 @@ def sc(db_session):
 
 
 def _pid(db_session, sc, med, src, dst) -> int:
-    return db_session.scalars(select(TransferProposal.id).where(
-        TransferProposal.medicine_id == sc.med[med].id, TransferProposal.from_facility_id == sc.fac[src].id,
-        TransferProposal.to_facility_id == sc.fac[dst].id)).first()
+    return db_session.scalars(
+        select(TransferProposal.id).where(
+            TransferProposal.medicine_id == sc.med[med].id,
+            TransferProposal.from_facility_id == sc.fac[src].id,
+            TransferProposal.to_facility_id == sc.fac[dst].id,
+        )
+    ).first()
 
 
 ADMIN, OFFICER, AUDITOR = "admin@medrelay.demo", "officer@medrelay.demo", "auditor@medrelay.demo"
@@ -39,11 +43,37 @@ def test_list_and_get_shape(client, db_session, sc) -> None:
     rows = r.json()
     assert len(rows) >= 3
     p = rows[0]
-    for key in ("id", "run_id", "medicine", "from_facility", "to_facility", "batch", "qty", "packs", "status",
-                "score", "value_inr", "waste_avoided_inr", "shortfall_covered_units", "distance_km",
-                "travel_minutes", "constraint_checks", "all_passed", "solver", "source", "receiver_level",
-                "requires_admin", "created_by_name", "approved_by_name", "reason", "created_sim_date",
-                "eta_sim_date", "received_qty", "mismatch", "allowed_actions"):
+    for key in (
+        "id",
+        "run_id",
+        "medicine",
+        "from_facility",
+        "to_facility",
+        "batch",
+        "qty",
+        "packs",
+        "status",
+        "score",
+        "value_inr",
+        "waste_avoided_inr",
+        "shortfall_covered_units",
+        "distance_km",
+        "travel_minutes",
+        "constraint_checks",
+        "all_passed",
+        "solver",
+        "source",
+        "receiver_level",
+        "requires_admin",
+        "created_by_name",
+        "approved_by_name",
+        "reason",
+        "created_sim_date",
+        "eta_sim_date",
+        "received_qty",
+        "mismatch",
+        "allowed_actions",
+    ):
         assert key in p, key
     assert {"lat", "lon", "label"} <= set(p["from_facility"])
     assert p["receiver_level"] == "CRITICAL"  # critical receivers first
@@ -59,8 +89,7 @@ def test_list_and_get_shape(client, db_session, sc) -> None:
 def test_rbac(client, db_session, sc) -> None:
     pid = _pid(db_session, sc, "X", "B", "A")
     assert client.post(f"/api/v1/proposals/{pid}/approve", headers=login(client, PH_A)).status_code == 403
-    assert client.patch(f"/api/v1/proposals/{pid}", json={"qty": 12},
-                        headers=login(client, AUDITOR)).status_code == 403
+    assert client.patch(f"/api/v1/proposals/{pid}", json={"qty": 12}, headers=login(client, AUDITOR)).status_code == 403
     assert client.post(f"/api/v1/proposals/{pid}/approve").status_code == 401
     p = db_session.get(TransferProposal, pid)
     p.value_inr = 75000.0  # simulated value above the officer threshold
@@ -82,8 +111,12 @@ def test_pharmacist_scope_and_request(client, db_session, sc) -> None:
     assert rows and all(a_id in (r["from_facility"]["id"], r["to_facility"]["id"]) for r in rows)
     other = _pid(db_session, sc, "Z", "C", "B")
     assert client.get(f"/api/v1/proposals/{other}", headers=h).status_code == 404
-    body = {"medicine_id": sc.med["Z"].id, "from_facility_id": sc.fac["C"].id, "to_facility_id": sc.fac["B"].id,
-            "qty": 5}
+    body = {
+        "medicine_id": sc.med["Z"].id,
+        "from_facility_id": sc.fac["C"].id,
+        "to_facility_id": sc.fac["B"].id,
+        "qty": 5,
+    }
     assert client.post("/api/v1/proposals", json=body, headers=h).status_code == 403
     body["to_facility_id"] = a_id
     r = client.post("/api/v1/proposals", json=body, headers=h)
@@ -140,10 +173,28 @@ def test_procurement_endpoints(client, db_session, sc) -> None:
     assert body["budget_inr"] == 0 and body["funded_inr"] == 0
     assert body["unfunded_inr"] == pytest.approx(body["total_required_inr"])
     for it in body["items"]:
-        for key in ("facility", "medicine", "qty", "packs", "reorder_point", "max_level", "safety_stock",
-                    "projected_position", "mean_daily", "lead_time_days", "value_inr", "priority", "abc_class",
-                    "risk_level", "transfer_covered_qty", "budget_ok", "status"):
+        for key in (
+            "facility",
+            "medicine",
+            "qty",
+            "packs",
+            "reorder_point",
+            "max_level",
+            "safety_stock",
+            "projected_position",
+            "mean_daily",
+            "lead_time_days",
+            "value_inr",
+            "priority",
+            "abc_class",
+            "risk_level",
+            "transfer_covered_qty",
+            "budget_ok",
+            "status",
+        ):
             assert key in it
-    assert client.post("/api/v1/procurement/po", json={"suggestion_ids": [1]},
-                       headers=login(client, AUDITOR)).status_code == 403
+    assert (
+        client.post("/api/v1/procurement/po", json={"suggestion_ids": [1]}, headers=login(client, AUDITOR)).status_code
+        == 403
+    )
     assert client.get("/api/v1/procurement/pos", headers=h).json() == []

@@ -20,8 +20,14 @@ def _flat(rate: float, spread: float = 0.0) -> tuple[np.ndarray, np.ndarray, np.
     return np.maximum(p50 - spread, 0.0), p50, p50 + spread
 
 
-def _run(stock: float, rate: float, spread: float = 0.0, incoming: np.ndarray | None = None,
-         expiry_day: int = 400, lead: float = 7.0) -> dict:
+def _run(
+    stock: float,
+    rate: float,
+    spread: float = 0.0,
+    incoming: np.ndarray | None = None,
+    expiry_day: int = 400,
+    lead: float = 7.0,
+) -> dict:
     p10, p50, p90 = _flat(rate, spread)
     inc = np.zeros(H) if incoming is None else incoming
     batches = [(expiry_day, float(stock))] if stock > 0 else []

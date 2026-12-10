@@ -42,8 +42,10 @@ SIGNAL_RECENT_DAYS = 7
 TREND_NOTABLE_PCT = 10.0
 IN_TRANSIT_STATUSES = ("DISPATCHED", "IN_TRANSIT")
 EXPIRY_ACTION_WORDS = {
-    "NONE": "no action needed", "USE_FIRST": "use this batch first",
-    "TRANSFER": "transfer it to a facility that needs it", "RETURN": "return it to the warehouse",
+    "NONE": "no action needed",
+    "USE_FIRST": "use this batch first",
+    "TRANSFER": "transfer it to a facility that needs it",
+    "RETURN": "return it to the warehouse",
     "WRITE_OFF": "plan the write-off",
 }
 
@@ -73,21 +75,33 @@ def fac_info(f: Facility | None) -> dict[str, Any] | None:
     """Facility reference stored in facts (id, name, display name, scenario label, ...), or None."""
     if f is None:
         return None
-    return {"id": f.id, "name": f.name, "display_name": facility_label(f), "label": f.scenario_label,
-            "type": f.type}
+    return {"id": f.id, "name": f.name, "display_name": facility_label(f), "label": f.scenario_label, "type": f.type}
 
 
 def med_info(m: Medicine | None) -> dict[str, Any] | None:
     """Medicine reference stored in facts (id, name, display name, ...), or None."""
     if m is None:
         return None
-    return {"id": m.id, "name": f"{m.generic_name} {m.strength}", "display_name": medicine_label(m),
-            "unit": m.unit, "ved_class": m.ved_class, "cold_chain": bool(m.cold_chain),
-            "therapeutic_group": m.therapeutic_group}
+    return {
+        "id": m.id,
+        "name": f"{m.generic_name} {m.strength}",
+        "display_name": medicine_label(m),
+        "unit": m.unit,
+        "ved_class": m.ved_class,
+        "cold_chain": bool(m.cold_chain),
+        "therapeutic_group": m.therapeutic_group,
+    }
 
 
-def driver(key: str, label: str, q: dict[str, Any] | None, unit: str, tone: str,
-           med_unit: str | None = None, raw: str | None = None) -> dict[str, Any] | None:
+def driver(
+    key: str,
+    label: str,
+    q: dict[str, Any] | None,
+    unit: str,
+    tone: str,
+    med_unit: str | None = None,
+    raw: str | None = None,
+) -> dict[str, Any] | None:
     """Driver chip. `num` = formatted number (or word key), `unit` = how to show it (localised later)."""
     num = raw if raw is not None else (q or {}).get("text")
     if num is None:
@@ -140,8 +154,13 @@ def _signal_facility_ids(s: Signal) -> set[int]:
 class FactsContext:
     """Lookups shared by many facts builders (one pipeline step or one request)."""
 
-    def __init__(self, session: Session, run_id: str | None = None, sim_date: date | None = None,
-                 params: EngineParams | None = None) -> None:
+    def __init__(
+        self,
+        session: Session,
+        run_id: str | None = None,
+        sim_date: date | None = None,
+        params: EngineParams | None = None,
+    ) -> None:
         self.session = session
         state = get_sim_state(session)
         self.run_id = run_id if run_id is not None else state.latest_run_id
@@ -157,42 +176,72 @@ class FactsContext:
         return self._memo[key]
 
     def metrics(self) -> dict[tuple[int, int], ForecastMetric]:
-        return self._get("metrics", lambda: {
-            (x.facility_id, x.medicine_id): x
-            for x in self.session.scalars(select(ForecastMetric).where(ForecastMetric.run_id == self.run_id))})
+        return self._get(
+            "metrics",
+            lambda: {
+                (x.facility_id, x.medicine_id): x
+                for x in self.session.scalars(select(ForecastMetric).where(ForecastMetric.run_id == self.run_id))
+            },
+        )
 
     def risks(self) -> dict[tuple[int, int], StockoutRisk]:
-        return self._get("risks", lambda: {
-            (x.facility_id, x.medicine_id): x
-            for x in self.session.scalars(select(StockoutRisk).where(StockoutRisk.run_id == self.run_id))})
+        return self._get(
+            "risks",
+            lambda: {
+                (x.facility_id, x.medicine_id): x
+                for x in self.session.scalars(select(StockoutRisk).where(StockoutRisk.run_id == self.run_id))
+            },
+        )
 
     def recent_signals(self) -> list[Signal]:
         lo = self.sim_date - timedelta(days=SIGNAL_RECENT_DAYS)
-        return self._get("signals", lambda: list(self.session.scalars(
-            select(Signal).where(Signal.run_id == self.run_id, Signal.date >= lo, Signal.date <= self.sim_date)
-            .order_by(Signal.score.desc(), Signal.id))))
+        return self._get(
+            "signals",
+            lambda: list(
+                self.session.scalars(
+                    select(Signal)
+                    .where(Signal.run_id == self.run_id, Signal.date >= lo, Signal.date <= self.sim_date)
+                    .order_by(Signal.score.desc(), Signal.id)
+                )
+            ),
+        )
 
     def surplus_by_med(self) -> dict[int, list[Surplus]]:
         def load() -> dict[int, list[Surplus]]:
             out: dict[int, list[Surplus]] = {}
-            for s in self.session.scalars(select(Surplus).where(Surplus.run_id == self.run_id,
-                                                                Surplus.shareable_units > 0)):
+            for s in self.session.scalars(
+                select(Surplus).where(Surplus.run_id == self.run_id, Surplus.shareable_units > 0)
+            ):
                 out.setdefault(s.medicine_id, []).append(s)
             return out
+
         return self._get("surplus", load)
 
     def open_proposals(self) -> list[TransferProposal]:
-        return self._get("open_proposals", lambda: list(self.session.scalars(
-            select(TransferProposal).where(TransferProposal.status == "PROPOSED").order_by(TransferProposal.id))))
+        return self._get(
+            "open_proposals",
+            lambda: list(
+                self.session.scalars(
+                    select(TransferProposal).where(TransferProposal.status == "PROPOSED").order_by(TransferProposal.id)
+                )
+            ),
+        )
 
     def suggestions(self) -> dict[tuple[int, int], PurchaseSuggestion]:
-        return self._get("suggestions", lambda: {
-            (x.facility_id, x.medicine_id): x
-            for x in self.session.scalars(select(PurchaseSuggestion).where(PurchaseSuggestion.run_id == self.run_id))})
+        return self._get(
+            "suggestions",
+            lambda: {
+                (x.facility_id, x.medicine_id): x
+                for x in self.session.scalars(
+                    select(PurchaseSuggestion).where(PurchaseSuggestion.run_id == self.run_id)
+                )
+            },
+        )
 
     def route(self, a: int, b: int) -> Route | None:
-        routes = self._get("routes", lambda: {(r.from_facility_id, r.to_facility_id): r
-                                              for r in self.session.scalars(select(Route))})
+        routes = self._get(
+            "routes", lambda: {(r.from_facility_id, r.to_facility_id): r for r in self.session.scalars(select(Route))}
+        )
         return routes.get((a, b)) or routes.get((b, a))
 
     def spike_flags(self, facility_id: int, medicine_id: int) -> dict[str, Any]:
@@ -209,20 +258,32 @@ class FactsContext:
         return {"spike": spike, "outbreak": outbreak}
 
     def best_open_transfer(self, to_facility_id: int, medicine_id: int) -> TransferProposal | None:
-        cands = [p for p in self.open_proposals()
-                 if p.to_facility_id == to_facility_id and p.medicine_id == medicine_id]
+        cands = [
+            p for p in self.open_proposals() if p.to_facility_id == to_facility_id and p.medicine_id == medicine_id
+        ]
         return max(cands, key=lambda p: (p.shortfall_covered_units or 0, p.qty, -p.id), default=None)
 
 
 def _envelope(ctx: FactsContext, subject_type: str, subject_id: Any, run_id: str | None) -> dict[str, Any]:
-    return {"subject_type": subject_type, "subject_id": str(subject_id), "run_id": run_id,
-            "sim_date": ctx.sim_date.isoformat(), "data": "SIMULATED"}
+    return {
+        "subject_type": subject_type,
+        "subject_id": str(subject_id),
+        "run_id": run_id,
+        "sim_date": ctx.sim_date.isoformat(),
+        "data": "SIMULATED",
+    }
 
 
 def _transfer_brief(ctx: FactsContext, p: TransferProposal, unit: str) -> dict[str, Any]:
-    return {"proposal_id": p.id, "status": p.status, "donor": fac_info(ctx.facs.get(p.from_facility_id)),
-            "receiver": fac_info(ctx.facs.get(p.to_facility_id)), "qty": qty(p.qty, unit),
-            "distance_km": qty(p.distance_km, "km", "dec"), "travel_minutes": qty(p.travel_minutes, "minutes")}
+    return {
+        "proposal_id": p.id,
+        "status": p.status,
+        "donor": fac_info(ctx.facs.get(p.from_facility_id)),
+        "receiver": fac_info(ctx.facs.get(p.to_facility_id)),
+        "qty": qty(p.qty, unit),
+        "distance_km": qty(p.distance_km, "km", "dec"),
+        "travel_minutes": qty(p.travel_minutes, "minutes"),
+    }
 
 
 # ------------------------------------------------------------------ risk
@@ -271,40 +332,90 @@ def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
         if s.facility_id == r.facility_id:
             continue
         rt = ctx.route(s.facility_id, r.facility_id)
-        donors.append({"facility": fac_info(ctx.facs.get(s.facility_id)),
-                       "shareable": qty(s.shareable_units, unit),
-                       "distance_km": qty(rt.distance_km, "km", "dec") if rt else None,
-                       "travel_minutes": qty(rt.travel_minutes, "minutes") if rt else None,
-                       "_sort": rt.travel_minutes if rt else 1e9})
+        donors.append(
+            {
+                "facility": fac_info(ctx.facs.get(s.facility_id)),
+                "shareable": qty(s.shareable_units, unit),
+                "distance_km": qty(rt.distance_km, "km", "dec") if rt else None,
+                "travel_minutes": qty(rt.travel_minutes, "minutes") if rt else None,
+                "_sort": rt.travel_minutes if rt else 1e9,
+            }
+        )
     donors.sort(key=lambda d: (d["_sort"], -(d["shareable"] or {}).get("value", 0)))
     donors = [{k: v for k, v in d.items() if k != "_sort"} for d in donors[:3]]
     sug = ctx.suggestions().get((r.facility_id, r.medicine_id))
-    suggestion = {"suggestion_id": sug.id, "qty": qty(sug.qty, unit), "value_inr": qty(sug.value_inr, "INR", "inr"),
-                  "budget_ok": bool(sug.budget_ok)} if sug else None
+    suggestion = (
+        {
+            "suggestion_id": sug.id,
+            "qty": qty(sug.qty, unit),
+            "value_inr": qty(sug.value_inr, "INR", "inr"),
+            "budget_ok": bool(sug.budget_ok),
+        }
+        if sug
+        else None
+    )
 
     doc, lead = r.days_of_cover, r.lead_time_days
-    drivers = _clean([
-        driver("days_of_cover", "Days of cover", values["days_of_cover"], "days",
-               "risk" if doc is not None and doc < lead else "neutral"),
-        driver("p_stockout_7d", "Stock-out chance in 7 days", values["p_stockout_7d"], "pct",
-               "risk" if r.p_stockout_7d >= 0.5 else ("neutral" if r.p_stockout_7d >= 0.1 else "good")),
-        driver("days_p50", "Likely stock-out in", values["days_p50"], "days", "risk"),
-        driver("lead_time", "Replenishment lead time", values["lead_time"], "days",
-               "risk" if doc is not None and lead > doc else "neutral"),
-        driver("trend", "Demand trend", values["trend_pct"], "pct",
-               "risk" if flags["trend_up"] else ("good" if flags["trend_down"] else "neutral")),
-        driver("seasonal", "Seasonal factor", values["seasonal_pct"], "pct",
-               "risk" if flags["seasonal_high"] else "neutral") if seasonal is not None and seasonal != 1 else None,
-        driver("spike", "Demand spike", None, "word", "risk", raw="yes") if flags["spike"] or flags["outbreak"] else None,
-        driver("incoming", "Incoming stock", values["incoming"], "med_unit", "good", med_unit=unit)
-        if (r.incoming_qty or 0) > 0 else None,
-        driver("transfer", "Proposed transfer", transfer["qty"], "med_unit", "good", med_unit=unit) if transfer else None,
-        driver("donor_surplus", "Shareable nearby", donors[0]["shareable"], "med_unit", "good", med_unit=unit)
-        if donors and not transfer else None,
-        driver("ved", "VED class", None, "ved", "risk" if flags["vital"] else "neutral", raw=med.ved_class)
-        if med else None,
-        driver("low_confidence", "Data confidence", None, "word", "risk", raw="low") if flags["low_confidence"] else None,
-    ])
+    drivers = _clean(
+        [
+            driver(
+                "days_of_cover",
+                "Days of cover",
+                values["days_of_cover"],
+                "days",
+                "risk" if doc is not None and doc < lead else "neutral",
+            ),
+            driver(
+                "p_stockout_7d",
+                "Stock-out chance in 7 days",
+                values["p_stockout_7d"],
+                "pct",
+                "risk" if r.p_stockout_7d >= 0.5 else ("neutral" if r.p_stockout_7d >= 0.1 else "good"),
+            ),
+            driver("days_p50", "Likely stock-out in", values["days_p50"], "days", "risk"),
+            driver(
+                "lead_time",
+                "Replenishment lead time",
+                values["lead_time"],
+                "days",
+                "risk" if doc is not None and lead > doc else "neutral",
+            ),
+            driver(
+                "trend",
+                "Demand trend",
+                values["trend_pct"],
+                "pct",
+                "risk" if flags["trend_up"] else ("good" if flags["trend_down"] else "neutral"),
+            ),
+            driver(
+                "seasonal",
+                "Seasonal factor",
+                values["seasonal_pct"],
+                "pct",
+                "risk" if flags["seasonal_high"] else "neutral",
+            )
+            if seasonal is not None and seasonal != 1
+            else None,
+            driver("spike", "Demand spike", None, "word", "risk", raw="yes")
+            if flags["spike"] or flags["outbreak"]
+            else None,
+            driver("incoming", "Incoming stock", values["incoming"], "med_unit", "good", med_unit=unit)
+            if (r.incoming_qty or 0) > 0
+            else None,
+            driver("transfer", "Proposed transfer", transfer["qty"], "med_unit", "good", med_unit=unit)
+            if transfer
+            else None,
+            driver("donor_surplus", "Shareable nearby", donors[0]["shareable"], "med_unit", "good", med_unit=unit)
+            if donors and not transfer
+            else None,
+            driver("ved", "VED class", None, "ved", "risk" if flags["vital"] else "neutral", raw=med.ved_class)
+            if med
+            else None,
+            driver("low_confidence", "Data confidence", None, "word", "risk", raw="low")
+            if flags["low_confidence"]
+            else None,
+        ]
+    )
     actions = []
     if transfer:
         actions.append(action("OPEN_PROPOSAL", "Review the proposed transfer", best.id if best else None))
@@ -315,12 +426,21 @@ def risk_facts(ctx: FactsContext, r: StockoutRisk) -> dict[str, Any]:
     actions.append(action("OPEN_FORECAST", "Open the forecast", f"{r.facility_id}/{r.medicine_id}"))
     affected = [r.facility_id] + ([best.from_facility_id] if best else [])
     return {
-        **_envelope(ctx, "risk", r.id, r.run_id), "level": r.level,
-        "facility": fac_info(fac), "medicine": med_info(med), "values": values, "flags": flags,
-        "transfer": transfer, "donors": donors, "suggestion": suggestion,
+        **_envelope(ctx, "risk", r.id, r.run_id),
+        "level": r.level,
+        "facility": fac_info(fac),
+        "medicine": med_info(med),
+        "values": values,
+        "flags": flags,
+        "transfer": transfer,
+        "donors": donors,
+        "suggestion": suggestion,
         "stockout_date_p50": (ctx.sim_date + timedelta(days=round(r.days_p50))).isoformat()
-        if r.days_p50 is not None else None,
-        "affected_facility_ids": affected, "drivers": drivers, "recommended_actions": actions,
+        if r.days_p50 is not None
+        else None,
+        "affected_facility_ids": affected,
+        "drivers": drivers,
+        "recommended_actions": actions,
     }
 
 
@@ -358,34 +478,70 @@ def proposal_facts(ctx: FactsContext, p: TransferProposal) -> dict[str, Any]:
         "horizon_7d": qty(H_SHORT_DAYS, "days"),
     }
     flags = {"requires_admin": requires_admin, "all_passed": not failed, "cold_chain": bool(med and med.cold_chain)}
-    drivers = _clean([
-        driver("receiver_level", "Receiver risk", None, "level",
-               "risk" if rr and rr.level in ("CRITICAL", "HIGH") else "neutral", raw=rr.level) if rr else None,
-        driver("receiver_cover", "Receiver days of cover", values["receiver_days_of_cover"], "days",
-               "risk" if rr and rr.days_of_cover is not None and rr.days_of_cover < rr.lead_time_days else "neutral"),
-        driver("transfer", "Quantity", values["qty"], "med_unit", "neutral", med_unit=unit),
-        driver("batch_expiry", "Batch expires in", values["batch_days_to_expiry"], "days", "neutral"),
-        driver("waste_avoided", "Expiry waste avoided", values["waste_avoided_inr"], "inr", "good")
-        if (p.waste_avoided_inr or 0) > 0 else None,
-        driver("travel", "Travel time", values["travel_minutes"], "minutes", "neutral"),
-        driver("checks", "Safety checks passed", None, "text", "good" if not failed else "risk",
-               raw=f"{(values['checks_passed'] or {}).get('text')}/{(values['checks_total'] or {}).get('text')}")
-        if checks else None,
-    ])
-    actions = [action("OPEN_PROPOSAL", "Review the proposed transfer" if p.status == "PROPOSED"
-                      else "Open the transfer", p.id)]
+    drivers = _clean(
+        [
+            driver(
+                "receiver_level",
+                "Receiver risk",
+                None,
+                "level",
+                "risk" if rr and rr.level in ("CRITICAL", "HIGH") else "neutral",
+                raw=rr.level,
+            )
+            if rr
+            else None,
+            driver(
+                "receiver_cover",
+                "Receiver days of cover",
+                values["receiver_days_of_cover"],
+                "days",
+                "risk" if rr and rr.days_of_cover is not None and rr.days_of_cover < rr.lead_time_days else "neutral",
+            ),
+            driver("transfer", "Quantity", values["qty"], "med_unit", "neutral", med_unit=unit),
+            driver("batch_expiry", "Batch expires in", values["batch_days_to_expiry"], "days", "neutral"),
+            driver("waste_avoided", "Expiry waste avoided", values["waste_avoided_inr"], "inr", "good")
+            if (p.waste_avoided_inr or 0) > 0
+            else None,
+            driver("travel", "Travel time", values["travel_minutes"], "minutes", "neutral"),
+            driver(
+                "checks",
+                "Safety checks passed",
+                None,
+                "text",
+                "good" if not failed else "risk",
+                raw=f"{(values['checks_passed'] or {}).get('text')}/{(values['checks_total'] or {}).get('text')}",
+            )
+            if checks
+            else None,
+        ]
+    )
+    actions = [
+        action("OPEN_PROPOSAL", "Review the proposed transfer" if p.status == "PROPOSED" else "Open the transfer", p.id)
+    ]
     if rr:
         actions.append(action("OPEN_RISK", "Open the stock-out risk", rr.id))
     return {
-        **_envelope(ctx, "proposal", p.id, ctx.run_id), "proposal_run_id": p.run_id, "status": p.status,
-        "solver": p.solver, "source": p.source, "level": rr.level if rr else None,
-        "medicine": med_info(med), "facility": fac_info(recv), "donor": fac_info(donor), "receiver": fac_info(recv),
+        **_envelope(ctx, "proposal", p.id, ctx.run_id),
+        "proposal_run_id": p.run_id,
+        "status": p.status,
+        "solver": p.solver,
+        "source": p.source,
+        "level": rr.level if rr else None,
+        "medicine": med_info(med),
+        "facility": fac_info(recv),
+        "donor": fac_info(donor),
+        "receiver": fac_info(recv),
         "batch": {"lot_no": batch.lot_no, "expiry_date": batch.expiry_date.isoformat()} if batch else None,
-        "checks": [{"key": c.get("key"), "label": c.get("label"), "passed": bool(c.get("passed")),
-                    "detail": c.get("detail")} for c in checks],
-        "failed_checks": failed, "receiver_level": rr.level if rr else None,
-        "values": values, "flags": flags,
-        "affected_facility_ids": [p.from_facility_id, p.to_facility_id], "drivers": drivers,
+        "checks": [
+            {"key": c.get("key"), "label": c.get("label"), "passed": bool(c.get("passed")), "detail": c.get("detail")}
+            for c in checks
+        ],
+        "failed_checks": failed,
+        "receiver_level": rr.level if rr else None,
+        "values": values,
+        "flags": flags,
+        "affected_facility_ids": [p.from_facility_id, p.to_facility_id],
+        "drivers": drivers,
         "recommended_actions": actions,
     }
 
@@ -411,31 +567,65 @@ def expiry_facts(ctx: FactsContext, e: ExpiryRisk) -> dict[str, Any]:
     if props:
         p = max(props, key=lambda x: x.qty)
         rr = ctx.risks().get((p.to_facility_id, p.medicine_id))
-        best = {**_transfer_brief(ctx, p, unit), "facility": fac_info(ctx.facs.get(p.to_facility_id)),
-                "level": rr.level if rr else None}
+        best = {
+            **_transfer_brief(ctx, p, unit),
+            "facility": fac_info(ctx.facs.get(p.to_facility_id)),
+            "level": rr.level if rr else None,
+        }
     else:
-        needs = [r for (f, m), r in ctx.risks().items()
-                 if m == e.medicine_id and f != e.facility_id and r.level in ("CRITICAL", "HIGH")]
+        needs = [
+            r
+            for (f, m), r in ctx.risks().items()
+            if m == e.medicine_id and f != e.facility_id and r.level in ("CRITICAL", "HIGH")
+        ]
         cands = []
         for r in needs:
             rt = ctx.route(e.facility_id, r.facility_id)
             cands.append((rt.travel_minutes if rt else 1e9, r, rt))
         if cands:
             _, r, rt = min(cands, key=lambda c: (c[0], -r_score(c[1])))
-            best = {"proposal_id": None, "facility": fac_info(ctx.facs.get(r.facility_id)), "level": r.level,
-                    "travel_minutes": qty(rt.travel_minutes, "minutes") if rt else None,
-                    "distance_km": qty(rt.distance_km, "km", "dec") if rt else None}
+            best = {
+                "proposal_id": None,
+                "facility": fac_info(ctx.facs.get(r.facility_id)),
+                "level": r.level,
+                "travel_minutes": qty(rt.travel_minutes, "minutes") if rt else None,
+                "distance_km": qty(rt.distance_km, "km", "dec") if rt else None,
+            }
     flags = {"within_window": e.days_to_expiry <= EXPIRY_WINDOW_DAYS, "at_risk": e.units_at_risk > 0}
-    drivers = _clean([
-        driver("days_to_expiry", "Days to expiry", values["days_to_expiry"], "days",
-               "risk" if flags["within_window"] else "neutral"),
-        driver("units_at_risk", "Units at risk", values["units_at_risk"], "med_unit",
-               "risk" if e.units_at_risk > 0 else "good", med_unit=unit),
-        driver("value_at_risk", "Value at risk", values["value_at_risk"], "inr",
-               "risk" if e.value_at_risk_inr > 0 else "good"),
-        driver("expected_use", "Expected use before expiry", values["expected_use"], "med_unit", "neutral",
-               med_unit=unit),
-    ])
+    drivers = _clean(
+        [
+            driver(
+                "days_to_expiry",
+                "Days to expiry",
+                values["days_to_expiry"],
+                "days",
+                "risk" if flags["within_window"] else "neutral",
+            ),
+            driver(
+                "units_at_risk",
+                "Units at risk",
+                values["units_at_risk"],
+                "med_unit",
+                "risk" if e.units_at_risk > 0 else "good",
+                med_unit=unit,
+            ),
+            driver(
+                "value_at_risk",
+                "Value at risk",
+                values["value_at_risk"],
+                "inr",
+                "risk" if e.value_at_risk_inr > 0 else "good",
+            ),
+            driver(
+                "expected_use",
+                "Expected use before expiry",
+                values["expected_use"],
+                "med_unit",
+                "neutral",
+                med_unit=unit,
+            ),
+        ]
+    )
     actions = []
     if best and best.get("proposal_id") is not None:
         actions.append(action("OPEN_PROPOSAL", "Review the proposed transfer", best["proposal_id"]))
@@ -444,12 +634,18 @@ def expiry_facts(ctx: FactsContext, e: ExpiryRisk) -> dict[str, Any]:
     actions.append(action("OPEN_EXPIRY", "Open the expiry details", e.id))
     affected = [e.facility_id] + ([best["facility"]["id"]] if best and best.get("facility") else [])
     return {
-        **_envelope(ctx, "expiry", e.id, e.run_id), "action": e.action,
+        **_envelope(ctx, "expiry", e.id, e.run_id),
+        "action": e.action,
         "action_text": EXPIRY_ACTION_WORDS.get(e.action, e.action.lower()),
-        "facility": fac_info(fac), "medicine": med_info(med),
+        "facility": fac_info(fac),
+        "medicine": med_info(med),
         "batch": {"lot_no": batch.lot_no if batch else None, "expiry_date": e.expiry_date.isoformat()},
-        "values": values, "flags": flags, "best_receiver": best,
-        "affected_facility_ids": affected, "drivers": drivers, "recommended_actions": actions,
+        "values": values,
+        "flags": flags,
+        "best_receiver": best,
+        "affected_facility_ids": affected,
+        "drivers": drivers,
+        "recommended_actions": actions,
     }
 
 
@@ -466,40 +662,69 @@ def suggestion_facts(ctx: FactsContext, s: PurchaseSuggestion) -> dict[str, Any]
     fac, med = ctx.facs.get(s.facility_id), ctx.meds.get(s.medicine_id)
     unit = med.unit if med else "unit"
     values = {
-        "qty": qty(s.qty, unit), "packs": qty(s.packs, "packs"),
-        "reorder_point": qty(round(s.reorder_point), unit), "max_level": qty(round(s.max_level), unit),
-        "safety_stock": qty(round(s.safety_stock), unit), "position": qty(round(s.projected_position), unit),
-        "mean_daily": qty(s.mean_daily, f"{unit}/day", "dec"), "lead_time": qty(s.lead_time_days, "days", "dec"),
-        "value_inr": qty(s.value_inr, "INR", "inr"), "priority": qty(s.priority, "rank"),
+        "qty": qty(s.qty, unit),
+        "packs": qty(s.packs, "packs"),
+        "reorder_point": qty(round(s.reorder_point), unit),
+        "max_level": qty(round(s.max_level), unit),
+        "safety_stock": qty(round(s.safety_stock), unit),
+        "position": qty(round(s.projected_position), unit),
+        "mean_daily": qty(s.mean_daily, f"{unit}/day", "dec"),
+        "lead_time": qty(s.lead_time_days, "days", "dec"),
+        "value_inr": qty(s.value_inr, "INR", "inr"),
+        "priority": qty(s.priority, "rank"),
         "transfer_covered": qty(s.transfer_covered_qty or 0, unit),
         "review_period": qty(ctx.params.review_period_days, "days"),
         "service_level": qty(ctx.params.service_level, "probability", "pct"),
     }
     below = s.projected_position < s.reorder_point
     flags = {"budget_ok": bool(s.budget_ok), "below_min": below, "status": s.status}
-    drivers = _clean([
-        driver("position", "Projected position", values["position"], "med_unit", "risk" if below else "neutral",
-               med_unit=unit),
-        driver("reorder_point", "Reorder level (Min)", values["reorder_point"], "med_unit", "neutral", med_unit=unit),
-        driver("safety_stock", "Safety stock", values["safety_stock"], "med_unit", "neutral", med_unit=unit),
-        driver("lead_time", "Lead time", values["lead_time"], "days", "neutral"),
-        driver("budget", "Budget", None, "word", "good" if s.budget_ok else "risk",
-               raw="ok" if s.budget_ok else "over"),
-    ])
+    drivers = _clean(
+        [
+            driver(
+                "position",
+                "Projected position",
+                values["position"],
+                "med_unit",
+                "risk" if below else "neutral",
+                med_unit=unit,
+            ),
+            driver(
+                "reorder_point", "Reorder level (Min)", values["reorder_point"], "med_unit", "neutral", med_unit=unit
+            ),
+            driver("safety_stock", "Safety stock", values["safety_stock"], "med_unit", "neutral", med_unit=unit),
+            driver("lead_time", "Lead time", values["lead_time"], "days", "neutral"),
+            driver(
+                "budget", "Budget", None, "word", "good" if s.budget_ok else "risk", raw="ok" if s.budget_ok else "over"
+            ),
+        ]
+    )
     return {
-        **_envelope(ctx, "suggestion", s.id, s.run_id), "level": s.risk_level,
-        "facility": fac_info(fac), "medicine": med_info(med), "values": values, "flags": flags,
-        "affected_facility_ids": [s.facility_id], "drivers": drivers,
+        **_envelope(ctx, "suggestion", s.id, s.run_id),
+        "level": s.risk_level,
+        "facility": fac_info(fac),
+        "medicine": med_info(med),
+        "values": values,
+        "flags": flags,
+        "affected_facility_ids": [s.facility_id],
+        "drivers": drivers,
         "recommended_actions": [action("OPEN_PROCUREMENT", "Review the purchase suggestion", s.id)],
     }
 
 
 # ------------------------------------------------------------------ dispatch
 
-_MODELS: dict[str, Any] = {"risk": StockoutRisk, "proposal": TransferProposal, "expiry": ExpiryRisk,
-                           "suggestion": PurchaseSuggestion}
+_MODELS: dict[str, Any] = {
+    "risk": StockoutRisk,
+    "proposal": TransferProposal,
+    "expiry": ExpiryRisk,
+    "suggestion": PurchaseSuggestion,
+}
 _BUILDERS: dict[str, Callable[[FactsContext, Any], dict[str, Any]]] = {
-    "risk": risk_facts, "proposal": proposal_facts, "expiry": expiry_facts, "suggestion": suggestion_facts}
+    "risk": risk_facts,
+    "proposal": proposal_facts,
+    "expiry": expiry_facts,
+    "suggestion": suggestion_facts,
+}
 
 
 def load_subject(session: Session, subject_type: str, subject_id: Any) -> Any:
@@ -535,16 +760,17 @@ def build_facts(ctx: FactsContext, subject_type: str, row: Any) -> dict[str, Any
 def district_kpis(session: Session, run_id: str | None, scope_facility_id: int | None = None) -> dict[str, Any]:
     """KPIs from the latest run; scope_facility_id limits everything to one facility (pharmacist)."""
     rq = select(StockoutRisk.facility_id, StockoutRisk.level).where(StockoutRisk.run_id == run_id)
-    eq = select(func.coalesce(func.sum(ExpiryRisk.value_at_risk_inr), 0.0),
-                func.coalesce(func.sum(ExpiryRisk.units_at_risk), 0)).where(
-        ExpiryRisk.run_id == run_id, ExpiryRisk.days_to_expiry <= EXPIRY_WINDOW_DAYS)
+    eq = select(
+        func.coalesce(func.sum(ExpiryRisk.value_at_risk_inr), 0.0), func.coalesce(func.sum(ExpiryRisk.units_at_risk), 0)
+    ).where(ExpiryRisk.run_id == run_id, ExpiryRisk.days_to_expiry <= EXPIRY_WINDOW_DAYS)
     pq = select(func.count()).select_from(TransferProposal).where(TransferProposal.status == "PROPOSED")
     tq = select(func.count()).select_from(TransferProposal).where(TransferProposal.status.in_(IN_TRANSIT_STATUSES))
     if scope_facility_id is not None:
         rq = rq.where(StockoutRisk.facility_id == scope_facility_id)
         eq = eq.where(ExpiryRisk.facility_id == scope_facility_id)
-        both = or_(TransferProposal.from_facility_id == scope_facility_id,
-                   TransferProposal.to_facility_id == scope_facility_id)
+        both = or_(
+            TransferProposal.from_facility_id == scope_facility_id, TransferProposal.to_facility_id == scope_facility_id
+        )
         pq, tq = pq.where(both), tq.where(both)
     rows = session.execute(rq).all()
     value, units = session.execute(eq).one()

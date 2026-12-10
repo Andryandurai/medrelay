@@ -22,8 +22,10 @@ from app.core.config import get_settings
 
 class SlidingWindowLimiter:
     """In-memory sliding-window counter per key (bounded number of keys, oldest evicted first)."""
-    def __init__(self, max_events: int, window_s: float, max_keys: int = 10_000,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+
+    def __init__(
+        self, max_events: int, window_s: float, max_keys: int = 10_000, clock: Callable[[], float] = time.monotonic
+    ) -> None:
         if max_events < 1 or window_s <= 0:
             raise ValueError("max_events must be >= 1 and window_s > 0")
         self.max_events = max_events

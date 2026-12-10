@@ -50,11 +50,14 @@ def redact(text: str) -> str:
 
 def system_prompt(cat: Catalogue, lang: str, p: Parse) -> str:
     """LLM system prompt: the rules, the reply language, facility and medicine ids, the parser's entities."""
-    facs = "; ".join(f"{f['id']}={f['name']}" + (f" (Facility {f['label']})" if f.get("label") else "")
-                     for f in cat.facilities.values())
-    meds = "; ".join(f"{m['id']}={m['generic_name']} {m['strength']}" + (f" (Medicine {m['label']})"
-                                                                         if m.get("label") else "")
-                     for m in cat.medicines.values())
+    facs = "; ".join(
+        f"{f['id']}={f['name']}" + (f" (Facility {f['label']})" if f.get("label") else "")
+        for f in cat.facilities.values()
+    )
+    meds = "; ".join(
+        f"{m['id']}={m['generic_name']} {m['strength']}" + (f" (Medicine {m['label']})" if m.get("label") else "")
+        for m in cat.medicines.values()
+    )
     hints = json.dumps(p.entities_out(cat), ensure_ascii=False, default=str)[:1500]
     return (
         f"[{PROMPT_VERSION}] You are the MedRelay supply copilot for a SIMULATED district medicine network. "
@@ -68,6 +71,7 @@ def system_prompt(cat: Catalogue, lang: str, p: Parse) -> str:
 
 class Driver(Protocol):
     """One tool-calling LLM conversation: start it with a question, then send the tool results back."""
+
     def start(self, system: str, question: str) -> dict[str, Any]: ...
 
     def send_results(self, results: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]: ...
@@ -84,8 +88,10 @@ class GeminiDriver:
         self.types = types
         self.model = s.gemini_model
         self.client = genai.Client(api_key=s.gemini_api_key, http_options=types.HttpOptions(timeout=10_000))
-        decls = [types.FunctionDeclaration(name=d["name"], description=d["description"], parameters=d["parameters"])
-                 for d in tools.TOOL_SCHEMAS]
+        decls = [
+            types.FunctionDeclaration(name=d["name"], description=d["description"], parameters=d["parameters"])
+            for d in tools.TOOL_SCHEMAS
+        ]
         self.config: Any = None
         self.decls = decls
         self.contents: list[Any] = []
@@ -101,8 +107,11 @@ class GeminiDriver:
     def start(self, system: str, question: str) -> dict[str, Any]:
         t = self.types
         self.config = t.GenerateContentConfig(
-            system_instruction=system, temperature=0.0, tools=[t.Tool(function_declarations=self.decls)],
-            automatic_function_calling=t.AutomaticFunctionCallingConfig(disable=True))
+            system_instruction=system,
+            temperature=0.0,
+            tools=[t.Tool(function_declarations=self.decls)],
+            automatic_function_calling=t.AutomaticFunctionCallingConfig(disable=True),
+        )
         self.contents = [t.Content(role="user", parts=[t.Part.from_text(text=question)])]
         return self._turn()
 
@@ -146,8 +155,15 @@ def _timed(fn: Callable[..., dict[str, Any]], *args: Any, deadline: float) -> di
     return _pool.submit(fn, *args).result(timeout=remaining)
 
 
-def converse(ctx: tools.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str,
-             driver_factory: Callable[[], Driver] | None = None, timeout_s: float | None = None) -> str | None:
+def converse(
+    ctx: tools.ToolContext,
+    p: Parse,
+    cat: Catalogue,
+    question: str,
+    lang: str,
+    driver_factory: Callable[[], Driver] | None = None,
+    timeout_s: float | None = None,
+) -> str | None:
     """Run the function-calling loop; returns the model's final text (unguarded) or None.
 
     Only the model calls run in the worker pool (each bounded by the remaining budget); the tools run on
@@ -174,8 +190,9 @@ def converse(ctx: tools.ToolContext, p: Parse, cat: Catalogue, question: str, la
     return None
 
 
-def guarded_answer(ctx: tools.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str,
-                   timeout_s: float | None = None) -> tuple[str | None, dict[str, Any]]:
+def guarded_answer(
+    ctx: tools.ToolContext, p: Parse, cat: Catalogue, question: str, lang: str, timeout_s: float | None = None
+) -> tuple[str | None, dict[str, Any]]:
     """(accepted text or None, info). Never raises."""
     info: dict[str, Any] = {"attempted": True}
     try:

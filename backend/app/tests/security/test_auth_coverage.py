@@ -13,8 +13,8 @@ from app.core.security import create_token
 
 # (method, path) pairs that are public on purpose.
 PUBLIC = {
-    ("GET", "/api/v1/health"),             # liveness probe (container HEALTHCHECK)
-    ("POST", "/api/v1/auth/login"),         # sign-in
+    ("GET", "/api/v1/health"),  # liveness probe (container HEALTHCHECK)
+    ("POST", "/api/v1/auth/login"),  # sign-in
     ("GET", "/api/v1/auth/demo-accounts"),  # demo cards; 404 unless DEMO_MODE=true
 }
 
@@ -25,14 +25,22 @@ def _api_routes() -> list[tuple[str, str]]:
     from app.main import app
 
     paths = app.openapi()["paths"]
-    out = [(method.upper(), path) for path, ops in paths.items() if path.startswith("/api/v1")
-           for method in ops if method in {"get", "post", "put", "patch", "delete"}]
+    out = [
+        (method.upper(), path)
+        for path, ops in paths.items()
+        if path.startswith("/api/v1")
+        for method in ops
+        if method in {"get", "post", "put", "patch", "delete"}
+    ]
     # a route hidden from the schema would be missed above: there must be none in the API routers
     from app import main
 
-    hidden = [f"{name}:{r.path}" for name in main.LOADED
-              for r in importlib.import_module(f"app.api.v1.{name}").router.routes
-              if isinstance(r, APIRoute) and not r.include_in_schema]
+    hidden = [
+        f"{name}:{r.path}"
+        for name in main.LOADED
+        for r in importlib.import_module(f"app.api.v1.{name}").router.routes
+        if isinstance(r, APIRoute) and not r.include_in_schema
+    ]
     assert hidden == []
     return sorted(out)
 

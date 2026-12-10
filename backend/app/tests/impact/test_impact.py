@@ -9,8 +9,15 @@ from app.sim import impact
 from app.tests.conftest import login
 
 API = "/api/v1"
-KPI_KEYS = {"stockout_days", "unmet_units", "units_expired", "value_wasted_inr", "transfers", "transport_cost_inr",
-            "service_level"}
+KPI_KEYS = {
+    "stockout_days",
+    "unmet_units",
+    "units_expired",
+    "value_wasted_inr",
+    "transfers",
+    "transport_cost_inr",
+    "service_level",
+}
 
 
 def _by_key(res: dict) -> dict[str, dict]:

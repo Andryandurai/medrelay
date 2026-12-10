@@ -72,6 +72,7 @@ def freshness(session: Session, sim_date: date, params: EngineParams) -> tuple[d
 
 def quality_flags(session: Session, sim_date: date) -> dict[str, int]:
     """Counters of data that cannot be right as of sim_date (negative or expired stock, future-dated rows)."""
+
     def count(stmt: Any) -> int:
         return int(session.scalar(stmt) or 0)
 
@@ -92,12 +93,17 @@ def quality_flags(session: Session, sim_date: date) -> dict[str, int]:
     }
 
 
-def _issue(kind: str, severity: str, facility_id: Any = None, medicine_id: Any = None, day: Any = None,
-           **details: Any) -> dict[str, Any]:
-    return {"kind": kind, "severity": severity,
-            "facility_id": None if facility_id is None else int(facility_id),
-            "medicine_id": None if medicine_id is None else int(medicine_id),
-            "date": day, "details": details}
+def _issue(
+    kind: str, severity: str, facility_id: Any = None, medicine_id: Any = None, day: Any = None, **details: Any
+) -> dict[str, Any]:
+    return {
+        "kind": kind,
+        "severity": severity,
+        "facility_id": None if facility_id is None else int(facility_id),
+        "medicine_id": None if medicine_id is None else int(medicine_id),
+        "date": day,
+        "details": details,
+    }
 
 
 def robust_z(x: np.ndarray) -> tuple[np.ndarray, float, float]:
@@ -124,9 +130,17 @@ def _grouped_cumsum(values: np.ndarray, starts: np.ndarray) -> np.ndarray:
 
 def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
     """Stock-ledger anomalies up to sim_date: negative balances, issues above stock, large adjustments, mismatches."""
-    rows = session.execute(select(StockLedger.id, StockLedger.sim_date, StockLedger.facility_id,
-                                  StockLedger.medicine_id, StockLedger.batch_id, StockLedger.txn_type,
-                                  StockLedger.qty).where(StockLedger.sim_date <= sim_date)).all()
+    rows = session.execute(
+        select(
+            StockLedger.id,
+            StockLedger.sim_date,
+            StockLedger.facility_id,
+            StockLedger.medicine_id,
+            StockLedger.batch_id,
+            StockLedger.txn_type,
+            StockLedger.qty,
+        ).where(StockLedger.sim_date <= sim_date)
+    ).all()
     out: list[dict[str, Any]] = []
     if not rows:
         return out
@@ -149,8 +163,17 @@ def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
         grp = np.searchsorted(starts, neg, side="right") - 1
         for g in np.unique(grp):
             idx = o[neg[grp == g]]
-            out.append(_issue("NEGATIVE_BALANCE", "HIGH", fac[idx[0]], med[idx[0]], dates[idx[0]],
-                              min_balance=int(bal[neg[grp == g]].min()), days_negative=int(np.unique(dord[idx]).size)))
+            out.append(
+                _issue(
+                    "NEGATIVE_BALANCE",
+                    "HIGH",
+                    fac[idx[0]],
+                    med[idx[0]],
+                    dates[idx[0]],
+                    min_balance=int(bal[neg[grp == g]].min()),
+                    days_negative=int(np.unique(dord[idx]).size),
+                )
+            )
     # per batch: issues larger than the balance just before them, and the ledger invariant
     sel = np.flatnonzero(bat >= 0)
     if sel.size:
@@ -164,8 +187,19 @@ def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
             for g in np.unique(grp):
                 k = over[grp == g]
                 r = ob[k[0]]
-                out.append(_issue("ISSUE_EXCEEDS_STOCK", "HIGH", fac[r], med[r], dates[r], batch_id=int(bat[r]),
-                                  issued=int(-qty[r]), balance_before=int(before[k[0]]), occurrences=int(k.size)))
+                out.append(
+                    _issue(
+                        "ISSUE_EXCEEDS_STOCK",
+                        "HIGH",
+                        fac[r],
+                        med[r],
+                        dates[r],
+                        batch_id=int(bat[r]),
+                        issued=int(-qty[r]),
+                        balance_before=int(before[k[0]]),
+                        occurrences=int(k.size),
+                    )
+                )
         ends = np.concatenate([bstarts[1:], [ob.size]]) - 1
         onhand = dict(session.execute(select(Batch.id, Batch.qty_on_hand)).all())
         for e in ends:
@@ -173,23 +207,47 @@ def ledger_issues(session: Session, sim_date: date) -> list[dict[str, Any]]:
             oh = onhand.get(b)
             if oh is not None and int(bbal[e]) != int(oh):
                 r = ob[e]
-                out.append(_issue("BALANCE_MISMATCH", "HIGH", fac[r], med[r], dates[r], batch_id=b,
-                                  ledger_sum=int(bbal[e]), qty_on_hand=int(oh)))
+                out.append(
+                    _issue(
+                        "BALANCE_MISMATCH",
+                        "HIGH",
+                        fac[r],
+                        med[r],
+                        dates[r],
+                        batch_id=b,
+                        ledger_sum=int(bbal[e]),
+                        qty_on_hand=int(oh),
+                    )
+                )
     # unusually large adjustments, relative to the series' mean daily demand
     adj = np.flatnonzero(adjm)
     if adj.size >= 5:
         lo = sim_date - timedelta(days=OUTLIER_DAYS)
-        mean_d = {(int(f), int(m)): float(v or 0.0) for f, m, v in session.execute(
-            select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, func.avg(ConsumptionDaily.demand))
-            .where(ConsumptionDaily.date > lo, ConsumptionDaily.date <= sim_date)
-            .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)).all()}
+        mean_d = {
+            (int(f), int(m)): float(v or 0.0)
+            for f, m, v in session.execute(
+                select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, func.avg(ConsumptionDaily.demand))
+                .where(ConsumptionDaily.date > lo, ConsumptionDaily.date <= sim_date)
+                .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)
+            ).all()
+        }
         rel = np.array([abs(int(qty[a])) / max(mean_d.get((int(fac[a]), int(med[a])), 0.0), 1.0) for a in adj])
         z, _med, _mad = robust_z(np.log1p(rel))
         for a, zi, ri in zip(adj, z, rel, strict=True):
             if zi > ADJ_Z_MEDIUM:
-                out.append(_issue("LARGE_ADJUSTMENT", "HIGH" if zi > ADJ_Z_HIGH else "MEDIUM", fac[a], med[a],
-                                  dates[a], qty=int(qty[a]), days_of_demand=round(float(ri), 1),
-                                  robust_z=round(float(zi), 2), ledger_id=int(ids[a])))
+                out.append(
+                    _issue(
+                        "LARGE_ADJUSTMENT",
+                        "HIGH" if zi > ADJ_Z_HIGH else "MEDIUM",
+                        fac[a],
+                        med[a],
+                        dates[a],
+                        qty=int(qty[a]),
+                        days_of_demand=round(float(ri), 1),
+                        robust_z=round(float(zi), 2),
+                        ledger_id=int(ids[a]),
+                    )
+                )
     return out
 
 
@@ -197,8 +255,11 @@ def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]
     """CONSUMPTION_OUTLIER issues: unusual daily issues in the last OUTLIER_DAYS days."""
     cd = ConsumptionDaily
     lo = sim_date - timedelta(days=OUTLIER_DAYS)
-    rows = session.execute(select(cd.facility_id, cd.medicine_id, cd.date, cd.qty_issued, cd.unmet_qty)
-                           .where(cd.date > lo, cd.date <= sim_date)).all()
+    rows = session.execute(
+        select(cd.facility_id, cd.medicine_id, cd.date, cd.qty_issued, cd.unmet_qty).where(
+            cd.date > lo, cd.date <= sim_date
+        )
+    ).all()
     out: list[dict[str, Any]] = []
     if not rows:
         return out
@@ -209,22 +270,46 @@ def consumption_issues(session: Session, sim_date: date) -> list[dict[str, Any]]
         qs = np.array([x[1] for x in items], dtype=float)
         for d, qi, ui in items:
             if qi < 0 or ui < 0:
-                out.append(_issue("CONSUMPTION_OUTLIER", "HIGH", f, m, d, qty_issued=qi, unmet_qty=ui,
-                                  reason="negative quantity"))
+                out.append(
+                    _issue(
+                        "CONSUMPTION_OUTLIER", "HIGH", f, m, d, qty_issued=qi, unmet_qty=ui, reason="negative quantity"
+                    )
+                )
         medn = float(np.median(qs))
         scale = max(1.4826 * float(np.median(np.abs(qs - medn))), float(np.sqrt(max(medn, 1.0))))
         zs = (qs - medn) / scale
         for k in np.flatnonzero(zs > OUTLIER_Z_LOW):
-            out.append(_issue("CONSUMPTION_OUTLIER", "MEDIUM" if zs[k] > OUTLIER_Z_MEDIUM else "LOW", f, m,
-                              items[k][0], qty_issued=int(qs[k]), series_median=medn, robust_z=round(float(zs[k]), 2)))
+            out.append(
+                _issue(
+                    "CONSUMPTION_OUTLIER",
+                    "MEDIUM" if zs[k] > OUTLIER_Z_MEDIUM else "LOW",
+                    f,
+                    m,
+                    items[k][0],
+                    qty_issued=int(qs[k]),
+                    series_median=medn,
+                    robust_z=round(float(zs[k]), 2),
+                )
+            )
     return out
 
 
 def batch_issues(session: Session) -> list[dict[str, Any]]:
     """EXPIRY_BEFORE_RECEIPT issues: batches that expire on or before the day they were received."""
-    return [_issue("EXPIRY_BEFORE_RECEIPT", "HIGH", b.facility_id, b.medicine_id, b.received_on, batch_id=b.id,
-                   lot_no=b.lot_no, expiry_date=b.expiry_date.isoformat(), received_on=b.received_on.isoformat())
-            for b in session.scalars(select(Batch).where(Batch.expiry_date <= Batch.received_on))]
+    return [
+        _issue(
+            "EXPIRY_BEFORE_RECEIPT",
+            "HIGH",
+            b.facility_id,
+            b.medicine_id,
+            b.received_on,
+            batch_id=b.id,
+            lot_no=b.lot_no,
+            expiry_date=b.expiry_date.isoformat(),
+            received_on=b.received_on.isoformat(),
+        )
+        for b in session.scalars(select(Batch).where(Batch.expiry_date <= Batch.received_on))
+    ]
 
 
 def freshness_issues(days: dict[int, int | None], stale: set[int], stale_after: int) -> list[dict[str, Any]]:
@@ -259,8 +344,12 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
     days, stale = freshness(ctx.session, ctx.sim_date, ctx.params)
     flags = quality_flags(ctx.session, ctx.sim_date)
     ctx.cache["stale_facilities"] = stale
-    issues = (ledger_issues(ctx.session, ctx.sim_date) + consumption_issues(ctx.session, ctx.sim_date)
-              + batch_issues(ctx.session) + freshness_issues(days, stale, int(ctx.params.stale_after_days)))
+    issues = (
+        ledger_issues(ctx.session, ctx.sim_date)
+        + consumption_issues(ctx.session, ctx.sim_date)
+        + batch_issues(ctx.session)
+        + freshness_issues(days, stale, int(ctx.params.stale_after_days))
+    )
     for key in ("future_dated_batches", "future_dated_consumption_rows", "future_dated_ledger_rows"):
         if flags.get(key):
             issues.append(_issue("FUTURE_DATED", "MEDIUM", None, None, None, source=key, rows=int(flags[key])))

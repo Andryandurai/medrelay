@@ -52,9 +52,16 @@ def _json_norm(v: Any) -> Any:
 
 def canonical_payload(row: AuditLog) -> str:
     obj = {
-        "id": row.id, "ts": iso(row.ts), "sim_date": iso(row.sim_date), "user_id": row.user_id,
-        "action": row.action, "entity": row.entity, "entity_id": row.entity_id,
-        "before": _json_norm(row.before), "after": _json_norm(row.after), "reason": row.reason,
+        "id": row.id,
+        "ts": iso(row.ts),
+        "sim_date": iso(row.sim_date),
+        "user_id": row.user_id,
+        "action": row.action,
+        "entity": row.entity,
+        "entity_id": row.entity_id,
+        "before": _json_norm(row.before),
+        "after": _json_norm(row.after),
+        "reason": row.reason,
     }
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
 
@@ -136,12 +143,20 @@ def write_checkpoint(session: Session, user_id: int | None) -> AuditLog:
     """Sign the current chain head and store the signature as an (itself chained) audit row."""
     ensure_chain(session)
     head_id, head_hash = chain_head(session)
-    return write_audit(session, user_id=user_id, action=CHECKPOINT_ACTION, entity="audit_chain", entity_id=head_id,
-                       after={"head_id": head_id, "head_hash": head_hash, "mac": checkpoint_mac(head_id, head_hash)},
-                       reason="Signed audit-chain checkpoint")
+    return write_audit(
+        session,
+        user_id=user_id,
+        action=CHECKPOINT_ACTION,
+        entity="audit_chain",
+        entity_id=head_id,
+        after={"head_id": head_id, "head_hash": head_hash, "mac": checkpoint_mac(head_id, head_hash)},
+        reason="Signed audit-chain checkpoint",
+    )
 
 
-def _check_checkpoints(rows: dict[int, AuditLog], stored: dict[int, str]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+def _check_checkpoints(
+    rows: dict[int, AuditLog], stored: dict[int, str]
+) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     problems: list[dict[str, Any]] = []
     cps = [r for r in rows.values() if r.action == CHECKPOINT_ACTION]
     valid = 0
@@ -153,17 +168,28 @@ def _check_checkpoints(rows: dict[int, AuditLog], stored: dict[int, str]) -> tup
         except (TypeError, ValueError):
             hid, hh, mac = -1, "", ""
         if not hmac.compare_digest(mac, checkpoint_mac(hid, hh)):
-            problems.append({"audit_id": r.id, "kind": "CHECKPOINT_FORGED",
-                             "detail": "checkpoint signature is invalid (the checkpoint row was edited)"})
+            problems.append(
+                {
+                    "audit_id": r.id,
+                    "kind": "CHECKPOINT_FORGED",
+                    "detail": "checkpoint signature is invalid (the checkpoint row was edited)",
+                }
+            )
             continue
         if hid == 0:
             valid += 1
             continue
         if stored.get(hid) != hh:
-            problems.append({"audit_id": hid, "kind": "CHECKPOINT_MISMATCH",
-                             "detail": f"chain up to id {hid} differs from signed checkpoint row {r.id}: "
-                                       f"history in ids {last_good + 1}..{hid} was rewritten",
-                             "range": [last_good + 1, hid], "checkpoint_id": r.id})
+            problems.append(
+                {
+                    "audit_id": hid,
+                    "kind": "CHECKPOINT_MISMATCH",
+                    "detail": f"chain up to id {hid} differs from signed checkpoint row {r.id}: "
+                    f"history in ids {last_good + 1}..{hid} was rewritten",
+                    "range": [last_good + 1, hid],
+                    "checkpoint_id": r.id,
+                }
+            )
             continue
         valid += 1
         last_good = max(last_good, hid)
@@ -178,19 +204,31 @@ def check_receipt(stored: dict[int, str], receipt: dict[str, Any]) -> tuple[list
     try:
         hid, hh, mac = int(receipt["head_id"]), str(receipt["head_hash"]), str(receipt["mac"])
     except (KeyError, TypeError, ValueError):
-        return ([{"audit_id": 0, "kind": "RECEIPT_FORGED", "detail": "receipt needs head_id, head_hash and mac"}],
-                {"head_id": None, "signature_valid": False, "matches_chain": False})
+        return (
+            [{"audit_id": 0, "kind": "RECEIPT_FORGED", "detail": "receipt needs head_id, head_hash and mac"}],
+            {"head_id": None, "signature_valid": False, "matches_chain": False},
+        )
     sig_ok = hmac.compare_digest(mac, checkpoint_mac(hid, hh))
     matches = sig_ok and (stored.get(hid) == hh or (hid == 0 and hh == GENESIS))  # 0: taken on an empty chain
     problems: list[dict[str, Any]] = []
     if not sig_ok:
-        problems.append({"audit_id": hid, "kind": "RECEIPT_FORGED",
-                         "detail": "the receipt's signature is invalid (it was not issued by this server)"})
+        problems.append(
+            {
+                "audit_id": hid,
+                "kind": "RECEIPT_FORGED",
+                "detail": "the receipt's signature is invalid (it was not issued by this server)",
+            }
+        )
     elif not matches:
-        problems.append({"audit_id": hid, "kind": "RECEIPT_MISMATCH",
-                         "detail": f"the chain up to id {hid} is no longer the one signed in the receipt: history "
-                                   "at or before that id was rewritten, deleted or truncated",
-                         "range": [1, hid]})
+        problems.append(
+            {
+                "audit_id": hid,
+                "kind": "RECEIPT_MISMATCH",
+                "detail": f"the chain up to id {hid} is no longer the one signed in the receipt: history "
+                "at or before that id was rewritten, deleted or truncated",
+                "range": [1, hid],
+            }
+        )
     return problems, {"head_id": hid, "signature_valid": sig_ok, "matches_chain": matches}
 
 
@@ -205,8 +243,11 @@ def verify_chain(session: Session, *, max_problems: int = 50, receipt: dict[str,
     """
     t0 = time.perf_counter()
     verified_at = utcnow()
-    chain = list(session.execute(
-        select(AuditChain.audit_id, AuditChain.prev_hash, AuditChain.hash).order_by(AuditChain.audit_id)).all())
+    chain = list(
+        session.execute(
+            select(AuditChain.audit_id, AuditChain.prev_hash, AuditChain.hash).order_by(AuditChain.audit_id)
+        ).all()
+    )
     rows = {r.id: r for r in session.scalars(select(AuditLog).order_by(AuditLog.id))}
     problems: list[dict[str, Any]] = []
     expected_prev = GENESIS
@@ -215,14 +256,25 @@ def verify_chain(session: Session, *, max_problems: int = 50, receipt: dict[str,
         chained.add(audit_id)
         row = rows.get(audit_id)
         if prev_hash != expected_prev:
-            problems.append({"audit_id": audit_id, "kind": "LINK_BROKEN",
-                             "detail": "prev_hash does not equal the previous entry's hash"})
+            problems.append(
+                {
+                    "audit_id": audit_id,
+                    "kind": "LINK_BROKEN",
+                    "detail": "prev_hash does not equal the previous entry's hash",
+                }
+            )
         if row is None:
-            problems.append({"audit_id": audit_id, "kind": "ROW_DELETED",
-                             "detail": "chain entry exists but the audit row is missing"})
+            problems.append(
+                {
+                    "audit_id": audit_id,
+                    "kind": "ROW_DELETED",
+                    "detail": "chain entry exists but the audit row is missing",
+                }
+            )
         elif chain_hash(prev_hash, row) != stored:
-            problems.append({"audit_id": audit_id, "kind": "ROW_ALTERED",
-                             "detail": "recomputed hash differs from the stored hash"})
+            problems.append(
+                {"audit_id": audit_id, "kind": "ROW_ALTERED", "detail": "recomputed hash differs from the stored hash"}
+            )
         expected_prev = stored
     head_id = chain[-1][0] if chain else 0
     unchained_tail = 0
@@ -230,8 +282,13 @@ def verify_chain(session: Session, *, max_problems: int = 50, receipt: dict[str,
         if rid in chained:
             continue
         if rid < head_id:
-            problems.append({"audit_id": rid, "kind": "UNCHAINED_ROW",
-                             "detail": "audit row older than the chain head has no chain entry"})
+            problems.append(
+                {
+                    "audit_id": rid,
+                    "kind": "UNCHAINED_ROW",
+                    "detail": "audit row older than the chain head has no chain entry",
+                }
+            )
         else:
             unchained_tail += 1
     stored_hashes = {a: h for a, _p, h in chain}

@@ -94,8 +94,7 @@ def main(argv: list[str] | None = None) -> int:
             seed_note = f"fresh seed built in {time.perf_counter() - t0:.1f} s"
         st = get_settings()
         print("MedRelay: problem-statement verification (SIMULATED data; template explanations, no API key)")
-        print(f"configured: SIM_SEED={st.sim_seed}, start date {st.sim_start_date}; {seed_note}; "
-              f"{_seed_state(seed)}\n")
+        print(f"configured: SIM_SEED={st.sim_seed}, start date {st.sim_start_date}; {seed_note}; {_seed_state(seed)}\n")
         world = checks.World(seed, tmp / "copies")
         rows: list[dict[str, Any]] = []
         try:
@@ -112,13 +111,23 @@ def main(argv: list[str] | None = None) -> int:
                         print(f"           {k}: {_fmt(v)}")
                 for msg in res.failures:
                     print(f"     FAIL: {msg}")
-                rows.append({"key": key, "title": res.title, "status": status, "seconds": round(secs, 1),
-                             "evidence": res.evidence, "failures": res.failures})
+                rows.append(
+                    {
+                        "key": key,
+                        "title": res.title,
+                        "status": status,
+                        "seconds": round(secs, 1),
+                        "evidence": res.evidence,
+                        "failures": res.failures,
+                    }
+                )
         finally:
             world.close()
         passed = sum(1 for r in rows if r["status"] == "PASS")
-        print(f"\n{passed}/{len(rows)} rows PASS in {time.perf_counter() - t0:.1f} s"
-              + ("" if passed == len(rows) else "  <-- see FAIL lines above"))
+        print(
+            f"\n{passed}/{len(rows)} rows PASS in {time.perf_counter() - t0:.1f} s"
+            + ("" if passed == len(rows) else "  <-- see FAIL lines above")
+        )
         if args.json:
             Path(args.json).write_text(_fmt({"sim_seed": st.sim_seed, "rows": rows}), encoding="utf-8")
         return 0 if passed == len(rows) else 1

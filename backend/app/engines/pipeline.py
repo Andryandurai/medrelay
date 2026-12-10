@@ -62,6 +62,7 @@ KEEP_RUNS = 3
 @dataclass
 class PipelineContext:
     """State shared by the steps of one run: DB session, run id, sim date, params and a step cache."""
+
     session: Session
     run_id: str
     sim_date: date
@@ -84,13 +85,18 @@ def run_pipeline(session: Session, trigger: str = "recompute", only: list[str] |
     state = get_sim_state(session)
     sim_date = state.current_sim_date
     run = EngineRun(
-        id=new_run_id(sim_date), sim_date=sim_date, trigger=trigger, status="RUNNING",
-        engine_version=ENGINE_VERSION, steps=[],
+        id=new_run_id(sim_date),
+        sim_date=sim_date,
+        trigger=trigger,
+        status="RUNNING",
+        engine_version=ENGINE_VERSION,
+        steps=[],
     )
     session.add(run)
     session.flush()
-    ctx = PipelineContext(session=session, run_id=run.id, sim_date=sim_date,
-                          params=load_params(session), trigger=trigger)
+    ctx = PipelineContext(
+        session=session, run_id=run.id, sim_date=sim_date, params=load_params(session), trigger=trigger
+    )
     t_run = time.perf_counter()
     steps: list[dict[str, Any]] = []
     errors = 0
@@ -120,8 +126,15 @@ def run_pipeline(session: Session, trigger: str = "recompute", only: list[str] |
             summary = {}
             err = type(exc).__name__  # the class only: messages can hold SQL; details go to the server log
             log.exception("pipeline step %s failed", name)
-        steps.append({"name": name, "status": status, "ms": int((time.perf_counter() - t0) * 1000),
-                      "summary": summary, "error": err})
+        steps.append(
+            {
+                "name": name,
+                "status": status,
+                "ms": int((time.perf_counter() - t0) * 1000),
+                "summary": summary,
+                "error": err,
+            }
+        )
     run.steps = steps
     run.status = "OK" if errors == 0 else ("FAILED" if errors == len(steps) else "PARTIAL")
     run.finished_at = utcnow()

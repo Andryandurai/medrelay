@@ -25,13 +25,24 @@ def risk_row(r: StockoutRisk, fac: Facility | None, med: Medicine | None, sim_da
     """One stockout-risk row as returned by GET /risks."""
     days_p50 = r.days_p50
     return {
-        "id": r.id, "run_id": r.run_id, "facility": facility_ref(fac), "medicine": medicine_ref(med),
-        "on_hand": r.on_hand, "incoming_qty": r.incoming_qty, "daily_p50": r.daily_p50,
-        "days_of_cover": r.days_of_cover, "lead_time_days": r.lead_time_days,
-        "p_stockout_7d": r.p_stockout_7d, "p_stockout_14d": r.p_stockout_14d, "p_stockout_30d": r.p_stockout_30d,
-        "days_p10": r.days_p10, "days_p50": days_p50, "days_p90": r.days_p90,
+        "id": r.id,
+        "run_id": r.run_id,
+        "facility": facility_ref(fac),
+        "medicine": medicine_ref(med),
+        "on_hand": r.on_hand,
+        "incoming_qty": r.incoming_qty,
+        "daily_p50": r.daily_p50,
+        "days_of_cover": r.days_of_cover,
+        "lead_time_days": r.lead_time_days,
+        "p_stockout_7d": r.p_stockout_7d,
+        "p_stockout_14d": r.p_stockout_14d,
+        "p_stockout_30d": r.p_stockout_30d,
+        "days_p10": r.days_p10,
+        "days_p50": days_p50,
+        "days_p90": r.days_p90,
         "stockout_date_p50": (sim_date + timedelta(days=int(days_p50))).isoformat() if days_p50 is not None else None,
-        "level": r.level, "sort_score": r.sort_score,
+        "level": r.level,
+        "sort_score": r.sort_score,
     }
 
 

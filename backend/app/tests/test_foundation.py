@@ -19,11 +19,13 @@ def test_health(client: TestClient) -> None:
 
 
 def test_demo_login_and_me(client: TestClient, db_session: Session) -> None:
-    db_session.add_all([
-        Facility(code="WH", name="Warehouse", type="WAREHOUSE", lat=0, lon=0),
-        Facility(code="DHH", name="HQ", type="DISTRICT_HOSPITAL", scenario_label="A", lat=0, lon=0),
-        Facility(code="CHC1", name="CHC", type="CHC", scenario_label="B", lat=0, lon=0),
-    ])
+    db_session.add_all(
+        [
+            Facility(code="WH", name="Warehouse", type="WAREHOUSE", lat=0, lon=0),
+            Facility(code="DHH", name="HQ", type="DISTRICT_HOSPITAL", scenario_label="A", lat=0, lon=0),
+            Facility(code="CHC1", name="CHC", type="CHC", scenario_label="B", lat=0, lon=0),
+        ]
+    )
     db_session.flush()
     seed_demo_users(db_session)
     db_session.commit()

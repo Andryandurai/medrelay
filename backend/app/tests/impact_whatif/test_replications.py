@@ -102,10 +102,12 @@ def test_cost_effectiveness(rep_run) -> None:
     for ref in ("REACTIVE", "STATIC_MAXMIN"):
         ce = res["cost_effectiveness"][f"MEDRELAY_vs_{ref}"]
         avoided = np.asarray(vals[ref]["stockout_days"], float) - np.asarray(vals["MEDRELAY"]["stockout_days"], float)
-        cost = np.asarray(vals["MEDRELAY"]["transport_cost_inr"], float) - np.asarray(vals[ref]["transport_cost_inr"],
-                                                                                   float)
-        waste = np.asarray(vals[ref]["value_wasted_inr"], float) - np.asarray(vals["MEDRELAY"]["value_wasted_inr"],
-                                                                            float)
+        cost = np.asarray(vals["MEDRELAY"]["transport_cost_inr"], float) - np.asarray(
+            vals[ref]["transport_cost_inr"], float
+        )
+        waste = np.asarray(vals[ref]["value_wasted_inr"], float) - np.asarray(
+            vals["MEDRELAY"]["value_wasted_inr"], float
+        )
         icer = ce["inr_per_stockout_day_avoided"]
         assert math.isclose(icer["estimate"], round(float(cost.mean() / avoided.mean()), 4), abs_tol=1e-6)
         assert icer["ci95_low"] <= icer["estimate"] <= icer["ci95_high"]
@@ -173,8 +175,12 @@ def test_sensitivity_tornado(sens_run) -> None:
     sens = res["sensitivity"]
     assert sens["replications"] == 5
     rows = sens["rows"]
-    assert {r["parameter"] for r in rows} == {"facility_lead_time_days", "demand_multiplier", "service_level",
-                                             "max_transfer_km"}
+    assert {r["parameter"] for r in rows} == {
+        "facility_lead_time_days",
+        "demand_multiplier",
+        "service_level",
+        "max_transfer_km",
+    }
     swings = [r["swing_medrelay_stockout_days"] for r in rows]
     assert swings == sorted(swings, reverse=True)  # tornado order
     assert sens["ranking_medrelay"] == [r["parameter"] for r in rows]
@@ -186,10 +192,14 @@ def test_sensitivity_tornado(sens_run) -> None:
     for r in rows:
         for side in ("low", "high"):
             x = r[side]
-            assert math.isclose(x["delta_medrelay_stockout_days"], round(x["medrelay_stockout_days"] - base_mr, 4),
-                                abs_tol=1e-3)
-            assert math.isclose(x["gap_stockout_days"],
-                                round(x["reactive_stockout_days"] - x["medrelay_stockout_days"], 4), abs_tol=1e-3)
+            assert math.isclose(
+                x["delta_medrelay_stockout_days"], round(x["medrelay_stockout_days"] - base_mr, 4), abs_tol=1e-3
+            )
+            assert math.isclose(
+                x["gap_stockout_days"],
+                round(x["reactive_stockout_days"] - x["medrelay_stockout_days"], 4),
+                abs_tol=1e-3,
+            )
     # Reactive ignores safety stock and transfers: those variants leave it exactly unchanged
     for name in ("service_level", "max_transfer_km"):
         for side in ("low", "high"):

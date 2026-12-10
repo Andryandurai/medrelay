@@ -33,8 +33,9 @@ def test_replication0_demand_is_the_original_generator(depth_session) -> None:  
     assert tuple(p.key for p in profiles) == base.keys
     for t in range(base.days):
         d = base.start + timedelta(days=t)
-        assert np.array_equal(demand.sample_day(rng_for("impact", base.seed, d.isoformat()), profiles, d),
-                              base.demand[:, t])
+        assert np.array_equal(
+            demand.sample_day(rng_for("impact", base.seed, d.isoformat()), profiles, d), base.demand[:, t]
+        )
 
 
 def test_replications_are_independent_draws(depth_session) -> None:  # type: ignore[no-untyped-def]
@@ -94,8 +95,9 @@ def test_intervals_are_paired_and_labelled(rep_run) -> None:  # type: ignore[no-
                 wins, losses = int((signed > 0).sum()), int((signed < 0).sum())
                 assert math.isclose(p["win_share"], round(wins / n, 4))
                 if wins + losses:
-                    assert math.isclose(p["sign_test_p"], stats.binomtest(wins, wins + losses, 0.5).pvalue,
-                                        rel_tol=1e-3)
+                    assert math.isclose(
+                        p["sign_test_p"], stats.binomtest(wins, wins + losses, 0.5).pvalue, rel_tol=1e-3
+                    )
 
 
 # ---------------------------------------------------------------- cache
@@ -152,14 +154,25 @@ def test_whatif_at_multiplier_one_is_the_risk_engine(depth_session) -> None:  # 
     for r in _rows(depth_session)[1::10]:
         fac = depth_session.get(Facility, r.facility_id)
         inp = whatif.load_series(depth_session, run_id, sd, fac, r.medicine_id)
-        ref = risk.assess(inp.p10, inp.p50, inp.p90, inp.batches, inp.incoming, inp.lead_time, paths,
-                          rng_for(sd, "risk", r.facility_id, r.medicine_id))
+        ref = risk.assess(
+            inp.p10,
+            inp.p50,
+            inp.p90,
+            inp.batches,
+            inp.incoming,
+            inp.lead_time,
+            paths,
+            rng_for(sd, "risk", r.facility_id, r.medicine_id),
+        )
         out = _wi(depth_session, r, demand_mult=1.0, lead_time_days=inp.lead_time, on_hand_delta=0, incoming_delta=0)
         assert out["baseline"] == out["scenario"]
         b = out["baseline"]
         assert b["level"] == ref["level"]
         assert (b["p_stockout_7d"], b["p_stockout_14d"], b["p_stockout_30d"]) == (
-            round(ref["p7"], 4), round(ref["p14"], 4), round(ref["p30"], 4))
+            round(ref["p7"], 4),
+            round(ref["p14"], 4),
+            round(ref["p30"], 4),
+        )
         assert (b["days_p10"], b["days_p50"], b["days_p90"]) == (ref["days_p10"], ref["days_p50"], ref["days_p90"])
 
 
@@ -200,9 +213,17 @@ def test_whatif_monotone_on_every_output(depth_session) -> None:  # type: ignore
         for m in (0.0, 0.3, 0.8, 1.0, 1.25, 2.0, 4.0):
             out = _wi(depth_session, r, demand_mult=m)
             s = out["scenario"]
-            cur = (risk.LEVEL_RANK[s["level"]], s["p_stockout_7d"], s["p_stockout_14d"], s["p_stockout_30d"],
-                   s["sort_score"], out["units_for_target"]["scenario_extra_units"],
-                   -_inf(s["days_p10"]), -_inf(s["days_p50"]), -_inf(s["days_p90"]))
+            cur = (
+                risk.LEVEL_RANK[s["level"]],
+                s["p_stockout_7d"],
+                s["p_stockout_14d"],
+                s["p_stockout_30d"],
+                s["sort_score"],
+                out["units_for_target"]["scenario_extra_units"],
+                -_inf(s["days_p10"]),
+                -_inf(s["days_p50"]),
+                -_inf(s["days_p90"]),
+            )
             if prev is not None:
                 assert all(c >= p - 1e-9 for c, p in zip(cur, prev, strict=True)), (r.facility_id, r.medicine_id, m)
             prev = cur

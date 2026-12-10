@@ -57,20 +57,48 @@ def _steps(old: str, new: str) -> int | None:
     return None
 
 
-FORWARD = [("approve", 0, 0, "ADMIN"), ("dispatch", 0, 0, "ADMIN"), ("receive", 0, 3, "ADMIN"),
-           ("approve", 2, 0, "ADMIN"), ("approve", 3, 0, "OFFICER"), ("edit", 1, 9, "OFFICER"),
-           ("approve", 1, 0, "OFFICER"), ("day", 0, 0, "ADMIN"), ("dispatch", 2, 0, "ADMIN"),
-           ("dispatch", 3, 0, "PHARMACIST"), ("dispatch", 1, 0, "ADMIN"), ("day", 0, 0, "ADMIN"),
-           ("day", 0, 0, "ADMIN"), ("day", 0, 0, "ADMIN")]
+FORWARD = [
+    ("approve", 0, 0, "ADMIN"),
+    ("dispatch", 0, 0, "ADMIN"),
+    ("receive", 0, 3, "ADMIN"),
+    ("approve", 2, 0, "ADMIN"),
+    ("approve", 3, 0, "OFFICER"),
+    ("edit", 1, 9, "OFFICER"),
+    ("approve", 1, 0, "OFFICER"),
+    ("day", 0, 0, "ADMIN"),
+    ("dispatch", 2, 0, "ADMIN"),
+    ("dispatch", 3, 0, "PHARMACIST"),
+    ("dispatch", 1, 0, "ADMIN"),
+    ("day", 0, 0, "ADMIN"),
+    ("day", 0, 0, "ADMIN"),
+    ("day", 0, 0, "ADMIN"),
+]
 
-ACTIONS = st.lists(st.tuples(
-    # weighted toward the forward path so dispatch / receive are reached often
-    st.sampled_from(["approve", "dispatch", "receive", "approve", "dispatch", "receive", "edit", "reject",
-                     "cancel", "day", "request"]),
-    st.integers(0, 3),  # proposal index (few proposals, so sequences act on the same rows)
-    st.integers(0, 60),  # quantity knob
-    st.sampled_from(["ADMIN", "ADMIN", "ADMIN", "OFFICER", "PHARMACIST", "WAREHOUSE", "AUDITOR"]),
-), min_size=1, max_size=24)
+ACTIONS = st.lists(
+    st.tuples(
+        # weighted toward the forward path so dispatch / receive are reached often
+        st.sampled_from(
+            [
+                "approve",
+                "dispatch",
+                "receive",
+                "approve",
+                "dispatch",
+                "receive",
+                "edit",
+                "reject",
+                "cancel",
+                "day",
+                "request",
+            ]
+        ),
+        st.integers(0, 3),  # proposal index (few proposals, so sequences act on the same rows)
+        st.integers(0, 60),  # quantity knob
+        st.sampled_from(["ADMIN", "ADMIN", "ADMIN", "OFFICER", "PHARMACIST", "WAREHOUSE", "AUDITOR"]),
+    ),
+    min_size=1,
+    max_size=24,
+)
 
 
 @settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.too_slow])
@@ -132,8 +160,10 @@ def test_random_action_sequences_keep_invariants(actions) -> None:
                 assert s.scalar(select(func.count()).select_from(AuditLog)) >= n_audit + steps
             if kind == "dispatch" and new == "IN_TRANSIT":
                 q = select(func.sum(Batch.qty_on_hand)).where(
-                    Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id,
-                    Batch.expiry_date > s.get(SimState, 1).current_sim_date)
+                    Batch.facility_id == p.from_facility_id,
+                    Batch.medicine_id == p.medicine_id,
+                    Batch.expiry_date > s.get(SimState, 1).current_sim_date,
+                )
                 donor_left = s.scalar(q) or 0
                 assert donor_left + 1e-6 >= float(ss_before or 0.0)
             assert scenario.ledger_reconciles(s) == []

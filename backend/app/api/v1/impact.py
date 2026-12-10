@@ -21,13 +21,18 @@ router = APIRouter(prefix="/sim", tags=["impact"])
 
 
 @router.post("/impact")
-def run_impact(days: int = Query(impact.DEFAULT_DAYS, ge=impact.MIN_DAYS, le=impact.MAX_DAYS),
-               replications: int = Query(impact.DEFAULT_REPLICATIONS, ge=impact.MIN_REPLICATIONS,
-                                         le=impact.MAX_REPLICATIONS,
-                                         description="Independent demand replications (replication 0 = the "
-                                                     "single replay shown in policies)"),
-               sensitivity: bool = Query(False, description="Add the one-at-a-time tornado (slower)"),
-               _user: User = Depends(require_permission("impact:run")), db: Session = Depends(get_db)) -> dict:
+def run_impact(
+    days: int = Query(impact.DEFAULT_DAYS, ge=impact.MIN_DAYS, le=impact.MAX_DAYS),
+    replications: int = Query(
+        impact.DEFAULT_REPLICATIONS,
+        ge=impact.MIN_REPLICATIONS,
+        le=impact.MAX_REPLICATIONS,
+        description="Independent demand replications (replication 0 = the single replay shown in policies)",
+    ),
+    sensitivity: bool = Query(False, description="Add the one-at-a-time tornado (slower)"),
+    _user: User = Depends(require_permission("impact:run")),
+    db: Session = Depends(get_db),
+) -> dict:
     """Simulated outcome on simulated data: three policies (REACTIVE, STATIC_MAXMIN, MEDRELAY) on the same demand."""
     try:
         return impact.cached_simulate(db, days, replications=replications, sensitivity=sensitivity)

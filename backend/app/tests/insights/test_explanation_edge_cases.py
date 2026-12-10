@@ -21,28 +21,67 @@ from app.tests.conftest import login
 from app.tests.insights.world import build_world, ctx_for
 
 FACTS: dict[str, Any] = {
-    "subject_id": "77", "run_id": "R20260601-test01", "sim_date": "2026-06-01",
-    "values": {"on_hand": {"value": 40, "unit": "capsule", "text": "40"},
-               "p7": {"value": 0.88, "unit": "probability", "text": "88%"},
-               "value": {"value": 123456.0, "unit": "INR", "text": "₹1,23,456"},
-               "days": {"value": 3.5, "unit": "days", "text": "3.5"}},
+    "subject_id": "77",
+    "run_id": "R20260601-test01",
+    "sim_date": "2026-06-01",
+    "values": {
+        "on_hand": {"value": 40, "unit": "capsule", "text": "40"},
+        "p7": {"value": 0.88, "unit": "probability", "text": "88%"},
+        "value": {"value": 123456.0, "unit": "INR", "text": "₹1,23,456"},
+        "days": {"value": 3.5, "unit": "days", "text": "3.5"},
+    },
 }
 
 
-@pytest.mark.parametrize("text", [
-    "40 capsules left, 88% chance", "₹1,23,456 at risk", "Rs. 123456", "INR 1,23,456.00", "3.50 days",
-    "௪௦ capsules", "४० गोली", "40ல் மாத்திரைகள்", "0.88", "40.0", "88 per cent", "दस्त की दवा: 40 गोली",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "40 capsules left, 88% chance",
+        "₹1,23,456 at risk",
+        "Rs. 123456",
+        "INR 1,23,456.00",
+        "3.50 days",
+        "௪௦ capsules",
+        "४० गोली",
+        "40ல் மாத்திரைகள்",
+        "0.88",
+        "40.0",
+        "88 per cent",
+        "दस्त की दवा: 40 गोली",
+    ],
+)
 def test_guard_accepts_faithful_numbers(text: str) -> None:
     assert numeric_guard.check(text, FACTS).ok, numeric_guard.check(text, FACTS)
 
 
-@pytest.mark.parametrize("text", [
-    "41 capsules", "77 risk",  # id fields are not a source
-    "ten days", "twenty-five capsules", "a thousand capsules", "thousands of tablets", "two lakh rupees",
-    "₹1.2 lakh", "12 thousand", "दस दिन", "पचास गोलियां", "பத்து நாள்", "நூறு மாத்திரைகள்", "ஆயிரம் மாத்திரைகள்",
-    "June 2", "2026-06-15", "１２３", "٤١ tablets", "1,23,4567", "x41", "41-day", "¹²", "3½ days",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "41 capsules",
+        "77 risk",  # id fields are not a source
+        "ten days",
+        "twenty-five capsules",
+        "a thousand capsules",
+        "thousands of tablets",
+        "two lakh rupees",
+        "₹1.2 lakh",
+        "12 thousand",
+        "दस दिन",
+        "पचास गोलियां",
+        "பத்து நாள்",
+        "நூறு மாத்திரைகள்",
+        "ஆயிரம் மாத்திரைகள்",
+        "June 2",
+        "2026-06-15",
+        "１２３",
+        "٤١ tablets",
+        "1,23,4567",
+        "x41",
+        "41-day",
+        "¹²",
+        "3½ days",
+    ],
+)
 def test_guard_rejects_fabricated_numbers(text: str) -> None:
     assert not numeric_guard.check(text, FACTS).ok, text
 
@@ -89,8 +128,7 @@ def llm_on(monkeypatch: pytest.MonkeyPatch) -> None:
     _LLM_TRIED.clear()
 
 
-def test_llm_timeout_falls_back_to_template(db_session: Session, llm_on: None,
-                                            monkeypatch: pytest.MonkeyPatch) -> None:
+def test_llm_timeout_falls_back_to_template(db_session: Session, llm_on: None, monkeypatch: pytest.MonkeyPatch) -> None:
     w = build_world(db_session)
     monkeypatch.setattr(llm, "TIMEOUT_S", 0.2)
 
@@ -105,8 +143,7 @@ def test_llm_timeout_falls_back_to_template(db_session: Session, llm_on: None,
     assert time.perf_counter() - t0 < 5 and out["method"] == "TEMPLATE"
 
 
-def test_llm_number_word_rewrite_rejected(db_session: Session, llm_on: None,
-                                          monkeypatch: pytest.MonkeyPatch) -> None:
+def test_llm_number_word_rewrite_rejected(db_session: Session, llm_on: None, monkeypatch: pytest.MonkeyPatch) -> None:
     w = build_world(db_session)
     monkeypatch.setattr(llm, "call_llm", lambda _p: "दस दिन में स्टॉक खत्म हो सकता है।")
     out = get_explanation(db_session, "risk", w["risks"][0], "hi")
@@ -150,9 +187,15 @@ def test_recurring_alert_after_read_and_clear_is_new_and_unread(db_session: Sess
     s = notify.run_step(ctx_for(db_session))
     db_session.commit()
     assert s["created"] == 1
-    rows = list(db_session.scalars(select(Alert).where(Alert.type == "STOCKOUT_RISK",
-                                                       Alert.facility_id == r.facility_id,
-                                                       Alert.medicine_id == r.medicine_id).order_by(Alert.id)))
+    rows = list(
+        db_session.scalars(
+            select(Alert)
+            .where(
+                Alert.type == "STOCKOUT_RISK", Alert.facility_id == r.facility_id, Alert.medicine_id == r.medicine_id
+            )
+            .order_by(Alert.id)
+        )
+    )
     assert len(rows) == 2 and rows[-1].read_by == []
     # and a further identical run does not duplicate it
     s = notify.run_step(ctx_for(db_session))
@@ -165,10 +208,23 @@ def test_alert_out_contract_shape(client: TestClient, db_session: Session) -> No
     db_session.commit()
     rows = client.get("/api/v1/alerts?limit=2", headers=login(client, "officer@medrelay.demo")).json()
     assert len(rows) == 2
-    assert {"id", "type", "severity", "facility", "medicine", "message", "subject_type", "subject_id",
-            "created_sim_date", "read"} <= set(rows[0])
-    linked = [x for x in client.get("/api/v1/alerts", headers=login(client, "officer@medrelay.demo")).json()
-              if x["subject_type"]]
+    assert {
+        "id",
+        "type",
+        "severity",
+        "facility",
+        "medicine",
+        "message",
+        "subject_type",
+        "subject_id",
+        "created_sim_date",
+        "read",
+    } <= set(rows[0])
+    linked = [
+        x
+        for x in client.get("/api/v1/alerts", headers=login(client, "officer@medrelay.demo")).json()
+        if x["subject_type"]
+    ]
     h = login(client, "officer@medrelay.demo")
     for x in linked:  # every linked alert opens an explanation
         assert client.get(f"/api/v1/explanations/{x['subject_type']}/{x['subject_id']}", headers=h).status_code == 200

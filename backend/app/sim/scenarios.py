@@ -22,25 +22,44 @@ from app.sim import demand, network
 @dataclass(frozen=True)
 class ScenarioSpec:
     """A scenario-lab disruption: key, display name and description."""
+
     key: str
     name: str
     description: str
 
 
-SCENARIOS: dict[str, ScenarioSpec] = {s.key: s for s in (
-    ScenarioSpec("fever_outbreak", "Fever outbreak",
-                 "Fever-group and ORS demand rises by 150 % at three nearby PHCs for 10 days from activation."),
-    ScenarioSpec("supplier_delay", "Supplier delay",
-                 "Riverstone Pharma Supply (simulated) is 14 days late for its anti-infective medicines, "
-                 "including deliveries already on order."),
-    ScenarioSpec("flood", "Flood / road closure",
-                 "Monsoon flooding closes two roads in Kingfisher Bend block and triples travel time "
-                 "between the District HQ Hospital and Kingfisher Bend CHC."),
-    ScenarioSpec("cold_chain_failure", "Cold-chain failure",
-                 "The fridge at Peacock Ridge CHC fails: no cold-chain storage or cold-chain transfers there."),
-    ScenarioSpec("data_gap", "Data gap",
-                 "Lily Creek PHC stops reporting: its stock data is 5 days old while the scenario is active."),
-)}
+SCENARIOS: dict[str, ScenarioSpec] = {
+    s.key: s
+    for s in (
+        ScenarioSpec(
+            "fever_outbreak",
+            "Fever outbreak",
+            "Fever-group and ORS demand rises by 150 % at three nearby PHCs for 10 days from activation.",
+        ),
+        ScenarioSpec(
+            "supplier_delay",
+            "Supplier delay",
+            "Riverstone Pharma Supply (simulated) is 14 days late for its anti-infective medicines, "
+            "including deliveries already on order.",
+        ),
+        ScenarioSpec(
+            "flood",
+            "Flood / road closure",
+            "Monsoon flooding closes two roads in Kingfisher Bend block and triples travel time "
+            "between the District HQ Hospital and Kingfisher Bend CHC.",
+        ),
+        ScenarioSpec(
+            "cold_chain_failure",
+            "Cold-chain failure",
+            "The fridge at Peacock Ridge CHC fails: no cold-chain storage or cold-chain transfers there.",
+        ),
+        ScenarioSpec(
+            "data_gap",
+            "Data gap",
+            "Lily Creek PHC stops reporting: its stock data is 5 days old while the scenario is active.",
+        ),
+    )
+}
 
 OUTBREAK_CENTRE = "PHC-03"  # Marigold Fields PHC + its 2 nearest PHCs
 DELAY_SUPPLIER = "Riverstone Pharma Supply (simulated)"
@@ -66,8 +85,10 @@ def data_gap_facility_id(session: Session) -> int | None:
 def list_scenarios(session: Session) -> list[dict[str, Any]]:
     """Every scenario with its name, description and whether it is active."""
     active = set(get_sim_state(session).active_scenarios or [])
-    return [{"key": s.key, "name": s.name, "description": s.description, "active": s.key in active}
-            for s in SCENARIOS.values()]
+    return [
+        {"key": s.key, "name": s.name, "description": s.description, "active": s.key in active}
+        for s in SCENARIOS.values()
+    ]
 
 
 def _pairs(session: Session, pairs: tuple[tuple[str, str], ...]) -> set[tuple[int, int]]:
@@ -85,7 +106,8 @@ def refresh_routes(session: Session, active: set[str]) -> None:
     params = load_params(session)
     flooded = "flood" in active
     network.refresh_route_state(
-        session, params,
+        session,
+        params,
         flooded_closed=_pairs(session, FLOOD_CLOSED) if flooded else set(),
         flooded_slow=_pairs(session, FLOOD_SLOW) if flooded else set(),
         slow_factor=FLOOD_FACTOR,
@@ -107,12 +129,22 @@ def _apply(session: Session, key: str, on: bool) -> dict[str, Any]:
     if key == "fever_outbreak":
         if on:
             cluster = outbreak_cluster(session)
-            session.add(OutbreakEvent(start_date=today, end_date=today + timedelta(days=9),
-                                      facility_ids=[f.id for f in cluster], therapeutic_group="fever",
-                                      multiplier=demand.OUTBREAK_MULTIPLIER, source="SCENARIO"))
+            session.add(
+                OutbreakEvent(
+                    start_date=today,
+                    end_date=today + timedelta(days=9),
+                    facility_ids=[f.id for f in cluster],
+                    therapeutic_group="fever",
+                    multiplier=demand.OUTBREAK_MULTIPLIER,
+                    source="SCENARIO",
+                )
+            )
             return {"facilities": [f.code for f in cluster]}
-        rows = list(session.scalars(select(OutbreakEvent).where(OutbreakEvent.source == "SCENARIO",
-                                                                OutbreakEvent.end_date >= today)))
+        rows = list(
+            session.scalars(
+                select(OutbreakEvent).where(OutbreakEvent.source == "SCENARIO", OutbreakEvent.end_date >= today)
+            )
+        )
         for ob in rows:
             if ob.start_date >= today:
                 session.delete(ob)
@@ -124,15 +156,21 @@ def _apply(session: Session, key: str, on: bool) -> dict[str, Any]:
         n = 0
         if sup is not None:
             for lt in session.scalars(select(LeadTime).where(LeadTime.supplier_id == sup.id)):
-                lt.delay_days = (lt.delay_days or 0.0) + DELAY_DAYS if on else max(0.0, (lt.delay_days or 0.0) - DELAY_DAYS)
+                lt.delay_days = (
+                    (lt.delay_days or 0.0) + DELAY_DAYS if on else max(0.0, (lt.delay_days or 0.0) - DELAY_DAYS)
+                )
                 n += 1
         # deliveries already on order from this supplier slip too (and come back when it recovers)
         shifted = 0
         if sup is not None:
             shift = timedelta(days=int(DELAY_DAYS))
-            for sh in session.scalars(select(IncomingShipment).where(
-                    IncomingShipment.status == "PENDING", IncomingShipment.source == "PO",
-                    IncomingShipment.supplier_id == sup.id)):
+            for sh in session.scalars(
+                select(IncomingShipment).where(
+                    IncomingShipment.status == "PENDING",
+                    IncomingShipment.source == "PO",
+                    IncomingShipment.supplier_id == sup.id,
+                )
+            ):
                 sh.expected_date = sh.expected_date + shift if on else max(today, sh.expected_date - shift)
                 shifted += 1
         return {"lead_times": n, "pending_deliveries_shifted": shifted}

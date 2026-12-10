@@ -20,8 +20,7 @@ def world(s: Session, dirty: bool) -> dict[str, int]:
     synth.add_state(s)
     synth.add_facility(s, "WH", "WAREHOUSE")
     f1 = synth.add_facility(s, "P1", lat=11.0, lon=78.0)
-    f2 = synth.add_facility(s, "P2", lat=11.05, lon=78.0,
-                            last=(D0 - timedelta(days=10)) if dirty else None)
+    f2 = synth.add_facility(s, "P2", lat=11.05, lon=78.0, last=(D0 - timedelta(days=10)) if dirty else None)
     m = synth.add_medicine(s, "PCM")
     rng = np.random.default_rng(4)
     for f in (f1, f2):
@@ -31,34 +30,80 @@ def world(s: Session, dirty: bool) -> dict[str, int]:
         synth.add_history(s, f.id, m.id, d)
     rows = []
     for f in (f1, f2):
-        b = Batch(facility_id=f.id, medicine_id=m.id, lot_no=f"L{f.id}", expiry_date=D0 + timedelta(days=300),
-                  qty_on_hand=0, received_on=D0 - timedelta(days=60))
+        b = Batch(
+            facility_id=f.id,
+            medicine_id=m.id,
+            lot_no=f"L{f.id}",
+            expiry_date=D0 + timedelta(days=300),
+            qty_on_hand=0,
+            received_on=D0 - timedelta(days=60),
+        )
         s.add(b)
         s.flush()
         bal = 0
-        rows.append({"sim_date": D0 - timedelta(days=60), "facility_id": f.id, "medicine_id": m.id,
-                     "batch_id": b.id, "txn_type": "RECEIPT", "qty": 600})
+        rows.append(
+            {
+                "sim_date": D0 - timedelta(days=60),
+                "facility_id": f.id,
+                "medicine_id": m.id,
+                "batch_id": b.id,
+                "txn_type": "RECEIPT",
+                "qty": 600,
+            }
+        )
         bal += 600
         for k in range(1, 50):
             q = 10
             if dirty and f is f1 and k == 45:
                 q = bal + 50  # an issue larger than what is on the shelf -> negative balance
-            rows.append({"sim_date": D0 - timedelta(days=60 - k), "facility_id": f.id, "medicine_id": m.id,
-                         "batch_id": b.id, "txn_type": "ISSUE", "qty": -q})
+            rows.append(
+                {
+                    "sim_date": D0 - timedelta(days=60 - k),
+                    "facility_id": f.id,
+                    "medicine_id": m.id,
+                    "batch_id": b.id,
+                    "txn_type": "ISSUE",
+                    "qty": -q,
+                }
+            )
             bal -= q
         for k in range(8):  # routine small stock-count corrections
-            rows.append({"sim_date": D0 - timedelta(days=5 + k), "facility_id": f.id, "medicine_id": m.id,
-                         "batch_id": b.id, "txn_type": "ADJUSTMENT", "qty": (-1) ** k * (k % 3 + 1)})
+            rows.append(
+                {
+                    "sim_date": D0 - timedelta(days=5 + k),
+                    "facility_id": f.id,
+                    "medicine_id": m.id,
+                    "batch_id": b.id,
+                    "txn_type": "ADJUSTMENT",
+                    "qty": (-1) ** k * (k % 3 + 1),
+                }
+            )
             bal += (-1) ** k * (k % 3 + 1)
         if dirty and f is f2:
-            rows.append({"sim_date": D0 - timedelta(days=3), "facility_id": f.id, "medicine_id": m.id,
-                         "batch_id": b.id, "txn_type": "ADJUSTMENT", "qty": 3000})  # huge adjustment
+            rows.append(
+                {
+                    "sim_date": D0 - timedelta(days=3),
+                    "facility_id": f.id,
+                    "medicine_id": m.id,
+                    "batch_id": b.id,
+                    "txn_type": "ADJUSTMENT",
+                    "qty": 3000,
+                }
+            )  # huge adjustment
             bal += 3000
         b.qty_on_hand = bal
     s.execute(insert(StockLedger), rows)
     if dirty:
-        s.add(Batch(facility_id=f2.id, medicine_id=m.id, lot_no="BAD", expiry_date=D0 - timedelta(days=40),
-                    qty_on_hand=0, received_on=D0 - timedelta(days=20)))
+        s.add(
+            Batch(
+                facility_id=f2.id,
+                medicine_id=m.id,
+                lot_no="BAD",
+                expiry_date=D0 - timedelta(days=40),
+                qty_on_hand=0,
+                received_on=D0 - timedelta(days=20),
+            )
+        )
     s.commit()
     return {"f1": f1.id, "f2": f2.id, "m": m.id}
 
@@ -93,10 +138,12 @@ def test_clean_data_is_not_flagged(db_session: Session) -> None:
 def test_robust_z_and_trust_formula() -> None:
     z, med, mad = robust_z(np.array([1.0, 2.0, 2.0, 3.0, 50.0]))
     assert med == 2.0 and mad == 1.0 and z[-1] > 30
-    issues = [{"facility_id": 1, "kind": "STALE_FACILITY", "severity": "HIGH"},
-              *[{"facility_id": 1, "kind": "CONSUMPTION_OUTLIER", "severity": "LOW"} for _ in range(50)],
-              {"facility_id": 2, "kind": "NEGATIVE_BALANCE", "severity": "HIGH"},
-              {"facility_id": 2, "kind": "NEGATIVE_BALANCE", "severity": "HIGH"},
-              {"facility_id": 2, "kind": "NEGATIVE_BALANCE", "severity": "HIGH"}]
+    issues = [
+        {"facility_id": 1, "kind": "STALE_FACILITY", "severity": "HIGH"},
+        *[{"facility_id": 1, "kind": "CONSUMPTION_OUTLIER", "severity": "LOW"} for _ in range(50)],
+        {"facility_id": 2, "kind": "NEGATIVE_BALANCE", "severity": "HIGH"},
+        {"facility_id": 2, "kind": "NEGATIVE_BALANCE", "severity": "HIGH"},
+        {"facility_id": 2, "kind": "NEGATIVE_BALANCE", "severity": "HIGH"},
+    ]
     sc = trust_scores(issues, [1, 2, 3])
     assert sc == {1: 100 - 15 - 30, 2: 100 - 30, 3: 100.0}  # each kind capped at 30 points

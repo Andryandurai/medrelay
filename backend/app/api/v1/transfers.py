@@ -30,16 +30,22 @@ class CancelIn(BaseModel):
 
 
 @router.get("")
-def list_transfers(status: str | None = None, medicine_id: OptIdQuery = None, facility_id: OptIdQuery = None,
-                   user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+def list_transfers(
+    status: str | None = None,
+    medicine_id: OptIdQuery = None,
+    facility_id: OptIdQuery = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
     """Approved and later transfers with status, medicine and facility filters (facility-scoped)."""
     statuses = parse_status(status) or list(svc.LIFECYCLE_AFTER_PROPOSAL)
     q = select(TransferProposal).where(TransferProposal.status.in_(statuses))
     if medicine_id is not None:
         q = q.where(TransferProposal.medicine_id == medicine_id)
     if facility_id is not None:
-        q = q.where(or_(TransferProposal.from_facility_id == facility_id,
-                        TransferProposal.to_facility_id == facility_id))
+        q = q.where(
+            or_(TransferProposal.from_facility_id == facility_id, TransferProposal.to_facility_id == facility_id)
+        )
     scope = facility_scope(user)
     if scope is not None:
         q = q.where(or_(TransferProposal.from_facility_id == scope, TransferProposal.to_facility_id == scope))
@@ -48,8 +54,9 @@ def list_transfers(status: str | None = None, medicine_id: OptIdQuery = None, fa
 
 
 @router.post("/{proposal_id}/dispatch")
-def dispatch_transfer(proposal_id: IdPath, user: User = Depends(require_permission("transfer:dispatch")),
-                      db: Session = Depends(get_db)) -> dict:
+def dispatch_transfer(
+    proposal_id: IdPath, user: User = Depends(require_permission("transfer:dispatch")), db: Session = Depends(get_db)
+) -> dict:
     """Dispatch an approved transfer after a live re-check (perm transfer:dispatch; audited; 409 on refusal)."""
     get_visible(db, proposal_id, user)
     p = run_service(db, lambda: svc.dispatch(db, proposal_id, user))
@@ -57,9 +64,12 @@ def dispatch_transfer(proposal_id: IdPath, user: User = Depends(require_permissi
 
 
 @router.post("/{proposal_id}/receive")
-def receive_transfer(proposal_id: IdPath, body: ReceiveIn | None = Body(default=None),
-                     user: User = Depends(require_permission("transfer:receive")),
-                     db: Session = Depends(get_db)) -> dict:
+def receive_transfer(
+    proposal_id: IdPath,
+    body: ReceiveIn | None = Body(default=None),
+    user: User = Depends(require_permission("transfer:receive")),
+    db: Session = Depends(get_db),
+) -> dict:
     """Confirm receipt, by default of the dispatched quantity (perm transfer:receive; audited; 409/422)."""
     get_visible(db, proposal_id, user)
     rq = body.received_qty if body is not None else None
@@ -68,8 +78,9 @@ def receive_transfer(proposal_id: IdPath, body: ReceiveIn | None = Body(default=
 
 
 @router.post("/{proposal_id}/cancel")
-def cancel_transfer(proposal_id: IdPath, body: CancelIn, user: User = Depends(get_current_user),
-                    db: Session = Depends(get_db)) -> dict:
+def cancel_transfer(
+    proposal_id: IdPath, body: CancelIn, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict:
     """PROPOSED/APPROVED -> CANCELLED (approvers, or the requester); releases the reserved stock and the
     pending incoming shipment, e.g. when an approved transfer fails its re-check at dispatch time."""
     get_visible(db, proposal_id, user)
@@ -78,9 +89,14 @@ def cancel_transfer(proposal_id: IdPath, body: CancelIn, user: User = Depends(ge
 
 
 @router.get("/{proposal_id}/note.pdf")
-def transfer_note(proposal_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def transfer_note(
+    proposal_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> Response:
     """The transfer note as a PDF (404 if unknown or out of scope)."""
     get_visible(db, proposal_id, user)
     data = pdf.transfer_note_pdf(db, proposal_id)
-    return Response(content=data, media_type="application/pdf",
-                    headers={"Content-Disposition": f'inline; filename="medrelay-transfer-{proposal_id}.pdf"'})
+    return Response(
+        content=data,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="medrelay-transfer-{proposal_id}.pdf"'},
+    )

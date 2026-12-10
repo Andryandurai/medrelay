@@ -68,8 +68,11 @@ def test_ledger_reconciles_after_seed(seeded_session) -> None:
 
 
 def test_consumption_identity(seeded_session) -> None:
-    bad = seeded_session.scalar(select(func.count()).select_from(ConsumptionDaily).where(
-        ConsumptionDaily.qty_issued + ConsumptionDaily.unmet_qty != ConsumptionDaily.demand))
+    bad = seeded_session.scalar(
+        select(func.count())
+        .select_from(ConsumptionDaily)
+        .where(ConsumptionDaily.qty_issued + ConsumptionDaily.unmet_qty != ConsumptionDaily.demand)
+    )
     assert bad == 0
     days = seeded_session.scalar(select(func.count(func.distinct(ConsumptionDaily.date))))
     assert days == 365
@@ -84,8 +87,13 @@ def test_scenario0_stock_values(seeded_session) -> None:
     meds = {m.scenario_label: m for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
     for ml, row in catalogue.S0_STOCK.items():
         for fl, qty in row.items():
-            bs = list(s.scalars(select(Batch).where(Batch.facility_id == facs[fl].id,
-                                                    Batch.medicine_id == meds[ml].id, Batch.qty_on_hand > 0)))
+            bs = list(
+                s.scalars(
+                    select(Batch).where(
+                        Batch.facility_id == facs[fl].id, Batch.medicine_id == meds[ml].id, Batch.qty_on_hand > 0
+                    )
+                )
+            )
             assert sum(b.qty_on_hand for b in bs) == qty, (ml, fl)
             days = sorted((b.expiry_date - today).days for b in bs)
             special = catalogue.S0_EXPIRY_DAYS.get((ml, fl))
@@ -93,9 +101,16 @@ def test_scenario0_stock_values(seeded_session) -> None:
                 assert days == [special]
             else:
                 assert min(days) > 300
-            soon = s.scalar(select(func.count()).select_from(IncomingShipment).where(
-                IncomingShipment.facility_id == facs[fl].id, IncomingShipment.medicine_id == meds[ml].id,
-                IncomingShipment.status == "PENDING", IncomingShipment.expected_date <= today + timedelta(days=14)))
+            soon = s.scalar(
+                select(func.count())
+                .select_from(IncomingShipment)
+                .where(
+                    IncomingShipment.facility_id == facs[fl].id,
+                    IncomingShipment.medicine_id == meds[ml].id,
+                    IncomingShipment.status == "PENDING",
+                    IncomingShipment.expected_date <= today + timedelta(days=14),
+                )
+            )
             assert soon == 0
     adj = s.scalar(select(func.count()).select_from(StockLedger).where(StockLedger.note == "Scenario 0 stock count"))
     assert adj and adj >= 9
@@ -107,8 +122,11 @@ def test_scenario0_history_rates(seeded_session) -> None:
     meds = {m.scenario_label: m for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
     for ml, row in catalogue.S0_RATES.items():
         for fl, rate in row.items():
-            mean = s.scalar(select(func.avg(ConsumptionDaily.demand)).where(
-                ConsumptionDaily.facility_id == facs[fl].id, ConsumptionDaily.medicine_id == meds[ml].id))
+            mean = s.scalar(
+                select(func.avg(ConsumptionDaily.demand)).where(
+                    ConsumptionDaily.facility_id == facs[fl].id, ConsumptionDaily.medicine_id == meds[ml].id
+                )
+            )
             assert abs(float(mean) - rate) < 0.15 * rate + 0.1, (ml, fl, mean)
 
 
@@ -135,10 +153,14 @@ def test_determinism(tmp_path) -> None:
         build_seed(out, run_engines=False, log=lambda *a: None)
         eng = make_engine("sqlite:///" + out.as_posix())
         with sessionmaker(bind=eng)() as s:
-            totals.append((s.scalar(select(func.sum(ConsumptionDaily.demand))),
-                           s.scalar(select(func.sum(ConsumptionDaily.qty_issued))),
-                           s.scalar(select(func.sum(Batch.qty_on_hand))),
-                           s.scalar(select(func.count()).select_from(StockLedger))))
+            totals.append(
+                (
+                    s.scalar(select(func.sum(ConsumptionDaily.demand))),
+                    s.scalar(select(func.sum(ConsumptionDaily.qty_issued))),
+                    s.scalar(select(func.sum(Batch.qty_on_hand))),
+                    s.scalar(select(func.count()).select_from(StockLedger)),
+                )
+            )
         eng.dispose()
     assert totals[0] == totals[1]
 
@@ -152,16 +174,22 @@ def test_advance_3_days_keeps_ledger(seeded_session) -> None:
     assert isinstance(res["events"], list)
     assert all({"date", "type", "message"} <= set(e) for e in res["events"])
     assert _ledger_mismatches(s) == []
-    n = s.scalar(select(func.count()).select_from(ConsumptionDaily).where(ConsumptionDaily.date == d0 + timedelta(days=2)))
+    n = s.scalar(
+        select(func.count()).select_from(ConsumptionDaily).where(ConsumptionDaily.date == d0 + timedelta(days=2))
+    )
     assert n and n > 100
     assert all(f.last_data_update == d0 + timedelta(days=3) for f in s.scalars(select(Facility)))
 
 
 def _snapshot(s) -> dict:
     return {
-        "routes": sorted((r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
-                         for r in s.scalars(select(Route))),
-        "facs": sorted((f.id, f.has_cold_chain, f.fridge_online, f.last_data_update) for f in s.scalars(select(Facility))),
+        "routes": sorted(
+            (r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
+            for r in s.scalars(select(Route))
+        ),
+        "facs": sorted(
+            (f.id, f.has_cold_chain, f.fridge_online, f.last_data_update) for f in s.scalars(select(Facility))
+        ),
         "lts": sorted((lt.id, lt.delay_days) for lt in s.scalars(select(LeadTime))),
         "obs": s.scalar(select(func.count()).select_from(OutbreakEvent)),
     }
@@ -190,9 +218,14 @@ def test_advance_receives_dispatched_transfer(seeded_session) -> None:
     s = seeded_session
     facs = {f.scenario_label: f for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
     x = s.scalars(select(Medicine).where(Medicine.scenario_label == "X")).one()
-    p = s.scalars(select(TransferProposal).where(
-        TransferProposal.status == "PROPOSED", TransferProposal.medicine_id == x.id,
-        TransferProposal.from_facility_id == facs["B"].id, TransferProposal.to_facility_id == facs["A"].id)).first()
+    p = s.scalars(
+        select(TransferProposal).where(
+            TransferProposal.status == "PROPOSED",
+            TransferProposal.medicine_id == x.id,
+            TransferProposal.from_facility_id == facs["B"].id,
+            TransferProposal.to_facility_id == facs["A"].id,
+        )
+    ).first()
     assert p is not None, "Scenario 0 must propose X from B to A"
     transfers.approve(s, p.id, None)
     transfers.dispatch(s, p.id, None)
@@ -215,8 +248,11 @@ def test_advance_writes_off_an_expired_batch(seeded_session) -> None:
     res = clock.advance(s, 2)
     s.refresh(b)
     assert b.qty_on_hand == 0
-    writeoffs = list(s.scalars(select(StockLedger.qty).where(
-        StockLedger.batch_id == b.id, StockLedger.txn_type == "EXPIRY_WRITEOFF")))
+    writeoffs = list(
+        s.scalars(
+            select(StockLedger.qty).where(StockLedger.batch_id == b.id, StockLedger.txn_type == "EXPIRY_WRITEOFF")
+        )
+    )
     assert writeoffs and all(q < 0 for q in writeoffs)  # the amount depends on any same-day issue before it
     assert any(e["type"] == "EXPIRY_WRITEOFF" for e in res["events"])
     assert _ledger_mismatches(s) == []
@@ -235,8 +271,12 @@ def test_seed_scenario0_expected_proposals(seeded_session) -> None:
     s = seeded_session
     facs, meds = _labels(s)
     run_id = s.get(SimState, 1).latest_run_id
-    props = {(p.medicine_id, p.from_facility_id, p.to_facility_id) for p in s.scalars(
-        select(TransferProposal).where(TransferProposal.run_id == run_id, TransferProposal.status == "PROPOSED"))}
+    props = {
+        (p.medicine_id, p.from_facility_id, p.to_facility_id)
+        for p in s.scalars(
+            select(TransferProposal).where(TransferProposal.run_id == run_id, TransferProposal.status == "PROPOSED")
+        )
+    }
     assert props, "redistribution produced no proposals"
     assert (meds["X"].id, facs["B"].id, facs["A"].id) in props
     assert (meds["Y"].id, facs["A"].id, facs["B"].id) in props
@@ -250,18 +290,30 @@ def test_no_stockout_at_a_for_x_7_days_after_approving(seeded_session) -> None:
     s = seeded_session
     facs, meds = _labels(s)
     d0 = s.get(SimState, 1).current_sim_date
-    props = list(s.scalars(select(TransferProposal).where(
-        TransferProposal.status == "PROPOSED", TransferProposal.medicine_id == meds["X"].id,
-        TransferProposal.to_facility_id == facs["A"].id)))
+    props = list(
+        s.scalars(
+            select(TransferProposal).where(
+                TransferProposal.status == "PROPOSED",
+                TransferProposal.medicine_id == meds["X"].id,
+                TransferProposal.to_facility_id == facs["A"].id,
+            )
+        )
+    )
     assert props, "no proposals for Medicine X to Facility A"
     for p in props:
         transfers.approve(s, p.id, None)
         transfers.dispatch(s, p.id, None)
     s.commit()
     clock.advance(s, 7)
-    flags = list(s.scalars(select(ConsumptionDaily.stockout_flag).where(
-        ConsumptionDaily.facility_id == facs["A"].id, ConsumptionDaily.medicine_id == meds["X"].id,
-        ConsumptionDaily.date >= d0)))
+    flags = list(
+        s.scalars(
+            select(ConsumptionDaily.stockout_flag).where(
+                ConsumptionDaily.facility_id == facs["A"].id,
+                ConsumptionDaily.medicine_id == meds["X"].id,
+                ConsumptionDaily.date >= d0,
+            )
+        )
+    )
     assert len(flags) == 7 and not any(flags)
     assert _ledger_mismatches(s) == []
 
@@ -273,7 +325,12 @@ def test_fever_outbreak_scenario_raises_signal(seeded_session) -> None:
     scenarios.set_scenario(s, "fever_outbreak", True, rerun=False)
     cluster = {f.id for f in scenarios.outbreak_cluster(s)}
     res = clock.advance(s, 4)
-    sig = list(s.scalars(select(Signal).where(Signal.run_id == res["run"].id, Signal.kind == "OUTBREAK",
-                                              Signal.therapeutic_group == "fever")))
+    sig = list(
+        s.scalars(
+            select(Signal).where(
+                Signal.run_id == res["run"].id, Signal.kind == "OUTBREAK", Signal.therapeutic_group == "fever"
+            )
+        )
+    )
     assert any(st["name"] == "spikes" and st["status"] == "ok" for st in res["run"].steps), res["run"].steps
     assert any(set((x.details or {}).get("facility_ids", [])) & cluster for x in sig)

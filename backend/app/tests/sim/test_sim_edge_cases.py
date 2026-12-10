@@ -30,13 +30,17 @@ API = "/api/v1"
 
 def _ledger_mismatches(s) -> list:
     led = dict(s.execute(select(StockLedger.batch_id, func.sum(StockLedger.qty)).group_by(StockLedger.batch_id)).all())
-    return [(b.id, b.qty_on_hand, led.get(b.id)) for b in s.scalars(select(Batch)) if int(led.get(b.id, 0)) != b.qty_on_hand]
+    return [
+        (b.id, b.qty_on_hand, led.get(b.id)) for b in s.scalars(select(Batch)) if int(led.get(b.id, 0)) != b.qty_on_hand
+    ]
 
 
 def _state_snapshot(s) -> tuple:
     return (
-        sorted((r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
-               for r in s.scalars(select(Route))),
+        sorted(
+            (r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
+            for r in s.scalars(select(Route))
+        ),
         sorted((f.id, f.has_cold_chain, f.fridge_online) for f in s.scalars(select(Facility))),
         sorted((lt.id, lt.delay_days) for lt in s.scalars(select(LeadTime))),
     )
@@ -68,10 +72,17 @@ def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:
     res = clock.advance(s, 8)
     today = res["state"].current_sim_date
     assert _ledger_mismatches(s) == []
-    assert s.scalar(select(func.count()).select_from(ConsumptionDaily).where(
-        ConsumptionDaily.qty_issued + ConsumptionDaily.unmet_qty != ConsumptionDaily.demand)) == 0
-    assert s.scalar(select(func.count()).select_from(Batch).where(
-        Batch.qty_on_hand > 0, Batch.expiry_date <= today)) == 0
+    assert (
+        s.scalar(
+            select(func.count())
+            .select_from(ConsumptionDaily)
+            .where(ConsumptionDaily.qty_issued + ConsumptionDaily.unmet_qty != ConsumptionDaily.demand)
+        )
+        == 0
+    )
+    assert (
+        s.scalar(select(func.count()).select_from(Batch).where(Batch.qty_on_hand > 0, Batch.expiry_date <= today)) == 0
+    )
     fs = {x["code"]: x for x in facility_summaries(s)}
     assert fs[scenarios.DATA_GAP_FACILITY]["freshness"] == "STALE"
     assert fs[scenarios.DATA_GAP_FACILITY]["freshness_days"] == scenarios.DATA_GAP_DAYS + 8
@@ -127,10 +138,14 @@ def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None:
             for k in range(4):
                 simulate_day(s, d + timedelta(days=k))
             s.flush()
-            totals.append((s.scalar(select(func.sum(ConsumptionDaily.demand))),
-                           s.scalar(select(func.sum(Batch.qty_on_hand))),
-                           s.scalar(select(func.count()).select_from(StockLedger)),
-                           s.scalar(select(func.count()).select_from(IncomingShipment))))
+            totals.append(
+                (
+                    s.scalar(select(func.sum(ConsumptionDaily.demand))),
+                    s.scalar(select(func.sum(Batch.qty_on_hand))),
+                    s.scalar(select(func.count()).select_from(StockLedger)),
+                    s.scalar(select(func.count()).select_from(IncomingShipment)),
+                )
+            )
             s.rollback()
         eng.dispose()
     assert totals[0] == totals[1]
@@ -144,8 +159,11 @@ def test_history_realism(seeded_session) -> None:
     series: dict[tuple[int, int], list[int]] = defaultdict(list)
     month_sum: dict[tuple[str, int], float] = defaultdict(float)
     month_n: dict[tuple[str, int], int] = defaultdict(int)
-    for f, m, d, q in s.execute(select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id,
-                                       ConsumptionDaily.date, ConsumptionDaily.demand)):
+    for f, m, d, q in s.execute(
+        select(
+            ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, ConsumptionDaily.date, ConsumptionDaily.demand
+        )
+    ):
         series[(f, m)].append(int(q))
         if not meds[m].scenario_label:
             month_sum[(meds[m].therapeutic_group, d.month)] += q
@@ -173,8 +191,16 @@ def test_no_real_or_unlabelled_names(seeded_session) -> None:
 def test_contract_shapes(seeded_client) -> None:
     h = login(seeded_client, "admin@medrelay.demo")
     st = seeded_client.get(f"{API}/sim/state", headers=h).json()
-    assert set(st) >= {"current_sim_date", "seed", "scenario0_loaded", "active_scenarios", "latest_run_id",
-                       "demo_mode", "llm_enabled", "scenarios"}
+    assert set(st) >= {
+        "current_sim_date",
+        "seed",
+        "scenario0_loaded",
+        "active_scenarios",
+        "latest_run_id",
+        "demo_mode",
+        "llm_enabled",
+        "scenarios",
+    }
     assert all(set(x) >= {"key", "name", "description", "active"} for x in st["scenarios"])
     r = seeded_client.post(f"{API}/sim/scenarios/flood?active=true", headers=h)
     assert r.status_code == 200 and set(r.json()) == {"state", "run"}
@@ -208,25 +234,39 @@ def test_availability_cold_chain_direction(seeded_client) -> None:
     meds = seeded_client.get(f"{API}/medicines", headers=h).json()
     ins = next(m for m in meds if m["code"] == "INS40")
     facs = {f["code"]: f for f in seeded_client.get(f"{API}/facilities", headers=h).json()}
-    rows = seeded_client.get(f"{API}/availability?medicine_id={ins['id']}&near_facility_id={facs['DH-01']['id']}",
-                             headers=h).json()
+    rows = seeded_client.get(
+        f"{API}/availability?medicine_id={ins['id']}&near_facility_id={facs['DH-01']['id']}", headers=h
+    ).json()
     by = {r["facility"]["code"]: r for r in rows}
     assert by[scenarios.COLD_CHAIN_FACILITY]["cold_chain_ok"] is True
     rows = seeded_client.get(
         f"{API}/availability?medicine_id={ins['id']}&near_facility_id={facs[scenarios.COLD_CHAIN_FACILITY]['id']}",
-        headers=h).json()
+        headers=h,
+    ).json()
     assert rows and not any(r["cold_chain_ok"] for r in rows)
 
 
 def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:
     from app.db.models import AuditLog
 
-    for path, method in (("/facilities", "get"), ("/facilities/1", "get"), ("/medicines", "get"),
-                         ("/inventory", "get"), ("/availability?medicine_id=1", "get"), ("/sim/state", "get"),
-                         ("/sim/advance", "post"), ("/sim/scenarios/flood", "post"), ("/sim/reset", "post")):
+    for path, method in (
+        ("/facilities", "get"),
+        ("/facilities/1", "get"),
+        ("/medicines", "get"),
+        ("/inventory", "get"),
+        ("/availability?medicine_id=1", "get"),
+        ("/sim/state", "get"),
+        ("/sim/advance", "post"),
+        ("/sim/scenarios/flood", "post"),
+        ("/sim/reset", "post"),
+    ):
         assert getattr(seeded_client, method)(f"{API}{path}").status_code == 401, path
-    for email in ("officer@medrelay.demo", "warehouse@medrelay.demo", "pharmacist.a@medrelay.demo",
-                  "auditor@medrelay.demo"):
+    for email in (
+        "officer@medrelay.demo",
+        "warehouse@medrelay.demo",
+        "pharmacist.a@medrelay.demo",
+        "auditor@medrelay.demo",
+    ):
         h = login(seeded_client, email)
         assert seeded_client.post(f"{API}/sim/advance?days=1", headers=h).status_code == 403, email
         assert seeded_client.post(f"{API}/sim/scenarios/flood?active=true", headers=h).status_code == 403, email
@@ -248,17 +288,26 @@ def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> 
     sup = s.scalars(select(Supplier).where(Supplier.name == scenarios.DELAY_SUPPLIER)).one()
 
     def pending() -> dict[int, object]:
-        return {sh.id: sh.expected_date for sh in s.scalars(select(IncomingShipment).where(
-            IncomingShipment.status == "PENDING", IncomingShipment.source == "PO",
-            IncomingShipment.supplier_id == sup.id))}
+        return {
+            sh.id: sh.expected_date
+            for sh in s.scalars(
+                select(IncomingShipment).where(
+                    IncomingShipment.status == "PENDING",
+                    IncomingShipment.source == "PO",
+                    IncomingShipment.supplier_id == sup.id,
+                )
+            )
+        }
 
     before = pending()
     assert before, "seed should have deliveries on order from the delayed supplier"
     scenarios.set_scenario(s, "supplier_delay", True, rerun=False)
     during = pending()
     assert all(during[k] == v + timedelta(days=int(scenarios.DELAY_DAYS)) for k, v in before.items())
-    assert all(lt.delay_days == scenarios.DELAY_DAYS for lt in s.scalars(select(LeadTime).where(
-        LeadTime.supplier_id == sup.id)))
+    assert all(
+        lt.delay_days == scenarios.DELAY_DAYS
+        for lt in s.scalars(select(LeadTime).where(LeadTime.supplier_id == sup.id))
+    )
     scenarios.set_scenario(s, "supplier_delay", False, rerun=False)
     assert pending() == before
 
@@ -270,13 +319,19 @@ def test_dispatch_refuses_when_the_donor_no_longer_holds_the_quantity(seeded_ses
     from app.services import transfers
 
     s = seeded_session
-    p = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
-                  .order_by(TransferProposal.id)).first()
+    p = s.scalars(
+        select(TransferProposal).where(TransferProposal.status == "PROPOSED").order_by(TransferProposal.id)
+    ).first()
     assert p is not None, "the seed must hold a proposed transfer"
     transfers.approve(s, p.id, None)
     s.commit()
-    donor = list(s.scalars(select(Batch).where(Batch.facility_id == p.from_facility_id,
-                                               Batch.medicine_id == p.medicine_id, Batch.qty_on_hand > 0)))
+    donor = list(
+        s.scalars(
+            select(Batch).where(
+                Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id, Batch.qty_on_hand > 0
+            )
+        )
+    )
     for i, b in enumerate(donor):  # the donor now holds one unit less than the approved quantity
         b.qty_on_hand = p.qty - 1 if i == 0 else 0
     s.commit()
@@ -296,13 +351,17 @@ def test_dispatch_never_takes_more_than_the_usable_donor_stock(seeded_session) -
     from app.services import transfers
 
     s = seeded_session
-    p = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
-                  .order_by(TransferProposal.id)).first()
+    p = s.scalars(
+        select(TransferProposal).where(TransferProposal.status == "PROPOSED").order_by(TransferProposal.id)
+    ).first()
     assert p is not None, "the seed must hold a proposed transfer"
     transfers.approve(s, p.id, None)
     s.commit()
-    last_expiry = s.scalar(select(func.max(Batch.expiry_date)).where(
-        Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id))
+    last_expiry = s.scalar(
+        select(func.max(Batch.expiry_date)).where(
+            Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id
+        )
+    )
     ledger_rows = s.scalar(select(func.count()).select_from(StockLedger))
     with pytest.raises(transfers.ConstraintFailed, match="Donor has only 0 usable units"):
         transfers.dispatch(s, p.id, None, sim_date=last_expiry)  # every donor batch has expired by then
@@ -310,6 +369,7 @@ def test_dispatch_never_takes_more_than_the_usable_donor_stock(seeded_session) -
     s.refresh(p)
     assert p.status == "APPROVED"
     assert s.scalar(select(func.count()).select_from(StockLedger)) == ledger_rows
+
 
 def test_a_failing_transfer_step_is_reported_and_the_day_still_advances(seeded_session, monkeypatch) -> None:
     """The time machine isolates a crash in the transfers auto-progress: the day advances and reports
@@ -334,15 +394,21 @@ def test_replenishment_without_usable_warehouse_stock_is_cancelled(seeded_sessio
     s = seeded_session
     wh = s.scalars(select(Facility).where(Facility.type == "WAREHOUSE")).one()
     clinic = s.scalars(select(Facility).where(Facility.type != "WAREHOUSE").order_by(Facility.id)).first()
-    restocked = set(s.scalars(select(IncomingShipment.medicine_id).where(
-        IncomingShipment.facility_id == wh.id, IncomingShipment.status == "PENDING")))
+    restocked = set(
+        s.scalars(
+            select(IncomingShipment.medicine_id).where(
+                IncomingShipment.facility_id == wh.id, IncomingShipment.status == "PENDING"
+            )
+        )
+    )
     med = s.scalars(select(Medicine).where(Medicine.id.not_in(restocked)).order_by(Medicine.id)).first()
     assert clinic is not None and med is not None, "need a medicine with no delivery due at the warehouse"
     for b in s.scalars(select(Batch).where(Batch.facility_id == wh.id, Batch.medicine_id == med.id)):
         b.qty_on_hand = 0  # the warehouse has run out of this medicine
     d0 = s.get(SimState, 1).current_sim_date
-    sh = IncomingShipment(facility_id=clinic.id, medicine_id=med.id, qty=10, source="REPLENISHMENT",
-                          expected_date=d0, status="PENDING")  # due on the next simulated day
+    sh = IncomingShipment(
+        facility_id=clinic.id, medicine_id=med.id, qty=10, source="REPLENISHMENT", expected_date=d0, status="PENDING"
+    )  # due on the next simulated day
     s.add(sh)
     s.commit()
     res = clock.advance(s, 1)

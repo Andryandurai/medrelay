@@ -23,8 +23,12 @@ def test_fefo_projection_100_units_30_days_at_2_per_day() -> None:
 
 def test_fefo_projection_consumes_in_expiry_order() -> None:
     cum = cumulative_demand(np.full(60, 2.0))
-    batches = [{"id": 2, "qty": 50, "days_to_expiry": 40}, {"id": 1, "qty": 30, "days_to_expiry": 10},
-               {"id": 3, "qty": 500, "days_to_expiry": 300}, {"id": 4, "qty": 5, "days_to_expiry": 0}]
+    batches = [
+        {"id": 2, "qty": 50, "days_to_expiry": 40},
+        {"id": 1, "qty": 30, "days_to_expiry": 10},
+        {"id": 3, "qty": 500, "days_to_expiry": 300},
+        {"id": 4, "qty": 5, "days_to_expiry": 0},
+    ]
     out = {b["id"]: b for b in fefo_projection(batches, cum)}
     assert [b["id"] for b in fefo_projection(batches, cum)] == [4, 1, 2, 3]
     assert out[4]["units_at_risk"] == 5  # already expired
@@ -69,8 +73,9 @@ def test_expiry_action_rules() -> None:
     safety=st.floats(0, 2000),
     reserved=st.integers(0, 2000),
 )
-def test_surplus_never_includes_safety_stock(on_hand: int, near: list[int], p90_cover: float, safety: float,
-                                             reserved: int) -> None:
+def test_surplus_never_includes_safety_stock(
+    on_hand: int, near: list[int], p90_cover: float, safety: float, reserved: int
+) -> None:
     shares, excess = shareable_split(on_hand, list(enumerate(near)), p90_cover, safety, reserved)
     total = sum(u for _, u in shares) + excess
     assert total >= 0 and excess >= 0

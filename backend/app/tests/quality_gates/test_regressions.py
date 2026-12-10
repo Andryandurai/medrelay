@@ -63,10 +63,24 @@ def _statements(eng: Engine) -> Iterator[list[str]]:
 def _add_risks(s: Session, n: int, fid: int, mids: list[int]) -> None:
     """n more risk rows of the world's run (real facility / medicines), each with a 60-day stock path."""
     for k in range(n):
-        s.add(StockoutRisk(run_id=RUN, facility_id=fid, medicine_id=mids[k % len(mids)], on_hand=5, incoming_qty=0,
-                           daily_p50=1.0, days_of_cover=5.0, lead_time_days=7.0, p_stockout_7d=0.5,
-                           p_stockout_14d=0.6, p_stockout_30d=0.7, level="LOW", sort_score=0.0,
-                           projected_stock=[{"date": "2026-06-01", "p10": 1.0, "p50": 2.0, "p90": 3.0}] * 60))
+        s.add(
+            StockoutRisk(
+                run_id=RUN,
+                facility_id=fid,
+                medicine_id=mids[k % len(mids)],
+                on_hand=5,
+                incoming_qty=0,
+                daily_p50=1.0,
+                days_of_cover=5.0,
+                lead_time_days=7.0,
+                p_stockout_7d=0.5,
+                p_stockout_14d=0.6,
+                p_stockout_30d=0.7,
+                level="LOW",
+                sort_score=0.0,
+                projected_stock=[{"date": "2026-06-01", "p10": 1.0, "p50": 2.0, "p90": 3.0}] * 60,
+            )
+        )
     s.commit()
 
 

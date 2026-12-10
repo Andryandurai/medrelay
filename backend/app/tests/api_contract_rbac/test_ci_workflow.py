@@ -57,8 +57,13 @@ def test_ci_python_jobs_match_the_project() -> None:
         runs = _runs(job)
         assert "pip install -r requirements.txt -r requirements-dev.txt" in runs
     backend = _runs(jobs["backend"])
-    for gate in ("ruff check app", "mypy app", "bandit -ll -q -r app -x app/tests", "pytest app/tests",
-                 "pip_audit -r requirements.txt"):
+    for gate in (
+        "ruff check app",
+        "mypy app",
+        "bandit -ll -q -r app -x app/tests",
+        "pytest app/tests",
+        "pip_audit -r requirements.txt",
+    ):
         assert gate in backend, gate
     assert "--cov" not in backend  # the real-speed run: wall-clock budgets are measured without tracing
 

@@ -45,8 +45,12 @@ ACCOUNTS: dict[str, str] = {
     "auditor": "auditor@medrelay.demo",
 }
 ROLE_OF: dict[str, str] = {
-    "admin": "ADMIN", "officer": "OFFICER", "pharmacist_a": "PHARMACIST", "pharmacist_b": "PHARMACIST",
-    "warehouse": "WAREHOUSE", "auditor": "AUDITOR",
+    "admin": "ADMIN",
+    "officer": "OFFICER",
+    "pharmacist_a": "PHARMACIST",
+    "pharmacist_b": "PHARMACIST",
+    "warehouse": "WAREHOUSE",
+    "auditor": "AUDITOR",
 }
 PRINCIPALS: tuple[str, ...] = ("anon", *ACCOUNTS)
 
@@ -114,7 +118,12 @@ def params_seed(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("params-seed") / "seed.db"
     proc = subprocess.run(  # fixed argv, no shell
         [sys.executable, "-m", "app.db.seed_demo", "--out", str(out)],
-        cwd=BACKEND_DIR, capture_output=True, text=True, timeout=1200, env=dict(os.environ), check=False,
+        cwd=BACKEND_DIR,
+        capture_output=True,
+        text=True,
+        timeout=1200,
+        env=dict(os.environ),
+        check=False,
     )
     assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-3000:]
     assert out.exists() and "Seed written to" in proc.stdout
@@ -153,12 +162,12 @@ def headers(tokens: dict[str, str], principal: str) -> dict[str, str]:
 class SeedIds:
     """Ids of the Scenario-0 objects the tests address (looked up, never hard-coded)."""
 
-    fac: dict[str, int]                       # "A", "B", "C", "WH"
-    med: dict[str, int]                       # "X", "Y", "Z"
-    p_x_ba: int                               # Scenario-0 proposal: Medicine X, B -> A (PROPOSED)
-    p_other: int                              # a PROPOSED proposal where neither A nor B is a party
-    risk_x: dict[str, int]                    # latest-run StockoutRisk id for Medicine X at "A" / "B"
-    alert_at: dict[str, int]                  # an alert id at facility "A" / "B"
+    fac: dict[str, int]  # "A", "B", "C", "WH"
+    med: dict[str, int]  # "X", "Y", "Z"
+    p_x_ba: int  # Scenario-0 proposal: Medicine X, B -> A (PROPOSED)
+    p_other: int  # a PROPOSED proposal where neither A nor B is a party
+    risk_x: dict[str, int]  # latest-run StockoutRisk id for Medicine X at "A" / "B"
+    alert_at: dict[str, int]  # an alert id at facility "A" / "B"
     principal_facility: dict[str, int | None] = field(default_factory=dict)
 
     def own(self, principal: str) -> int:
@@ -181,27 +190,51 @@ def _lookup_ids(s: Session) -> SeedIds:
     fac = {f.scenario_label: f.id for f in s.scalars(select(Facility)) if f.scenario_label}
     fac["WH"] = s.scalars(select(Facility.id).where(Facility.type == "WAREHOUSE")).one()
     med = {m.scenario_label: m.id for m in s.scalars(select(Medicine)) if m.scenario_label}
-    p_x_ba = s.scalars(select(TransferProposal.id).where(
-        TransferProposal.status == "PROPOSED", TransferProposal.medicine_id == med["X"],
-        TransferProposal.from_facility_id == fac["B"], TransferProposal.to_facility_id == fac["A"])).first()
+    p_x_ba = s.scalars(
+        select(TransferProposal.id).where(
+            TransferProposal.status == "PROPOSED",
+            TransferProposal.medicine_id == med["X"],
+            TransferProposal.from_facility_id == fac["B"],
+            TransferProposal.to_facility_id == fac["A"],
+        )
+    ).first()
     assert p_x_ba is not None, "Scenario 0 must propose Medicine X from B to A"
     ab = (fac["A"], fac["B"])
-    p_other = s.scalars(select(TransferProposal.id).where(
-        TransferProposal.status == "PROPOSED", TransferProposal.from_facility_id.not_in(ab),
-        TransferProposal.to_facility_id.not_in(ab)).order_by(TransferProposal.id)).first()
+    p_other = s.scalars(
+        select(TransferProposal.id)
+        .where(
+            TransferProposal.status == "PROPOSED",
+            TransferProposal.from_facility_id.not_in(ab),
+            TransferProposal.to_facility_id.not_in(ab),
+        )
+        .order_by(TransferProposal.id)
+    ).first()
     assert p_other is not None
     run = latest_run_id(s)
-    risk_x = {k: s.scalars(select(StockoutRisk.id).where(
-        StockoutRisk.run_id == run, StockoutRisk.medicine_id == med["X"],
-        StockoutRisk.facility_id == fac[k])).one() for k in ("A", "B")}
-    alert_at = {k: s.scalars(select(Alert.id).where(Alert.facility_id == fac[k]).order_by(Alert.id)).first()
-                for k in ("A", "B")}
+    risk_x = {
+        k: s.scalars(
+            select(StockoutRisk.id).where(
+                StockoutRisk.run_id == run, StockoutRisk.medicine_id == med["X"], StockoutRisk.facility_id == fac[k]
+            )
+        ).one()
+        for k in ("A", "B")
+    }
+    alert_at = {
+        k: s.scalars(select(Alert.id).where(Alert.facility_id == fac[k]).order_by(Alert.id)).first() for k in ("A", "B")
+    }
     assert all(alert_at.values()), alert_at
     users = {u.email: u.facility_id for u in s.scalars(select(User))}
     pf = {key: users[email] for key, email in ACCOUNTS.items()}
     assert pf["pharmacist_a"] == fac["A"] and pf["pharmacist_b"] == fac["B"] and pf["warehouse"] == fac["WH"]
-    return SeedIds(fac=fac, med=med, p_x_ba=int(p_x_ba), p_other=int(p_other), risk_x=risk_x,
-                   alert_at={k: int(must(v)) for k, v in alert_at.items()}, principal_facility=pf)
+    return SeedIds(
+        fac=fac,
+        med=med,
+        p_x_ba=int(p_x_ba),
+        p_other=int(p_other),
+        risk_x=risk_x,
+        alert_at={k: int(must(v)) for k, v in alert_at.items()},
+        principal_facility=pf,
+    )
 
 
 @pytest.fixture

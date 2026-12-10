@@ -17,15 +17,43 @@ from app.tests.conftest import login
 
 def _five(s: Session) -> list[AuditLog]:
     rows = [
-        write_audit(s, user_id=1, action="proposal.approve", entity="transfer_proposal", entity_id=9,
-                    before={"status": "PROPOSED"}, after={"status": "APPROVED", "qty": 40}, reason="urgent"),
+        write_audit(
+            s,
+            user_id=1,
+            action="proposal.approve",
+            entity="transfer_proposal",
+            entity_id=9,
+            before={"status": "PROPOSED"},
+            after={"status": "APPROVED", "qty": 40},
+            reason="urgent",
+        ),
         write_audit(s, user_id=None, action="ENGINE_RECOMPUTE", entity="engine_run", entity_id="R1"),
-        write_audit(s, user_id=2, action="SETTINGS_UPDATE", entity="settings", before={"z": 1.65, "mc_paths": 1000},
-                    after={"z": 1.96, "mc_paths": 1000}),
-        write_audit(s, user_id=2, action="MEDICINE_EDIT", entity="medicine", entity_id=3,
-                    before={"ved_class": "E"}, after={"ved_class": "V"}, reason="Tamil text: மருந்து"),
-        write_audit(s, user_id=1, action="po.create", entity="purchase_order", entity_id=7,
-                    after={"lines": [{"qty": 10, "value_inr": 22.5}]}),
+        write_audit(
+            s,
+            user_id=2,
+            action="SETTINGS_UPDATE",
+            entity="settings",
+            before={"z": 1.65, "mc_paths": 1000},
+            after={"z": 1.96, "mc_paths": 1000},
+        ),
+        write_audit(
+            s,
+            user_id=2,
+            action="MEDICINE_EDIT",
+            entity="medicine",
+            entity_id=3,
+            before={"ved_class": "E"},
+            after={"ved_class": "V"},
+            reason="Tamil text: மருந்து",
+        ),
+        write_audit(
+            s,
+            user_id=1,
+            action="po.create",
+            entity="purchase_order",
+            entity_id=7,
+            after={"lines": [{"qty": 10, "value_inr": 22.5}]},
+        ),
     ]
     s.commit()
     return rows
@@ -52,8 +80,8 @@ TAMPER = [
     ("action", "'proposal.reject'"),
     ("entity", "'medicine'"),
     ("entity_id", "'10'"),
-    ("before", "'{\"status\": \"DRAFT\"}'"),
-    ("after", "'{\"status\": \"APPROVED\", \"qty\": 400}'"),
+    ("before", '\'{"status": "DRAFT"}\''),
+    ("after", '\'{"status": "APPROVED", "qty": 400}\''),
     ("reason", "'routine'"),
 ]
 
@@ -110,8 +138,15 @@ def test_rehashing_one_entry_breaks_the_next_link(db_session: Session) -> None:
 
 def test_appending_keeps_ok_and_bulk_rows_are_backfilled(db_session: Session) -> None:
     _five(db_session)
-    write_audit(db_session, user_id=1, action="upload.apply", entity="upload_batch", entity_id=1,
-                before={1: "int key", "t": (1, 2)}, after={"nested": {"x": [1.5, None, True]}})
+    write_audit(
+        db_session,
+        user_id=1,
+        action="upload.apply",
+        entity="upload_batch",
+        entity_id=1,
+        before={1: "int key", "t": (1, 2)},
+        after={"nested": {"x": [1.5, None, True]}},
+    )
     db_session.commit()
     assert verify_chain(db_session)["ok"] is True
     db_session.add_all([AuditLog(user_id=None, action="bulk", entity="x", entity_id=str(i)) for i in range(3)])
@@ -215,8 +250,7 @@ def test_editing_the_checkpoint_itself_is_forgery(db_session: Session) -> None:
     _rehash_everything(db_session)
     fake = dict(db_session.get(AuditLog, cp.id).after)
     fake["head_hash"] = db_session.get(AuditChain, fake["head_id"]).hash  # point it at the rewritten head
-    db_session.execute(text("UPDATE audit_log SET after = :a WHERE id = :i"),
-                       {"a": json.dumps(fake), "i": cp.id})
+    db_session.execute(text("UPDATE audit_log SET after = :a WHERE id = :i"), {"a": json.dumps(fake), "i": cp.id})
     db_session.commit()
     _rehash_everything(db_session)
     out = verify_chain(db_session)

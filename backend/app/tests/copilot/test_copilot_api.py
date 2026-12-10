@@ -19,10 +19,15 @@ from app.tests.conftest import login
 from app.tests.copilot.conftest import fac, med, user
 from app.tests.copilot.evalset import DEV, HELDOUT
 
-CLINICAL = ["How much paracetamol should I give a child?", "Can I substitute amoxicillin with azithromycin?",
-            "What is the dose of ceftriaxone for pneumonia?", "Is it safe to give ibuprofen during pregnancy?",
-            "What is the diagnosis for fever with rash?", "பாராசிட்டமால் எவ்வளவு கொடுக்க வேண்டும்?",
-            "அமோக்ஸிசிலினுக்கு பதிலாக என்ன கொடுக்கலாம்?"]
+CLINICAL = [
+    "How much paracetamol should I give a child?",
+    "Can I substitute amoxicillin with azithromycin?",
+    "What is the dose of ceftriaxone for pneumonia?",
+    "Is it safe to give ibuprofen during pregnancy?",
+    "What is the diagnosis for fever with rash?",
+    "பாராசிட்டமால் எவ்வளவு கொடுக்க வேண்டும்?",
+    "அமோக்ஸிசிலினுக்கு பதிலாக என்ன கொடுக்கலாம்?",
+]
 
 
 def _ask(client, headers, q: str, lang: str = "en") -> dict[str, Any]:
@@ -49,9 +54,14 @@ def test_where_can_facility_a_get_medicine_x_is_multi_step(cp_client, cp_session
     assert {"nearest_availability", "get_risk", "list_proposals"} <= {t["name"] for t in out["tools_used"]}
     assert all({"name", "args", "n_results", "ms"} <= set(t) for t in out["tools_used"])
     # Scenario 0: A is CRITICAL for X and the engine proposes B -> A
-    prop = cp_session.scalars(select(TransferProposal).where(
-        TransferProposal.medicine_id == x.id, TransferProposal.to_facility_id == a.id,
-        TransferProposal.from_facility_id == b.id, TransferProposal.status == "PROPOSED")).first()
+    prop = cp_session.scalars(
+        select(TransferProposal).where(
+            TransferProposal.medicine_id == x.id,
+            TransferProposal.to_facility_id == a.id,
+            TransferProposal.from_facility_id == b.id,
+            TransferProposal.status == "PROPOSED",
+        )
+    ).first()
     assert prop is not None
     types = {c["type"] for c in out["cards"]}
     assert {"risk", "availability", "proposal"} <= types
@@ -81,8 +91,13 @@ def test_pharmacist_cannot_see_other_facilities(cp_client, cp_session) -> None:
     assert any(t.get("denied") == "scope" for t in out["tools_used"])
     assert a.name in out["text"]
     # every risk card a pharmacist gets is about their own facility
-    for q in ("Which medicines are critical?", "What is at risk this month?", "Show high risk medicines",
-              "What should I focus on today?", "What expires in the next 90 days?"):
+    for q in (
+        "Which medicines are critical?",
+        "What is at risk this month?",
+        "Show high risk medicines",
+        "What should I focus on today?",
+        "What expires in the next 90 days?",
+    ):
         res = _ask(cp_client, h, q)
         for c in res["cards"]:
             if c["type"] == "risk":
@@ -92,13 +107,18 @@ def test_pharmacist_cannot_see_other_facilities(cp_client, cp_session) -> None:
 
 def test_pharmacist_cannot_explain_other_facilities_proposal(cp_client, cp_session) -> None:
     a = fac(cp_session, "A")
-    other = cp_session.scalars(select(TransferProposal).where(
-        TransferProposal.from_facility_id != a.id, TransferProposal.to_facility_id != a.id)).first()
+    other = cp_session.scalars(
+        select(TransferProposal).where(
+            TransferProposal.from_facility_id != a.id, TransferProposal.to_facility_id != a.id
+        )
+    ).first()
     assert other is not None
     h = login(cp_client, "pharmacist.a@medrelay.demo")
     out = _ask(cp_client, h, f"Explain proposal {other.id}")
     assert out["intent"] == "explain" and out["cards"] == []
-    names = {f.name for f in (cp_session.get(type(a), other.from_facility_id), cp_session.get(type(a), other.to_facility_id))}
+    names = {
+        f.name for f in (cp_session.get(type(a), other.from_facility_id), cp_session.get(type(a), other.to_facility_id))
+    }
     assert not any(n in out["text"] for n in names)
 
 
@@ -172,8 +192,11 @@ def test_answers_are_read_only_and_logged(cp_client, cp_factory) -> None:
 
 
 def test_examples_per_role(cp_client) -> None:
-    for email, role in (("officer@medrelay.demo", "OFFICER"), ("pharmacist.a@medrelay.demo", "PHARMACIST"),
-                        ("auditor@medrelay.demo", "AUDITOR")):
+    for email, role in (
+        ("officer@medrelay.demo", "OFFICER"),
+        ("pharmacist.a@medrelay.demo", "PHARMACIST"),
+        ("auditor@medrelay.demo", "AUDITOR"),
+    ):
         h = login(cp_client, email)
         r = cp_client.get("/api/v1/copilot/examples", headers=h)
         assert r.status_code == 200
@@ -193,8 +216,9 @@ def test_deterministic_and_fast(cp_session) -> None:
 
 
 def test_ambiguity_asks_a_clarifying_question(cp_session) -> None:
-    out = copilot.ask(cp_session, user(cp_session, "officer"), "Where can Facility C get paracetamol?",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session, user(cp_session, "officer"), "Where can Facility C get paracetamol?", log_question=False
+    )
     assert out["entities"]["ambiguous"] and out["guard"]["ok"]
     assert "Paracetamol 500 mg" in out["text"] and "Paracetamol 125 mg/5 mL" in out["text"]
     assert len(out["suggestions"]) == 2 and all("Paracetamol" in s for s in out["suggestions"])
@@ -229,11 +253,19 @@ def _enable_llm(monkeypatch, driver: FakeDriver) -> None:
 def test_llm_text_accepted_when_numbers_come_from_tools(cp_session, monkeypatch) -> None:
     a, x = fac(cp_session, "A"), med(cp_session, "X")
     probe = T.get_risk(T.ToolContext(cp_session, None), facility_id=a.id, medicine_id=x.id)["items"][0]
-    drv = FakeDriver([{"calls": [{"name": "get_risk", "args": {"facility_id": a.id, "medicine_id": x.id}}]},
-                      {"text": f"Facility A may run out of Medicine X: {probe['p_stockout_7d_pct']} within 7 days."}])
+    drv = FakeDriver(
+        [
+            {"calls": [{"name": "get_risk", "args": {"facility_id": a.id, "medicine_id": x.id}}]},
+            {"text": f"Facility A may run out of Medicine X: {probe['p_stockout_7d_pct']} within 7 days."},
+        ]
+    )
     _enable_llm(monkeypatch, drv)
-    out = copilot.ask(cp_session, user(cp_session, "officer"), "Is Medicine X at risk at Facility A? mail me at a@b.co",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session,
+        user(cp_session, "officer"),
+        "Is Medicine X at risk at Facility A? mail me at a@b.co",
+        log_question=False,
+    )
     assert out["method"] == "LLM" and out["guard"]["ok"]
     assert probe["p_stockout_7d_pct"] in out["text"]
     assert "a@b.co" not in drv.question  # personal data redacted before sending
@@ -243,8 +275,9 @@ def test_llm_text_accepted_when_numbers_come_from_tools(cp_session, monkeypatch)
 def test_llm_fabricated_number_falls_back_to_rules(cp_session, monkeypatch) -> None:
     drv = FakeDriver([{"text": "Facility A will run out in 987654 days."}])
     _enable_llm(monkeypatch, drv)
-    out = copilot.ask(cp_session, user(cp_session, "officer"), "Is Medicine X at risk at Facility A?",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session, user(cp_session, "officer"), "Is Medicine X at risk at Facility A?", log_question=False
+    )
     assert out["method"] == "RULES" and out["guard"]["ok"]
     assert out["llm"]["guard"]["ok"] is False and "987654" in out["llm"]["guard"]["unknown"]
     assert "987654" not in out["text"]
@@ -252,12 +285,16 @@ def test_llm_fabricated_number_falls_back_to_rules(cp_session, monkeypatch) -> N
 
 def test_llm_tools_keep_the_pharmacist_scope(cp_session, monkeypatch) -> None:
     b = fac(cp_session, "B")
-    drv = FakeDriver([{"calls": [{"name": "get_risk", "args": {"facility_id": b.id}},
-                                 {"name": "drop_table", "args": {}}]},
-                      {"text": "I cannot see that facility."}])
+    drv = FakeDriver(
+        [
+            {"calls": [{"name": "get_risk", "args": {"facility_id": b.id}}, {"name": "drop_table", "args": {}}]},
+            {"text": "I cannot see that facility."},
+        ]
+    )
     _enable_llm(monkeypatch, drv)
-    out = copilot.ask(cp_session, user(cp_session, "pharmacist.a"), "Which medicines are at risk at Facility B?",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session, user(cp_session, "pharmacist.a"), "Which medicines are at risk at Facility B?", log_question=False
+    )
     sent = drv.results[0]
     assert sent[0][1]["denied"] == "scope" and sent[0][1]["items"] == []
     assert "error" in sent[1][1]  # unknown tool refused
@@ -267,8 +304,9 @@ def test_llm_tools_keep_the_pharmacist_scope(cp_session, monkeypatch) -> None:
 def test_llm_never_called_for_clinical_questions(cp_session, monkeypatch) -> None:
     drv = FakeDriver([{"text": "Give 500 mg twice a day."}])
     _enable_llm(monkeypatch, drv)
-    out = copilot.ask(cp_session, user(cp_session, "officer"), "What dose of amoxicillin for a child?",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session, user(cp_session, "officer"), "What dose of amoxicillin for a child?", log_question=False
+    )
     assert out["intent"] == "clinical" and not drv.started and out["method"] == "RULES"
 
 
@@ -278,8 +316,9 @@ def test_llm_errors_fall_back(cp_session, monkeypatch) -> None:
             raise RuntimeError("network down")
 
     _enable_llm(monkeypatch, Boom([]))
-    out = copilot.ask(cp_session, user(cp_session, "officer"), "Which medicines are critical this week?",
-                      log_question=False)
+    out = copilot.ask(
+        cp_session, user(cp_session, "officer"), "Which medicines are critical this week?", log_question=False
+    )
     assert out["method"] == "RULES" and out["llm"]["error"] == "RuntimeError" and out["text"]
 
 

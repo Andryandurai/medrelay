@@ -28,18 +28,24 @@ from app.sim import scenarios
 
 
 def _risks(s: Session, run_id: str) -> dict[tuple[int, int], tuple[str, float]]:
-    return {(r.facility_id, r.medicine_id): (r.level, r.lead_time_days)
-            for r in s.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id))}
+    return {
+        (r.facility_id, r.medicine_id): (r.level, r.lead_time_days)
+        for r in s.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id))
+    }
 
 
 def _suggestions(s: Session, run_id: str) -> dict[tuple[int, int], tuple[int, float]]:
-    return {(p.facility_id, p.medicine_id): (p.qty, p.lead_time_days)
-            for p in s.scalars(select(PurchaseSuggestion).where(PurchaseSuggestion.run_id == run_id))}
+    return {
+        (p.facility_id, p.medicine_id): (p.qty, p.lead_time_days)
+        for p in s.scalars(select(PurchaseSuggestion).where(PurchaseSuggestion.run_id == run_id))
+    }
 
 
 def _proposals(s: Session, run_id: str) -> list[tuple[int, int, int, int, int | None]]:
-    return sorted((p.medicine_id, p.from_facility_id, p.to_facility_id, p.qty, p.batch_id)
-                  for p in s.scalars(select(TransferProposal).where(TransferProposal.run_id == run_id)))
+    return sorted(
+        (p.medicine_id, p.from_facility_id, p.to_facility_id, p.qty, p.batch_id)
+        for p in s.scalars(select(TransferProposal).where(TransferProposal.run_id == run_id))
+    )
 
 
 def _delayed_medicines(s: Session) -> set[int]:
@@ -87,8 +93,9 @@ def test_supplier_delay_raises_lead_time_and_risk_and_changes_procurement(seeded
         extra = risk1[k][1] - risk0[k][1]
         assert abs(extra - scenarios.DELAY_DAYS) < 0.01, (k, risk0[k], risk1[k])  # facilities AND the warehouse
         assert LEVEL_RANK[risk1[k][0]] >= LEVEL_RANK[risk0[k][0]], (k, risk0[k], risk1[k])
-    assert any(LEVEL_RANK[risk1[k][0]] > LEVEL_RANK[risk0[k][0]]
-               for k in affected if facs[k[0]].type != "WAREHOUSE"), "a delay should raise some facility risk"
+    assert any(LEVEL_RANK[risk1[k][0]] > LEVEL_RANK[risk0[k][0]] for k in affected if facs[k[0]].type != "WAREHOUSE"), (
+        "a delay should raise some facility risk"
+    )
     for k in risk0:
         if k[1] not in delayed and k in risk1:
             assert risk1[k][1] == risk0[k][1]  # other medicines keep their lead time
@@ -115,9 +122,20 @@ def test_cold_chain_failure_evacuates_cold_chain_stock(seeded: Session) -> None:
     cold = {m.id: m for m in s.scalars(select(Medicine).where(Medicine.cold_chain.is_(True)))}
     assert {m.code for m in cold.values()} >= {"INS40", "OXY5"}
     sim_date = get_sim_state(s).current_sim_date
-    held = {mid: sum(b.qty_on_hand for b in s.scalars(select(Batch).where(
-        Batch.facility_id == failed.id, Batch.medicine_id == mid, Batch.qty_on_hand > 0,
-        Batch.expiry_date > sim_date))) for mid in cold}
+    held = {
+        mid: sum(
+            b.qty_on_hand
+            for b in s.scalars(
+                select(Batch).where(
+                    Batch.facility_id == failed.id,
+                    Batch.medicine_id == mid,
+                    Batch.qty_on_hand > 0,
+                    Batch.expiry_date > sim_date,
+                )
+            )
+        )
+        for mid in cold
+    }
     assert sum(held.values()) > 0, "the seed should hold cold-chain stock at the failing facility"
     assert not s.scalars(select(Surplus).where(Surplus.run_id == run0, Surplus.reason == "COLD_CHAIN")).first()
 
@@ -126,13 +144,21 @@ def test_cold_chain_failure_evacuates_cold_chain_stock(seeded: Session) -> None:
     assert not failed.fridge_online
 
     # surplus: all of that stock (enough shelf life, nothing committed in the seed) is shareable, reason COLD_CHAIN
-    rows = list(s.scalars(select(Surplus).where(Surplus.run_id == run.id, Surplus.facility_id == failed.id,
-                                                Surplus.medicine_id.in_(list(cold)))))
+    rows = list(
+        s.scalars(
+            select(Surplus).where(
+                Surplus.run_id == run.id, Surplus.facility_id == failed.id, Surplus.medicine_id.in_(list(cold))
+            )
+        )
+    )
     assert rows and all(r.reason == "COLD_CHAIN" and r.batch_id is not None for r in rows)
     for mid, units in held.items():
         assert sum(r.shareable_units for r in rows if r.medicine_id == mid) == units
-    assert not s.scalars(select(Surplus).where(Surplus.run_id == run.id, Surplus.reason == "COLD_CHAIN",
-                                               Surplus.facility_id != failed.id)).first()
+    assert not s.scalars(
+        select(Surplus).where(
+            Surplus.run_id == run.id, Surplus.reason == "COLD_CHAIN", Surplus.facility_id != failed.id
+        )
+    ).first()
 
     # proposals: cold-chain stock leaves the failing facility, only to working cold-chain facilities
     props = list(s.scalars(select(TransferProposal).where(TransferProposal.run_id == run.id)))

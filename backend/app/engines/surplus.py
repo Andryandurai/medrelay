@@ -39,8 +39,9 @@ def _floor(x: float) -> int:
     return int(math.floor(x + 1e-9))
 
 
-def shareable_split(on_hand: float, near_expiry: list[tuple[int, int]], p90_cover: float, safety_stock: float,
-                    reserved: float) -> tuple[list[tuple[int, int]], int]:
+def shareable_split(
+    on_hand: float, near_expiry: list[tuple[int, int]], p90_cover: float, safety_stock: float, reserved: float
+) -> tuple[list[tuple[int, int]], int]:
     """Pure rule. near_expiry = [(batch_id, units expiring unused)] in FEFO order.
 
     Returns ([(batch_id, shareable units)], excess units). Invariant:
@@ -74,31 +75,51 @@ def p90_over(p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, days: float) -> 
 def _near_expiry_fallback(ctx: PipelineContext, bundle: Any) -> dict[tuple[int, int], list[dict[str, Any]]]:
     """FEFO at-risk units when the expiry step did not run in this pipeline."""
     rows = ctx.session.execute(
-        select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
-        .where(Batch.qty_on_hand > 0)
+        select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand).where(
+            Batch.qty_on_hand > 0
+        )
     ).all()
     by_key: dict[tuple[int, int], list[dict[str, Any]]] = {}
     for bid, f, m, exp, qty in rows:
         by_key.setdefault((int(f), int(m)), []).append(
-            {"id": int(bid), "qty": float(qty), "days_to_expiry": (exp - ctx.sim_date).days})
+            {"id": int(bid), "qty": float(qty), "days_to_expiry": (exp - ctx.sim_date).days}
+        )
     out: dict[tuple[int, int], list[dict[str, Any]]] = {}
     for key, bl in by_key.items():
         fc = bundle.series.get(key)
         cum = cumulative_demand(fc["p50"] if fc else np.zeros(1))
-        out[key] = [{"batch_id": b["id"], "days_to_expiry": b["days_to_expiry"], "units_at_risk": b["units_at_risk"],
-                     "action": None} for b in fefo_projection(bl, cum)]
+        out[key] = [
+            {
+                "batch_id": b["id"],
+                "days_to_expiry": b["days_to_expiry"],
+                "units_at_risk": b["units_at_risk"],
+                "action": None,
+            }
+            for b in fefo_projection(bl, cum)
+        ]
     return out
 
 
-def _cold_chain_evacuation(ctx: PipelineContext, fac: Facility, med: Medicine, oh: float, res: float,
-                           reserved_batch: dict[int, int], rows: list[dict[str, Any]],
-                           cache: dict[tuple[int, int], dict[str, Any]]) -> int:
+def _cold_chain_evacuation(
+    ctx: PipelineContext,
+    fac: Facility,
+    med: Medicine,
+    oh: float,
+    res: float,
+    reserved_batch: dict[int, int],
+    rows: list[dict[str, Any]],
+    cache: dict[tuple[int, int], dict[str, Any]],
+) -> int:
     """Fridge offline: all uncommitted cold-chain stock with enough shelf life to move is shareable."""
     min_shelf = int(med.min_remaining_shelf_days or ctx.params.min_remaining_shelf_days)
     batches = ctx.session.execute(
         select(Batch.id, Batch.expiry_date, Batch.qty_on_hand)
-        .where(Batch.facility_id == fac.id, Batch.medicine_id == med.id, Batch.qty_on_hand > 0,
-               Batch.expiry_date > ctx.sim_date)
+        .where(
+            Batch.facility_id == fac.id,
+            Batch.medicine_id == med.id,
+            Batch.qty_on_hand > 0,
+            Batch.expiry_date > ctx.sim_date,
+        )
         .order_by(Batch.expiry_date, Batch.id)
     ).all()
     left = max(0, _floor(oh - res))
@@ -111,12 +132,29 @@ def _cold_chain_evacuation(ctx: PipelineContext, fac: Facility, med: Medicine, o
             shares.append((int(bid), u))
             left -= u
     for bid, u in shares:
-        rows.append({"run_id": ctx.run_id, "facility_id": fac.id, "medicine_id": med.id, "batch_id": bid,
-                     "shareable_units": int(u), "reason": COLD_CHAIN, "idle_days": None})
+        rows.append(
+            {
+                "run_id": ctx.run_id,
+                "facility_id": fac.id,
+                "medicine_id": med.id,
+                "batch_id": bid,
+                "shareable_units": int(u),
+                "reason": COLD_CHAIN,
+                "idle_days": None,
+            }
+        )
     total = sum(u for _, u in shares)
     cache[(fac.id, med.id)] = {
-        "on_hand": oh, "safety_stock": 0.0, "p90_cover_demand": 0.0, "cover_days": 0.0, "lead_time_days": 0.0,
-        "reserved": res, "near_expiry": [], "excess": 0, "cold_chain": shares, "shareable_units": total,
+        "on_hand": oh,
+        "safety_stock": 0.0,
+        "p90_cover_demand": 0.0,
+        "cover_days": 0.0,
+        "lead_time_days": 0.0,
+        "reserved": res,
+        "near_expiry": [],
+        "excess": 0,
+        "cold_chain": shares,
+        "shareable_units": total,
         "idle_days": None,
     }
     return total
@@ -150,9 +188,12 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
     reserved: dict[tuple[int, int], float] = {}
     reserved_batch: dict[int, int] = {}  # APPROVED units already leaving a specific batch
     for f, m, bid, qty in s.execute(
-        select(TransferProposal.from_facility_id, TransferProposal.medicine_id, TransferProposal.batch_id,
-               TransferProposal.qty)
-        .where(TransferProposal.status == "APPROVED")
+        select(
+            TransferProposal.from_facility_id,
+            TransferProposal.medicine_id,
+            TransferProposal.batch_id,
+            TransferProposal.qty,
+        ).where(TransferProposal.status == "APPROVED")
     ).all():
         reserved[(int(f), int(m))] = reserved.get((int(f), int(m)), 0.0) + float(qty or 0)
         if bid is not None:
@@ -167,8 +208,9 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
         if fac is None or med is None or fac.type == "WAREHOUSE" or oh <= 0:
             continue
         if med.cold_chain and not fac.fridge_online:
-            totals["cold_chain_units"] += _cold_chain_evacuation(ctx, fac, med, oh, reserved.get(key, 0.0),
-                                                                 reserved_batch, rows, cache)
+            totals["cold_chain_units"] += _cold_chain_evacuation(
+                ctx, fac, med, oh, reserved.get(key, 0.0), reserved_batch, rows, cache
+            )
             continue
         fc = bundle.series.get(key)
         if fc is None:
@@ -180,26 +222,53 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
         res = reserved.get(key, 0.0)
         min_shelf = int(med.min_remaining_shelf_days or p.min_remaining_shelf_days)
         # units an APPROVED transfer already takes out of a near-expiry batch are not offered again
-        ne = [(int(b["batch_id"]), int(b["units_at_risk"]) - reserved_batch.get(int(b["batch_id"]), 0))
-              for b in sorted(expiry.get(key, []), key=lambda b: (b["days_to_expiry"], b["batch_id"]))
-              if b["units_at_risk"] > 0 and b["days_to_expiry"] > min_shelf and b.get("action") != "WRITE_OFF"]
+        ne = [
+            (int(b["batch_id"]), int(b["units_at_risk"]) - reserved_batch.get(int(b["batch_id"]), 0))
+            for b in sorted(expiry.get(key, []), key=lambda b: (b["days_to_expiry"], b["batch_id"]))
+            if b["units_at_risk"] > 0 and b["days_to_expiry"] > min_shelf and b.get("action") != "WRITE_OFF"
+        ]
         ne = [(bid, u) for bid, u in ne if u > 0]
         shares, excess = shareable_split(oh, ne, p90_cover, ss, res)
         issued_idx = np.flatnonzero(hist.issued[hist.index[key]] > 0) if key in hist.index else np.array([])
         idle = (ctx.sim_date - hist.date_at(int(issued_idx[-1]))).days if issued_idx.size else None
         for bid, u in shares:
-            rows.append({"run_id": ctx.run_id, "facility_id": fid, "medicine_id": mid, "batch_id": bid,
-                         "shareable_units": int(u), "reason": "NEAR_EXPIRY", "idle_days": idle})
+            rows.append(
+                {
+                    "run_id": ctx.run_id,
+                    "facility_id": fid,
+                    "medicine_id": mid,
+                    "batch_id": bid,
+                    "shareable_units": int(u),
+                    "reason": "NEAR_EXPIRY",
+                    "idle_days": idle,
+                }
+            )
         if excess > 0:
-            rows.append({"run_id": ctx.run_id, "facility_id": fid, "medicine_id": mid, "batch_id": None,
-                         "shareable_units": int(excess), "reason": "EXCESS", "idle_days": idle})
+            rows.append(
+                {
+                    "run_id": ctx.run_id,
+                    "facility_id": fid,
+                    "medicine_id": mid,
+                    "batch_id": None,
+                    "shareable_units": int(excess),
+                    "reason": "EXCESS",
+                    "idle_days": idle,
+                }
+            )
         ne_total = sum(u for _, u in shares)
         totals["near_expiry_units"] += ne_total
         totals["excess_units"] += excess
         cache[key] = {
-            "on_hand": oh, "safety_stock": ss, "p90_cover_demand": p90_cover, "cover_days": cover_days,
-            "lead_time_days": lt, "reserved": res, "near_expiry": shares, "excess": excess,
-            "shareable_units": ne_total + excess, "idle_days": idle,
+            "on_hand": oh,
+            "safety_stock": ss,
+            "p90_cover_demand": p90_cover,
+            "cover_days": cover_days,
+            "lead_time_days": lt,
+            "reserved": res,
+            "near_expiry": shares,
+            "excess": excess,
+            "shareable_units": ne_total + excess,
+            "idle_days": idle,
         }
     if rows:
         s.execute(insert(Surplus), rows)

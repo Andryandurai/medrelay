@@ -77,8 +77,13 @@ def parse_status(status: str | None) -> list[str] | None:
 def run_out(r: EngineRun) -> dict:
     """One engine run as returned by /engine/runs and the simulation endpoints."""
     return {
-        "id": r.id, "sim_date": r.sim_date.isoformat(), "trigger": r.trigger, "status": r.status,
+        "id": r.id,
+        "sim_date": r.sim_date.isoformat(),
+        "trigger": r.trigger,
+        "status": r.status,
         "started_at": r.started_at.isoformat() if r.started_at else None,
         "finished_at": r.finished_at.isoformat() if r.finished_at else None,
-        "duration_ms": r.duration_ms, "engine_version": r.engine_version, "steps": r.steps or [],
+        "duration_ms": r.duration_ms,
+        "engine_version": r.engine_version,
+        "steps": r.steps or [],
     }

@@ -28,8 +28,12 @@ def euclid_legs(coords, closed=()):
 LEGS = euclid_legs(COORDS)
 VANS = [R.Van(1, "VAN-01", 1, False, 100), R.Van(2, "VAN-CC-01", 1, True, 50)]
 JOBS = [
-    R.Job(101, 2, 3, 20), R.Job(102, 3, 4, 30), R.Job(103, 5, 2, 10, cold_chain=True), R.Job(104, 6, 4, 40),
-    R.Job(105, 4, 5, 15), R.Job(106, 2, 6, 25, cold_chain=True),
+    R.Job(101, 2, 3, 20),
+    R.Job(102, 3, 4, 30),
+    R.Job(103, 5, 2, 10, cold_chain=True),
+    R.Job(104, 6, 4, 40),
+    R.Job(105, 4, 5, 15),
+    R.Job(106, 2, 6, 25, cold_chain=True),
 ]
 
 
@@ -110,6 +114,7 @@ def test_fallback_when_ortools_fails(monkeypatch) -> None:
 
 def test_infeasible_solver_output_is_rejected(monkeypatch) -> None:
     """A (simulated) solver bug delivering before pickup is caught by re-simulation; the heuristic plan wins."""
+
     def bad(jobs, idx, vans, legs, cost, rp):
         return {vans[0].id: [(0, "D"), (0, "P")]}, [i for i in idx if i != 0], {"status": "SUCCESS", "ms": 1.0}
 
@@ -146,7 +151,7 @@ def test_closed_direct_road_alone_is_unassigned_but_a_bundle_can_bypass_it() -> 
 def test_small_plans_are_proven_optimal_by_enumeration() -> None:
     rp = R.RoutingParams(max_cold_min=240.0)
     for k in range(0, len(JOBS) - 3):
-        jobs = JOBS[k:k + 4]
+        jobs = JOBS[k : k + 4]
         plan = R.plan_routes(jobs, VANS, LEGS, COST, rp)
         served, cost, _routes = R.exhaustive_plan(jobs, VANS, LEGS, COST, rp)
         assert plan.solver["proved_optimal"] is True and plan.solver["exact_served"] == served == len(jobs)
@@ -200,8 +205,10 @@ def test_fit_cost_model() -> None:
 def instances(draw):
     coords = {i: (draw(st.floats(0, 40)), draw(st.floats(0, 40))) for i in range(1, 7)}
     n_vans = draw(st.integers(1, 3))
-    vans = [R.Van(k + 1, f"V{k}", draw(st.integers(1, 6)), draw(st.booleans()), draw(st.integers(40, 150)))
-            for k in range(n_vans)]
+    vans = [
+        R.Van(k + 1, f"V{k}", draw(st.integers(1, 6)), draw(st.booleans()), draw(st.integers(40, 150)))
+        for k in range(n_vans)
+    ]
     jobs = []
     for t in range(draw(st.integers(1, 6))):
         a = draw(st.integers(1, 6))
@@ -211,9 +218,12 @@ def instances(draw):
 
 
 @settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(inst=instances(), shift=st.sampled_from([90.0, 240.0, 480.0]),
-       closed=st.sets(st.tuples(st.integers(1, 6), st.integers(1, 6)), max_size=8),
-       method=st.sampled_from(["auto", "ortools", "heuristic"]))
+@given(
+    inst=instances(),
+    shift=st.sampled_from([90.0, 240.0, 480.0]),
+    closed=st.sets(st.tuples(st.integers(1, 6), st.integers(1, 6)), max_size=8),
+    method=st.sampled_from(["auto", "ortools", "heuristic"]),
+)
 def test_property_any_instance_gives_a_feasible_plan(inst, shift, closed, method) -> None:
     """Feasible on random instances with random closed roads, for every method (this property, with closures,
     is what exposed a relocate-move bug in the fallback during development)."""
@@ -245,7 +255,6 @@ def test_property_bundling_never_costs_more_with_one_depot_and_ample_shift(inst)
     check_plan(plan, jobs, vans, legs, rp)
     assert not plan.unassigned
     assert plan.savings["inr"] >= -0.05
-
 
 
 def test_unload_before_load_within_a_stop() -> None:

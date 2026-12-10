@@ -14,9 +14,11 @@ router = APIRouter(prefix="/routing", tags=["routing"])
 
 
 @router.get("/plan")
-def routing_plan(include_proposed: bool = False,
-                 _user: User = Depends(require_roles("ADMIN", "OFFICER", "WAREHOUSE")),
-                 db: Session = Depends(get_db)) -> dict:
+def routing_plan(
+    include_proposed: bool = False,
+    _user: User = Depends(require_roles("ADMIN", "OFFICER", "WAREHOUSE")),
+    db: Session = Depends(get_db),
+) -> dict:
     """Bundle APPROVED transfers (and PROPOSED ones when include_proposed=true, for planning) into
     pickup-and-delivery vehicle routes; savings vs one dedicated round trip per transfer."""
     return engine.plan_for_db(db, include_proposed=include_proposed)

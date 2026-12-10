@@ -94,20 +94,25 @@ def conformal_offset(scores: np.ndarray, tau: float, min_n: int = 1) -> float:
     return float(s[k - 1])
 
 
-def quantile_scores(y: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np.ndarray,
-                    axis: int | tuple[int, ...] | None = None) -> dict[str, np.ndarray]:
+def quantile_scores(
+    y: np.ndarray, p10: np.ndarray, p50: np.ndarray, p90: np.ndarray, axis: int | tuple[int, ...] | None = None
+) -> dict[str, np.ndarray]:
     """Pinball losses at P10/P50/P90, their mean, the CRPS approximation and coverages, averaged over axis."""
     y = np.asarray(y, dtype=float)
     l10 = pinball(y, p10, 0.1).mean(axis=axis)
     l50 = pinball(y, p50, 0.5).mean(axis=axis)
     l90 = pinball(y, p90, 0.9).mean(axis=axis)
     return {
-        "pinball_p10": l10, "pinball_p50": l50, "pinball_p90": l90,
+        "pinball_p10": l10,
+        "pinball_p50": l50,
+        "pinball_p90": l90,
         "pinball_mean": (l10 + l50 + l90) / 3.0,
         "crps": crps_from_quantiles(y, p10, p50, p90).mean(axis=axis),
-        "coverage_p10": coverage(y, p10, axis), "coverage_p50": coverage(y, p50, axis),
+        "coverage_p10": coverage(y, p10, axis),
+        "coverage_p50": coverage(y, p50, axis),
         "coverage_p90": coverage(y, p90, axis),
-        "mid_p10": mid_coverage(y, p10, axis), "mid_p50": mid_coverage(y, p50, axis),
+        "mid_p10": mid_coverage(y, p10, axis),
+        "mid_p50": mid_coverage(y, p50, axis),
         "mid_p90": mid_coverage(y, p90, axis),
     }
 

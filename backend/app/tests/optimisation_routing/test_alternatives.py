@@ -35,8 +35,14 @@ BATCH = rd.DonorBatch(batch_id=1, facility_id=5, shareable=40, days_to_expiry=20
 
 
 def why(**kw):  # type: ignore[no-untyped-def]
-    args = {"level": None, "evacuating": False, "on_hand": 100, "committed_out": 0, "safety_stock_units": 10.0,
-            "batches": [BATCH]}
+    args = {
+        "level": None,
+        "evacuating": False,
+        "on_hand": 100,
+        "committed_out": 0,
+        "safety_stock_units": 10.0,
+        "batches": [BATCH],
+    }
     med, recv, route = kw.pop("med", MED), kw.pop("recv", RECV), kw.pop("route", ROUTE)
     args.update(kw)
     return rd.binding_reason(med, recv, route, P, **args)
@@ -99,12 +105,23 @@ def test_precedence_facility_then_route_then_batch() -> None:
 
 
 @settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
-@given(on_hand=st.integers(0, 200), committed=st.integers(0, 60), ss=st.floats(0, 80),
-       shares=st.lists(st.tuples(st.integers(0, 60), st.integers(1, 120)), min_size=0, max_size=3),
-       need=st.integers(1, 80), daily=st.floats(0.05, 6.0), km=st.floats(1, 90), minutes=st.floats(5, 2000),
-       available=st.booleans(), cc_ok=st.booleans(), cold=st.booleans(), fridge=st.booleans())
+@given(
+    on_hand=st.integers(0, 200),
+    committed=st.integers(0, 60),
+    ss=st.floats(0, 80),
+    shares=st.lists(st.tuples(st.integers(0, 60), st.integers(1, 120)), min_size=0, max_size=3),
+    need=st.integers(1, 80),
+    daily=st.floats(0.05, 6.0),
+    km=st.floats(1, 90),
+    minutes=st.floats(5, 2000),
+    available=st.booleans(),
+    cc_ok=st.booleans(),
+    cold=st.booleans(),
+    fridge=st.booleans(),
+)
 def test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair(
-        on_hand, committed, ss, shares, need, daily, km, minutes, available, cc_ok, cold, fridge) -> None:  # type: ignore[no-untyped-def]
+    on_hand, committed, ss, shares, need, daily, km, minutes, available, cc_ok, cold, fridge
+) -> None:  # type: ignore[no-untyped-def]
     med = COLD if cold else MED
     batches = [rd.DonorBatch(i + 1, 5, s, d) for i, (s, d) in enumerate(shares)]
     recv = rd.ReceiverInfo(9, need, daily, has_cold_chain=fridge, fridge_online=True)
@@ -112,8 +129,18 @@ def test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair(
     donor = rd.DonorInfo(5, on_hand, ss, committed)
     live = [b for b in batches if b.shareable > 0 and b.days_to_expiry > 0]
     pairs = rd._pairs(med, live, {5: donor}, [recv], {(5, 9): route}, P) if donor.capacity > 0 else {}
-    out = rd.binding_reason(med, recv, route, P, level=None, evacuating=False, on_hand=on_hand,
-                            committed_out=committed, safety_stock_units=ss, batches=batches)
+    out = rd.binding_reason(
+        med,
+        recv,
+        route,
+        P,
+        level=None,
+        evacuating=False,
+        on_hand=on_hand,
+        committed_out=committed,
+        safety_stock_units=ss,
+        batches=batches,
+    )
     assert (out is None) == bool(pairs), (out, pairs)
     if out is not None:
         assert out[0] in rd.ALT_REASON_KEYS and out[0] != "HIGHER_COST"
@@ -153,50 +180,148 @@ EXTRA = {
     "D7": (11.08, 78.08, 80, 200, 50, 8.0, 20.0, 100.0, True),  # cheapest -> chosen
     "D8": (11.24, 78.05, 80, 200, 50, 30.0, 60.0, 400.0, True),  # feasible but dearer -> HIGHER_COST
 }
-EXPECTED = {"C": "NO_SURPLUS", "D1": "SAFETY_STOCK", "D2": "OWN_RISK", "D3": "ROUTE_CLOSED", "D4": "DISTANCE",
-            "D5": "SHELF_LIFE", "D6": "USABLE_BEFORE_EXPIRY", "D8": "HIGHER_COST"}
+EXPECTED = {
+    "C": "NO_SURPLUS",
+    "D1": "SAFETY_STOCK",
+    "D2": "OWN_RISK",
+    "D3": "ROUTE_CLOSED",
+    "D4": "DISTANCE",
+    "D5": "SHELF_LIFE",
+    "D6": "USABLE_BEFORE_EXPIRY",
+    "D8": "HIGHER_COST",
+}
 
 
 def build_world(session):  # type: ignore[no-untyped-def]
     sc = scenario.build(session, with_users=True)
     a, x = sc.fac["A"], sc.med["X"]
     for k, (lat, lon, qty, dte, units, km, mins, cost, open_) in EXTRA.items():
-        f = Facility(code=f"T-{k}", name=f"Fictional Test Centre {k}", type="PHC", scenario_label=None,
-                     block="Fictional Block", lat=lat, lon=lon, has_cold_chain=True, fridge_online=True,
-                     last_data_update=scenario.SIM)
+        f = Facility(
+            code=f"T-{k}",
+            name=f"Fictional Test Centre {k}",
+            type="PHC",
+            scenario_label=None,
+            block="Fictional Block",
+            lat=lat,
+            lon=lon,
+            has_cold_chain=True,
+            fridge_online=True,
+            last_data_update=scenario.SIM,
+        )
         session.add(f)
         session.flush()
         sc.fac[k] = f
-        b = Batch(medicine_id=x.id, facility_id=f.id, lot_no=f"LOT-X{k}", qty_on_hand=qty,
-                  expiry_date=scenario.SIM + timedelta(days=dte), received_on=scenario.SIM - timedelta(days=30))
+        b = Batch(
+            medicine_id=x.id,
+            facility_id=f.id,
+            lot_no=f"LOT-X{k}",
+            qty_on_hand=qty,
+            expiry_date=scenario.SIM + timedelta(days=dte),
+            received_on=scenario.SIM - timedelta(days=30),
+        )
         session.add(b)
         session.flush()
-        session.add(StockLedger(sim_date=scenario.SIM - timedelta(days=30), facility_id=f.id, medicine_id=x.id,
-                                batch_id=b.id, txn_type="RECEIPT", qty=qty, ref_type="SIM"))
-        session.add(Surplus(run_id=scenario.RUN, facility_id=f.id, medicine_id=x.id, batch_id=b.id,
-                            shareable_units=units, reason="NEAR_EXPIRY" if dte < 60 else "EXCESS"))
-        session.add(Route(from_facility_id=f.id, to_facility_id=a.id, distance_km=km, base_travel_minutes=mins,
-                          travel_minutes=mins, cold_chain_ok=True, cost_per_trip_inr=cost, available=open_))
-        session.add(Route(from_facility_id=a.id, to_facility_id=f.id, distance_km=km, base_travel_minutes=mins,
-                          travel_minutes=mins, cold_chain_ok=True, cost_per_trip_inr=cost, available=True))
+        session.add(
+            StockLedger(
+                sim_date=scenario.SIM - timedelta(days=30),
+                facility_id=f.id,
+                medicine_id=x.id,
+                batch_id=b.id,
+                txn_type="RECEIPT",
+                qty=qty,
+                ref_type="SIM",
+            )
+        )
+        session.add(
+            Surplus(
+                run_id=scenario.RUN,
+                facility_id=f.id,
+                medicine_id=x.id,
+                batch_id=b.id,
+                shareable_units=units,
+                reason="NEAR_EXPIRY" if dte < 60 else "EXCESS",
+            )
+        )
+        session.add(
+            Route(
+                from_facility_id=f.id,
+                to_facility_id=a.id,
+                distance_km=km,
+                base_travel_minutes=mins,
+                travel_minutes=mins,
+                cold_chain_ok=True,
+                cost_per_trip_inr=cost,
+                available=open_,
+            )
+        )
+        session.add(
+            Route(
+                from_facility_id=a.id,
+                to_facility_id=f.id,
+                distance_km=km,
+                base_travel_minutes=mins,
+                travel_minutes=mins,
+                cold_chain_ok=True,
+                cost_per_trip_inr=cost,
+                available=True,
+            )
+        )
     d1, d2 = sc.fac["D1"], sc.fac["D2"]
     # D1: large demand spread -> safety stock 1.65 x 10 x sqrt(7) = 43.7 > 30 on hand; a pending delivery
     # covers its own need, so it is not a receiver either
-    session.add(ForecastMetric(run_id=scenario.RUN, facility_id=d1.id, medicine_id=x.id, demand_class="SMOOTH",
-                               adi=1.0, cv2=0.1, model="TEST", mean_daily=1.0, sd_daily=10.0))
-    session.add(IncomingShipment(facility_id=d1.id, medicine_id=x.id, qty=300, source="REPLENISHMENT",
-                                 expected_date=scenario.SIM + timedelta(days=3), status="PENDING"))
-    session.add(StockoutRisk(run_id=scenario.RUN, facility_id=d2.id, medicine_id=x.id, on_hand=100, incoming_qty=0,
-                             daily_p50=1.0, days_of_cover=100.0, lead_time_days=7.0, p_stockout_7d=0.6,
-                             p_stockout_14d=0.7, p_stockout_30d=0.8, level="HIGH", sort_score=1.0))
+    session.add(
+        ForecastMetric(
+            run_id=scenario.RUN,
+            facility_id=d1.id,
+            medicine_id=x.id,
+            demand_class="SMOOTH",
+            adi=1.0,
+            cv2=0.1,
+            model="TEST",
+            mean_daily=1.0,
+            sd_daily=10.0,
+        )
+    )
+    session.add(
+        IncomingShipment(
+            facility_id=d1.id,
+            medicine_id=x.id,
+            qty=300,
+            source="REPLENISHMENT",
+            expected_date=scenario.SIM + timedelta(days=3),
+            status="PENDING",
+        )
+    )
+    session.add(
+        StockoutRisk(
+            run_id=scenario.RUN,
+            facility_id=d2.id,
+            medicine_id=x.id,
+            on_hand=100,
+            incoming_qty=0,
+            daily_p50=1.0,
+            days_of_cover=100.0,
+            lead_time_days=7.0,
+            p_stockout_7d=0.6,
+            p_stockout_14d=0.7,
+            p_stockout_30d=0.8,
+            level="HIGH",
+            sort_score=1.0,
+        )
+    )
     session.commit()
     return sc
 
 
 def _alts_for_receiver_a(session, sc):  # type: ignore[no-untyped-def]
     inv = {f.id: k for k, f in sc.fac.items()}
-    props = list(session.scalars(select(TransferProposal).where(
-        TransferProposal.medicine_id == sc.med["X"].id, TransferProposal.to_facility_id == sc.fac["A"].id)))
+    props = list(
+        session.scalars(
+            select(TransferProposal).where(
+                TransferProposal.medicine_id == sc.med["X"].id, TransferProposal.to_facility_id == sc.fac["A"].id
+            )
+        )
+    )
     assert props, "expected proposals to A for X"
     rows = list(session.scalars(select(ProposalAlternative).where(ProposalAlternative.proposal_id == props[0].id)))
     return props, {inv[r.facility_id]: r for r in rows}, inv
@@ -235,8 +360,13 @@ def test_default_keeps_the_five_nearest(db_session) -> None:  # type: ignore[no-
     sc = build_world(db_session)
     rd.run_step(sc.ctx(db_session))
     for p in db_session.scalars(select(TransferProposal)):
-        rows = list(db_session.scalars(select(ProposalAlternative).where(ProposalAlternative.proposal_id == p.id)
-                                       .order_by(ProposalAlternative.id)))
+        rows = list(
+            db_session.scalars(
+                select(ProposalAlternative)
+                .where(ProposalAlternative.proposal_id == p.id)
+                .order_by(ProposalAlternative.id)
+            )
+        )
         assert len(rows) <= rd.MAX_ALTERNATIVES
         kms = [r.distance_km for r in rows]
         assert kms == sorted(kms)
@@ -268,8 +398,11 @@ def test_api_alternatives_and_pharmacist_redaction(db_session, client) -> None: 
     assert [a["reason_key"] for a in red.json()] == [a["reason_key"] for a in lst]
     assert all(a["details"] == {} and a["batch_id"] is None for a in red.json())
     # a pharmacist of an unrelated facility cannot see it at all
-    other = next(q for q in db_session.scalars(select(TransferProposal))
-                 if sc.fac["B"].id not in (q.from_facility_id, q.to_facility_id))
+    other = next(
+        q
+        for q in db_session.scalars(select(TransferProposal))
+        if sc.fac["B"].id not in (q.from_facility_id, q.to_facility_id)
+    )
     ph_b = login(client, "pharmacist.b@medrelay.demo")
     assert client.get(f"/api/v1/proposals/{other.id}/alternatives", headers=ph_b).status_code == 404
     assert client.get(f"/api/v1/proposals/{other.id}/alternatives").status_code == 401

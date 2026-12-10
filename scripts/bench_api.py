@@ -56,8 +56,13 @@ def _pct(xs: list[float], q: float) -> float:
 
 
 def _stats(ms: list[float]) -> dict[str, float | int]:
-    return {"n": len(ms), "p50_ms": round(statistics.median(ms), 1), "p95_ms": round(_pct(ms, 95), 1),
-            "max_ms": round(max(ms), 1), "mean_ms": round(statistics.fmean(ms), 1)}
+    return {
+        "n": len(ms),
+        "p50_ms": round(statistics.median(ms), 1),
+        "p95_ms": round(_pct(ms, 95), 1),
+        "max_ms": round(max(ms), 1),
+        "mean_ms": round(statistics.fmean(ms), 1),
+    }
 
 
 # One flat CLI flow (parse, seed, time each endpoint, report): splitting it would only thread `args` around.
@@ -75,8 +80,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
     ap.add_argument("--seed", default="", help="reuse this seed DB (copied, never modified) instead of building one")
     ap.add_argument("--dump", default="", help="folder: save each read endpoint's response body (behaviour diffs)")
     ap.add_argument("--count", action="store_true", help="also count SQL statements and JSON decodes per read")
-    ap.add_argument("--digest-only", action="store_true",
-                    help="print normalised SHA-256 digests of the seed's engine outputs, then exit (no timings)")
+    ap.add_argument(
+        "--digest-only",
+        action="store_true",
+        help="print normalised SHA-256 digests of the seed's engine outputs, then exit (no timings)",
+    )
     args = ap.parse_args(argv)
 
     backend = Path(args.backend).resolve()
@@ -111,8 +119,12 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
 
     only = {x.strip() for x in args.only.split(",") if x.strip()}
     result: dict[str, Any] = {
-        "backend": str(backend), "python": sys.version.split()[0], "platform": platform.platform(),
-        "cpus": os.cpu_count(), "started": time.strftime("%Y-%m-%d %H:%M:%S"), "n": args.n,
+        "backend": str(backend),
+        "python": sys.version.split()[0],
+        "platform": platform.platform(),
+        "cpus": os.cpu_count(),
+        "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+        "n": args.n,
     }
 
     # ------------------------------------------------------------------ seed build + pipeline profile
@@ -122,8 +134,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
         result["seed"] = {"reused": str(Path(args.seed).resolve())}
     else:
         info = build_seed(seed_path, run_engines=True, log=lambda *a: None)
-        result["seed"] = {"wall_s": round(time.perf_counter() - t0, 2), "timings_s": info["timings"],
-                          "rows": {k: v for k, v in info["counts"].items() if v}}
+        result["seed"] = {
+            "wall_s": round(time.perf_counter() - t0, 2),
+            "timings_s": info["timings"],
+            "rows": {k: v for k, v in info["counts"].items() if v},
+        }
     shutil.copyfile(seed_path, work_path)
     if args.digest_only:
         result["engine_output_digest"] = engine_output_digest(seed_path)
@@ -149,8 +164,9 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
         fac = {f.scenario_label: f.id for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
         med = {m.scenario_label: m.id for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
         risk_id = s.scalars(select(StockoutRisk.id).order_by(StockoutRisk.sort_score.desc())).first()
-        prop_id = s.scalars(select(TransferProposal.id).where(TransferProposal.status == "PROPOSED")
-                            .order_by(TransferProposal.id)).first()
+        prop_id = s.scalars(
+            select(TransferProposal.id).where(TransferProposal.status == "PROPOSED").order_by(TransferProposal.id)
+        ).first()
     a, x = fac["A"], med["X"]
 
     def get(path: str, **params: Any) -> Callable[[], Any]:
@@ -203,8 +219,11 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
         if args.dump:
             Path(args.dump).mkdir(parents=True, exist_ok=True)
             (Path(args.dump) / f"{label.replace(' ', '_')}.json").write_bytes(r.content)
-        print(f"{label:22s} p50 {rows[label]['p50_ms']:8.1f} ms  p95 {rows[label]['p95_ms']:8.1f} ms  "
-              f"{size:>9,d} B  [{status}]", flush=True)
+        print(
+            f"{label:22s} p50 {rows[label]['p50_ms']:8.1f} ms  p95 {rows[label]['p95_ms']:8.1f} ms  "
+            f"{size:>9,d} B  [{status}]",
+            flush=True,
+        )
     result["reads"] = rows
     if args.count:
         from sqlalchemy import event
@@ -220,10 +239,16 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             for k in work:
                 work[k] = 0
             call()
-            counts[label] = {"sql_statements": work["sql"], "json_values_decoded": work["json"],
-                             "json_kb_decoded": round(work["json_bytes"] / 1024, 1)}
-            print(f"{label:22s} SQL {work['sql']:4d}  JSON values {work['json']:5d}  "
-                  f"({counts[label]['json_kb_decoded']:8.1f} KB)", flush=True)
+            counts[label] = {
+                "sql_statements": work["sql"],
+                "json_values_decoded": work["json"],
+                "json_kb_decoded": round(work["json_bytes"] / 1024, 1),
+            }
+            print(
+                f"{label:22s} SQL {work['sql']:4d}  JSON values {work['json']:5d}  "
+                f"({counts[label]['json_kb_decoded']:8.1f} KB)",
+                flush=True,
+            )
         event.remove(dbs.get_engine(), "before_cursor_execute", on_sql)
         result["work_per_request"] = counts
 
@@ -254,8 +279,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
                 for st in r.json().get("steps", []):
                     step_ms.setdefault(st["name"], []).append(st["ms"])
         writes[label] = {**_stats(ms), "status": status}
-        print(f"{label:22s} p50 {writes[label]['p50_ms']:8.1f} ms  max {writes[label]['max_ms']:8.1f} ms  [{status}]",
-              flush=True)
+        print(
+            f"{label:22s} p50 {writes[label]['p50_ms']:8.1f} ms  max {writes[label]['max_ms']:8.1f} ms  [{status}]",
+            flush=True,
+        )
     result["writes"] = writes
     result["recompute_steps_ms_median"] = {k: statistics.median(v) for k, v in step_ms.items()}
 
@@ -273,8 +300,10 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
             ms.append((time.perf_counter() - t) * 1000)
             status = r.status_code
         imp[label] = {**_stats(ms), "status": status, "bytes": len(r.content)}
-        print(f"{label:22s} p50 {imp[label]['p50_ms']:8.1f} ms  max {imp[label]['max_ms']:8.1f} ms  [{status}]",
-              flush=True)
+        print(
+            f"{label:22s} p50 {imp[label]['p50_ms']:8.1f} ms  max {imp[label]['max_ms']:8.1f} ms  [{status}]",
+            flush=True,
+        )
     if not only or "impact R=1 cached" in only:
         client.post(f"{api}/sim/impact", params={"days": 90, "replications": 1}, headers=hdr)
         ms = []
@@ -313,9 +342,23 @@ def main(argv: list[str] | None = None) -> int:  # noqa: C901
     return 0
 
 
-ENGINE_TABLES = ("engine_runs", "stockout_risk", "expiry_risk", "transfer_proposals", "proposal_alternatives",
-                 "purchase_suggestions", "surplus", "forecasts", "forecast_eval", "forecast_metrics", "signals",
-                 "alerts", "data_quality_issues", "explanations", "sim_state")
+ENGINE_TABLES = (
+    "engine_runs",
+    "stockout_risk",
+    "expiry_risk",
+    "transfer_proposals",
+    "proposal_alternatives",
+    "purchase_suggestions",
+    "surplus",
+    "forecasts",
+    "forecast_eval",
+    "forecast_metrics",
+    "signals",
+    "alerts",
+    "data_quality_issues",
+    "explanations",
+    "sim_state",
+)
 # Wall-clock values differ between any two builds: timestamps (*_at), durations and per-step / per-solve timings.
 _WALL_KEY = re.compile(r"(^|_)(ms|s|wall|seconds|elapsed|duration)$|_at$|^duration")
 
@@ -354,7 +397,9 @@ def engine_output_digest(db: Path) -> dict[str, tuple[int, str]]:
             info = list(con.execute(f"PRAGMA table_info({t})"))
             cols = [r[1] for r in info if not _WALL_KEY.search(r[1]) and r[1] != "facts_hash"]
             pk = [r[1] for r in sorted(info, key=lambda r: r[5]) if r[5] > 0] or ["rowid"]
-            rows = [[norm(v) for v in r] for r in con.execute(f"SELECT {', '.join(cols)} FROM {t} ORDER BY {', '.join(pk)}")]
+            rows = [
+                [norm(v) for v in r] for r in con.execute(f"SELECT {', '.join(cols)} FROM {t} ORDER BY {', '.join(pk)}")
+            ]
             out[t] = (len(rows), hashlib.sha256(json.dumps(rows, default=str).encode()).hexdigest()[:16])
         return out
     finally:

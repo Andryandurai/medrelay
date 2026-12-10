@@ -81,11 +81,25 @@ MIN_REPLICATIONS, MAX_REPLICATIONS = 1, 50
 SENSITIVITY_REPLICATIONS = 5  # replications per tornado variant (common random numbers with the main run)
 MAX_WORKERS = 4  # thread pool size cap for replications
 BOOTSTRAP_RESAMPLES = 2000
-KPI_KEYS: tuple[str, ...] = ("stockout_days", "unmet_units", "units_expired", "value_wasted_inr", "transfers",
-                             "transport_cost_inr", "service_level")
+KPI_KEYS: tuple[str, ...] = (
+    "stockout_days",
+    "unmet_units",
+    "units_expired",
+    "value_wasted_inr",
+    "transfers",
+    "transport_cost_inr",
+    "service_level",
+)
 # +1 = higher is better, -1 = lower is better, 0 = neither (transfers are a means, not an outcome)
-KPI_BETTER: dict[str, int] = {"stockout_days": -1, "unmet_units": -1, "units_expired": -1, "value_wasted_inr": -1,
-                              "transfers": 0, "transport_cost_inr": -1, "service_level": 1}
+KPI_BETTER: dict[str, int] = {
+    "stockout_days": -1,
+    "unmet_units": -1,
+    "units_expired": -1,
+    "value_wasted_inr": -1,
+    "transfers": 0,
+    "transport_cost_inr": -1,
+    "service_level": 1,
+}
 NOTES = (
     "Counterfactual replay from the current simulated state; nothing is written to the database.",
     "All three policies face the same simulated demand (same seed); scenarios and outbreaks are ignored.",
@@ -259,8 +273,10 @@ def _load_base(session: Session, days: int) -> _Base:
     recent_hist = np.zeros((n_s, RECENT_DAYS), dtype=float)
     since = start - timedelta(days=RECENT_DAYS)
     for fid, mid, d, q in session.execute(
-            select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, ConsumptionDaily.date,
-                   ConsumptionDaily.demand).where(ConsumptionDaily.date >= since, ConsumptionDaily.date < start)):
+        select(
+            ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, ConsumptionDaily.date, ConsumptionDaily.demand
+        ).where(ConsumptionDaily.date >= since, ConsumptionDaily.date < start)
+    ):
         ix = idx.get((int(fid), int(mid)))
         if ix is not None:
             recent_hist[ix, (d - since).days] = float(q or 0)
@@ -268,10 +284,16 @@ def _load_base(session: Session, days: int) -> _Base:
     hist_sd = np.zeros(n_s, dtype=float)
     year_ago = start - timedelta(days=history.HISTORY_DAYS)
     for fid, mid, n, s1, s2 in session.execute(
-            select(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id, func.count(),
-                   func.sum(ConsumptionDaily.demand), func.sum(ConsumptionDaily.demand * ConsumptionDaily.demand))
-            .where(ConsumptionDaily.date >= year_ago, ConsumptionDaily.date < start)
-            .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)):
+        select(
+            ConsumptionDaily.facility_id,
+            ConsumptionDaily.medicine_id,
+            func.count(),
+            func.sum(ConsumptionDaily.demand),
+            func.sum(ConsumptionDaily.demand * ConsumptionDaily.demand),
+        )
+        .where(ConsumptionDaily.date >= year_ago, ConsumptionDaily.date < start)
+        .group_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)
+    ):
         ix = idx.get((int(fid), int(mid)))
         if ix is None or not n:
             continue
@@ -281,14 +303,16 @@ def _load_base(session: Session, days: int) -> _Base:
 
     lots: dict[tuple[int, int], list[tuple[int, int, int]]] = defaultdict(list)
     max_bid = 0
-    for b in session.scalars(select(Batch).where(Batch.qty_on_hand > 0, Batch.expiry_date > start)
-                             .order_by(Batch.expiry_date, Batch.id)):
+    for b in session.scalars(
+        select(Batch).where(Batch.qty_on_hand > 0, Batch.expiry_date > start).order_by(Batch.expiry_date, Batch.id)
+    ):
         lots[(b.facility_id, b.medicine_id)].append((int(b.id), (b.expiry_date - start).days, int(b.qty_on_hand)))
         max_bid = max(max_bid, int(b.id))
 
     ships: list[tuple[int, int, int, int, int | None]] = []
-    for s in session.scalars(select(IncomingShipment).where(IncomingShipment.status == "PENDING")
-                             .order_by(IncomingShipment.id)):
+    for s in session.scalars(
+        select(IncomingShipment).where(IncomingShipment.status == "PENDING").order_by(IncomingShipment.id)
+    ):
         t = max(0, (s.expected_date - start).days)
         if s.source == "REPLENISHMENT" and wh is not None and s.facility_id != wh.id:
             exp = None  # taken FEFO from the warehouse on arrival (like the time machine)
@@ -298,8 +322,9 @@ def _load_base(session: Session, days: int) -> _Base:
 
     wh_lead: dict[int, int] = {}
     for lt in session.scalars(select(LeadTime).order_by(LeadTime.id)):
-        wh_lead.setdefault(int(lt.medicine_id),
-                           max(1, int(round(float(lt.mean_lead_days) + float(lt.delay_days or 0.0)))))
+        wh_lead.setdefault(
+            int(lt.medicine_id), max(1, int(round(float(lt.mean_lead_days) + float(lt.delay_days or 0.0))))
+        )
 
     routes = rd.load_routes(session)
     for fa in network:
@@ -309,19 +334,42 @@ def _load_base(session: Session, days: int) -> _Base:
 
     seasons = tuple(None if p.s0_rate is not None or p.season == "flat" else p.season for p in profiles)
     base = _Base(
-        start=start, days=days, seed=int(st.seed), params=params, wh_id=wh.id if wh is not None else None,
-        network=network, facs=facs, meds=meds, med_infos={mid: rd.med_info(m, params) for mid, m in meds.items()},
-        keys=keys, seasons=seasons, demand=np.zeros((n_s, days), dtype=np.int64), recent=recent_hist,
-        hist_mean=hist_mean, hist_sd=hist_sd, lots=dict(lots), shipments=tuple(ships), wh_lead=wh_lead,
-        routes=routes, anchor_offset=(start - history_anchor()).days, max_bid=max_bid,
-        hist_recent=recent_hist, mus=mus, ks=ks, s0=s0,
+        start=start,
+        days=days,
+        seed=int(st.seed),
+        params=params,
+        wh_id=wh.id if wh is not None else None,
+        network=network,
+        facs=facs,
+        meds=meds,
+        med_infos={mid: rd.med_info(m, params) for mid, m in meds.items()},
+        keys=keys,
+        seasons=seasons,
+        demand=np.zeros((n_s, days), dtype=np.int64),
+        recent=recent_hist,
+        hist_mean=hist_mean,
+        hist_sd=hist_sd,
+        lots=dict(lots),
+        shipments=tuple(ships),
+        wh_lead=wh_lead,
+        routes=routes,
+        anchor_offset=(start - history_anchor()).days,
+        max_bid=max_bid,
+        hist_recent=recent_hist,
+        mus=mus,
+        ks=ks,
+        s0=s0,
     )
     return _with_demand(base, _demand_paths(base, 0))
 
 
 def _new_world(base: _Base) -> _World:
-    w = _World(lots={k: [_Lot(bid, exp, q) for bid, exp, q in v] for k, v in base.lots.items()},
-               arrivals=defaultdict(list), pending=defaultdict(list), next_bid=base.max_bid)
+    w = _World(
+        lots={k: [_Lot(bid, exp, q) for bid, exp, q in v] for k, v in base.lots.items()},
+        arrivals=defaultdict(list),
+        pending=defaultdict(list),
+        next_bid=base.max_bid,
+    )
     for t, fid, mid, qty, exp in base.shipments:
         w.schedule(t, _Arrival(fid, mid, qty, exp))
     return w
@@ -390,7 +438,7 @@ def _warehouse_review(base: _Base, w: _World, t: int) -> None:
     """Common for every policy: the time machine's weekly supplier rule on the network's recent demand."""
     if base.wh_id is None or (base.anchor_offset + t) % history.WAREHOUSE_REVIEW_DAYS != 0:
         return
-    window = base.recent[:, t + 1:t + 1 + RECENT_DAYS]
+    window = base.recent[:, t + 1 : t + 1 + RECENT_DAYS]
     net: dict[int, float] = defaultdict(float)
     for i, (_fid, mid) in enumerate(base.keys):
         net[mid] += float(window[i].mean()) if window.shape[1] else 0.0
@@ -429,9 +477,18 @@ def _reactive(base: _Base, w: _World, t: int) -> None:
 def _maxmin_order(base: _Base, w: _World, t: int, key: tuple[int, int], mean: float, sd: float) -> None:
     p = base.params
     lead = float(p.facility_lead_time_days)
-    pol = maxmin_policy(mean_daily=mean, sd_daily=sd, lead_days=lead, review_days=float(p.review_period_days),
-                        z=float(p.z), on_hand=w.on_hand(key, t + 1), incoming=w.incoming(key, t + math.ceil(lead)),
-                        committed_out=0, transfer_in=0, pack_size=int(base.meds[key[1]].pack_size or 1))
+    pol = maxmin_policy(
+        mean_daily=mean,
+        sd_daily=sd,
+        lead_days=lead,
+        review_days=float(p.review_period_days),
+        z=float(p.z),
+        on_hand=w.on_hand(key, t + 1),
+        incoming=w.incoming(key, t + math.ceil(lead)),
+        committed_out=0,
+        transfer_in=0,
+        pack_size=int(base.meds[key[1]].pack_size or 1),
+    )
     _order_from_warehouse(base, w, t, key, pol.qty)
 
 
@@ -445,7 +502,7 @@ def _static_maxmin(base: _Base, w: _World, t: int) -> None:
 
 def _forecast(base: _Base, t: int) -> tuple[np.ndarray, np.ndarray]:
     """Recent 28-day mean x seasonal ratio (next review cycle + lead time vs the last 28 days)."""
-    window = base.recent[:, t + 1:t + 1 + RECENT_DAYS]
+    window = base.recent[:, t + 1 : t + 1 + RECENT_DAYS]
     mean = window.mean(axis=1)
     sd = window.std(axis=1)
     today = base.start + timedelta(days=t + 1)
@@ -476,6 +533,7 @@ def _risk_level(cover_days: float, lead: float) -> str:
 @dataclass(frozen=True)
 class _Cycle:
     """One MedRelay redistribution cycle: replay inputs and state, the day index, params, lead time and horizon."""
+
     base: _Base
     w: _World
     t: int
@@ -510,8 +568,9 @@ def _spread_excess(lots: list[_Lot], share: dict[int, int], excess: int) -> None
             excess -= take
 
 
-def _receivers_for(c: _Cycle, mid: int, stats: dict[int, tuple[float, float, int, str]],
-                   donors: dict[int, rd.DonorInfo]) -> list[rd.ReceiverInfo]:
+def _receivers_for(
+    c: _Cycle, mid: int, stats: dict[int, tuple[float, float, int, str]], donors: dict[int, rd.DonorInfo]
+) -> list[rd.ReceiverInfo]:
     """Facilities that are not donors and need the medicine within the horizon, in facility id order."""
     receivers: list[rd.ReceiverInfo] = []
     for fid, (mu, sig, oh, level) in sorted(stats.items()):
@@ -525,8 +584,13 @@ def _receivers_for(c: _Cycle, mid: int, stats: dict[int, tuple[float, float, int
     return receivers
 
 
-def _move_allocations(c: _Cycle, mid: int, res: rd.SolveResult, med_routes: dict[tuple[int, int], rd.RouteInfo],
-                      trips: set[tuple[int, int]]) -> dict[tuple[int, int], int]:
+def _move_allocations(
+    c: _Cycle,
+    mid: int,
+    res: rd.SolveResult,
+    med_routes: dict[tuple[int, int], rd.RouteInfo],
+    trips: set[tuple[int, int]],
+) -> dict[tuple[int, int], int]:
     """Take the allocated units out of the donor lots, schedule their arrival and record the trips. Returns the
     units moved per (donor, receiver)."""
     moved: dict[tuple[int, int], int] = defaultdict(int)
@@ -590,10 +654,18 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
             share = dict(shares)
             at_risk = dict(near)
             _spread_excess(lots, share, excess)
-            dbs = [rd.DonorBatch(lot.bid, fid, share[lot.bid], lot.exp - (t + 1),
-                                 units_at_risk=min(at_risk.get(lot.bid, 0), share[lot.bid]),
-                                 reason="NEAR_EXPIRY" if at_risk.get(lot.bid) else "EXCESS")
-                   for lot in lots if share.get(lot.bid, 0) > 0]
+            dbs = [
+                rd.DonorBatch(
+                    lot.bid,
+                    fid,
+                    share[lot.bid],
+                    lot.exp - (t + 1),
+                    units_at_risk=min(at_risk.get(lot.bid, 0), share[lot.bid]),
+                    reason="NEAR_EXPIRY" if at_risk.get(lot.bid) else "EXCESS",
+                )
+                for lot in lots
+                if share.get(lot.bid, 0) > 0
+            ]
             donor = rd.DonorInfo(fid, oh, ss, 0)
             if dbs and donor.capacity > 0:
                 donors[fid] = donor
@@ -603,11 +675,16 @@ def _medrelay(base: _Base, w: _World, t: int) -> None:
         receivers = _receivers_for(cyc, mid, stats, donors)
         if not receivers:
             continue
-        med_routes = {(d, r.facility_id): base.routes[(d, r.facility_id)] for d in donors for r in receivers
-                      if (d, r.facility_id) in base.routes}
+        med_routes = {
+            (d, r.facility_id): base.routes[(d, r.facility_id)]
+            for d in donors
+            for r in receivers
+            if (d, r.facility_id) in base.routes
+        }
         seed = int(rng_for("impact-optimise", base.seed, t, mid).integers(0, 2**31 - 2))
-        res = rd.solve_medicine(mi, donor_batches, donors.values(), receivers, med_routes, solve_params,
-                                method=SOLVER_METHOD, seed=seed)
+        res = rd.solve_medicine(
+            mi, donor_batches, donors.values(), receivers, med_routes, solve_params, method=SOLVER_METHOD, seed=seed
+        )
         w.kpi[f"solver_{res.solver}"] += 1
         moved = _move_allocations(cyc, mid, res, med_routes, trips)
         for key in {(d, mid) for d in donors}:
@@ -635,8 +712,12 @@ def _medrelay_no_transfers(base: _Base, w: _World, t: int) -> None:
 
 
 ABLATION_KEY = "MEDRELAY_NO_TRANSFERS"
-_POLICY_FN = {"REACTIVE": _reactive, "STATIC_MAXMIN": _static_maxmin, "MEDRELAY": _medrelay,
-              ABLATION_KEY: _medrelay_no_transfers}
+_POLICY_FN = {
+    "REACTIVE": _reactive,
+    "STATIC_MAXMIN": _static_maxmin,
+    "MEDRELAY": _medrelay,
+    ABLATION_KEY: _medrelay_no_transfers,
+}
 ATTRIBUTION_KPIS = ("stockout_days", "unmet_units", "units_expired", "value_wasted_inr")
 
 
@@ -645,10 +726,13 @@ def _attribution(values: dict[str, dict[str, list[float]]], abl: dict[str, list[
     and transfers (MedRelay without transfers -> MedRelay), on the same replications."""
     out: dict[str, Any] = {
         "method": "ablation on the same demand replications: STATIC_MAXMIN -> +forecasting (MedRelay's weekly "
-                  "forecast + max-min, no transfers) -> +transfers (full MedRelay); effects are paired "
-                  "differences (negative = fewer / less); shares are of the total mean change",
-        "ablation_policy": {"key": ABLATION_KEY, "name": "MedRelay without transfers (forecast + max-min only)",
-                            "uncertainty": {k: summarize(abl[k]) for k in KPI_KEYS}},
+        "forecast + max-min, no transfers) -> +transfers (full MedRelay); effects are paired "
+        "differences (negative = fewer / less); shares are of the total mean change",
+        "ablation_policy": {
+            "key": ABLATION_KEY,
+            "name": "MedRelay without transfers (forecast + max-min only)",
+            "uncertainty": {k: summarize(abl[k]) for k in KPI_KEYS},
+        },
     }
     for k in ATTRIBUTION_KPIS:
         st, nt, mr = values["STATIC_MAXMIN"][k], abl[k], values["MEDRELAY"][k]
@@ -656,9 +740,13 @@ def _attribution(values: dict[str, dict[str, list[float]]], abl: dict[str, list[
         fc = paired_diff(nt, st, KPI_BETTER[k])
         tr = paired_diff(mr, nt, KPI_BETTER[k])
         tot = float(np.mean(mr) - np.mean(st))
-        out[k] = {"total": total, "forecasting": fc, "transfers": tr,
-                  "share_forecasting": _r4((float(np.mean(nt)) - float(np.mean(st))) / tot) if tot else None,
-                  "share_transfers": _r4((float(np.mean(mr)) - float(np.mean(nt))) / tot) if tot else None}
+        out[k] = {
+            "total": total,
+            "forecasting": fc,
+            "transfers": tr,
+            "share_forecasting": _r4((float(np.mean(nt)) - float(np.mean(st))) / tot) if tot else None,
+            "share_transfers": _r4((float(np.mean(mr)) - float(np.mean(nt))) / tot) if tot else None,
+        }
     return out
 
 
@@ -672,9 +760,13 @@ def _run_policy(base: _Base, key: str, *, with_series: bool = True) -> dict[str,
         fn(base, w, t)
         _warehouse_review(base, w, t)
         if with_series:
-            w.series.append({"date": (base.start + timedelta(days=t)).isoformat(),
-                             "stockout_series_count": int(stockouts),
-                             "stock_value_inr": round(_stock_value(base, w, t), 2)})
+            w.series.append(
+                {
+                    "date": (base.start + timedelta(days=t)).isoformat(),
+                    "stockout_series_count": int(stockouts),
+                    "stock_value_inr": round(_stock_value(base, w, t), 2),
+                }
+            )
     k = w.kpi
     dem = float(k["demand_units"])
     return {
@@ -685,9 +777,12 @@ def _run_policy(base: _Base, key: str, *, with_series: bool = True) -> dict[str,
         "transfers": int(k["transfers"]),
         "transport_cost_inr": round(float(k["transport_cost_inr"]), 2),
         "service_level": round(1.0 - float(k["unmet_units"]) / dem, 4) if dem > 0 else 1.0,
-        "_extra": {"demand_units": int(dem), "units_transferred": int(k["units_transferred"]),
-                   "trips": int(k["trips"]),
-                   "solvers": {s[len("solver_"):]: int(v) for s, v in sorted(k.items()) if s.startswith("solver_")}},
+        "_extra": {
+            "demand_units": int(dem),
+            "units_transferred": int(k["units_transferred"]),
+            "trips": int(k["trips"]),
+            "solvers": {s[len("solver_") :]: int(v) for s, v in sorted(k.items()) if s.startswith("solver_")},
+        },
         "_series": w.series,
     }
 
@@ -744,9 +839,17 @@ def summarize(values: list[float] | np.ndarray) -> dict[str, float | None]:
     if n > 1:
         half = float(stats.t.ppf(0.975, n - 1)) * float(a.std(ddof=1)) / math.sqrt(n)
         lo, hi = _r4(a.mean() - half), _r4(a.mean() + half)
-    return {"mean": _r4(a.mean()), "std": _r4(a.std(ddof=1)) if n > 1 else 0.0, "p05": _r4(_q(a, 5)),
-            "p50": _r4(_q(a, 50)), "p95": _r4(_q(a, 95)), "min": _r4(a.min()), "max": _r4(a.max()),
-            "mean_ci95_low": lo, "mean_ci95_high": hi}
+    return {
+        "mean": _r4(a.mean()),
+        "std": _r4(a.std(ddof=1)) if n > 1 else 0.0,
+        "p05": _r4(_q(a, 5)),
+        "p50": _r4(_q(a, 50)),
+        "p95": _r4(_q(a, 95)),
+        "min": _r4(a.min()),
+        "max": _r4(a.max()),
+        "mean_ci95_low": lo,
+        "mean_ci95_high": hi,
+    }
 
 
 def paired_diff(treat: list[float] | np.ndarray, ref: list[float] | np.ndarray, better: int) -> dict[str, Any]:
@@ -761,12 +864,19 @@ def paired_diff(treat: list[float] | np.ndarray, ref: list[float] | np.ndarray, 
     a, b = np.asarray(treat, dtype=float), np.asarray(ref, dtype=float)
     d = a - b
     n = int(d.size)
-    out: dict[str, Any] = {"diff_mean": _r4(d.mean()) if n else None,
-                           "diff_std": _r4(d.std(ddof=1)) if n > 1 else 0.0,
-                           "ci95_low": None, "ci95_high": None,
-                           "p05": _r4(_q(d, 5)), "p95": _r4(_q(d, 95)),
-                           "win_share": None, "tie_share": None, "loss_share": None, "sign_test_p": None,
-                           "crn_variance_reduction": None}
+    out: dict[str, Any] = {
+        "diff_mean": _r4(d.mean()) if n else None,
+        "diff_std": _r4(d.std(ddof=1)) if n > 1 else 0.0,
+        "ci95_low": None,
+        "ci95_high": None,
+        "p05": _r4(_q(d, 5)),
+        "p95": _r4(_q(d, 95)),
+        "win_share": None,
+        "tie_share": None,
+        "loss_share": None,
+        "sign_test_p": None,
+        "crn_variance_reduction": None,
+    }
     if n > 1:
         half = float(stats.t.ppf(0.975, n - 1)) * float(d.std(ddof=1)) / math.sqrt(n)
         out["ci95_low"], out["ci95_high"] = _r4(d.mean() - half), _r4(d.mean() + half)
@@ -797,8 +907,9 @@ def _ratio_ci(num: np.ndarray, den: np.ndarray, rng: np.random.Generator) -> tup
     return _r4(float(np.percentile(ratio, 2.5))), _r4(float(np.percentile(ratio, 97.5)))
 
 
-def cost_effectiveness(mr: dict[str, list[float]], ref: dict[str, list[float]], rng: np.random.Generator
-                       ) -> dict[str, Any]:
+def cost_effectiveness(
+    mr: dict[str, list[float]], ref: dict[str, list[float]], rng: np.random.Generator
+) -> dict[str, Any]:
     """MedRelay vs one baseline: incremental transport INR per stockout day / unit avoided (ratio of means,
     i.e. an incremental cost-effectiveness ratio) with bootstrap CIs, and the expiry waste INR avoided."""
     so = np.asarray(ref["stockout_days"], float) - np.asarray(mr["stockout_days"], float)
@@ -822,7 +933,7 @@ def cost_effectiveness(mr: dict[str, list[float]], ref: dict[str, list[float]], 
         "net_inr_per_stockout_day_avoided": ratio(net, so),
         "inr_per_unmet_unit_avoided": ratio(cost, un),
         "method": "ratio of replication means (ICER); 95% percentile bootstrap over replications "
-                  f"({BOOTSTRAP_RESAMPLES} resamples, pairs kept); net cost = transport - waste avoided",
+        f"({BOOTSTRAP_RESAMPLES} resamples, pairs kept); net cost = transport - waste avoided",
     }
 
 
@@ -858,12 +969,25 @@ def _variants(base: _Base) -> list[_Variant]:
         return replace(b, params=replace(b.params, max_transfer_km=v))
 
     return [
-        _Variant("facility_lead_time_days", "Facility lead time", "days", lt,
-                 (("low", round(lt * 0.5, 4)), ("high", round(lt * 1.5, 4))), lead),
-        _Variant("demand_multiplier", "Demand level (unforeseen shift vs history)", "x", 1.0,
-                 (("low", 0.8), ("high", 1.2)), dem),
-        _Variant("service_level", "Target service level (safety-stock z)", "", sl,
-                 (("low", 0.90), ("high", 0.99)), svc),
+        _Variant(
+            "facility_lead_time_days",
+            "Facility lead time",
+            "days",
+            lt,
+            (("low", round(lt * 0.5, 4)), ("high", round(lt * 1.5, 4))),
+            lead,
+        ),
+        _Variant(
+            "demand_multiplier",
+            "Demand level (unforeseen shift vs history)",
+            "x",
+            1.0,
+            (("low", 0.8), ("high", 1.2)),
+            dem,
+        ),
+        _Variant(
+            "service_level", "Target service level (safety-stock z)", "", sl, (("low", 0.90), ("high", 0.99)), svc
+        ),
         _Variant("max_transfer_km", "Max transfer distance", "km", km, (("low", 30.0), ("high", 90.0)), dist),
     ]
 
@@ -909,7 +1033,8 @@ def _sensitivity(reps: list[_Base], base_vals: dict[str, dict[str, list[float]]]
             gap = re_ - mr
             sides[side] = {
                 "value": value,
-                "medrelay_stockout_days": _r4(mr.mean()), "reactive_stockout_days": _r4(re_.mean()),
+                "medrelay_stockout_days": _r4(mr.mean()),
+                "reactive_stockout_days": _r4(re_.mean()),
                 "gap_stockout_days": _r4(gap.mean()),
                 "delta_medrelay_stockout_days": _r4((mr - mr0).mean()),
                 "delta_gap_stockout_days": _r4((gap - gap0).mean()),
@@ -917,32 +1042,49 @@ def _sensitivity(reps: list[_Base], base_vals: dict[str, dict[str, list[float]]]
                 "medrelay_transport_cost_inr": _r4(float(np.mean(cost[(vi, side)]))),
             }
         lo, hi = sides["low"], sides["high"]
-        rows.append({
-            "parameter": v.parameter, "label": v.label, "unit": v.unit, "baseline_value": v.baseline,
-            "low": lo, "high": hi,
-            "swing_medrelay_stockout_days": _r4(abs(hi["medrelay_stockout_days"] - lo["medrelay_stockout_days"])),
-            "swing_gap_stockout_days": _r4(abs(hi["gap_stockout_days"] - lo["gap_stockout_days"])),
-        })
+        rows.append(
+            {
+                "parameter": v.parameter,
+                "label": v.label,
+                "unit": v.unit,
+                "baseline_value": v.baseline,
+                "low": lo,
+                "high": hi,
+                "swing_medrelay_stockout_days": _r4(abs(hi["medrelay_stockout_days"] - lo["medrelay_stockout_days"])),
+                "swing_gap_stockout_days": _r4(abs(hi["gap_stockout_days"] - lo["gap_stockout_days"])),
+            }
+        )
     rows.sort(key=lambda x: (-x["swing_medrelay_stockout_days"], x["parameter"]))
     return {
         "replications": n_rep,
         "method": "one parameter at a time; every variant replays replications 0.."
-                  f"{n_rep - 1} with the same demand paths as the baseline (common random numbers), "
-                  "so deltas are paired; ranked by the swing in MedRelay stockout days",
-        "baseline": {"medrelay_stockout_days": _r4(mr0.mean()), "reactive_stockout_days": _r4(re0.mean()),
-                     "gap_stockout_days": _r4(gap0.mean())},
+        f"{n_rep - 1} with the same demand paths as the baseline (common random numbers), "
+        "so deltas are paired; ranked by the swing in MedRelay stockout days",
+        "baseline": {
+            "medrelay_stockout_days": _r4(mr0.mean()),
+            "reactive_stockout_days": _r4(re0.mean()),
+            "gap_stockout_days": _r4(gap0.mean()),
+        },
         "rows": rows,
         "ranking_medrelay": [x["parameter"] for x in rows],
-        "ranking_gap": [x["parameter"] for x in sorted(rows, key=lambda x: (-x["swing_gap_stockout_days"],
-                                                                             x["parameter"]))],
+        "ranking_gap": [
+            x["parameter"] for x in sorted(rows, key=lambda x: (-x["swing_gap_stockout_days"], x["parameter"]))
+        ],
     }
 
 
 # ---------------------------------------------------------------- public API
 
 
-def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = True, replications: int = 1,
-             sensitivity: bool = False, timing: dict[str, Any] | None = None) -> dict[str, Any]:
+def simulate(
+    session: Session,
+    days: int = DEFAULT_DAYS,
+    *,
+    with_series: bool = True,
+    replications: int = 1,
+    sensitivity: bool = False,
+    timing: dict[str, Any] | None = None,
+) -> dict[str, Any]:
     """Run the three policies over `days` simulated days from the current state. Pure read of the DB.
 
     Replication 0 is the original single replay (top-level policies / kpis / series unchanged); with
@@ -961,14 +1103,15 @@ def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = 
     reps = [base] + [_with_demand(base, _demand_paths(base, r)) for r in range(1, n_rep)]
     keys = [k for k, _ in POLICIES]
     run_keys = [*keys, ABLATION_KEY]
-    jobs: list[Job] = [(reps[r], k, with_series and r == 0 and k != ABLATION_KEY)
-                       for r in range(n_rep) for k in run_keys]
+    jobs: list[Job] = [
+        (reps[r], k, with_series and r == 0 and k != ABLATION_KEY) for r in range(n_rep) for k in run_keys
+    ]
     results = _run_jobs(jobs)
-    by_rep = [results[r * len(run_keys):(r + 1) * len(run_keys)] for r in range(n_rep)]
+    by_rep = [results[r * len(run_keys) : (r + 1) * len(run_keys)] for r in range(n_rep)]
     t_main = time.perf_counter() - t0
 
     policies = []
-    for (key, name), r in zip(POLICIES, by_rep[0][:len(keys)], strict=True):
+    for (key, name), r in zip(POLICIES, by_rep[0][: len(keys)], strict=True):
         r = dict(r)
         extra, series = r.pop("_extra"), r.pop("_series")
         item: dict[str, Any] = {"key": key, "name": name, "kpis": r, "details": extra}
@@ -977,14 +1120,18 @@ def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = 
         policies.append(item)
 
     values: dict[str, dict[str, list[float]]] = {
-        key: {k: [by_rep[r][pi][k] for r in range(n_rep)] for k in KPI_KEYS} for pi, key in enumerate(keys)}
+        key: {k: [by_rep[r][pi][k] for r in range(n_rep)] for k in KPI_KEYS} for pi, key in enumerate(keys)
+    }
     uncertainty = {key: {k: summarize(values[key][k]) for k in KPI_KEYS} for key in keys}
-    paired = {f"MEDRELAY_vs_{ref}": {k: paired_diff(values["MEDRELAY"][k], values[ref][k], KPI_BETTER[k])
-                                     for k in KPI_KEYS}
-              for ref in ("REACTIVE", "STATIC_MAXMIN")}
+    paired = {
+        f"MEDRELAY_vs_{ref}": {k: paired_diff(values["MEDRELAY"][k], values[ref][k], KPI_BETTER[k]) for k in KPI_KEYS}
+        for ref in ("REACTIVE", "STATIC_MAXMIN")
+    }
     rng = rng_for("impact-bootstrap", base.seed, days, n_rep)
-    ce = {f"MEDRELAY_vs_{ref}": cost_effectiveness(values["MEDRELAY"], values[ref], rng)
-          for ref in ("REACTIVE", "STATIC_MAXMIN")}
+    ce = {
+        f"MEDRELAY_vs_{ref}": cost_effectiveness(values["MEDRELAY"], values[ref], rng)
+        for ref in ("REACTIVE", "STATIC_MAXMIN")
+    }
     abl = {k: [by_rep[r][len(keys)][k] for r in range(n_rep)] for k in KPI_KEYS}
     out: dict[str, Any] = {
         "days": days,
@@ -997,8 +1144,8 @@ def simulate(session: Session, days: int = DEFAULT_DAYS, *, with_series: bool = 
         "replications": {
             "count": n_rep,
             "method": "replication 0 = the single replay above; replication r >= 1 draws new demand paths from "
-                      "the same demand model with rng_for('impact', seed, date, 'rep', r); the three policies "
-                      "share each replication's demand (common random numbers -> paired comparisons)",
+            "the same demand model with rng_for('impact', seed, date, 'rep', r); the three policies "
+            "share each replication's demand (common random numbers -> paired comparisons)",
             "values": values,
         },
         "uncertainty": uncertainty,
@@ -1032,26 +1179,55 @@ def state_fingerprint(session: Session) -> tuple[Any, ...]:
     cached replay computed under the old settings was served after a settings change.
     """
     st = get_sim_state(session)
-    b = session.execute(select(func.count(), func.coalesce(func.sum(Batch.qty_on_hand), 0),
-                               func.coalesce(func.max(Batch.id), 0)).where(Batch.qty_on_hand > 0)).one()
-    s = session.execute(select(func.count(), func.coalesce(func.sum(IncomingShipment.qty), 0),
-                               func.coalesce(func.max(IncomingShipment.id), 0))
-                        .where(IncomingShipment.status == "PENDING")).one()
+    b = session.execute(
+        select(func.count(), func.coalesce(func.sum(Batch.qty_on_hand), 0), func.coalesce(func.max(Batch.id), 0)).where(
+            Batch.qty_on_hand > 0
+        )
+    ).one()
+    s = session.execute(
+        select(
+            func.count(),
+            func.coalesce(func.sum(IncomingShipment.qty), 0),
+            func.coalesce(func.max(IncomingShipment.id), 0),
+        ).where(IncomingShipment.status == "PENDING")
+    ).one()
     params = tuple(sorted(params_dict(load_params(session)).items()))
-    meds = tuple(tuple(r) for r in session.execute(
-        select(Medicine.id, Medicine.ved_class, Medicine.unit_cost_inr, Medicine.pack_size).order_by(Medicine.id)))
-    facs = tuple(tuple(r) for r in session.execute(
-        select(Facility.id, Facility.has_cold_chain, Facility.fridge_online).order_by(Facility.id)))
-    return (st.latest_run_id, st.current_sim_date.isoformat(), int(st.seed), tuple(int(x) for x in b),
-            tuple(int(x) for x in s), params, meds, facs)
+    meds = tuple(
+        tuple(r)
+        for r in session.execute(
+            select(Medicine.id, Medicine.ved_class, Medicine.unit_cost_inr, Medicine.pack_size).order_by(Medicine.id)
+        )
+    )
+    facs = tuple(
+        tuple(r)
+        for r in session.execute(
+            select(Facility.id, Facility.has_cold_chain, Facility.fridge_online).order_by(Facility.id)
+        )
+    )
+    return (
+        st.latest_run_id,
+        st.current_sim_date.isoformat(),
+        int(st.seed),
+        tuple(int(x) for x in b),
+        tuple(int(x) for x in s),
+        params,
+        meds,
+        facs,
+    )
 
 
-def cached_simulate(session: Session, days: int = DEFAULT_DAYS, replications: int = 1,
-                    sensitivity: bool = False) -> dict[str, Any]:
+def cached_simulate(
+    session: Session, days: int = DEFAULT_DAYS, replications: int = 1, sensitivity: bool = False
+) -> dict[str, Any]:
     """simulate() cached in-process by (latest run id, state fingerprint, days, replications, sensitivity)."""
     bind = session.get_bind()
-    key = (*state_fingerprint(session), int(days), int(replications), bool(sensitivity),
-           str(getattr(bind, "url", id(bind))))
+    key = (
+        *state_fingerprint(session),
+        int(days),
+        int(replications),
+        bool(sensitivity),
+        str(getattr(bind, "url", id(bind))),
+    )
     with _LOCK:
         hit = _CACHE.get(key)
         if hit is None:

@@ -100,8 +100,14 @@ PARAMS = EngineParams(opt_time_limit_s=2.0)
 @st.composite
 def instances(draw):  # type: ignore[no-untyped-def]
     cold = draw(st.booleans())
-    med = rd.MedInfo(id=1, ved_class=draw(st.sampled_from("VED")), cold_chain=cold,
-                     pack_size=draw(st.sampled_from([1, 10, 20])), min_remaining_shelf_days=15, unit_cost_inr=3.0)
+    med = rd.MedInfo(
+        id=1,
+        ved_class=draw(st.sampled_from("VED")),
+        cold_chain=cold,
+        pack_size=draw(st.sampled_from([1, 10, 20])),
+        min_remaining_shelf_days=15,
+        unit_cost_inr=3.0,
+    )
     n_fac = draw(st.integers(2, 4))
     fids = list(range(1, n_fac + 1))
     donor_ids = draw(st.lists(st.sampled_from(fids), min_size=1, max_size=n_fac - 1, unique=True))
@@ -113,24 +119,34 @@ def instances(draw):  # type: ignore[no-untyped-def]
         donors.append(rd.DonorInfo(fid, on_hand, ss, draw(st.integers(0, 20))))
         for _ in range(draw(st.integers(1, 2))):
             bid += 1
-            batches.append(rd.DonorBatch(bid, fid, draw(st.integers(0, 200)), draw(st.integers(1, 120)),
-                                         draw(st.integers(0, 80))))
+            batches.append(
+                rd.DonorBatch(bid, fid, draw(st.integers(0, 200)), draw(st.integers(1, 120)), draw(st.integers(0, 80)))
+            )
     receivers = []
     for fid in fids:
         if fid in donor_ids:
             continue
-        receivers.append(rd.ReceiverInfo(fid, draw(st.integers(0, 150)), draw(st.floats(0.0, 8.0)),
-                                         draw(st.booleans()), draw(st.booleans()),
-                                         draw(st.sampled_from(["CRITICAL", "HIGH", "MEDIUM", "LOW"]))))
+        receivers.append(
+            rd.ReceiverInfo(
+                fid,
+                draw(st.integers(0, 150)),
+                draw(st.floats(0.0, 8.0)),
+                draw(st.booleans()),
+                draw(st.booleans()),
+                draw(st.sampled_from(["CRITICAL", "HIGH", "MEDIUM", "LOW"])),
+            )
+        )
     routes = {}
     for a in fids:
         for b in fids:
             if a != b:
-                routes[(a, b)] = rd.RouteInfo(distance_km=draw(st.floats(1, 120)),
-                                              travel_minutes=draw(st.floats(10, 3000)),
-                                              cold_chain_ok=draw(st.booleans()),
-                                              cost_per_trip_inr=draw(st.floats(0, 800)),
-                                              available=draw(st.booleans()))
+                routes[(a, b)] = rd.RouteInfo(
+                    distance_km=draw(st.floats(1, 120)),
+                    travel_minutes=draw(st.floats(10, 3000)),
+                    cold_chain_ok=draw(st.booleans()),
+                    cost_per_trip_inr=draw(st.floats(0, 800)),
+                    available=draw(st.booleans()),
+                )
     return med, batches, donors, receivers, routes
 
 
@@ -149,8 +165,7 @@ def _assert_valid(med, batches, donors, receivers, routes, res) -> None:  # type
         per_donor[a.donor_id] = per_donor.get(a.donor_id, 0) + a.qty
         per_recv[a.receiver_id] = per_recv.get(a.receiver_id, 0) + a.qty
         # nothing that would expire before use (incl. minimum remaining shelf life on arrival)
-        assert a.qty <= rd.usable_units(r.daily_p50, b.days_to_expiry, route.transit_days,
-                                        med.min_remaining_shelf_days)
+        assert a.qty <= rd.usable_units(r.daily_p50, b.days_to_expiry, route.transit_days, med.min_remaining_shelf_days)
         assert b.days_to_expiry - route.transit_days >= med.min_remaining_shelf_days
         # cold chain only on cold-chain routes into working fridges, within the time limit
         if med.cold_chain:
@@ -161,9 +176,17 @@ def _assert_valid(med, batches, donors, receivers, routes, res) -> None:  # type
         avail = min(b.shareable, dmap[a.donor_id].capacity)
         assert a.qty >= rd.min_quantity(med, PARAMS, r.need, avail)
         # every check of the checklist passes for the allocation
-        checks = rd.build_checks(med=med, qty=a.qty, donor=dmap[a.donor_id], batch_qty=None,
-                                 days_to_expiry=b.days_to_expiry, receiver=r, route=route, params=PARAMS,
-                                 available=avail)
+        checks = rd.build_checks(
+            med=med,
+            qty=a.qty,
+            donor=dmap[a.donor_id],
+            batch_qty=None,
+            days_to_expiry=b.days_to_expiry,
+            receiver=r,
+            route=route,
+            params=PARAMS,
+            available=avail,
+        )
         failed = [c["key"] for c in checks if not c["passed"] and c["key"] != "donor_safety_stock"]
         assert not failed, failed
     for bid_, q in per_batch.items():

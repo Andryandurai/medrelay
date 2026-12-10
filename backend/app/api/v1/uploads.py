@@ -41,38 +41,54 @@ def template(kind: str, user: User = Depends(get_current_user), db: Session = De
         text = svc.template_csv(db, kind, facility_scope(user))
     except svc.UploadError as exc:
         raise http_error(exc) from exc
-    return Response(content=text, media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="medrelay_{kind}_template.csv"'})
+    return Response(
+        content=text,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="medrelay_{kind}_template.csv"'},
+    )
 
 
 @router.get("")
-def history(limit: int = Query(50, ge=1, le=500), kind: str | None = Query(None, pattern=KIND_PATTERN),
-            _user: User = Depends(_reader), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def history(
+    limit: int = Query(50, ge=1, le=500),
+    kind: str | None = Query(None, pattern=KIND_PATTERN),
+    _user: User = Depends(_reader),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
     """Recent uploads, newest first (perm upload:manage or audit:read)."""
     return svc.uploads_history(db, limit=limit, kind=kind)
 
 
 @router.get("/evaluation")
-def evaluation(per_rule: int = Query(20, ge=1, le=100), clean_rows: int = Query(200, ge=10, le=1000),
-               _user: User = Depends(_reader), db: Session = Depends(get_db)) -> dict[str, Any]:
+def evaluation(
+    per_rule: int = Query(20, ge=1, le=100),
+    clean_rows: int = Query(200, ge=10, le=1000),
+    _user: User = Depends(_reader),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
     """Error-injection evaluation of the validator on the current data (read-only, deterministic)."""
     return svc.evaluate_validator(db, per_rule=per_rule, clean_rows=clean_rows)
 
 
 @router.get("/{upload_id}")
-def detail(upload_id: IdPath, _user: User = Depends(_reader),
-           db: Session = Depends(get_db)) -> dict[str, Any]:
+def detail(upload_id: IdPath, _user: User = Depends(_reader), db: Session = Depends(get_db)) -> dict[str, Any]:
     """One upload with its full validation report (perm upload:manage or audit:read; 404 if unknown)."""
     ub = db.get(UploadBatch, upload_id)
     if ub is None:
         raise HTTPException(404, f"Unknown upload {upload_id}")
-    names = dict(db.execute(select(User.id, User.name).where(User.id == ub.uploaded_by)).all()) if ub.uploaded_by else {}
+    names = (
+        dict(db.execute(select(User.id, User.name).where(User.id == ub.uploaded_by)).all()) if ub.uploaded_by else {}
+    )
     return svc.upload_out(ub, names, full=True)
 
 
 @router.post("/{kind}")
-def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require_permission("upload:manage")),
-           db: Session = Depends(get_db)) -> dict[str, Any]:
+def upload(
+    kind: str,
+    file: UploadFile = File(...),
+    user: User = Depends(require_permission("upload:manage")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
     """Upload a CSV and get its dry-run validation report (perm upload:manage; 404 unknown kind, 413 too large)."""
     if kind not in svc.KINDS:
         raise HTTPException(404, f"Unknown upload kind '{kind}' (expected {', '.join(svc.KINDS)})")
@@ -86,8 +102,12 @@ def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require
 
 
 @router.post("/{upload_id}/apply")
-def apply(upload_id: IdPath, recompute: bool = False,
-          user: User = Depends(require_permission("upload:manage")), db: Session = Depends(get_db)) -> dict[str, Any]:
+def apply(
+    upload_id: IdPath,
+    recompute: bool = False,
+    user: User = Depends(require_permission("upload:manage")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
     """Apply a validated upload, optionally rerunning the engines (perm upload:manage; 404 or 409 on refusal)."""
     try:
         applied = svc.apply_upload(db, upload_id, user, facility_scope(user))
@@ -96,8 +116,7 @@ def apply(upload_id: IdPath, recompute: bool = False,
     ub = db.get(UploadBatch, upload_id)
     if ub is None:  # apply_upload already raised 404 for an unknown id; this only narrows the type
         raise HTTPException(404, f"Unknown upload {upload_id}")
-    out: dict[str, Any] = {"upload": svc.upload_out(ub, {user.id: user.name}),
-                           "applied": applied, "run": None}
+    out: dict[str, Any] = {"upload": svc.upload_out(ub, {user.id: user.name}), "applied": applied, "run": None}
     if recompute and has_permission(user, "engine:recompute"):
         from app.engines.pipeline import run_pipeline
 

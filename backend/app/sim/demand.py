@@ -77,6 +77,7 @@ def outbreak_applies(event_group: str, med_code: str, med_group: str) -> bool:
 @dataclass(frozen=True)
 class Outbreak:
     """A simulated outbreak: dates (inclusive), affected facilities, therapeutic group and demand multiplier."""
+
     start: date
     end: date  # inclusive
     facility_ids: frozenset[int]
@@ -87,6 +88,7 @@ class Outbreak:
 @dataclass(frozen=True)
 class SeriesProfile:
     """Demand profile of one simulated facility x medicine series: base rate (units/day), season, Scenario 0 rate."""
+
     facility_id: int
     medicine_id: int
     fac_code: str
@@ -124,11 +126,20 @@ def build_profiles(facilities: list[Any], medicines: list[Any]) -> list[SeriesPr
             s0 = None
             if ms.label and fs.label:
                 s0 = catalogue.S0_RATES[ms.label][fs.label]
-            out.append(SeriesProfile(
-                facility_id=f.id, medicine_id=m.id, fac_code=fs.code, med_code=ms.code, fac_type=fs.type,
-                group=ms.group, season=season_key(ms.code, ms.group),
-                base=ms.rates[TYPE_INDEX[fs.type]] * fs.size, s0_rate=s0, dispersion=DISPERSION[fs.type],
-            ))
+            out.append(
+                SeriesProfile(
+                    facility_id=f.id,
+                    medicine_id=m.id,
+                    fac_code=fs.code,
+                    med_code=ms.code,
+                    fac_type=fs.type,
+                    group=ms.group,
+                    season=season_key(ms.code, ms.group),
+                    base=ms.rates[TYPE_INDEX[fs.type]] * fs.size,
+                    s0_rate=s0,
+                    dispersion=DISPERSION[fs.type],
+                )
+            )
     return out
 
 
@@ -138,12 +149,18 @@ def expected_mean(p: SeriesProfile, d: date, outbreaks: list[Outbreak] | tuple[O
         return p.s0_rate
     mu = p.base * WEEKDAY[p.fac_type][d.weekday()] * seasonal_factor(p.season, d)
     for ob in outbreaks:
-        if ob.start <= d <= ob.end and p.facility_id in ob.facility_ids and outbreak_applies(ob.group, p.med_code, p.group):
+        if (
+            ob.start <= d <= ob.end
+            and p.facility_id in ob.facility_ids
+            and outbreak_applies(ob.group, p.med_code, p.group)
+        ):
             mu *= ob.multiplier
     return mu
 
 
-def expected_means(p: SeriesProfile, days: list[date], outbreaks: list[Outbreak] | tuple[Outbreak, ...] = ()) -> np.ndarray:
+def expected_means(
+    p: SeriesProfile, days: list[date], outbreaks: list[Outbreak] | tuple[Outbreak, ...] = ()
+) -> np.ndarray:
     """Expected daily demand of a series on each day (see expected_mean)."""
     return np.array([expected_mean(p, d, outbreaks) for d in days], dtype=float)
 
@@ -169,8 +186,12 @@ def sample_low_noise(rng: np.random.Generator, rate: float, n: int) -> np.ndarra
     return (vals + plus.astype(np.int64) - minus.astype(np.int64)).astype(np.int64)
 
 
-def sample_day(rng: np.random.Generator, profiles: list[SeriesProfile], d: date,
-               outbreaks: list[Outbreak] | tuple[Outbreak, ...] = ()) -> np.ndarray:
+def sample_day(
+    rng: np.random.Generator,
+    profiles: list[SeriesProfile],
+    d: date,
+    outbreaks: list[Outbreak] | tuple[Outbreak, ...] = (),
+) -> np.ndarray:
     """Demand for every profile on one day (time machine). Deterministic given the rng."""
     mus = np.array([expected_mean(p, d, outbreaks) for p in profiles], dtype=float)
     ks = np.array([p.dispersion for p in profiles], dtype=float)

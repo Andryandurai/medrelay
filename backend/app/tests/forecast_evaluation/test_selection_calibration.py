@@ -73,11 +73,11 @@ def test_no_leakage_changing_data_after_an_origin_keeps_that_fold() -> None:
     assert len(origins) == 4
     for k in (1, 3):
         Y2 = Y.copy()
-        Y2[:, origins[k]:] = Y2[:, origins[k]:] * 3.0 + 7.0  # rewrite everything from fold k's origin on
+        Y2[:, origins[k] :] = Y2[:, origins[k] :] * 3.0 + 7.0  # rewrite everything from fold k's origin on
         alt = fit_and_forecast(Y2, 30)
         for key in ("cand_lo", "cand_mid", "cand_hi"):
             # every candidate's forecasts and calibrated bands for folds <= k are unchanged
-            assert np.allclose(base.ev[key][:, :, :k + 1], alt.ev[key][:, :, :k + 1]), (key, k)
+            assert np.allclose(base.ev[key][:, :, : k + 1], alt.ev[key][:, :, : k + 1]), (key, k)
         assert not np.allclose(base.ev["actual"][:, k], alt.ev["actual"][:, k])  # the actuals did change
     # and the production forecast does react to the newest data
     Y3 = Y.copy()
@@ -117,8 +117,15 @@ def test_every_allowed_backtest_setting_works() -> None:
     rng = np.random.default_rng(8)
     Y = np.vstack([_weekly(rng, 3), _intermittent(rng, 3), np.zeros((1, 180))])
     keys = [(1, m) for m in range(Y.shape[0])]
-    hist = History(keys=keys, index={k: i for i, k in enumerate(keys)}, start=date(2026, 6, 12),
-                   end=date(2026, 12, 8), demand=Y, issued=Y, observed=Y > 0)
+    hist = History(
+        keys=keys,
+        index={k: i for i, k in enumerate(keys)},
+        start=date(2026, 6, 12),
+        end=date(2026, 12, 8),
+        demand=Y,
+        issued=Y,
+        observed=Y > 0,
+    )
     for folds, h in ((1, 7), (1, 28), (2, 7), (4, 14), (8, 7), (8, 28), (5, 11)):
         fit = fit_and_forecast(Y, 60, folds=folds, bt_h=h)
         F = len(fit.ev["fold_origins"])

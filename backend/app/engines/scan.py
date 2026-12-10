@@ -102,17 +102,19 @@ EULER_GAMMA = 0.5772156649015329
 @dataclass
 class Baseline:
     """Prospective expected counts (N x T) with overdispersion and validity masks, shared by the detectors."""
+
     expected: np.ndarray  # (N, T) B
     phi: np.ndarray  # (N, T) overdispersion
     valid: np.ndarray  # (N, T) bool: enough history for a prospective baseline
     observed: np.ndarray | None = None  # (N, T) bool: reported days (None = every day), as used for B
 
 
-def _pooled_trend(lr: np.ndarray, level: np.ndarray, pools: list[list[int]] | None, N: int,
-                  rep: np.ndarray | None) -> np.ndarray:
+def _pooled_trend(
+    lr: np.ndarray, level: np.ndarray, pools: list[list[int]] | None, N: int, rep: np.ndarray | None
+) -> np.ndarray:
     """Trend factor per row and day: exp of the pool's median log level ratio, clipped to [0.7, 1.5]."""
     trend = np.ones_like(level)
-    for rows in (pools if pools is not None else [list(range(N))]):
+    for rows in pools if pools is not None else [list(range(N))]:
         if rows:
             if rep is None:
                 g = np.median(lr[rows], axis=0) * (TREND_SPAN / LEVEL_DAYS)
@@ -124,9 +126,15 @@ def _pooled_trend(lr: np.ndarray, level: np.ndarray, pools: list[list[int]] | No
     return trend
 
 
-def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, phi_from: int = 0,
-             pools: list[list[int]] | None = None, with_phi: bool = True,
-             observed: np.ndarray | None = None) -> Baseline:
+def baseline(
+    X: np.ndarray,
+    start: date,
+    first_obs: np.ndarray | None = None,
+    phi_from: int = 0,
+    pools: list[list[int]] | None = None,
+    with_phi: bool = True,
+    observed: np.ndarray | None = None,
+) -> Baseline:
     """Prospective baseline for every row of X (N, T); see the module docstring. phi is estimated for
     columns >= phi_from only (earlier columns reuse the first estimate) to save time.
 
@@ -216,8 +224,9 @@ def baseline(X: np.ndarray, start: date, first_obs: np.ndarray | None = None, ph
 # ------------------------------------------------------------------ space-time scan
 
 
-def build_zones(fac_ids: list[int], coords: dict[int, tuple[float, float]], radius_km: float = RADIUS_KM
-                ) -> tuple[np.ndarray, list[tuple[int, float]]]:
+def build_zones(
+    fac_ids: list[int], coords: dict[int, tuple[float, float]], radius_km: float = RADIUS_KM
+) -> tuple[np.ndarray, list[tuple[int, float]]]:
     """Zone matrix (nz, F) and per zone (centre facility id, radius km). Circles centred on each
     facility, adding nearest neighbours while within radius_km; duplicate sets removed."""
     F = len(fac_ids)
@@ -258,8 +267,9 @@ def ebp_llr(C: np.ndarray, E: np.ndarray) -> np.ndarray:
     return np.where(C > E, C * np.log(Cp / Ep) - (C - E), 0.0)
 
 
-def scan_max(Xs: np.ndarray, Es: np.ndarray, Z: np.ndarray, windows: tuple[int, ...] = WINDOWS,
-             track: bool = False) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
+def scan_max(
+    Xs: np.ndarray, Es: np.ndarray, Z: np.ndarray, windows: tuple[int, ...] = WINDOWS, track: bool = False
+) -> tuple[np.ndarray, np.ndarray | None, np.ndarray | None]:
     """Max LLR over zones and windows for each day. Xs / Es: (..., F, T) scaled counts / expectations.
     Returns (lambda (..., T), argmax zone, argmax window) (argmax only when track)."""
     best: np.ndarray | None = None
@@ -290,13 +300,22 @@ def null_replicates(rng: np.random.Generator, B: np.ndarray, phi: np.ndarray, R:
     """R replicate count matrices under x ~ NegBin(mean B, var phi*B) (gamma-Poisson; Poisson when phi ~ 1)."""
     shape = np.where(phi > 1.01, B / np.maximum(phi - 1.0, 1e-9), 1.0)
     scale = np.where(phi > 1.01, phi - 1.0, 0.0)
-    lam = np.where(phi > 1.01, rng.gamma(np.broadcast_to(shape, (R, *B.shape)), np.broadcast_to(scale, (R, *B.shape))),
-                   np.broadcast_to(B, (R, *B.shape)))
+    lam = np.where(
+        phi > 1.01,
+        rng.gamma(np.broadcast_to(shape, (R, *B.shape)), np.broadcast_to(scale, (R, *B.shape))),
+        np.broadcast_to(B, (R, *B.shape)),
+    )
     return rng.poisson(np.maximum(lam, 0.0)).astype(float)
 
 
-def null_world(rng: np.random.Generator, X: np.ndarray, base: Baseline, R: int, start: date | None = None,
-               pools: list[list[int]] | None = None) -> tuple[np.ndarray, np.ndarray]:
+def null_world(
+    rng: np.random.Generator,
+    X: np.ndarray,
+    base: Baseline,
+    R: int,
+    start: date | None = None,
+    pools: list[list[int]] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """R null histories Y ~ NegBin(B, phi) AND their re-estimated baselines (same estimator as the
     data, including the same trend pools: rows of X, default all rows), so the null includes the
     baseline's own estimation error (auto-correlated over days).
@@ -318,7 +337,7 @@ def pooled_p_values(lam: np.ndarray, null_max: np.ndarray, days: int = POOL_DAYS
     trailing days [j - days, j] only; later days are never pooled (their null depends on data after j)."""
     out = np.ones(lam.shape)
     for j in range(lam.size):
-        pool = null_max[:, max(0, j - days): j + 1]
+        pool = null_max[:, max(0, j - days) : j + 1]
         out[j] = (1.0 + float((pool >= lam[j] - 1e-12).sum())) / (pool.size + 1.0)
     return out
 
@@ -337,6 +356,7 @@ def gumbel_p(lam: np.ndarray, null_max: np.ndarray) -> np.ndarray:
 @dataclass
 class ScanResult:
     """Daily space-time scan output: max log-likelihood ratio, p-values and the most likely cluster."""
+
     lam: np.ndarray  # (T,) observed max LLR (0 on non-evaluated days)
     p_mc: np.ndarray  # (T,)
     p_gumbel: np.ndarray  # (T,)
@@ -351,9 +371,17 @@ class ScanResult:
     p_pooled: np.ndarray = field(default_factory=lambda: np.ones(0))  # (T,) alarm p-value
 
 
-def space_time_scan(X: np.ndarray, base: Baseline, fac_ids: list[int], coords: dict[int, tuple[float, float]],
-                    rng: np.random.Generator, R: int = N_REPLICATIONS, radius_km: float = RADIUS_KM,
-                    t_from: int = 0, start: date | None = None) -> ScanResult:
+def space_time_scan(
+    X: np.ndarray,
+    base: Baseline,
+    fac_ids: list[int],
+    coords: dict[int, tuple[float, float]],
+    rng: np.random.Generator,
+    R: int = N_REPLICATIONS,
+    radius_km: float = RADIUS_KM,
+    t_from: int = 0,
+    start: date | None = None,
+) -> ScanResult:
     """Prospective scan of one group. X (F, T) counts of the group per facility (rows = fac_ids)."""
     F, T = X.shape
     Z, meta = build_zones(fac_ids, coords, radius_km)
@@ -361,8 +389,20 @@ def space_time_scan(X: np.ndarray, base: Baseline, fac_ids: list[int], coords: d
     evaluated[: max(t_from, 0)] = False
     zeros = np.zeros(T)
     if F == 0 or Z.shape[0] == 0 or not evaluated.any():
-        return ScanResult(zeros, np.ones(T), np.ones(T), np.zeros(T, int), np.zeros(T, int), zeros, zeros,
-                          evaluated, fac_ids, Z, meta, np.ones(T))
+        return ScanResult(
+            zeros,
+            np.ones(T),
+            np.ones(T),
+            np.zeros(T, int),
+            np.zeros(T, int),
+            zeros,
+            zeros,
+            evaluated,
+            fac_ids,
+            Z,
+            meta,
+            np.ones(T),
+        )
     t0 = int(np.flatnonzero(evaluated)[0])
     lo = max(0, t0 - max(WINDOWS))  # windows may reach back before t0
     Xv = np.where(base.valid, X, 0.0)[:, lo:]
@@ -406,19 +446,39 @@ def scan_signals(res: ScanResult, group: str, start: date, p_alarm: float) -> li
     for t_alarm in np.flatnonzero(res.evaluated & (res.p_pooled < p_alarm) & rr_ok):
         t = int(t_alarm)
         members = sorted(res.fac_ids[j] for j in np.flatnonzero(res.zones[res.zone[t]] > 0))
-        cur = next((s for s in reversed(out) if set(s["facility_ids"]) & set(members)
-                    and t - s["_last"] <= MERGE_GAP_DAYS), None)
+        cur = next(
+            (s for s in reversed(out) if set(s["facility_ids"]) & set(members) and t - s["_last"] <= MERGE_GAP_DAYS),
+            None,
+        )
         rr = res.observed[t] / res.expected[t] if res.expected[t] > 0 else None
-        peak = {"facility_ids": members, "llr": float(res.lam[t]), "p_value": float(res.p_pooled[t]),
-                "p_value_mc": float(res.p_mc[t]), "p_value_gumbel": float(res.p_gumbel[t]), "observed": float(res.observed[t]),
-                "expected": float(res.expected[t]), "relative_risk": rr, "window_days": int(res.window[t]),
-                "window_start": (start + timedelta(days=t - int(res.window[t]) + 1)).isoformat(),
-                "window_end": (start + timedelta(days=t)).isoformat(),
-                "centre_facility_id": res.zone_meta[res.zone[t]][0],
-                "radius_km": res.zone_meta[res.zone[t]][1]}
+        peak = {
+            "facility_ids": members,
+            "llr": float(res.lam[t]),
+            "p_value": float(res.p_pooled[t]),
+            "p_value_mc": float(res.p_mc[t]),
+            "p_value_gumbel": float(res.p_gumbel[t]),
+            "observed": float(res.observed[t]),
+            "expected": float(res.expected[t]),
+            "relative_risk": rr,
+            "window_days": int(res.window[t]),
+            "window_start": (start + timedelta(days=t - int(res.window[t]) + 1)).isoformat(),
+            "window_end": (start + timedelta(days=t)).isoformat(),
+            "centre_facility_id": res.zone_meta[res.zone[t]][0],
+            "radius_km": res.zone_meta[res.zone[t]][1],
+        }
         if cur is None:
-            out.append({"group": group, "date": start + timedelta(days=t), "_first": t, "_last": t,
-                        "alarm_days": 1, "facility_ids": members, "first": peak, "peak": peak})
+            out.append(
+                {
+                    "group": group,
+                    "date": start + timedelta(days=t),
+                    "_first": t,
+                    "_last": t,
+                    "alarm_days": 1,
+                    "facility_ids": members,
+                    "first": peak,
+                    "peak": peak,
+                }
+            )
         else:
             cur["_last"] = t
             cur["alarm_days"] += 1
@@ -430,8 +490,9 @@ def scan_signals(res: ScanResult, group: str, start: date, p_alarm: float) -> li
     return out
 
 
-def attribute_groups(signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray, keys: list[tuple[int, str]],
-                     start: date) -> list[dict[str, Any]]:
+def attribute_groups(
+    signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray, keys: list[tuple[int, str]], start: date
+) -> list[dict[str, Any]]:
     """Syndrome attribution: drop a group-g signal when the OTHER outbreak group is at least as
     elevated (observed / expected) at the same facilities over the same onset window, e.g. ORS
     (diarrhoea group) rising inside a fever outbreak. The kept signal lists co-elevated groups. Only
@@ -444,15 +505,19 @@ def attribute_groups(signals: list[dict[str, Any]], X: np.ndarray, B: np.ndarray
         a = max(0, t - WINDOWS[-1] + 1)
         facs = (s.get("first") or {}).get("facility_ids") or s["facility_ids"]
         own = [row[(f, s["group"])] for f in facs if (f, s["group"]) in row]
-        e_own = float(B[own, a:t + 1].sum()) if own else 0.0
-        rr_own = float(X[own, a:t + 1].sum()) / e_own if e_own > 0 else float(s.get("first", {}).get("relative_risk") or 0.0)
+        e_own = float(B[own, a : t + 1].sum()) if own else 0.0
+        rr_own = (
+            float(X[own, a : t + 1].sum()) / e_own
+            if e_own > 0
+            else float(s.get("first", {}).get("relative_risk") or 0.0)
+        )
         explained = None
         for other in {g for _f, g in keys} - {s["group"]}:
             rows = [row[(f, other)] for f in facs if (f, other) in row]
             if not rows:
                 continue
-            e = float(B[rows, a:t + 1].sum())
-            rr_other = float(X[rows, a:t + 1].sum()) / e if e > 0 else 0.0
+            e = float(B[rows, a : t + 1].sum())
+            rr_other = float(X[rows, a : t + 1].sum()) / e if e > 0 else 0.0
             if rr_other >= max(rr_own, MIN_RR):
                 explained = other
             elif rr_other >= MIN_RR:
@@ -514,9 +579,18 @@ def ewma_h(arl0: float, lam: float = EWMA_LAMBDA) -> float:
     return (lo + hi) / 2
 
 
-def calibrate_h(kind: str, X: np.ndarray, base: Baseline, rng: np.random.Generator, fa_per_30d: float,
-                reps: int = 6, lam: float = EWMA_LAMBDA, k: float = CUSUM_K, start: date | None = None,
-                pools: list[list[int]] | None = None) -> float:
+def calibrate_h(
+    kind: str,
+    X: np.ndarray,
+    base: Baseline,
+    rng: np.random.Generator,
+    fa_per_30d: float,
+    reps: int = 6,
+    lam: float = EWMA_LAMBDA,
+    k: float = CUSUM_K,
+    start: date | None = None,
+    pools: list[list[int]] | None = None,
+) -> float:
     """Smallest threshold h whose network-wide false-alarm rate, measured by parametric bootstrap
     under the fitted negative-binomial null (B, phi), is <= fa_per_30d alarms per 30 days. pools: the
     trend pools the data baseline used (passed on to the null's baseline re-estimation)."""
@@ -531,7 +605,7 @@ def calibrate_h(kind: str, X: np.ndarray, base: Baseline, rng: np.random.Generat
     grid = ref * np.linspace(0.8, 6.0, 27)
     zz = np.tile(zr, (grid.size, 1))
     hh = np.repeat(grid, reps * N)
-    alarm, _ = (cusum(zz, hh, k) if kind == "cusum" else ewma(zz, hh, lam))
+    alarm, _ = cusum(zz, hh, k) if kind == "cusum" else ewma(zz, hh, lam)
     valid = np.tile(np.broadcast_to(base.valid[None], (reps, N, T)).reshape(reps * N, T), (grid.size, 1))
     per_h = (alarm & valid).reshape(grid.size, reps, N, T).sum(axis=(2, 3)).mean(axis=1)  # alarms per replicate
     rate = per_h * 30.0 / days * N  # network alarms per 30 days
@@ -575,9 +649,16 @@ def ewma(z: np.ndarray, h: float | np.ndarray, lam: float = EWMA_LAMBDA) -> tupl
     return alarm, E
 
 
-def series_signals(alarm: np.ndarray, stat: np.ndarray, keys: list[tuple[int, str]], start: date,
-                   evaluated_from: int, method: str, X: np.ndarray | None = None,
-                   B: np.ndarray | None = None) -> list[dict[str, Any]]:
+def series_signals(
+    alarm: np.ndarray,
+    stat: np.ndarray,
+    keys: list[tuple[int, str]],
+    start: date,
+    evaluated_from: int,
+    method: str,
+    X: np.ndarray | None = None,
+    B: np.ndarray | None = None,
+) -> list[dict[str, Any]]:
     """Per-row alarm episodes (gap <= MERGE_GAP_DAYS) as single-facility outbreak signals."""
     out: list[dict[str, Any]] = []
     for r, (fid, group) in enumerate(keys):
@@ -591,11 +672,19 @@ def series_signals(alarm: np.ndarray, stat: np.ndarray, keys: list[tuple[int, st
             rr = None
             if X is not None and B is not None:
                 a = max(0, c - 6)
-                eb = float(B[r, a:c + 1].sum())
-                rr = float(X[r, a:c + 1].sum()) / eb if eb > 0 else None
-            cur = {"group": group, "date": start + timedelta(days=c), "_first": c, "_last": c, "alarm_days": 1,
-                   "facility_ids": [fid], "method": method, "statistic": round(float(stat[r, c]), 3),
-                   "first": {"relative_risk": rr}}
+                eb = float(B[r, a : c + 1].sum())
+                rr = float(X[r, a : c + 1].sum()) / eb if eb > 0 else None
+            cur = {
+                "group": group,
+                "date": start + timedelta(days=c),
+                "_first": c,
+                "_last": c,
+                "alarm_days": 1,
+                "facility_ids": [fid],
+                "method": method,
+                "statistic": round(float(stat[r, c]), 3),
+                "first": {"relative_risk": rr},
+            }
             out.append(cur)
     for s in out:
         s["last_date"] = start + timedelta(days=s["_last"])
@@ -605,16 +694,19 @@ def series_signals(alarm: np.ndarray, stat: np.ndarray, keys: list[tuple[int, st
 # ------------------------------------------------------------------ evaluation
 
 
-def evaluate_signals(signals: list[dict[str, Any]], events: list[Any], eval_start: date, eval_end: date
-                     ) -> dict[str, Any]:
+def evaluate_signals(
+    signals: list[dict[str, Any]], events: list[Any], eval_start: date, eval_end: date
+) -> dict[str, Any]:
     """precision / recall / F1 / median detection lag / false alarms per 30 days (see module doc)."""
     sigs = [s for s in signals if eval_start <= s["date"] <= eval_end]
     rel = [e for e in events if e.end_date >= eval_start and e.start_date <= eval_end]
 
     def match(s: dict[str, Any], e: Any) -> bool:
-        return (s["group"] == e.therapeutic_group
-                and e.start_date <= s["date"] <= e.end_date + timedelta(days=MATCH_GRACE_DAYS)
-                and bool(set(s["facility_ids"]) & {int(x) for x in (e.facility_ids or [])}))
+        return (
+            s["group"] == e.therapeutic_group
+            and e.start_date <= s["date"] <= e.end_date + timedelta(days=MATCH_GRACE_DAYS)
+            and bool(set(s["facility_ids"]) & {int(x) for x in (e.facility_ids or [])})
+        )
 
     tp = [s for s in sigs if any(match(s, e) for e in rel)]
     lags: list[int] = []
@@ -624,8 +716,15 @@ def evaluate_signals(signals: list[dict[str, Any]], events: list[Any], eval_star
         lag = min((s["date"] - e.start_date).days for s in hits) if hits else None
         if lag is not None:
             lags.append(lag)
-        per_event.append({"event_id": getattr(e, "id", None), "group": e.therapeutic_group,
-                          "start": e.start_date.isoformat(), "detected": lag is not None, "lag_days": lag})
+        per_event.append(
+            {
+                "event_id": getattr(e, "id", None),
+                "group": e.therapeutic_group,
+                "start": e.start_date.isoformat(),
+                "detected": lag is not None,
+                "lag_days": lag,
+            }
+        )
     n_days = (eval_end - eval_start).days + 1
     prec = len(tp) / len(sigs) if sigs else None
     rec = len(lags) / len(rel) if rel else None
@@ -648,9 +747,14 @@ METHOD_PRIORITY = {"scan": 0, "cusum": 1, "ewma": 2, "rule": 3}
 
 def select_method(methods: list[dict[str, Any]]) -> str:
     """Best F1, then precision, then shorter lag, then the fixed priority scan > cusum > ewma > rule."""
+
     def key(m: dict[str, Any]) -> tuple[float, float, float, int]:
         lag = m.get("detection_lag_days")
-        return (-(m.get("f1") or 0.0), -(m.get("precision") or 0.0), lag if lag is not None else 1e9,
-                METHOD_PRIORITY.get(m["method"], 9))
+        return (
+            -(m.get("f1") or 0.0),
+            -(m.get("precision") or 0.0),
+            lag if lag is not None else 1e9,
+            METHOD_PRIORITY.get(m["method"], 9),
+        )
 
     return sorted(methods, key=key)[0]["method"] if methods else "rule"

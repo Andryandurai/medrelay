@@ -21,10 +21,10 @@ PASSWORD = "Correct-Horse-42"  # test fixture  # nosec B105
 # Inline pre-paint script with Windows line endings: the CSP hash must match the browser's LF-normalised text.
 INLINE_SCRIPT = "\r\n      try { document.documentElement.classList.add('dark') } catch (e) {}\r\n    "
 INDEX_HTML = (
-    "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"UTF-8\" />\n"
+    '<!doctype html>\n<html lang="en">\n  <head>\n    <meta charset="UTF-8" />\n'
     f"    <script>{INLINE_SCRIPT}</script>\n"
-    "    <script type=\"module\" crossorigin src=\"/assets/index-AbC123.js\"></script>\n"
-    "  </head>\n  <body><div id=\"root\"></div></body>\n</html>\n"
+    '    <script type="module" crossorigin src="/assets/index-AbC123.js"></script>\n'
+    '  </head>\n  <body><div id="root"></div></body>\n</html>\n'
 )
 ASSET_JS = "console.log('hashed asset');\n" * 200  # > 1 KB, so gzip applies
 
@@ -39,10 +39,22 @@ def _clean_limiter() -> Iterator[None]:
 @pytest.fixture
 def users(db_session: Session) -> dict[str, User]:
     """One ordinary (non-demo) account and one demo account."""
-    real = User(email="officer.real@medrelay.test", name="Test Officer", title="Officer", role="OFFICER",
-                password_hash=hash_password(PASSWORD), is_demo=False)
-    demo = User(email="admin@medrelay.demo", name="Demo Admin", title="District Drug Officer", role="ADMIN",
-                password_hash=hash_password(DEMO_PASSWORD), is_demo=True)
+    real = User(
+        email="officer.real@medrelay.test",
+        name="Test Officer",
+        title="Officer",
+        role="OFFICER",
+        password_hash=hash_password(PASSWORD),
+        is_demo=False,
+    )
+    demo = User(
+        email="admin@medrelay.demo",
+        name="Demo Admin",
+        title="District Drug Officer",
+        role="ADMIN",
+        password_hash=hash_password(DEMO_PASSWORD),
+        is_demo=True,
+    )
     db_session.add_all([real, demo])
     db_session.commit()
     return {"real": real, "demo": demo}

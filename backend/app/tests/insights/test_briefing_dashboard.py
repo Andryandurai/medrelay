@@ -23,8 +23,9 @@ def test_briefing_top5_sorted_by_severity(db_session: Session) -> None:
         ranks = [RANK[i["severity"]] for i in items]
         assert ranks == sorted(ranks)
         assert [i["rank"] for i in items] == list(range(1, len(items) + 1))
-        assert all(i["action"]["type"] in {"OPEN_PROPOSAL", "OPEN_RISK", "OPEN_EXPIRY", "OPEN_PROCUREMENT"}
-                   for i in items)
+        assert all(
+            i["action"]["type"] in {"OPEN_PROPOSAL", "OPEN_RISK", "OPEN_EXPIRY", "OPEN_PROCUREMENT"} for i in items
+        )
         assert all(i["title"] and i["text"] for i in items)
     b = build_briefing(db_session, "en")
     # the critical risk at facility A has a proposed transfer -> its action opens the proposal

@@ -30,8 +30,9 @@ def _wi(db, row: StockoutRisk, **kw):  # type: ignore[no-untyped-def]
     run_id, sd, paths = _ctx(db)
     fac, med = db.get(Facility, row.facility_id), db.get(Medicine, row.medicine_id)
     inp = whatif.load_series(db, run_id, sd, fac, row.medicine_id)
-    return whatif.compute_whatif(inp, sd, rng_for(sd, "risk", row.facility_id, row.medicine_id), paths,
-                                 med.ved_class or "E", **kw)
+    return whatif.compute_whatif(
+        inp, sd, rng_for(sd, "risk", row.facility_id, row.medicine_id), paths, med.ved_class or "E", **kw
+    )
 
 
 def _rows(db) -> list[StockoutRisk]:  # type: ignore[no-untyped-def]
@@ -55,8 +56,7 @@ def test_evaluate_matches_risk_assess() -> None:
     mean, var = risk.demand_moments(p10, p50, p90)
     paths = risk.sample_demand(rng_for("t-whatif"), mean, var, 500)
     got = whatif.evaluate(paths, mean, batches, inc, 7.0)
-    for k in ("on_hand", "daily_p50", "days_of_cover", "p7", "p14", "p30", "days_p10", "days_p50", "days_p90",
-              "level"):
+    for k in ("on_hand", "daily_p50", "days_of_cover", "p7", "p14", "p30", "days_p10", "days_p50", "days_p90", "level"):
         assert got[k] == ref[k], k
     assert np.array_equal(got["projected"], ref["projected"])
 
@@ -71,8 +71,10 @@ def test_baseline_reproduces_the_stored_risk_rows(depth_session) -> None:  # typ
         b = _wi(depth_session, r)["baseline"]
         assert b["level"] == r.level
         assert b["on_hand"] == r.on_hand
-        worst = max(worst, *(abs(x - y) for x, y in zip(_p(b), (r.p_stockout_7d, r.p_stockout_14d,
-                                                                   r.p_stockout_30d), strict=True)))
+        worst = max(
+            worst,
+            *(abs(x - y) for x, y in zip(_p(b), (r.p_stockout_7d, r.p_stockout_14d, r.p_stockout_30d), strict=True)),
+        )
     assert worst <= 0.01
 
 
@@ -138,10 +140,14 @@ def test_api_scope_validation_and_speed(depth_client, depth_factory) -> None:  #
         pharm = s.scalars(select(User).where(User.email == "pharmacist.a@medrelay.demo")).one()
         own = pharm.facility_id
         run_id = latest_run_id(s)
-        row = s.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id, StockoutRisk.facility_id == own)
-                        .order_by(StockoutRisk.sort_score.desc())).first()
-        other = s.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id, StockoutRisk.facility_id != own)
-                          ).first()
+        row = s.scalars(
+            select(StockoutRisk)
+            .where(StockoutRisk.run_id == run_id, StockoutRisk.facility_id == own)
+            .order_by(StockoutRisk.sort_score.desc())
+        ).first()
+        other = s.scalars(
+            select(StockoutRisk).where(StockoutRisk.run_id == run_id, StockoutRisk.facility_id != own)
+        ).first()
     finally:
         s.close()
     url = f"{API}/whatif/risk?facility_id={own}&medicine_id={row.medicine_id}"

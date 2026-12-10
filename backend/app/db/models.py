@@ -73,7 +73,9 @@ class Medicine(Base):
     unit_cost_inr: Mapped[float] = mapped_column(Float)  # SIMULATED
     pack_size: Mapped[int] = mapped_column(Integer, default=10)
     min_remaining_shelf_days: Mapped[int] = mapped_column(Integer, default=15)
-    therapeutic_group: Mapped[str] = mapped_column(String(24), default="general")  # fever/diarrhoea/chronic/maternal/...
+    therapeutic_group: Mapped[str] = mapped_column(
+        String(24), default="general"
+    )  # fever/diarrhoea/chronic/maternal/...
     scenario_label: Mapped[str | None] = mapped_column(String(4), nullable=True)  # "X"/"Y"/"Z"
 
 
@@ -412,7 +414,9 @@ class PurchaseOrder(Base):
     created_sim_date: Mapped[date] = mapped_column(Date)
     budget_inr: Mapped[float | None] = mapped_column(Float, nullable=True)
     total_inr: Mapped[float] = mapped_column(Float, default=0.0)
-    lines: Mapped[list[Any]] = mapped_column(JSON, default=list)  # [{facility_id,medicine_id,qty,packs,value_inr,suggestion_id}]
+    lines: Mapped[list[Any]] = mapped_column(
+        JSON, default=list
+    )  # [{facility_id,medicine_id,qty,packs,value_inr,suggestion_id}]
 
 
 class Explanation(Base):
@@ -440,7 +444,9 @@ class Alert(Base):
     __tablename__ = "alerts"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     run_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
-    type: Mapped[str] = mapped_column(String(20))  # STOCKOUT_RISK / EXPIRY / SPIKE / OUTBREAK / DATA_GAP / TRANSFER / PO
+    type: Mapped[str] = mapped_column(
+        String(20)
+    )  # STOCKOUT_RISK / EXPIRY / SPIKE / OUTBREAK / DATA_GAP / TRANSFER / PO
     severity: Mapped[str] = mapped_column(String(10))  # CRITICAL / HIGH / MEDIUM / LOW / INFO
     facility_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     medicine_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -560,7 +566,9 @@ class ProposalAlternative(Base):
     batch_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
     available_units: Mapped[int] = mapped_column(Integer, default=0)
     distance_km: Mapped[float | None] = mapped_column(Float, nullable=True)
-    reason_key: Mapped[str] = mapped_column(String(40))  # e.g. SAFETY_STOCK / DISTANCE / COLD_CHAIN / SHELF_LIFE / HIGHER_COST / ROUTE_CLOSED / OWN_RISK
+    reason_key: Mapped[str] = mapped_column(
+        String(40)
+    )  # e.g. SAFETY_STOCK / DISTANCE / COLD_CHAIN / SHELF_LIFE / HIGHER_COST / ROUTE_CLOSED / OWN_RISK
     reason: Mapped[str] = mapped_column(Text)
     details: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 

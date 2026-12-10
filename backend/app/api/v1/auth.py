@@ -38,8 +38,13 @@ def user_out(db: Session, u: User) -> dict:
     """The signed-in user as returned by /auth/login and /auth/me (never the password hash)."""
     fac = db.get(Facility, u.facility_id) if u.facility_id else None
     return {
-        "id": u.id, "email": u.email, "name": u.name, "title": u.title, "role": u.role,
-        "facility_id": u.facility_id, "facility_name": fac.name if fac else None,
+        "id": u.id,
+        "email": u.email,
+        "name": u.name,
+        "title": u.title,
+        "role": u.role,
+        "facility_id": u.facility_id,
+        "facility_name": fac.name if fac else None,
         "facility_label": fac.scenario_label if fac else None,
         "scope": "NETWORK" if facility_scope(u) is None else "FACILITY",
         "permissions": permissions_for(u.role),
@@ -94,9 +99,16 @@ def demo_accounts(db: Session = Depends(get_db)) -> list[dict]:
     for acc in DEMO_ACCOUNTS:
         u = db.scalars(select(User).where(User.email == acc["email"])).first()
         fac = db.get(Facility, u.facility_id) if u and u.facility_id else None
-        out.append({
-            "email": acc["email"], "name": acc["name"], "role": acc["role"], "title": acc["title"],
-            "description": acc["description"], "facility_name": fac.name if fac else None,
-            "password": DEMO_PASSWORD, "available": u is not None,
-        })
+        out.append(
+            {
+                "email": acc["email"],
+                "name": acc["name"],
+                "role": acc["role"],
+                "title": acc["title"],
+                "description": acc["description"],
+                "facility_name": fac.name if fac else None,
+                "password": DEMO_PASSWORD,
+                "available": u is not None,
+            }
+        )
     return out

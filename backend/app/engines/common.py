@@ -19,8 +19,13 @@ def get_sim_state(session: Session) -> SimState:
     st = session.get(SimState, 1)
     if st is None:
         s = get_settings()
-        st = SimState(id=1, current_sim_date=date.fromisoformat(s.sim_start_date), seed=s.sim_seed,
-                      active_scenarios=[], scenario0_loaded=False)
+        st = SimState(
+            id=1,
+            current_sim_date=date.fromisoformat(s.sim_start_date),
+            seed=s.sim_seed,
+            active_scenarios=[],
+            scenario0_loaded=False,
+        )
         session.add(st)
         session.flush()
     return st
@@ -63,8 +68,10 @@ def lead_time_days(session: Session, facility: Facility, medicine_id: int, param
     sd unchanged). The warehouse is replenished by suppliers (lead_times table, incl. delay_days).
     """
     if facility.type != "WAREHOUSE":
-        return (float(params.facility_lead_time_days) + supplier_delay_days(session, medicine_id),
-                params.facility_lead_time_sd_days)
+        return (
+            float(params.facility_lead_time_days) + supplier_delay_days(session, medicine_id),
+            params.facility_lead_time_sd_days,
+        )
     lt = session.scalars(select(LeadTime).where(LeadTime.medicine_id == medicine_id)).first()
     if lt is None:
         return 21.0, 5.0

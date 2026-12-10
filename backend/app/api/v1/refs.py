@@ -31,9 +31,14 @@ def medicine_ref(m: Medicine | None) -> dict[str, Any] | None:
     if m is None:
         return None
     return {
-        "id": m.id, "code": m.code, "name": f"{m.generic_name} {m.strength}",
-        "display_name": medicine_label(m), "label": m.scenario_label,
-        "ved_class": m.ved_class, "cold_chain": m.cold_chain, "unit": m.unit,
+        "id": m.id,
+        "code": m.code,
+        "name": f"{m.generic_name} {m.strength}",
+        "display_name": medicine_label(m),
+        "label": m.scenario_label,
+        "ved_class": m.ved_class,
+        "cold_chain": m.cold_chain,
+        "unit": m.unit,
     }
 
 

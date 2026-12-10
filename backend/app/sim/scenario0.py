@@ -29,8 +29,15 @@ def s0_lot(m: Medicine, f: Facility) -> str:
     return f"{m.code[:4]}-{f.code}-S0"
 
 
-def apply(book: Book, facs: dict[str, Facility], meds: dict[str, Medicine], profiles: list[demand.SeriesProfile],
-          shipments: list[dict[str, Any]], today: date, rng: np.random.Generator) -> dict[str, Any]:
+def apply(
+    book: Book,
+    facs: dict[str, Facility],
+    meds: dict[str, Medicine],
+    profiles: list[demand.SeriesProfile],
+    shipments: list[dict[str, Any]],
+    today: date,
+    rng: np.random.Generator,
+) -> dict[str, Any]:
     """Mutates the in-memory book and the shipments list. Returns a small summary."""
     adj_day = today - timedelta(days=1)
     fac_by_label = {f.scenario_label: f for f in facs.values() if f.scenario_label}
@@ -44,8 +51,19 @@ def apply(book: Book, facs: dict[str, Facility], meds: dict[str, Medicine], prof
         for b in list(book.batches(f.id, m.id)):
             book.adjust(adj_day, b, 0, NOTE)
         if qty > 0:
-            book.receive(adj_day, f.id, m.id, qty, s0_lot(m, f), expiry, None, txn="ADJUSTMENT", ref_type="SIM",
-                         note=NOTE, received_on=received_on)
+            book.receive(
+                adj_day,
+                f.id,
+                m.id,
+                qty,
+                s0_lot(m, f),
+                expiry,
+                None,
+                txn="ADJUSTMENT",
+                ref_type="SIM",
+                note=NOTE,
+                received_on=received_on,
+            )
 
     # the nine Scenario 0 series
     for mlabel, row in catalogue.S0_STOCK.items():
@@ -71,8 +89,13 @@ def apply(book: Book, facs: dict[str, Facility], meds: dict[str, Medicine], prof
         f, m = fac_by_id[p.facility_id], med_by_id[p.medicine_id]
         mean = float(demand.expected_means(p, week).mean())
         qty = max(1, int(round(OTHER_COVER_DAYS * mean)))
-        reset_series(f, m, qty, today + timedelta(days=int(rng.integers(330, 600))),
-                     today - timedelta(days=int(rng.integers(20, 60))))
+        reset_series(
+            f,
+            m,
+            qty,
+            today + timedelta(days=int(rng.integers(330, 600))),
+            today - timedelta(days=int(rng.integers(20, 60))),
+        )
         others += 1
 
     # no pending incoming for the nine series within the next 14 days

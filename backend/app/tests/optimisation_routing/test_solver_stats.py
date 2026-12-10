@@ -71,8 +71,10 @@ def test_solver_stats_endpoint_and_rbac(db_session, client) -> None:  # type: ig
     assert body["objective"]["alpha_shortfall_x_ved"] == 100.0 and body["objective"]["ved_weight"]["V"] == 3.0
     for email in ("officer@medrelay.demo", "auditor@medrelay.demo", "warehouse@medrelay.demo"):
         assert client.get("/api/v1/proposals/solver-stats", headers=login(client, email)).status_code == 200
-    assert client.get("/api/v1/proposals/solver-stats",
-                      headers=login(client, "pharmacist.a@medrelay.demo")).status_code == 403
+    assert (
+        client.get("/api/v1/proposals/solver-stats", headers=login(client, "pharmacist.a@medrelay.demo")).status_code
+        == 403
+    )
     assert client.get("/api/v1/proposals/solver-stats").status_code == 401
     # the numeric proposal route still works next to the literal one
     pid = db_session.scalars(select(rd.TransferProposal.id)).first()

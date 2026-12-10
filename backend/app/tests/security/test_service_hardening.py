@@ -17,8 +17,9 @@ from app.tests.security.conftest import DEMO_PASSWORD, PASSWORD
 API = "/api/v1"
 
 
-def test_demo_token_is_refused_once_demo_mode_is_off(client: TestClient, users: dict[str, User],
-                                                     monkeypatch: pytest.MonkeyPatch) -> None:
+def test_demo_token_is_refused_once_demo_mode_is_off(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     demo = login(client, users["demo"].email, DEMO_PASSWORD)
     real = login(client, users["real"].email, PASSWORD)
     assert client.get(f"{API}/auth/me", headers=demo).status_code == 200  # control: demo mode is on
@@ -39,15 +40,22 @@ def test_openapi_operation_ids_are_unique_and_health_answers_head(client: TestCl
 
 def _real_admin(db_session: Session) -> User:
     """An ordinary (non-demo) admin: demo tokens stop working once demo mode is off."""
-    admin = User(email="admin.real@medrelay.test", name="Test Admin", title="Admin", role="ADMIN",
-                 password_hash=hash_password(PASSWORD), is_demo=False)
+    admin = User(
+        email="admin.real@medrelay.test",
+        name="Test Admin",
+        title="Admin",
+        role="ADMIN",
+        password_hash=hash_password(PASSWORD),
+        is_demo=False,
+    )
     db_session.add(admin)
     db_session.commit()
     return admin
 
 
-def test_reset_is_refused_outside_demo_mode(client: TestClient, db_session: Session,
-                                            monkeypatch: pytest.MonkeyPatch) -> None:
+def test_reset_is_refused_outside_demo_mode(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
     h = login(client, _real_admin(db_session).email, PASSWORD)
     monkeypatch.setattr(get_settings(), "demo_mode", False)
     r = client.post(f"{API}/sim/reset", headers=h)
@@ -73,8 +81,12 @@ def _int_id_params(spec: dict) -> list[tuple[str, dict]]:
             for prm in op.get("parameters", []):
                 schemas = [prm.get("schema", {}), *prm.get("schema", {}).get("anyOf", [])]
                 if prm["name"].endswith("_id") and any(x.get("type") == "integer" for x in schemas):
-                    out.append((f"{method.upper()} {path} {prm['name']}", next(x for x in schemas if "type" in x
-                                                                              and x["type"] == "integer")))
+                    out.append(
+                        (
+                            f"{method.upper()} {path} {prm['name']}",
+                            next(x for x in schemas if "type" in x and x["type"] == "integer"),
+                        )
+                    )
     return out
 
 
@@ -83,20 +95,28 @@ def test_every_integer_id_parameter_is_bounded(client: TestClient, db_session: S
     assert len(params) > 30
     assert [name for name, sch in params if sch.get("maximum") != 2**63 - 1] == []
     h = login(client, _real_admin(db_session).email, PASSWORD)
-    for url in (f"/facilities/{2**70}", f"/proposals/{2**70}", f"/availability?medicine_id={2**70}",
-                f"/transfers/{2**70}/note.pdf", "/facilities/0"):
+    for url in (
+        f"/facilities/{2**70}",
+        f"/proposals/{2**70}",
+        f"/availability?medicine_id={2**70}",
+        f"/transfers/{2**70}/note.pdf",
+        "/facilities/0",
+    ):
         assert client.get(f"{API}{url}", headers=h).status_code == 422, url  # was 500 (SQLite overflow) / 404
 
-def test_copilot_questions_are_throttled_per_user(client: TestClient, db_session: Session,
-                                                  monkeypatch: pytest.MonkeyPatch) -> None:
+
+def test_copilot_questions_are_throttled_per_user(
+    client: TestClient, db_session: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
     from app.api.v1 import copilot as copilot_router
     from app.core import ratelimit
 
     monkeypatch.setattr(ratelimit, "_copilot_limiter", ratelimit.SlidingWindowLimiter(2, 60))
     monkeypatch.setattr(copilot_router, "ask", lambda db, user, question, lang="en": {"answer": question})
     h = login(client, _real_admin(db_session).email, PASSWORD)
-    codes = [client.post(f"{API}/copilot/ask", headers=h, json={"question": "Where is X?"}).status_code
-             for _ in range(3)]
+    codes = [
+        client.post(f"{API}/copilot/ask", headers=h, json={"question": "Where is X?"}).status_code for _ in range(3)
+    ]
     assert codes == [200, 200, 429]
     r = client.post(f"{API}/copilot/ask", headers=h, json={"question": "Where is X?"})
     assert r.status_code == 429 and int(r.headers["Retry-After"]) > 0

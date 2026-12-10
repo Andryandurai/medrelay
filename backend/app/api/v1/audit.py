@@ -34,10 +34,14 @@ router = APIRouter(prefix="/audit", tags=["insights"])
 
 
 @router.get("")
-def list_audit(entity: str | None = None, entity_id: str | None = None, user_id: int | None = Query(None, ge=0, le=2**63 - 1),
-               limit: int = Query(200, ge=1, le=1000),
-               _user: User = Depends(require_permission("audit:read")),
-               db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_audit(
+    entity: str | None = None,
+    entity_id: str | None = None,
+    user_id: int | None = Query(None, ge=0, le=2**63 - 1),
+    limit: int = Query(200, ge=1, le=1000),
+    _user: User = Depends(require_permission("audit:read")),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
     """Audit rows, newest first, filtered by entity, entity id and user (perm audit:read)."""
     q = select(AuditLog, User.name).outerjoin(User, User.id == AuditLog.user_id)
     if entity:
@@ -47,19 +51,32 @@ def list_audit(entity: str | None = None, entity_id: str | None = None, user_id:
     if user_id is not None:
         q = q.where(AuditLog.user_id == user_id)
     rows = db.execute(q.order_by(AuditLog.ts.desc(), AuditLog.id.desc()).limit(limit)).all()
-    return [{
-        "id": a.id, "ts": a.ts.isoformat() if a.ts else None,
-        "sim_date": a.sim_date.isoformat() if a.sim_date else None, "user_id": a.user_id, "user_name": name,
-        "action": a.action, "entity": a.entity, "entity_id": a.entity_id, "before": a.before, "after": a.after,
-        "reason": a.reason,
-    } for a, name in rows]
+    return [
+        {
+            "id": a.id,
+            "ts": a.ts.isoformat() if a.ts else None,
+            "sim_date": a.sim_date.isoformat() if a.sim_date else None,
+            "user_id": a.user_id,
+            "user_name": name,
+            "action": a.action,
+            "entity": a.entity,
+            "entity_id": a.entity_id,
+            "before": a.before,
+            "after": a.after,
+            "reason": a.reason,
+        }
+        for a, name in rows
+    ]
 
 
 @router.get("/verify")
-def verify(head_id: int | None = Query(None, ge=0, le=2**63 - 1),
-           head_hash: str | None = Query(None, pattern="^[0-9a-f]{64}$"),
-           mac: str | None = Query(None, pattern="^[0-9a-f]{64}$"),
-           _user: User = Depends(require_permission("audit:read")), db: Session = Depends(get_db)) -> dict[str, Any]:
+def verify(
+    head_id: int | None = Query(None, ge=0, le=2**63 - 1),
+    head_hash: str | None = Query(None, pattern="^[0-9a-f]{64}$"),
+    mac: str | None = Query(None, pattern="^[0-9a-f]{64}$"),
+    _user: User = Depends(require_permission("audit:read")),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
     """Backfill entries for rows newer than the chain head (idempotent), then recompute every hash.
 
     head_id + head_hash + mac: a receipt from POST /audit/checkpoint kept outside the system. Unlike the
@@ -82,9 +99,9 @@ def verify(head_id: int | None = Query(None, ge=0, le=2**63 - 1),
 
 
 @router.get("/chain/{audit_id}")
-def chain_entry(audit_id: IdPath,
-                _user: User = Depends(require_permission("audit:read")),
-                db: Session = Depends(get_db)) -> dict[str, Any]:
+def chain_entry(
+    audit_id: IdPath, _user: User = Depends(require_permission("audit:read")), db: Session = Depends(get_db)
+) -> dict[str, Any]:
     """One audit row with its canonical payload, to verify the hash chain by hand (perm audit:read; 404 if unknown)."""
     entry = db.get(AuditChain, audit_id)
     row = db.get(AuditLog, audit_id)
@@ -93,9 +110,12 @@ def chain_entry(audit_id: IdPath,
     payload = canonical_payload(row) if row is not None else None
     recomputed = chain_hash(entry.prev_hash, row) if (row is not None and entry is not None) else None
     return {
-        "audit_id": audit_id, "algorithm": HASH_ALGORITHM,
-        "prev_hash": entry.prev_hash if entry else None, "hash": entry.hash if entry else None,
-        "canonical_payload": payload, "recomputed_hash": recomputed,
+        "audit_id": audit_id,
+        "algorithm": HASH_ALGORITHM,
+        "prev_hash": entry.prev_hash if entry else None,
+        "hash": entry.hash if entry else None,
+        "canonical_payload": payload,
+        "recomputed_hash": recomputed,
         "matches": bool(entry is not None and recomputed == entry.hash),
     }
 

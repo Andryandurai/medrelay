@@ -21,12 +21,12 @@ def test_pooled_p_value_uses_only_past_and_current_days() -> None:
     p = scan.pooled_p_values(lam, null_max)
     for j in (0, 10, 45, 100):
         future = null_max.copy()
-        future[:, j + 1:] = 1e6  # any change after day j must not move p[j]
+        future[:, j + 1 :] = 1e6  # any change after day j must not move p[j]
         assert np.array_equal(scan.pooled_p_values(lam, future)[: j + 1], p[: j + 1])
     # 31-day trailing pool once enough history exists: resolution 1 / (31 R + 1)
     j = 60
     assert scan.pooled_p_values(np.array([1e9] * T), null_max)[j] == pytest.approx(1.0 / (31 * R + 1))
-    manual = (1.0 + float((null_max[:, j - 30: j + 1] >= lam[j]).sum())) / (31 * R + 1.0)
+    manual = (1.0 + float((null_max[:, j - 30 : j + 1] >= lam[j]).sum())) / (31 * R + 1.0)
     assert p[j] == pytest.approx(manual)
 
 
@@ -38,7 +38,7 @@ def test_baseline_is_prospective(cut: int) -> None:
     T = 200
     X = nb_counts(rng, null_mu(6, T))
     Y = X.copy()
-    Y[:, cut + 1:] = nb_counts(rng, 5.0 * null_mu(6, T))[:, cut + 1:]  # a very different future
+    Y[:, cut + 1 :] = nb_counts(rng, 5.0 * null_mu(6, T))[:, cut + 1 :]  # a very different future
     a, b = scan.baseline(X, START), scan.baseline(Y, START)
     sl = slice(0, cut + 1)
     assert np.array_equal(a.valid[:, sl], b.valid[:, sl])
@@ -56,7 +56,7 @@ def test_scan_statistic_is_prospective() -> None:
     T, cut = 160, 120
     X = nb_counts(rng, null_mu(len(ids), T))
     Y = X.copy()
-    Y[:, cut + 1:] *= 4.0  # a huge future outbreak everywhere
+    Y[:, cut + 1 :] *= 4.0  # a huge future outbreak everywhere
     ra = scan.space_time_scan(X, scan.baseline(X, START), ids, coords, np.random.default_rng(2), R=19, start=START)
     rb = scan.space_time_scan(Y, scan.baseline(Y, START), ids, coords, np.random.default_rng(2), R=19, start=START)
     sl = slice(0, cut + 1)
@@ -65,8 +65,9 @@ def test_scan_statistic_is_prospective() -> None:
 
 
 def test_evaluation_matching_edges() -> None:
-    e = SimpleNamespace(id=1, start_date=date(2026, 5, 1), end_date=date(2026, 5, 10), facility_ids=[1, 2, 3],
-                        therapeutic_group="fever")
+    e = SimpleNamespace(
+        id=1, start_date=date(2026, 5, 1), end_date=date(2026, 5, 10), facility_ids=[1, 2, 3], therapeutic_group="fever"
+    )
 
     def ev(sigs: list[dict]) -> dict:
         return scan.evaluate_signals(sigs, [e], date(2026, 3, 1), date(2026, 8, 31))

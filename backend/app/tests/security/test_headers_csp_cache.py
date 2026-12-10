@@ -57,7 +57,7 @@ def test_spa_csp_contains_the_hash_of_the_inline_script(spa_client: TestClient, 
     normalised = INLINE_SCRIPT.replace("\r\n", "\n")
     expected = "'sha256-" + base64.b64encode(hashlib.sha256(normalised.encode()).digest()).decode() + "'"
     r = spa_client.get("/")
-    assert r.status_code == 200 and "<div id=\"root\">" in r.text
+    assert r.status_code == 200 and '<div id="root">' in r.text
     _assert_common(r.headers)
     d = _directives(r.headers["content-security-policy"])
     assert d["script-src"] == ["'self'", expected]  # no 'unsafe-inline' / 'unsafe-eval' for scripts
@@ -79,8 +79,7 @@ def test_client_routes_get_the_spa_headers_too(spa_client: TestClient) -> None:
 
 def test_inline_script_hashes_skips_external_scripts() -> None:
     html = "<script src='/a.js'></script><SCRIPT>x()</SCRIPT><script type=module src=/b.js></script>"
-    assert inline_script_hashes(html) == [
-        "'sha256-" + base64.b64encode(hashlib.sha256(b"x()").digest()).decode() + "'"]
+    assert inline_script_hashes(html) == ["'sha256-" + base64.b64encode(hashlib.sha256(b"x()").digest()).decode() + "'"]
     assert "'unsafe-inline'" not in _directives(spa_csp([]))["script-src"]
 
 
@@ -134,11 +133,15 @@ def test_cors_only_for_configured_dev_origins() -> None:
     evil = dev.get("/api/v1/ping", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in evil.headers
     prod = _cors_app("")  # production: same origin, no CORS at all
-    assert "access-control-allow-origin" not in prod.get(
-        "/api/v1/ping", headers={"Origin": "http://localhost:5173"}).headers
+    assert (
+        "access-control-allow-origin"
+        not in prod.get("/api/v1/ping", headers={"Origin": "http://localhost:5173"}).headers
+    )
     star = _cors_app("*")  # a wildcard is ignored, never "allow everyone"
-    assert "access-control-allow-origin" not in star.get(
-        "/api/v1/ping", headers={"Origin": "https://evil.example"}).headers
+    assert (
+        "access-control-allow-origin"
+        not in star.get("/api/v1/ping", headers={"Origin": "https://evil.example"}).headers
+    )
 
 
 def test_static_dir_traversal_is_not_served(spa_client: TestClient, spa_dir: Path) -> None:

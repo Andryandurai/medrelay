@@ -20,8 +20,12 @@ router = APIRouter(prefix="/availability", tags=["availability"])
 
 
 @router.get("")
-def availability(medicine_id: IdQuery, near_facility_id: OptIdQuery = None, user: User = Depends(get_current_user),
-                 db: Session = Depends(get_db)) -> list[dict]:
+def availability(
+    medicine_id: IdQuery,
+    near_facility_id: OptIdQuery = None,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict]:
     """Facilities holding a medicine, nearest first, with shareable units (404 for an unknown medicine or facility)."""
     if db.get(Medicine, medicine_id) is None:
         raise HTTPException(404, "Medicine not found")
@@ -36,29 +40,42 @@ def availability(medicine_id: IdQuery, near_facility_id: OptIdQuery = None, user
     facs = {f.id: f for f in db.scalars(select(Facility))}
     on_hand: dict[int, int] = defaultdict(int)
     earliest: dict[int, str] = {}
-    for b in db.scalars(select(Batch).where(Batch.medicine_id == medicine_id, Batch.qty_on_hand > 0,
-                                            Batch.expiry_date > today).order_by(Batch.expiry_date)):
+    for b in db.scalars(
+        select(Batch)
+        .where(Batch.medicine_id == medicine_id, Batch.qty_on_hand > 0, Batch.expiry_date > today)
+        .order_by(Batch.expiry_date)
+    ):
         on_hand[b.facility_id] += b.qty_on_hand
         earliest.setdefault(b.facility_id, b.expiry_date.isoformat())
     share: dict[int, int] = defaultdict(int)
     if state.latest_run_id:
-        for s in db.scalars(select(Surplus).where(Surplus.run_id == state.latest_run_id,
-                                                  Surplus.medicine_id == medicine_id)):
+        for s in db.scalars(
+            select(Surplus).where(Surplus.run_id == state.latest_run_id, Surplus.medicine_id == medicine_id)
+        ):
             share[s.facility_id] += int(s.shareable_units)
     # stock would travel from the holding facility TO the requesting one (cold_chain_ok is directional)
-    routes = {r.from_facility_id: r for r in db.scalars(select(Route).where(Route.to_facility_id == near_id))} \
-        if near_id is not None else {}
+    routes = (
+        {r.from_facility_id: r for r in db.scalars(select(Route).where(Route.to_facility_id == near_id))}
+        if near_id is not None
+        else {}
+    )
     rows: list[dict[str, Any]] = []
     for fid, qty in on_hand.items():
         f = facs.get(fid)
         if f is None or fid == near_id or f.type == "WAREHOUSE":
             continue
         r = routes.get(fid)
-        rows.append({
-            "facility": facility_ref(f), "shareable_units": share.get(fid, 0), "on_hand": qty,
-            "distance_km": r.distance_km if r else 0.0, "travel_minutes": r.travel_minutes if r else 0.0,
-            "earliest_expiry": earliest.get(fid), "cold_chain_ok": bool(r.cold_chain_ok) if r else False,
-            "route_available": bool(r.available) if r else False,
-        })
+        rows.append(
+            {
+                "facility": facility_ref(f),
+                "shareable_units": share.get(fid, 0),
+                "on_hand": qty,
+                "distance_km": r.distance_km if r else 0.0,
+                "travel_minutes": r.travel_minutes if r else 0.0,
+                "earliest_expiry": earliest.get(fid),
+                "cold_chain_ok": bool(r.cold_chain_ok) if r else False,
+                "route_available": bool(r.available) if r else False,
+            }
+        )
     rows.sort(key=lambda x: (not x["route_available"], x["travel_minutes"], x["facility"]["id"]))
     return rows

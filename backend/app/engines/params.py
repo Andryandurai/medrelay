@@ -13,6 +13,7 @@ ENGINE_VERSION = "1.0.0"
 @dataclass
 class EngineParams:
     """Engine tunables (days, km, INR, probabilities) with defaults; admins override them in app_settings."""
+
     # inventory policy
     service_level: float = 0.95
     z: float = 1.65

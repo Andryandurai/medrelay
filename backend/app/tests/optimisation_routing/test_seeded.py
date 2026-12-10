@@ -16,9 +16,16 @@ def _scenario0(session):
     want = [("X", "B", "A"), ("Y", "A", "B"), ("Z", "C", "B")]
     out = {}
     for m, a, b in want:
-        rows = list(session.scalars(select(TransferProposal).where(
-            TransferProposal.status == "PROPOSED", TransferProposal.medicine_id == med[m],
-            TransferProposal.from_facility_id == fac[a], TransferProposal.to_facility_id == fac[b])))
+        rows = list(
+            session.scalars(
+                select(TransferProposal).where(
+                    TransferProposal.status == "PROPOSED",
+                    TransferProposal.medicine_id == med[m],
+                    TransferProposal.from_facility_id == fac[a],
+                    TransferProposal.to_facility_id == fac[b],
+                )
+            )
+        )
         assert rows, f"Scenario 0 proposal {m}: {a}->{b} missing"
         out[(m, a, b)] = [p.id for p in rows]
     return out
@@ -41,8 +48,9 @@ def test_plan_after_approving_scenario0(seeded_factory, seeded_client) -> None:
     plan = r.json()
     assert set(plan) >= {"sim_date", "vehicles", "unassigned", "baseline", "savings", "solver"}
     assert plan["transfers_considered"] == len(ids) and plan["unassigned"] == []
-    served = sorted(t for v in plan["vehicles"] for st in v["stops"] if st["action"] == "PICKUP"
-                    for t in st["transfer_ids"])
+    served = sorted(
+        t for v in plan["vehicles"] for st in v["stops"] if st["action"] == "PICKUP" for t in st["transfer_ids"]
+    )
     assert served == sorted(ids)
     for v in plan["vehicles"]:
         assert set(v["vehicle"]) >= {"id", "code", "cold_chain", "base"} and v["vehicle"]["base"]["lat"] is not None

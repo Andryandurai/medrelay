@@ -37,7 +37,7 @@ def test_scan_finds_injected_cluster() -> None:
     T = 180
     mu = null_mu(len(ids), T)
     cluster = [0, 1, 3]  # facilities 1, 2, 4: adjacent on the grid
-    mu[cluster, T - 4:] *= 2.5
+    mu[cluster, T - 4 :] *= 2.5
     X = nb_counts(rng, mu)
     base = scan.baseline(X, START)
     res = scan.space_time_scan(X, base, ids, coords, np.random.default_rng(1), R=99, start=START)
@@ -133,21 +133,42 @@ def test_baseline_tracks_weekday_and_level() -> None:
 
 
 def test_evaluate_signals_metrics() -> None:
-    ev = [SimpleNamespace(id=1, start_date=date(2026, 3, 1), end_date=date(2026, 3, 10), facility_ids=[1, 2, 3],
-                          therapeutic_group="fever"),
-          SimpleNamespace(id=2, start_date=date(2026, 6, 1), end_date=date(2026, 6, 10), facility_ids=[7],
-                          therapeutic_group="diarrhoea")]
-    sigs = [{"group": "fever", "date": date(2026, 3, 3), "facility_ids": [2]},  # TP, lag 2
-            {"group": "fever", "date": date(2026, 3, 4), "facility_ids": [3, 9]},  # TP (same event)
-            {"group": "diarrhoea", "date": date(2026, 3, 4), "facility_ids": [2]},  # FP: wrong group
-            {"group": "fever", "date": date(2026, 4, 20), "facility_ids": [1]}]  # FP: no event
+    ev = [
+        SimpleNamespace(
+            id=1,
+            start_date=date(2026, 3, 1),
+            end_date=date(2026, 3, 10),
+            facility_ids=[1, 2, 3],
+            therapeutic_group="fever",
+        ),
+        SimpleNamespace(
+            id=2,
+            start_date=date(2026, 6, 1),
+            end_date=date(2026, 6, 10),
+            facility_ids=[7],
+            therapeutic_group="diarrhoea",
+        ),
+    ]
+    sigs = [
+        {"group": "fever", "date": date(2026, 3, 3), "facility_ids": [2]},  # TP, lag 2
+        {"group": "fever", "date": date(2026, 3, 4), "facility_ids": [3, 9]},  # TP (same event)
+        {"group": "diarrhoea", "date": date(2026, 3, 4), "facility_ids": [2]},  # FP: wrong group
+        {"group": "fever", "date": date(2026, 4, 20), "facility_ids": [1]},
+    ]  # FP: no event
     out = scan.evaluate_signals(sigs, ev, date(2026, 2, 1), date(2026, 7, 31))
     assert out["precision"] == 0.5 and out["recall"] == 0.5
     assert out["f1"] == 0.5 and out["detection_lag_days"] == 2.0
     assert out["false_alarms"] == 2 and out["n_events"] == 2 and out["n_signals"] == 4
     assert abs(out["false_alarms_per_30d"] - 2 * 30 / 181) < 1e-3
-    assert scan.select_method([{"method": "rule", "f1": 0.6, "precision": 0.7, "detection_lag_days": 6},
-                               {"method": "scan", "f1": 0.9, "precision": 0.8, "detection_lag_days": 1}]) == "scan"
+    assert (
+        scan.select_method(
+            [
+                {"method": "rule", "f1": 0.6, "precision": 0.7, "detection_lag_days": 6},
+                {"method": "scan", "f1": 0.9, "precision": 0.8, "detection_lag_days": 1},
+            ]
+        )
+        == "scan"
+    )
 
 
 def test_attribution_drops_signal_explained_by_other_group() -> None:
@@ -157,9 +178,12 @@ def test_attribution_drops_signal_explained_by_other_group() -> None:
     X = B.copy()
     X[1, 90:] = 25.0  # fever x2.5 at facility 1
     X[0, 90:] = 15.0  # diarrhoea x1.5 (ORS inside the fever outbreak)
-    sig_d = {"group": "diarrhoea", "date": START + timedelta(days=92), "facility_ids": [1],
-             "first": {"relative_risk": 1.5}}
-    sig_f = {"group": "fever", "date": START + timedelta(days=92), "facility_ids": [1],
-             "first": {"relative_risk": 2.5}}
+    sig_d = {
+        "group": "diarrhoea",
+        "date": START + timedelta(days=92),
+        "facility_ids": [1],
+        "first": {"relative_risk": 1.5},
+    }
+    sig_f = {"group": "fever", "date": START + timedelta(days=92), "facility_ids": [1], "first": {"relative_risk": 2.5}}
     out = scan.attribute_groups([sig_d, sig_f], X, B, keys, START)
     assert [s["group"] for s in out] == ["fever"]  # same 7-day window: fever RR 1.64 >= diarrhoea RR 1.21

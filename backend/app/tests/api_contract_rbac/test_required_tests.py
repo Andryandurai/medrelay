@@ -35,13 +35,17 @@ H = 60  # forecast horizon (days) used by the risk engine
 
 def _ledger_mismatches(s: Session) -> list[tuple[int, int, int]]:
     led = dict(s.execute(select(StockLedger.batch_id, func.sum(StockLedger.qty)).group_by(StockLedger.batch_id)).all())
-    return [(b.id, b.qty_on_hand, int(led.get(b.id, 0))) for b in s.scalars(select(Batch))
-            if int(led.get(b.id, 0)) != b.qty_on_hand]
+    return [
+        (b.id, b.qty_on_hand, int(led.get(b.id, 0)))
+        for b in s.scalars(select(Batch))
+        if int(led.get(b.id, 0)) != b.qty_on_hand
+    ]
 
 
 # --------------------------------------------------------------------------- test_scenario0_end_to_end
-def test_scenario0_end_to_end(app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                              fresh_db: Path) -> None:
+def test_scenario0_end_to_end(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     """The problem statement's table (plan 5.4) -> the expected risks, expiry, proposals, explanation, and the
     full human-in-the-loop lifecycle through the API with the right roles, audited and reconciled."""
     fac, med, c = seed_ids.fac, seed_ids.med, app_client
@@ -71,13 +75,21 @@ def test_scenario0_end_to_end(app_client: TestClient, tokens: dict[str, str], se
     # Act: the three Scenario-0 proposals exist and pass every constraint check
     props = c.get(f"{API}/proposals", params={"status": "PROPOSED"}, headers=h("officer")).json()
     for m, a, b in (("X", "B", "A"), ("Y", "A", "B"), ("Z", "C", "B")):
-        hits = [p for p in props if p["medicine"]["id"] == med[m] and p["from_facility"]["id"] == fac[a]
-                and p["to_facility"]["id"] == fac[b]]
+        hits = [
+            p
+            for p in props
+            if p["medicine"]["id"] == med[m] and p["from_facility"]["id"] == fac[a] and p["to_facility"]["id"] == fac[b]
+        ]
         assert hits, f"missing Scenario-0 proposal {m}: {a} -> {b}"
         assert all(p["all_passed"] and p["source"] == "ENGINE" for p in hits)
         assert {ch["key"] for ch in hits[0]["constraint_checks"]} >= {
-            "donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain", "distance",
-            "min_quantity"}
+            "donor_safety_stock",
+            "shelf_life_on_arrival",
+            "usable_before_expiry",
+            "cold_chain",
+            "distance",
+            "min_quantity",
+        }
 
     # Explain: why is X critical at A (works with no API key: template)
     e = c.get(f"{API}/explanations/risk/{seed_ids.risk_x['A']}", headers=h("pharmacist_a")).json()
@@ -95,8 +107,9 @@ def test_scenario0_end_to_end(app_client: TestClient, tokens: dict[str, str], se
     qty = r.json()["qty"]
 
     def on_hand_x_at_a() -> int:
-        inv = c.get(f"{API}/inventory", params={"facility_id": fac["A"], "medicine_id": med["X"]},
-                    headers=h("pharmacist_a")).json()
+        inv = c.get(
+            f"{API}/inventory", params={"facility_id": fac["A"], "medicine_id": med["X"]}, headers=h("pharmacist_a")
+        ).json()
         return sum(row["on_hand"] for row in inv)
 
     before = on_hand_x_at_a()
@@ -108,7 +121,8 @@ def test_scenario0_end_to_end(app_client: TestClient, tokens: dict[str, str], se
     # Audited, tamper-evident, reconciled
     audit = c.get(f"{API}/audit", params={"entity_id": str(pid)}, headers=h("auditor")).json()
     assert {"proposal.approve", "transfer.dispatch", "transfer.in_transit", "transfer.receive"} <= {
-        a["action"] for a in audit}
+        a["action"] for a in audit
+    }
     assert c.get(f"{API}/audit/verify", headers=h("auditor")).json()["ok"] is True
     pdf = c.get(f"{API}/transfers/{pid}/note.pdf", headers=h("pharmacist_b"))
     assert pdf.status_code == 200 and pdf.content.startswith(b"%PDF")
@@ -119,8 +133,12 @@ def test_scenario0_end_to_end(app_client: TestClient, tokens: dict[str, str], se
 
 
 # --------------------------------------------------------------------------- test_ledger_reconciles
-@settings(max_examples=6, deadline=None, derandomize=True,
-          suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture])
+@settings(
+    max_examples=6,
+    deadline=None,
+    derandomize=True,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+)
 @given(data=st.data())
 def test_ledger_reconciles(data: st.DataObject, params_seed: Path) -> None:
     """(property) Whatever sequence of transfer actions runs (approve, dispatch, receive incl. short receipts,
@@ -131,12 +149,19 @@ def test_ledger_reconciles(data: st.DataObject, params_seed: Path) -> None:
         eng = make_engine("sqlite:///" + work.as_posix())
         try:
             with sessionmaker(bind=eng, expire_on_commit=False, future=True)() as s:
-                ids = list(s.scalars(select(TransferProposal.id).where(TransferProposal.status == "PROPOSED")
-                                     .order_by(TransferProposal.id)))
+                ids = list(
+                    s.scalars(
+                        select(TransferProposal.id)
+                        .where(TransferProposal.status == "PROPOSED")
+                        .order_by(TransferProposal.id)
+                    )
+                )
                 chosen = data.draw(st.lists(st.sampled_from(ids), min_size=1, max_size=6, unique=True), label="ids")
                 for pid in chosen:
-                    path = data.draw(st.sampled_from(["reject", "cancel", "approve", "dispatch", "receive",
-                                                      "approve_cancel"]), label=f"path {pid}")
+                    path = data.draw(
+                        st.sampled_from(["reject", "cancel", "approve", "dispatch", "receive", "approve_cancel"]),
+                        label=f"path {pid}",
+                    )
                     try:
                         if path == "reject":
                             svc.reject(s, pid, None, "property test")
@@ -172,8 +197,11 @@ def test_redistribution_constraints(fresh_session: Session) -> None:
     facs = {f.id: f for f in s.scalars(select(Facility))}
     meds = {m.id: m for m in s.scalars(select(Medicine))}
     routes = {(r.from_facility_id, r.to_facility_id): r for r in s.scalars(select(Route))}
-    props = list(s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED",
-                                                          TransferProposal.source == "ENGINE")))
+    props = list(
+        s.scalars(
+            select(TransferProposal).where(TransferProposal.status == "PROPOSED", TransferProposal.source == "ENGINE")
+        )
+    )
     assert len(props) >= 3
     for p in props:
         m, route = meds[p.medicine_id], routes[(p.from_facility_id, p.to_facility_id)]
@@ -187,8 +215,11 @@ def test_redistribution_constraints(fresh_session: Session) -> None:
         assert p.qty >= min(m.pack_size * params.min_transfer_packs, v["need"], v["available"]), p.id
         # donor safety stock (whole donor position after this and other committed transfers)
         d = checks["donor_safety_stock"]["values"]
-        donor_on_hand = s.scalar(select(func.coalesce(func.sum(Batch.qty_on_hand), 0)).where(
-            Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id))
+        donor_on_hand = s.scalar(
+            select(func.coalesce(func.sum(Batch.qty_on_hand), 0)).where(
+                Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id
+            )
+        )
         assert d["on_hand_before"] == donor_on_hand, p.id
         assert donor_on_hand - d["committed_out"] - p.qty >= d["safety_stock"] - 1e-9, p.id
         # shelf life on arrival and usable before expiry (the batch that would be sent)
@@ -210,13 +241,19 @@ def _risk(stock: float, rate: float, spread: float, incoming: float = 0.0) -> di
     inc = np.zeros(H)
     inc[3] = incoming
     batches = [(400, float(stock))] if stock > 0 else []
-    return assess(np.maximum(p50 - spread, 0.0), p50, p50 + spread, batches, inc, 7.0, 400,
-                  rng_for("params", "risk", 7, 7))
+    return assess(
+        np.maximum(p50 - spread, 0.0), p50, p50 + spread, batches, inc, 7.0, 400, rng_for("params", "risk", 7, 7)
+    )
 
 
 @settings(max_examples=40, deadline=None, derandomize=True)
-@given(stock=st.integers(0, 300), extra=st.integers(1, 200), rate=st.floats(0.1, 20.0),
-       more=st.floats(0.05, 10.0), spread=st.floats(0.0, 3.0))
+@given(
+    stock=st.integers(0, 300),
+    extra=st.integers(1, 200),
+    rate=st.floats(0.1, 20.0),
+    more=st.floats(0.05, 10.0),
+    spread=st.floats(0.0, 3.0),
+)
 def test_risk_monotonic(stock: int, extra: int, rate: float, more: float, spread: float) -> None:
     """(property) More stock never increases stockout probability; more demand never decreases it
     (same random stream, so the comparison is exact rather than statistical)."""
@@ -232,8 +269,10 @@ def test_risk_monotonic(stock: int, extra: int, rate: float, more: float, spread
 
 # --------------------------------------------------------------------------- test_fefo_projection
 @settings(max_examples=120, deadline=None, derandomize=True)
-@given(rate=st.floats(0.0, 40.0),
-       batches=st.lists(st.tuples(st.integers(0, 3000), st.integers(-10, 500)), min_size=1, max_size=8))
+@given(
+    rate=st.floats(0.0, 40.0),
+    batches=st.lists(st.tuples(st.integers(0, 3000), st.integers(-10, 500)), min_size=1, max_size=8),
+)
 def test_fefo_projection(rate: float, batches: list[tuple[int, int]]) -> None:
     """(property) Units at risk are computed in expiry order (FEFO), are never negative and never above the
     batch quantity; demand is consumed at most once across batches."""
@@ -257,17 +296,34 @@ def test_fefo_projection(rate: float, batches: list[tuple[int, int]]) -> None:
 
 # --------------------------------------------------------------------------- test_procurement_after_transfers
 @settings(max_examples=200, deadline=None, derandomize=True)
-@given(mean=st.floats(0.0, 50.0), sd=st.floats(0.0, 20.0), lead=st.floats(1.0, 30.0), on_hand=st.integers(0, 2000),
-       incoming=st.integers(0, 500), t1=st.integers(0, 400), dt=st.integers(0, 400),
-       pack=st.sampled_from([1, 10, 30, 100]))
-def test_procurement_after_transfers(mean: float, sd: float, lead: float, on_hand: int, incoming: int, t1: int,
-                                     dt: int, pack: int) -> None:
+@given(
+    mean=st.floats(0.0, 50.0),
+    sd=st.floats(0.0, 20.0),
+    lead=st.floats(1.0, 30.0),
+    on_hand=st.integers(0, 2000),
+    incoming=st.integers(0, 500),
+    t1=st.integers(0, 400),
+    dt=st.integers(0, 400),
+    pack=st.sampled_from([1, 10, 30, 100]),
+)
+def test_procurement_after_transfers(
+    mean: float, sd: float, lead: float, on_hand: int, incoming: int, t1: int, dt: int, pack: int
+) -> None:
     """(property, max-min policy of app.engines.procurement) Purchase quantity falls -- never rises -- as transfers
     cover more of the need; while an order is still placed (both quantities order up to the max level), the
     reduction is at most the extra transferred quantity rounded up to one pack. A transfer may also lift the
     position above the reorder point, in which case nothing is bought at all."""
-    kw: dict[str, Any] = dict(mean_daily=mean, sd_daily=sd, lead_days=lead, review_days=7, z=1.65, on_hand=on_hand,
-                              incoming=incoming, committed_out=0, pack_size=pack)
+    kw: dict[str, Any] = dict(
+        mean_daily=mean,
+        sd_daily=sd,
+        lead_days=lead,
+        review_days=7,
+        z=1.65,
+        on_hand=on_hand,
+        incoming=incoming,
+        committed_out=0,
+        pack_size=pack,
+    )
     none = proc.policy(transfer_in=0, **kw)
     less = proc.policy(transfer_in=t1, **kw)
     more = proc.policy(transfer_in=t1 + dt, **kw)
@@ -284,8 +340,12 @@ def test_numeric_guard(fresh_session: Session, seed_ids: SeedIds, monkeypatch: p
     """An LLM text with an unknown number is rejected and the template is used; a faithful rewrite passes."""
     from app.engines.explain import get_explanation, llm, numeric_guard, service
 
-    facts = {"values": {"on_hand": {"value": 5, "unit": "tablet", "text": "5"},
-                        "days": {"value": 4.1, "unit": "days", "text": "4.1"}}}
+    facts = {
+        "values": {
+            "on_hand": {"value": 5, "unit": "tablet", "text": "5"},
+            "days": {"value": 4.1, "unit": "days", "text": "4.1"},
+        }
+    }
     assert numeric_guard.check("Only 5 tablets left, about 4.1 days of cover.", facts).ok
     bad = numeric_guard.check("Only 5 tablets left, about 12 days of cover.", facts)
     assert not bad.ok and "12" in bad.unknown
@@ -308,8 +368,18 @@ def test_numeric_guard(fresh_session: Session, seed_ids: SeedIds, monkeypatch: p
 
 
 # --------------------------------------------------------------------------- test_state_machine
-STATUSES = ("PROPOSED", "APPROVED", "DISPATCHED", "IN_TRANSIT", "RECEIVED", "CLOSED", "REJECTED", "CANCELLED",
-            "EXPIRED_PROPOSAL", "SUPERSEDED")
+STATUSES = (
+    "PROPOSED",
+    "APPROVED",
+    "DISPATCHED",
+    "IN_TRANSIT",
+    "RECEIVED",
+    "CLOSED",
+    "REJECTED",
+    "CANCELLED",
+    "EXPIRED_PROPOSAL",
+    "SUPERSEDED",
+)
 # action -> (service call, statuses it may start from). DISPATCHED -> receive is the service's "forgiving" path
 # (DISPATCHED -> IN_TRANSIT -> RECEIVED), since dispatch always moves on to IN_TRANSIT itself.
 ACTIONS = {

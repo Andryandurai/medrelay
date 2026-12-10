@@ -23,10 +23,14 @@ GOLDEN = "8ce9c34541e7562d591826ee42c2531e0581d9579a1705f2c790629fd9c4551d"
 
 TABLES = (
     (ConsumptionDaily, ("facility_id", "medicine_id", "date", "qty_issued", "demand", "unmet_qty")),
-    (StockLedger, ("id", "sim_date", "facility_id", "medicine_id", "batch_id", "txn_type", "qty", "ref_type",
-                   "ref_id", "note")),
-    (IncomingShipment, ("id", "facility_id", "medicine_id", "qty", "expected_date", "source", "status", "lot_no",
-                        "expiry_date")),
+    (
+        StockLedger,
+        ("id", "sim_date", "facility_id", "medicine_id", "batch_id", "txn_type", "qty", "ref_type", "ref_id", "note"),
+    ),
+    (
+        IncomingShipment,
+        ("id", "facility_id", "medicine_id", "qty", "expected_date", "source", "status", "lot_no", "expiry_date"),
+    ),
     (Batch, ("id", "facility_id", "medicine_id", "lot_no", "expiry_date", "qty_on_hand")),
 )
 
@@ -67,10 +71,17 @@ def test_step_helpers_exist_and_simulate_day_is_small() -> None:
 
     from app.sim import clock
 
-    for name in ("_receive_due_shipments", "_auto_progress_transfers", "_write_off_expired", "_issue_demand",
-                 "_place_orders"):
+    for name in (
+        "_receive_due_shipments",
+        "_auto_progress_transfers",
+        "_write_off_expired",
+        "_issue_demand",
+        "_place_orders",
+    ):
         assert callable(getattr(clock, name)), name
     tree = ast.parse(inspect.getsource(clock.simulate_day))
-    branches = sum(isinstance(n, (ast.If, ast.For, ast.While, ast.Try, ast.BoolOp, ast.IfExp, ast.comprehension))
-                   for n in ast.walk(tree))
+    branches = sum(
+        isinstance(n, (ast.If, ast.For, ast.While, ast.Try, ast.BoolOp, ast.IfExp, ast.comprehension))
+        for n in ast.walk(tree)
+    )
     assert branches <= 6  # was 25 decision points before the split

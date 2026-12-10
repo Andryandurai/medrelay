@@ -95,6 +95,7 @@ POLICIES = ("class_gated", "class_gated_no_margin", "unconstrained", "class_rule
 @dataclass
 class History:
     """Daily demand history as (series x day) arrays, one row per facility x medicine, in units per day."""
+
     keys: list[tuple[int, int]]  # (facility_id, medicine_id)
     index: dict[tuple[int, int], int]
     start: date
@@ -154,8 +155,9 @@ def load_history(session: Session, sim_date: date, days: int = HIST_DAYS) -> His
     observed = np.zeros((S, days), dtype=bool)
     fac_last: dict[int, int] = {}
     if rows:
-        arr = np.array([(index[(int(f), int(m))], (d - start).days, qi or 0, um or 0) for f, m, d, qi, um in rows],
-                       dtype=np.int64)
+        arr = np.array(
+            [(index[(int(f), int(m))], (d - start).days, qi or 0, um or 0) for f, m, d, qi, um in rows], dtype=np.int64
+        )
         si, ti = arr[:, 0], arr[:, 1]
         issued[si, ti] = arr[:, 2]
         unmet[si, ti] = arr[:, 3]
@@ -170,7 +172,7 @@ def load_history(session: Session, sim_date: date, days: int = HIST_DAYS) -> His
         last = fac_last.get(f)
         if last is not None and last < days - 1:
             lo = max(0, last - 27)
-            demand[i, last + 1:] = demand[i, lo:last + 1].mean()
+            demand[i, last + 1 :] = demand[i, lo : last + 1].mean()
     aggregated: set[tuple[int, int]] = set()
     for w, m in sorted(wh_keys):
         i = index[(w, m)]
@@ -180,8 +182,16 @@ def load_history(session: Session, sim_date: date, days: int = HIST_DAYS) -> His
         if members:
             demand[i] = demand[members].sum(axis=0)
             aggregated.add((w, m))
-    return History(keys=keys, index=index, start=start, end=end, demand=demand, issued=issued,
-                   observed=observed, aggregated=aggregated)
+    return History(
+        keys=keys,
+        index=index,
+        start=start,
+        end=end,
+        demand=demand,
+        issued=issued,
+        observed=observed,
+        aggregated=aggregated,
+    )
 
 
 # ------------------------------------------------------------------ models (vectorised)
@@ -232,7 +242,7 @@ def _ets_pass(Y: np.ndarray, origins: list[int]) -> dict[int, tuple[np.ndarray, 
         if t in want:
             snaps[t] = (L.copy(), SS.copy(), sse.copy())
         j = t % SEASON
-        e = Y[:, t:t + 1] - (L + SS[:, :, j])
+        e = Y[:, t : t + 1] - (L + SS[:, :, j])
         if t >= n0:
             sse += e * e
         L = L + a * e
@@ -274,7 +284,7 @@ def _croston_pass(Y: np.ndarray, origins: list[int]) -> dict[int, tuple[np.ndarr
         f = (1.0 - a / 2.0) * z / p
         if t in want:
             snaps[t] = (f.copy(), sse.copy())
-        y = Y[:, t:t + 1]
+        y = Y[:, t : t + 1]
         e = y - f
         if t >= n0:
             sse += e * e
@@ -301,7 +311,7 @@ def _tsb_pass(Y: np.ndarray, origins: list[int]) -> dict[int, tuple[np.ndarray, 
         f = pi * z
         if t in want:
             snaps[t] = (f.copy(), sse.copy())
-        y = Y[:, t:t + 1]
+        y = Y[:, t : t + 1]
         e = y - f
         if t >= n0:
             sse += e * e
@@ -332,7 +342,7 @@ def _ses_pass(Y: np.ndarray, origins: list[int]) -> dict[int, tuple[np.ndarray, 
     for t in range(T):
         if t in want:
             snaps[t] = (L.copy(), sse.copy())
-        e = Y[:, t:t + 1] - L
+        e = Y[:, t : t + 1] - L
         if t >= n0:
             sse += e * e
         L = L + a * e
@@ -342,7 +352,7 @@ def _ses_pass(Y: np.ndarray, origins: list[int]) -> dict[int, tuple[np.ndarray, 
 
 def _ma_forecast(Y: np.ndarray, origin: int, h: int) -> np.ndarray:
     w = min(MA_DAYS, origin)
-    lvl = Y[:, origin - w:origin].mean(axis=1) if w > 0 else np.zeros(Y.shape[0])
+    lvl = Y[:, origin - w : origin].mean(axis=1) if w > 0 else np.zeros(Y.shape[0])
     return np.repeat(np.maximum(lvl, 0.0)[:, None], h, axis=1)
 
 
@@ -377,7 +387,8 @@ def _scale(Yp: np.ndarray) -> np.ndarray:
 def _pool_mask(cls: np.ndarray) -> np.ndarray:
     """(M, S) bool: candidate allowed for the series' demand class."""
     return np.array([[m in POOLS.get(str(c), CANDIDATES) for c in cls] for m in CANDIDATES], dtype=bool).reshape(
-        len(CANDIDATES), len(cls))
+        len(CANDIDATES), len(cls)
+    )
 
 
 def _choose(cost: np.ndarray, tie: np.ndarray, allowed: np.ndarray) -> np.ndarray:
@@ -417,6 +428,7 @@ def _clamp_hi(x: np.ndarray, mid: np.ndarray) -> np.ndarray:
 @dataclass
 class FitResult:
     """Per-series fit: demand class, selected model, P10 / P50 / P90 forecasts (units/day) and backtest scores."""
+
     demand_class: np.ndarray
     adi: np.ndarray
     cv2: np.ndarray
@@ -459,10 +471,14 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     scale_full = _scale(Y)
 
     snap_at = dense + [T]
-    snaps = {"ets": _ets_pass(Y, snap_at), "croston": _croston_pass(Y, snap_at), "tsb": _tsb_pass(Y, snap_at),
-             "ses": _ses_pass(Y, snap_at)}
+    snaps = {
+        "ets": _ets_pass(Y, snap_at),
+        "croston": _croston_pass(Y, snap_at),
+        "tsb": _tsb_pass(Y, snap_at),
+        "ses": _ses_pass(Y, snap_at),
+    }
     Fc = np.stack([np.stack([_point(m, snaps, Y, o, h) for o in dense], axis=1) for m in CANDIDATES])  # (M,S,nO,h)
-    A = np.stack([Y[:, o:o + h] for o in dense], axis=1)  # (S, nO, h)
+    A = np.stack([Y[:, o : o + h] for o in dense], axis=1)  # (S, nO, h)
     sqrt_mode = BAND_SCALING == "sqrt"
 
     def unit(x: np.ndarray) -> np.ndarray:
@@ -479,7 +495,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
             return np.quantile(Z[:, :, elig, :].reshape(M, S, -1), (QLO, QHI), axis=2), len(elig) >= MIN_ERR_ORIGINS
         s0 = max(SEASON, o - ERR_WINDOW)  # no model errors yet: seasonal differences as a proxy
         if o > s0:
-            d = (Y[:, s0:o] - Y[:, s0 - SEASON:o - SEASON]) / unit(Y[:, s0 - SEASON:o - SEASON])
+            d = (Y[:, s0:o] - Y[:, s0 - SEASON : o - SEASON]) / unit(Y[:, s0 - SEASON : o - SEASON])
             return np.repeat(np.quantile(d, (QLO, QHI), axis=1)[:, None, :], M, axis=1), False
         return np.zeros((2, M, S)), False
 
@@ -539,9 +555,11 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
     naive_i = CANDIDATES.index("naive")
     naive_pin = cand["pinball_mean"][naive_i]
     fva = fva_pct(after["pinball_mean"], naive_pin)
+
     # significance of the FVA: Diebold-Mariano on the daily mean-pinball differential over the 4 x h contiguous days
     def day_loss(lo: np.ndarray, mid: np.ndarray, hi: np.ndarray) -> np.ndarray:
         return (pinball(AF, lo, QLO) + pinball(AF, mid, 0.5) + pinball(AF, hi, QHI)) / 3.0
+
     d_naive = day_loss(LO[naive_i], MID[naive_i], HI[naive_i]) - day_loss(lo_s, mid_s, hi_s)
     dm_stat, dm_p = diebold_mariano(d_naive.reshape(S, -1), h)
     res = AF - mid_s
@@ -570,7 +588,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
         ets_i, cro_i, tsb_i = (CANDIDATES.index(m) for m in ("ets", "croston", "tsb"))
         acc: dict[str, list[np.ndarray]] = {p: [] for p in POLICIES}
         for k in range(1, F):
-            cls_k = classify(Y[:, :fold_origins[k]])[0]
+            cls_k = classify(Y[:, : fold_origins[k]])[0]
             cum = pin_fold[:, :, :k].mean(axis=2)
             cum_mae = mae_fold[:, :, :k].mean(axis=2)
             smooth_k = np.isin(cls_k, ["SMOOTH", "ERRATIC"])
@@ -586,18 +604,54 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
         nested = {p: np.stack(v, axis=1).mean(axis=1) for p, v in acc.items()}
 
     ev: dict[str, Any] = {
-        "h": h, "fold_offsets": [o - T for o in fold_origins], "class_bt": cls_bt, "scale": scale_bt,
-        "allowed": allowed, "cand": cand, "cand_mase": cand_mase, "best_any": best_any,
-        "after": after, "before": before, "fva": fva, "naive_pinball": naive_pin, "dm_stat": dm_stat, "dm_p": dm_p,
-        "scaled_pinball": after["pinball_mean"] / scale_bt, "nested": nested,
-        "actual": AF, "lo": lo_s, "mid": mid_s, "hi": hi_s, "naive_point": MID[naive_i],
-        "fold_origins": fold_origins, "cand_lo": LO, "cand_mid": MID, "cand_hi": HI,  # (M, S, F, h), in memory only
-        "offsets": {"base_p10": BT[0][sel, ar] * SQT[:, 0], "base_p90": BT[1][sel, ar] * SQT[:, 0],
-                    "conformal_p10": DT[0][sel, ar], "conformal_p90": DT[1][sel, ar]},
+        "h": h,
+        "fold_offsets": [o - T for o in fold_origins],
+        "class_bt": cls_bt,
+        "scale": scale_bt,
+        "allowed": allowed,
+        "cand": cand,
+        "cand_mase": cand_mase,
+        "best_any": best_any,
+        "after": after,
+        "before": before,
+        "fva": fva,
+        "naive_pinball": naive_pin,
+        "dm_stat": dm_stat,
+        "dm_p": dm_p,
+        "scaled_pinball": after["pinball_mean"] / scale_bt,
+        "nested": nested,
+        "actual": AF,
+        "lo": lo_s,
+        "mid": mid_s,
+        "hi": hi_s,
+        "naive_point": MID[naive_i],
+        "fold_origins": fold_origins,
+        "cand_lo": LO,
+        "cand_mid": MID,
+        "cand_hi": HI,  # (M, S, F, h), in memory only
+        "offsets": {
+            "base_p10": BT[0][sel, ar] * SQT[:, 0],
+            "base_p90": BT[1][sel, ar] * SQT[:, 0],
+            "conformal_p10": DT[0][sel, ar],
+            "conformal_p90": DT[1][sel, ar],
+        },
         "offset_table": offset_table,
     }
-    return FitResult(demand_class=cls, adi=adi, cv2=cv2, family=family, p10=p10, p50=p50, p90=p90, mase=mase,
-                     wape=wape, p90_coverage=after["coverage_p90"], naive_mase=naive_mase, beats_naive=beats, ev=ev)
+    return FitResult(
+        demand_class=cls,
+        adi=adi,
+        cv2=cv2,
+        family=family,
+        p10=p10,
+        p50=p50,
+        p90=p90,
+        mase=mase,
+        wape=wape,
+        p90_coverage=after["coverage_p90"],
+        naive_mase=naive_mase,
+        beats_naive=beats,
+        ev=ev,
+    )
 
 
 # ------------------------------------------------------------------ step
@@ -606,6 +660,7 @@ def fit_and_forecast(Y: np.ndarray, horizon: int, folds: int = 4, bt_h: int = 14
 @dataclass
 class ForecastBundle:
     """What later steps read from the forecast step: history, fit, forecast dates and per-series dicts."""
+
     history: History
     fit: FitResult
     dates: list[date]
@@ -649,13 +704,22 @@ def compute(session: Session, sim_date: date, params: EngineParams, stale: set[i
         fam = str(fit.family[i])
         low = key[0] in stale or (key not in hist.aggregated and observed_days[i] < 4 * SEASON)
         series[key] = {
-            "p10": fit.p10[i], "p50": fit.p50[i], "p90": fit.p90[i],
-            "family": fam, "model": MODEL_NAMES[fam], "demand_class": str(fit.demand_class[i]),
-            "adi": float(fit.adi[i]), "cv2": float(fit.cv2[i]),
-            "mean_daily": float(mean_daily[i]), "sd_daily": float(sd_daily[i]),
-            "trend_pct": float(trend[i]), "seasonal_factor": float(seasonal[i]),
-            "mase": _nan_none(fit.mase[i]), "wape": _nan_none(fit.wape[i]),
-            "p90_coverage": _nan_none(fit.p90_coverage[i]), "naive_mase": _nan_none(fit.naive_mase[i]),
+            "p10": fit.p10[i],
+            "p50": fit.p50[i],
+            "p90": fit.p90[i],
+            "family": fam,
+            "model": MODEL_NAMES[fam],
+            "demand_class": str(fit.demand_class[i]),
+            "adi": float(fit.adi[i]),
+            "cv2": float(fit.cv2[i]),
+            "mean_daily": float(mean_daily[i]),
+            "sd_daily": float(sd_daily[i]),
+            "trend_pct": float(trend[i]),
+            "seasonal_factor": float(seasonal[i]),
+            "mase": _nan_none(fit.mase[i]),
+            "wape": _nan_none(fit.wape[i]),
+            "p90_coverage": _nan_none(fit.p90_coverage[i]),
+            "naive_mase": _nan_none(fit.naive_mase[i]),
             "beats_naive": bool(fit.beats_naive[i]) if np.isfinite(fit.mase[i]) else None,
             "low_confidence": bool(low),
         }
@@ -689,8 +753,9 @@ def _mean_live(a: np.ndarray, live: np.ndarray) -> float | None:
     return round(float(v.mean()), 4) if v.size else None
 
 
-def calibration_table(before: dict[str, np.ndarray], after: dict[str, np.ndarray],
-                      live: np.ndarray) -> list[dict[str, Any]]:
+def calibration_table(
+    before: dict[str, np.ndarray], after: dict[str, np.ndarray], live: np.ndarray
+) -> list[dict[str, Any]]:
     """Coverage of P10/P50/P90 before and after the conformal adjustment, averaged over `live` series.
 
     Every series contributes the same number of backtest points, so the mean of per-series coverage
@@ -698,11 +763,17 @@ def calibration_table(before: dict[str, np.ndarray], after: dict[str, np.ndarray
     """
     out = []
     for q, key in ((0.1, "p10"), (0.5, "p50"), (0.9, "p90")):
-        out.append({"q": q, "nominal": q, "adjusted": key != "p50",
-                    "observed_before": _mean_live(before["coverage_" + key], live),
-                    "observed_after": _mean_live(after["coverage_" + key], live),
-                    "mid_before": _mean_live(before["mid_" + key], live),
-                    "mid_after": _mean_live(after["mid_" + key], live)})
+        out.append(
+            {
+                "q": q,
+                "nominal": q,
+                "adjusted": key != "p50",
+                "observed_before": _mean_live(before["coverage_" + key], live),
+                "observed_after": _mean_live(after["coverage_" + key], live),
+                "mid_before": _mean_live(before["mid_" + key], live),
+                "mid_after": _mean_live(after["mid_" + key], live),
+            }
+        )
     return out
 
 
@@ -735,18 +806,22 @@ def eval_summary(fit: FitResult) -> dict[str, Any]:
         "mean_pinball_before": _mean_live(ev["before"]["pinball_mean"], live),
         "mean_scaled_pinball": _mean_live(ev["scaled_pinball"], live),
         "mean_crps": _mean_live(ev["after"]["crps"], live),
-        "fva": {"median": round(float(np.median(fva)), 2) if fva.size else None,
-                "share_positive": round(float((fva > 0).mean()), 4) if fva.size else None, "n": int(fva.size),
-                "share_significant": round(float((np.asarray(ev["dm_p"])[live] < 0.05).mean()), 4)
-                if live.any() else None,
-                "share_naive_significant": round(float((np.asarray(ev["dm_p"])[live] > 0.95).mean()), 4)
-                if live.any() else None},
+        "fva": {
+            "median": round(float(np.median(fva)), 2) if fva.size else None,
+            "share_positive": round(float((fva > 0).mean()), 4) if fva.size else None,
+            "n": int(fva.size),
+            "share_significant": round(float((np.asarray(ev["dm_p"])[live] < 0.05).mean()), 4) if live.any() else None,
+            "share_naive_significant": round(float((np.asarray(ev["dm_p"])[live] > 0.95).mean()), 4)
+            if live.any()
+            else None,
+        },
         "calibration": calibration_table(ev["before"], ev["after"], live),
         "calibration_by_class": by_class,
         "coverage_by_lead": coverage_by_lead(ev["actual"][live], ev["lo"][live], ev["hi"][live]),
         "model_selection": {m: sel.count(m) for m in CANDIDATES if m in sel},
         "share_unconstrained_differs": round(sum(a != b for a, b in zip(sel, best_any, strict=True)) / len(sel), 4)
-        if sel else None,
+        if sel
+        else None,
         "nested_scaled_pinball": nested,
         "conformal_offsets": ev["offset_table"],
     }
@@ -764,31 +839,65 @@ def eval_rows(run_id: str, bundle: ForecastBundle) -> list[dict[str, Any]]:
     for i, (fid, mid) in enumerate(bundle.history.keys):
         fam = str(fit.family[i])
         pm = [float(cand["pinball_mean"][mi, i]) for mi in range(M)]
-        order = sorted(range(M), key=lambda mi: (pm[mi] if np.isfinite(pm[mi]) else np.inf,
-                                                  float(np.nan_to_num(ev["cand_mase"][mi, i], nan=np.inf))))
+        order = sorted(
+            range(M),
+            key=lambda mi: (
+                pm[mi] if np.isfinite(pm[mi]) else np.inf,
+                float(np.nan_to_num(ev["cand_mase"][mi, i], nan=np.inf)),
+            ),
+        )
         rank = {mi: r + 1 for r, mi in enumerate(order)}
-        candidates = [{
-            "model": m, "name": MODEL_NAMES[m], "eligible": bool(allowed[mi, i]), "selected": m == fam,
-            "rank": rank[mi], "pinball_mean": _r(pm[mi]), "crps": _r(cand["crps"][mi, i]),
-            "mase": _r(ev["cand_mase"][mi, i]), "coverage_p10": _r(cand["coverage_p10"][mi, i]),
-            "coverage_p90": _r(cand["coverage_p90"][mi, i]),
-        } for mi, m in enumerate(CANDIDATES)]
-        folds = [{
-            "origin": (sim_date + timedelta(days=int(off))).isoformat(),
-            "actual": _arr(ev["actual"][i, k]), "p10": _arr(ev["lo"][i, k]), "p50": _arr(ev["mid"][i, k]),
-            "p90": _arr(ev["hi"][i, k]), "naive": _arr(ev["naive_point"][i, k]),
-        } for k, off in enumerate(ev["fold_offsets"])]
+        candidates = [
+            {
+                "model": m,
+                "name": MODEL_NAMES[m],
+                "eligible": bool(allowed[mi, i]),
+                "selected": m == fam,
+                "rank": rank[mi],
+                "pinball_mean": _r(pm[mi]),
+                "crps": _r(cand["crps"][mi, i]),
+                "mase": _r(ev["cand_mase"][mi, i]),
+                "coverage_p10": _r(cand["coverage_p10"][mi, i]),
+                "coverage_p90": _r(cand["coverage_p90"][mi, i]),
+            }
+            for mi, m in enumerate(CANDIDATES)
+        ]
+        folds = [
+            {
+                "origin": (sim_date + timedelta(days=int(off))).isoformat(),
+                "actual": _arr(ev["actual"][i, k]),
+                "p10": _arr(ev["lo"][i, k]),
+                "p50": _arr(ev["mid"][i, k]),
+                "p90": _arr(ev["hi"][i, k]),
+                "naive": _arr(ev["naive_point"][i, k]),
+            }
+            for k, off in enumerate(ev["fold_offsets"])
+        ]
         details = {
-            "demand_class": str(fit.demand_class[i]), "calibration_class": str(ev["class_bt"][i]),
-            "selected_model_name": MODEL_NAMES[fam], "h": int(ev["h"]), "n_points": int(ev["actual"][i].size),
-            "pinball_mean": _r(after["pinball_mean"][i]), "scaled_pinball": _r(ev["scaled_pinball"][i]),
-            "scale": _r(ev["scale"][i]), "naive_pinball": _r(ev["naive_pinball"][i]),
-            "mase": _r(fit.mase[i]), "wape": _r(fit.wape[i]),
-            "before": {"pinball_p10": _r(before["pinball_p10"][i]), "pinball_p90": _r(before["pinball_p90"][i]),
-                       "pinball_mean": _r(before["pinball_mean"][i]), "crps": _r(before["crps"][i]),
-                       "coverage_p10": _r(before["coverage_p10"][i]), "coverage_p90": _r(before["coverage_p90"][i])},
-            "mid_coverage": {"p10": _r(after["mid_p10"][i]), "p50": _r(after["mid_p50"][i]),
-                             "p90": _r(after["mid_p90"][i])},
+            "demand_class": str(fit.demand_class[i]),
+            "calibration_class": str(ev["class_bt"][i]),
+            "selected_model_name": MODEL_NAMES[fam],
+            "h": int(ev["h"]),
+            "n_points": int(ev["actual"][i].size),
+            "pinball_mean": _r(after["pinball_mean"][i]),
+            "scaled_pinball": _r(ev["scaled_pinball"][i]),
+            "scale": _r(ev["scale"][i]),
+            "naive_pinball": _r(ev["naive_pinball"][i]),
+            "mase": _r(fit.mase[i]),
+            "wape": _r(fit.wape[i]),
+            "before": {
+                "pinball_p10": _r(before["pinball_p10"][i]),
+                "pinball_p90": _r(before["pinball_p90"][i]),
+                "pinball_mean": _r(before["pinball_mean"][i]),
+                "crps": _r(before["crps"][i]),
+                "coverage_p10": _r(before["coverage_p10"][i]),
+                "coverage_p90": _r(before["coverage_p90"][i]),
+            },
+            "mid_coverage": {
+                "p10": _r(after["mid_p10"][i]),
+                "p50": _r(after["mid_p50"][i]),
+                "p90": _r(after["mid_p90"][i]),
+            },
             "mid_coverage_before": {"p10": _r(before["mid_p10"][i]), "p90": _r(before["mid_p90"][i])},
             "best_unconstrained": CANDIDATES[int(ev["best_any"][i])],
             "dm_vs_naive": {"stat": _r(ev["dm_stat"][i], 3), "p_value": _r(ev["dm_p"][i], 4)},
@@ -796,14 +905,24 @@ def eval_rows(run_id: str, bundle: ForecastBundle) -> list[dict[str, Any]]:
             "band_offsets": {k: _r(v[i], 3) for k, v in ev["offsets"].items()},
             "folds": folds,
         }
-        rows.append({
-            "run_id": run_id, "facility_id": fid, "medicine_id": mid, "selected_model": fam,
-            "pinball_p10": _r(after["pinball_p10"][i]), "pinball_p50": _r(after["pinball_p50"][i]),
-            "pinball_p90": _r(after["pinball_p90"][i]), "crps": _r(after["crps"][i]),
-            "coverage_p10": _r(after["coverage_p10"][i]), "coverage_p50": _r(after["coverage_p50"][i]),
-            "coverage_p90": _r(after["coverage_p90"][i]), "fva_pct": _r(ev["fva"][i], 2),
-            "candidates": candidates, "details": details,
-        })
+        rows.append(
+            {
+                "run_id": run_id,
+                "facility_id": fid,
+                "medicine_id": mid,
+                "selected_model": fam,
+                "pinball_p10": _r(after["pinball_p10"][i]),
+                "pinball_p50": _r(after["pinball_p50"][i]),
+                "pinball_p90": _r(after["pinball_p90"][i]),
+                "crps": _r(after["crps"][i]),
+                "coverage_p10": _r(after["coverage_p10"][i]),
+                "coverage_p50": _r(after["coverage_p50"][i]),
+                "coverage_p90": _r(after["coverage_p90"][i]),
+                "fva_pct": _r(ev["fva"][i], 2),
+                "candidates": candidates,
+                "details": details,
+            }
+        )
     return rows
 
 
@@ -827,17 +946,39 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
         p50 = np.round(s["p50"], 3)
         p90 = np.round(s["p90"], 3)
         for k, d in enumerate(bundle.dates):
-            fc_rows.append({"run_id": ctx.run_id, "facility_id": fid, "medicine_id": mid, "date": d,
-                            "p10": float(p10[k]), "p50": float(p50[k]), "p90": float(p90[k]), "model": s["model"]})
-        metric_rows.append({
-            "run_id": ctx.run_id, "facility_id": fid, "medicine_id": mid, "demand_class": s["demand_class"],
-            "adi": round(s["adi"], 4), "cv2": round(s["cv2"], 4), "model": s["model"],
-            "mean_daily": round(s["mean_daily"], 4), "sd_daily": round(s["sd_daily"], 4),
-            "trend_pct": round(s["trend_pct"], 2), "seasonal_factor": round(s["seasonal_factor"], 4),
-            "mase": _r(s["mase"]), "wape": _r(s["wape"]), "p90_coverage": _r(s["p90_coverage"]),
-            "naive_mase": _r(s["naive_mase"]), "beats_naive": s["beats_naive"],
-            "low_confidence": s["low_confidence"],
-        })
+            fc_rows.append(
+                {
+                    "run_id": ctx.run_id,
+                    "facility_id": fid,
+                    "medicine_id": mid,
+                    "date": d,
+                    "p10": float(p10[k]),
+                    "p50": float(p50[k]),
+                    "p90": float(p90[k]),
+                    "model": s["model"],
+                }
+            )
+        metric_rows.append(
+            {
+                "run_id": ctx.run_id,
+                "facility_id": fid,
+                "medicine_id": mid,
+                "demand_class": s["demand_class"],
+                "adi": round(s["adi"], 4),
+                "cv2": round(s["cv2"], 4),
+                "model": s["model"],
+                "mean_daily": round(s["mean_daily"], 4),
+                "sd_daily": round(s["sd_daily"], 4),
+                "trend_pct": round(s["trend_pct"], 2),
+                "seasonal_factor": round(s["seasonal_factor"], 4),
+                "mase": _r(s["mase"]),
+                "wape": _r(s["wape"]),
+                "p90_coverage": _r(s["p90_coverage"]),
+                "naive_mase": _r(s["naive_mase"]),
+                "beats_naive": s["beats_naive"],
+                "low_confidence": s["low_confidence"],
+            }
+        )
     if fc_rows:
         ctx.session.execute(insert(Forecast), fc_rows)
     if metric_rows:

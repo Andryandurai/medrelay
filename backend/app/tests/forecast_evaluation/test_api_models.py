@@ -15,8 +15,17 @@ from app.tests.conftest import login
 from app.tests.forecast_risk_expiry import synth
 
 CAL_KEYS = {"q", "nominal", "observed_before", "observed_after", "mid_before", "mid_after", "adjusted"}
-METRIC_KEYS = {"pinball_p10", "pinball_p50", "pinball_p90", "crps", "coverage_p10", "coverage_p50", "coverage_p90",
-               "mase", "fva_pct"}
+METRIC_KEYS = {
+    "pinball_p10",
+    "pinball_p50",
+    "pinball_p90",
+    "crps",
+    "coverage_p10",
+    "coverage_p50",
+    "coverage_p90",
+    "mase",
+    "fva_pct",
+}
 
 
 @pytest.fixture

@@ -29,10 +29,18 @@ def iso_monday(d: date) -> str:
 def expiry_row(r: ExpiryRisk, fac: Facility | None, med: Medicine | None, lot_no: str | None) -> dict[str, Any]:
     """One expiry-risk row as returned by GET /expiry."""
     return {
-        "id": r.id, "batch_id": r.batch_id, "lot_no": lot_no, "facility": facility_ref(fac),
-        "medicine": medicine_ref(med), "expiry_date": r.expiry_date.isoformat(), "days_to_expiry": r.days_to_expiry,
-        "qty_on_hand": r.qty_on_hand, "expected_consumed_before_expiry": r.expected_consumed_before_expiry,
-        "units_at_risk": r.units_at_risk, "value_at_risk_inr": r.value_at_risk_inr, "action": r.action,
+        "id": r.id,
+        "batch_id": r.batch_id,
+        "lot_no": lot_no,
+        "facility": facility_ref(fac),
+        "medicine": medicine_ref(med),
+        "expiry_date": r.expiry_date.isoformat(),
+        "days_to_expiry": r.days_to_expiry,
+        "qty_on_hand": r.qty_on_hand,
+        "expected_consumed_before_expiry": r.expected_consumed_before_expiry,
+        "units_at_risk": r.units_at_risk,
+        "value_at_risk_inr": r.value_at_risk_inr,
+        "action": r.action,
         "expiry_week": iso_monday(r.expiry_date),
     }
 
@@ -48,8 +56,13 @@ def list_expiry(
     """FEFO expiry projection of the latest run per batch (pharmacists: 403 for another facility)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
-    empty = {"horizon_days": horizon, "total_units_at_risk": 0, "total_value_at_risk_inr": 0.0,
-             "value_at_risk_30d_inr": 0.0, "items": []}
+    empty = {
+        "horizon_days": horizon,
+        "total_units_at_risk": 0,
+        "total_value_at_risk_inr": 0.0,
+        "value_at_risk_30d_inr": 0.0,
+        "items": [],
+    }
     if run_id is None:
         return empty
     q = select(ExpiryRisk).where(ExpiryRisk.run_id == run_id)
@@ -59,11 +72,13 @@ def list_expiry(
         q = q.where(ExpiryRisk.medicine_id == medicine_id)
     rows = list(db.scalars(q.order_by(ExpiryRisk.expiry_date, ExpiryRisk.value_at_risk_inr.desc(), ExpiryRisk.id)))
     in_horizon = [r for r in rows if r.days_to_expiry <= horizon]
-    lots = dict(db.execute(select(Batch.id, Batch.lot_no).where(Batch.id.in_({r.batch_id for r in in_horizon}))).all()
-                ) if in_horizon else {}
+    lots = (
+        dict(db.execute(select(Batch.id, Batch.lot_no).where(Batch.id.in_({r.batch_id for r in in_horizon}))).all())
+        if in_horizon
+        else {}
+    )
     facs, meds = load_refs(db)
-    items = [expiry_row(r, facs.get(r.facility_id), meds.get(r.medicine_id), lots.get(r.batch_id))
-             for r in in_horizon]
+    items = [expiry_row(r, facs.get(r.facility_id), meds.get(r.medicine_id), lots.get(r.batch_id)) for r in in_horizon]
     return {
         "horizon_days": horizon,
         "total_units_at_risk": int(sum(r.units_at_risk for r in in_horizon)),

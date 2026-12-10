@@ -48,8 +48,11 @@ def test_upload_over_the_limit_is_rejected_with_413(client: TestClient, users: d
     token = create_token(users["demo"].id, "ADMIN")
     payload = b"date,facility_code,medicine_code,qty_issued\n" + b"2026-12-01,DH-01,MED-01,5\n" * 140_000
     assert len(payload) > LIMIT
-    r = client.post("/api/v1/uploads/consumption", files={"file": ("big.csv", payload, "text/csv")},
-                    headers={"Authorization": f"Bearer {token}"})
+    r = client.post(
+        "/api/v1/uploads/consumption",
+        files={"file": ("big.csv", payload, "text/csv")},
+        headers={"Authorization": f"Bearer {token}"},
+    )
     assert r.status_code == 413
 
 

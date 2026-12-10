@@ -87,8 +87,9 @@ def test_limiter_undo_gives_back_an_attempt_that_was_not_a_failure() -> None:
     lim.undo(12345.0, "ip:x", "never-seen")  # unknown stamp or key: no error
 
 
-def test_email_case_and_whitespace_variants_share_one_counter(client: TestClient, users: dict[str, User],
-                                                               monkeypatch: pytest.MonkeyPatch) -> None:
+def test_email_case_and_whitespace_variants_share_one_counter(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(get_settings(), "forwarded_for_hops", 1)  # a new client IP per request: only the email key
     n = get_settings().login_max_failures
     base = users["real"].email
@@ -123,8 +124,9 @@ def test_demo_login_works_while_a_shared_ip_is_blocked(client: TestClient, users
     assert _post(client, demo, "bad").status_code == 429  # but guessing stays blocked
 
 
-def test_no_demo_exemption_when_demo_mode_is_off(client: TestClient, users: dict[str, User],
-                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+def test_no_demo_exemption_when_demo_mode_is_off(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr(get_settings(), "demo_mode", False)
     demo = users["demo"].email
     assert _post(client, demo, DEMO_PASSWORD).status_code == 403  # demo accounts disabled
@@ -138,17 +140,21 @@ def _over_limit_body() -> bytes:
     return b'{"email": "' + b"a" * (get_settings().max_body_bytes + 10) + b'"}'
 
 
-@pytest.mark.parametrize(("method", "path", "kwargs", "status"), [
-    ("GET", "/api/v1/auth/me", {}, 401),
-    ("GET", "/api/v1/auth/me", {"headers": {"Authorization": "Bearer forged.token.value"}}, 401),
-    ("GET", "/api/v1/no-such-endpoint", {}, 404),
-    ("DELETE", LOGIN, {}, 405),
-    ("POST", LOGIN, {"json": {}}, 422),
-    ("POST", LOGIN, {"content": b"{not json", "headers": {"Content-Type": "application/json"}}, 422),
-    ("POST", LOGIN, {"content": _over_limit_body(), "headers": {"Content-Type": "application/json"}}, 413),
-])
-def test_error_responses_carry_the_security_headers(client: TestClient, method: str, path: str, kwargs: dict,
-                                                     status: int) -> None:
+@pytest.mark.parametrize(
+    ("method", "path", "kwargs", "status"),
+    [
+        ("GET", "/api/v1/auth/me", {}, 401),
+        ("GET", "/api/v1/auth/me", {"headers": {"Authorization": "Bearer forged.token.value"}}, 401),
+        ("GET", "/api/v1/no-such-endpoint", {}, 404),
+        ("DELETE", LOGIN, {}, 405),
+        ("POST", LOGIN, {"json": {}}, 422),
+        ("POST", LOGIN, {"content": b"{not json", "headers": {"Content-Type": "application/json"}}, 422),
+        ("POST", LOGIN, {"content": _over_limit_body(), "headers": {"Content-Type": "application/json"}}, 413),
+    ],
+)
+def test_error_responses_carry_the_security_headers(
+    client: TestClient, method: str, path: str, kwargs: dict, status: int
+) -> None:
     r = client.request(method, path, **kwargs)
     assert r.status_code == status
     assert r.headers["content-security-policy"] == API_CSP
@@ -200,8 +206,9 @@ def test_index_revalidation_keeps_no_cache_and_csp(spa_client: TestClient) -> No
 
 
 # ----------------------------------------------------------------- secrets and tokens never reach the log
-def test_bearer_token_and_signing_secret_never_reach_the_log(page_boom_client: TestClient, users: dict[str, User],
-                                                             caplog: pytest.LogCaptureFixture) -> None:
+def test_bearer_token_and_signing_secret_never_reach_the_log(
+    page_boom_client: TestClient, users: dict[str, User], caplog: pytest.LogCaptureFixture
+) -> None:
     token = create_token(users["demo"].id, "ADMIN")
     with caplog.at_level(logging.DEBUG):
         page_boom_client.get("/__boom-page", headers={"Authorization": f"Bearer {token}"})
@@ -243,8 +250,9 @@ def test_parallel_password_checks_are_capped(monkeypatch: pytest.MonkeyPatch) ->
     assert 1 <= peak <= security.MAX_PARALLEL_HASHES
 
 
-def test_blocked_guesses_at_a_demo_account_cost_no_argon2_work(client: TestClient, users: dict[str, User],
-                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+def test_blocked_guesses_at_a_demo_account_cost_no_argon2_work(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """The demo exemption checked the password with argon2 (64 MiB, ~0.5 s) on EVERY blocked request for a demo
     email, so the limiter did not bound the hashing work of a flood aimed at a demo account. The published password
     is compared first (constant time); argon2 runs only for that password."""
@@ -276,7 +284,7 @@ def test_docs_policy_only_on_the_docs_pages(fresh_app: FastAPI, spa_client: Test
 
     for page in ("/redoc-x", "/redocument", "/redoc.evil", "/redoc/x"):
         r = spa_client.get(page)
-        assert r.status_code == 200 and "<div id=\"root\">" in r.text  # the SPA ...
+        assert r.status_code == 200 and '<div id="root">' in r.text  # the SPA ...
         assert r.headers["content-security-policy"] == fresh_app.state.csp  # ... under the SPA policy
         assert "'unsafe-inline'" not in r.headers["content-security-policy"].split("script-src")[1].split(";")[0]
     near_miss = spa_client.get("/api/v1/docsx")
@@ -287,8 +295,9 @@ def test_docs_policy_only_on_the_docs_pages(fresh_app: FastAPI, spa_client: Test
         assert r.status_code == 200 and r.headers["content-security-policy"] == DOCS_CSP, page
 
 
-def test_client_ip_reads_every_forwarded_for_line(client: TestClient, users: dict[str, User],
-                                                 monkeypatch: pytest.MonkeyPatch) -> None:
+def test_client_ip_reads_every_forwarded_for_line(
+    client: TestClient, users: dict[str, User], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Behind one proxy (FORWARDED_FOR_HOPS=1) the client's own X-Forwarded-For line came first and was the only
     one read, so a proxy that appends its own line let the client pick a new per-IP key on every request."""
     monkeypatch.setattr(get_settings(), "forwarded_for_hops", 1)
@@ -300,6 +309,9 @@ def test_client_ip_reads_every_forwarded_for_line(client: TestClient, users: dic
     last = [("X-Forwarded-For", "10.1.99.1"), ("X-Forwarded-For", "198.51.100.9")]
     r = client.post(LOGIN, json={"email": users["real"].email, "password": PASSWORD}, headers=last)
     assert r.status_code == 429  # one per-IP budget: the address the proxy appended
-    one_line = client.post(LOGIN, json={"email": users["real"].email, "password": PASSWORD},
-                           headers={"X-Forwarded-For": "10.1.99.1, 198.51.100.9"})
+    one_line = client.post(
+        LOGIN,
+        json={"email": users["real"].email, "password": PASSWORD},
+        headers={"X-Forwarded-For": "10.1.99.1, 198.51.100.9"},
+    )
     assert one_line.status_code == 429  # same chain written as one line: same key

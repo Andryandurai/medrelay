@@ -96,22 +96,39 @@ _PHARM_WH_AUD = frozenset({"pharmacist_a", "pharmacist_b", "warehouse", "auditor
 # stays facility-scoped for pharmacists; the two writes are the admin's dispatch/receive. None is a denial the specification
 # grants (that list is empty and asserted).
 PLAN_DEVIATIONS: dict[str, tuple[frozenset[str], str]] = {
-    "GET /api/v1/proposals": (_PHARM_WH_AUD, "pharmacists and the warehouse must see the transfers they dispatch or "
-                              "receive (the specified personas), filtered to their facility; auditor = read-only everything"),
-    "POST /api/v1/transfers/{proposal_id}/dispatch": (ADMIN, "admin holds transfer:dispatch (rbac.PERMISSIONS): the "
-                                                      "'Everything' persona of the specification can act for a facility; audited"),
+    "GET /api/v1/proposals": (
+        _PHARM_WH_AUD,
+        "pharmacists and the warehouse must see the transfers they dispatch or "
+        "receive (the specified personas), filtered to their facility; auditor = read-only everything",
+    ),
+    "POST /api/v1/transfers/{proposal_id}/dispatch": (
+        ADMIN,
+        "admin holds transfer:dispatch (rbac.PERMISSIONS): the "
+        "'Everything' persona of the specification can act for a facility; audited",
+    ),
     "POST /api/v1/transfers/{proposal_id}/receive": (ADMIN, "admin holds transfer:receive (same reason); audited"),
-    "GET /api/v1/procurement/suggestions": (_PHARM_WH_AUD, "read-only; pharmacists get only their own facility "
-                                            "(an explicit other facility_id gets 403)"),
-    "GET /api/v1/briefing": (frozenset({"warehouse", "auditor"}), "briefing:read is granted to WAREHOUSE and AUDITOR "
-                             "in rbac.PERMISSIONS (network roles, read-only)"),
+    "GET /api/v1/procurement/suggestions": (
+        _PHARM_WH_AUD,
+        "read-only; pharmacists get only their own facility (an explicit other facility_id gets 403)",
+    ),
+    "GET /api/v1/briefing": (
+        frozenset({"warehouse", "auditor"}),
+        "briefing:read is granted to WAREHOUSE and AUDITOR in rbac.PERMISSIONS (network roles, read-only)",
+    ),
     "GET /api/v1/engine/runs": (_PHARM_WH_AUD, "read-only run log (data freshness in the app shell); no facility data"),
-    "GET /api/v1/sim/state": (frozenset({"officer"}) | _PHARM_WH_AUD, "read-only simulated date and active scenarios "
-                              "(the sim-date chip every role sees); changing it stays admin-only"),
-    "GET /api/v1/uploads/templates/{kind}": (frozenset({"officer"}) | _PHARM_WH_AUD, "blank CSV templates, scoped "
-                                             "to the caller's facility rows; uploading stays admin-only"),
-    "POST /api/v1/copilot/ask": (_PHARM_WH_AUD, "read-only tools, each applying the caller's own facility scope "
-                                 "(docs/API.md, docs/engines/copilot.md)"),
+    "GET /api/v1/sim/state": (
+        frozenset({"officer"}) | _PHARM_WH_AUD,
+        "read-only simulated date and active scenarios "
+        "(the sim-date chip every role sees); changing it stays admin-only",
+    ),
+    "GET /api/v1/uploads/templates/{kind}": (
+        frozenset({"officer"}) | _PHARM_WH_AUD,
+        "blank CSV templates, scoped to the caller's facility rows; uploading stays admin-only",
+    ),
+    "POST /api/v1/copilot/ask": (
+        _PHARM_WH_AUD,
+        "read-only tools, each applying the caller's own facility scope (docs/API.md, docs/engines/copilot.md)",
+    ),
 }
 
 
@@ -150,8 +167,11 @@ def _norm(path: str) -> str:
 def test_documented_permissions_guard_their_routes() -> None:
     routes = app_routes()
     by_shape = {(k.split(" ", 1)[0], _norm(k.split(" ", 1)[1])): k for k in routes}
-    rows = [m.groups() for line in (REPO_DIR / "docs" / "API.md").read_text(encoding="utf-8").splitlines()
-            if (m := _ROW.match(line))]
+    rows = [
+        m.groups()
+        for line in (REPO_DIR / "docs" / "API.md").read_text(encoding="utf-8").splitlines()
+        if (m := _ROW.match(line))
+    ]
     assert len(rows) >= 40, "docs/API.md endpoint tables were not found"
     checked, problems = 0, []
     for method, path, rest in rows:
@@ -177,8 +197,12 @@ def _fingerprint(db: Path) -> dict[str, str]:
     """sha256 of every row of every table (deterministic for an unchanged file)."""
     con = sqlite3.connect(db)
     try:
-        tables = [r[0] for r in con.execute(
-            "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name")]
+        tables = [
+            r[0]
+            for r in con.execute(
+                "select name from sqlite_master where type = 'table' and name not like 'sqlite_%' order by name"
+            )
+        ]
         out: dict[str, str] = {}
         for t in tables:
             h = hashlib.sha256()
@@ -190,8 +214,9 @@ def _fingerprint(db: Path) -> dict[str, str]:
         con.close()
 
 
-def test_get_requests_have_no_side_effects(app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                                           params_seed: Path, tmp_path: Path) -> None:
+def test_get_requests_have_no_side_effects(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, params_seed: Path, tmp_path: Path
+) -> None:
     db = copy_seed(params_seed, tmp_path)
     before = _fingerprint(db)
     sent = 0
@@ -237,8 +262,9 @@ def test_demo_mode_off_hides_the_picker_and_refuses_demo_logins(app_client: Test
     assert r.status_code == 200  # control: the same login works in demo mode
 
 
-def test_demo_token_is_refused_when_demo_mode_is_off(app_client: TestClient, tokens: dict[str, str],
-                                                      fresh_db: Path) -> None:
+def test_demo_token_is_refused_when_demo_mode_is_off(
+    app_client: TestClient, tokens: dict[str, str], fresh_db: Path
+) -> None:
     with demo_mode("false"):
         r = app_client.get(f"{API}/auth/me", headers=headers(tokens, "admin"))
     assert r.status_code in (401, 403), r.status_code
@@ -270,8 +296,9 @@ TERMINAL = ("REJECTED", "CANCELLED", "CLOSED", "EXPIRED_PROPOSAL", "SUPERSEDED")
 
 
 @pytest.mark.parametrize(("action", "start"), sorted(LIFECYCLE), ids=[f"{a}-from-{s}" for a, s in sorted(LIFECYCLE)])
-def test_state_machine_follows_the_plan_lifecycle(action: str, start: str, fresh_session: Session,
-                                                  seed_ids: SeedIds) -> None:
+def test_state_machine_follows_the_plan_lifecycle(
+    action: str, start: str, fresh_session: Session, seed_ids: SeedIds
+) -> None:
     s, pid = fresh_session, seed_ids.p_x_ba
     p = must(s.get(TransferProposal, pid))
     p.status = start

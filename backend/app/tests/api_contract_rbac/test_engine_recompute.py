@@ -20,20 +20,34 @@ from app.db import session as dbs
 from app.db.models import AuditLog, StockoutRisk, User
 from app.tests.api_contract_rbac.conftest import ACCOUNTS, API, SeedIds, headers, must
 
-RISK_FIELDS = ("on_hand", "incoming_qty", "daily_p50", "p_stockout_7d", "p_stockout_14d", "p_stockout_30d",
-               "days_p10", "days_p50", "days_p90")
+RISK_FIELDS = (
+    "on_hand",
+    "incoming_qty",
+    "daily_p50",
+    "p_stockout_7d",
+    "p_stockout_14d",
+    "p_stockout_30d",
+    "days_p10",
+    "days_p50",
+    "days_p90",
+)
 
 
 def _risks(run_id: str, seed_ids: SeedIds) -> dict[tuple[int, int], tuple[object, ...]]:
     with dbs.SessionLocal() as s:
-        rows = s.scalars(select(StockoutRisk).where(
-            StockoutRisk.run_id == run_id, StockoutRisk.medicine_id.in_(seed_ids.med.values()),
-            StockoutRisk.facility_id.in_([seed_ids.fac[k] for k in ("A", "B", "C")])))
+        rows = s.scalars(
+            select(StockoutRisk).where(
+                StockoutRisk.run_id == run_id,
+                StockoutRisk.medicine_id.in_(seed_ids.med.values()),
+                StockoutRisk.facility_id.in_([seed_ids.fac[k] for k in ("A", "B", "C")]),
+            )
+        )
         return {(r.facility_id, r.medicine_id): tuple(getattr(r, f) for f in RISK_FIELDS) for r in rows}
 
 
-def test_recompute_returns_an_audited_ok_run_that_reproduces_the_seed(app_client: TestClient, tokens: dict[str, str],
-                                                                      seed_ids: SeedIds, fresh_db: Path) -> None:
+def test_recompute_returns_an_audited_ok_run_that_reproduces_the_seed(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     officer = headers(tokens, "officer")
     before = app_client.get(f"{API}/engine/runs", headers=officer).json()
     assert before and before[0]["status"] == "OK"
@@ -60,8 +74,9 @@ def test_recompute_returns_an_audited_ok_run_that_reproduces_the_seed(app_client
     assert new_risks == seed_risks  # same world, same date -> identical numbers (seeded Monte Carlo)
 
 
-def test_engine_runs_limit_is_honoured_and_capped(app_client: TestClient, tokens: dict[str, str],
-                                                  fresh_db: Path) -> None:
+def test_engine_runs_limit_is_honoured_and_capped(
+    app_client: TestClient, tokens: dict[str, str], fresh_db: Path
+) -> None:
     h = headers(tokens, "auditor")
     assert len(app_client.get(f"{API}/engine/runs", params={"limit": 1}, headers=h).json()) == 1
     many = app_client.get(f"{API}/engine/runs", params={"limit": 10_000}, headers=h)

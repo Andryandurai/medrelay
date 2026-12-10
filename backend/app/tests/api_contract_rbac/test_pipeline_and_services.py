@@ -49,13 +49,21 @@ def fake_steps(monkeypatch: pytest.MonkeyPatch) -> dict[str, list[str]]:
     return calls
 
 
-def test_pipeline_records_skips_errors_and_keeps_going(fresh_session: Session, fake_steps: dict,
-                                                       monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pipeline_records_skips_errors_and_keeps_going(
+    fresh_session: Session, fake_steps: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
     s = fresh_session
-    monkeypatch.setattr(pipeline, "STEPS", [
-        ("missing", "params_fake.not_there"), ("ok1", "params_fake.ok"), ("boom", "params_fake.boom"),
-        ("nostep", "params_fake.no_run_step"), ("ok2", "params_fake.ok"),
-    ])
+    monkeypatch.setattr(
+        pipeline,
+        "STEPS",
+        [
+            ("missing", "params_fake.not_there"),
+            ("ok1", "params_fake.ok"),
+            ("boom", "params_fake.boom"),
+            ("nostep", "params_fake.no_run_step"),
+            ("ok2", "params_fake.ok"),
+        ],
+    )
     run = pipeline.run_pipeline(s, trigger="test")
     by = {st["name"]: st for st in run.steps}
     assert by["missing"]["status"] == "skipped" and by["nostep"]["status"] == "skipped"
@@ -69,11 +77,13 @@ def test_pipeline_records_skips_errors_and_keeps_going(fresh_session: Session, f
     assert s.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == "SHOULD_BE_ROLLED_BACK")) == 0
 
 
-def test_pipeline_all_failed_and_only_filter(fresh_session: Session, fake_steps: dict,
-                                             monkeypatch: pytest.MonkeyPatch) -> None:
+def test_pipeline_all_failed_and_only_filter(
+    fresh_session: Session, fake_steps: dict, monkeypatch: pytest.MonkeyPatch
+) -> None:
     s = fresh_session
-    monkeypatch.setattr(pipeline, "STEPS", [("b1", "params_fake.boom"), ("b2", "params_fake.boom"),
-                                            ("ok", "params_fake.ok")])
+    monkeypatch.setattr(
+        pipeline, "STEPS", [("b1", "params_fake.boom"), ("b2", "params_fake.boom"), ("ok", "params_fake.ok")]
+    )
     assert pipeline.run_pipeline(s, trigger="test", only=["b1", "b2"]).status == "FAILED"
     run = pipeline.run_pipeline(s, trigger="test", only=["ok"])
     assert run.status == "OK" and [st["name"] for st in run.steps] == ["ok"]
@@ -153,8 +163,9 @@ def test_officer_threshold_and_short_receipt(fresh_session: Session, seed_ids: S
     s.rollback()
 
 
-def test_auto_progress_receives_due_transfers_and_expires_stale_proposals(fresh_session: Session,
-                                                                          seed_ids: SeedIds) -> None:
+def test_auto_progress_receives_due_transfers_and_expires_stale_proposals(
+    fresh_session: Session, seed_ids: SeedIds
+) -> None:
     s, pid = fresh_session, seed_ids.p_x_ba
     svc.approve(s, pid, None)
     p = svc.dispatch(s, pid, None)

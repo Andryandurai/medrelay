@@ -72,9 +72,19 @@ def decode_token(token: str) -> dict[str, Any] | None:
     st = get_settings()
     try:
         return jwt.decode(
-            token, st.jwt_secret, algorithms=[ALGO], audience=st.jwt_audience, issuer=st.jwt_issuer,
-            options={"require": list(REQUIRED_CLAIMS), "verify_signature": True, "verify_exp": True,
-                     "verify_iat": True, "verify_aud": True, "verify_iss": True},
+            token,
+            st.jwt_secret,
+            algorithms=[ALGO],
+            audience=st.jwt_audience,
+            issuer=st.jwt_issuer,
+            options={
+                "require": list(REQUIRED_CLAIMS),
+                "verify_signature": True,
+                "verify_exp": True,
+                "verify_iat": True,
+                "verify_aud": True,
+                "verify_iss": True,
+            },
         )
     except jwt.PyJWTError:
         return None

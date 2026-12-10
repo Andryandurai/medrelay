@@ -25,8 +25,11 @@ def _run(fn: Callable[[World], Result], world: World) -> Result:
 
 def test_example_table_exact_and_expected_outputs(problem_world: World) -> None:
     res = _run(checks.check_example_table, problem_world)
-    assert res.evidence["stock_table"] == {"X": {"A": 5, "B": 100, "C": 20}, "Y": {"A": 80, "B": 10, "C": 15},
-                                           "Z": {"A": 20, "B": 15, "C": 120}}
+    assert res.evidence["stock_table"] == {
+        "X": {"A": 5, "B": 100, "C": 20},
+        "Y": {"A": 80, "B": 10, "C": 15},
+        "Z": {"A": 20, "B": 15, "C": 120},
+    }
 
 
 def test_f1_predicts_which_and_when(problem_world: World) -> None:

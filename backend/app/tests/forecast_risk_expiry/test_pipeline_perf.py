@@ -30,17 +30,25 @@ def test_engines_i_fast_on_13x20x365(db_session) -> None:
     n_metrics = len(list(db_session.scalars(select(ForecastMetric).where(ForecastMetric.run_id == run.id))))
     assert n_metrics == 260
     # every forecast row is non-negative and ordered
-    bad = db_session.scalars(select(Forecast).where(
-        Forecast.run_id == run.id, (Forecast.p10 > Forecast.p50) | (Forecast.p50 > Forecast.p90) | (Forecast.p10 < 0)
-    )).first()
+    bad = db_session.scalars(
+        select(Forecast).where(
+            Forecast.run_id == run.id,
+            (Forecast.p10 > Forecast.p50) | (Forecast.p50 > Forecast.p90) | (Forecast.p10 < 0),
+        )
+    ).first()
     assert bad is None
 
 
 def _snapshot(db_session, run_id: str) -> list[tuple]:
-    rows = db_session.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id)
-                              .order_by(StockoutRisk.facility_id, StockoutRisk.medicine_id))
-    return [(r.facility_id, r.medicine_id, r.p_stockout_7d, r.p_stockout_14d, r.p_stockout_30d, r.days_p50, r.level)
-            for r in rows]
+    rows = db_session.scalars(
+        select(StockoutRisk)
+        .where(StockoutRisk.run_id == run_id)
+        .order_by(StockoutRisk.facility_id, StockoutRisk.medicine_id)
+    )
+    return [
+        (r.facility_id, r.medicine_id, r.p_stockout_7d, r.p_stockout_14d, r.p_stockout_30d, r.days_p50, r.level)
+        for r in rows
+    ]
 
 
 def test_idempotent_for_same_sim_date(db_session) -> None:
@@ -96,12 +104,19 @@ def test_outbreak_signal_from_nearby_facilities(db_session) -> None:
     for i, f in enumerate([*facs, far]):
         d = rng.poisson(6.0, 200)
         if f is not far:
-            d[-8 + i % 2:] = d[-8 + i % 2:] * 4 + 10  # surge in the last week at the nearby facilities
+            d[-8 + i % 2 :] = d[-8 + i % 2 :] * 4 + 10  # surge in the last week at the nearby facilities
         synth.add_history(db_session, f.id, m.id, d)
         synth.add_batch(db_session, f.id, m.id, 500, 300)
-    db_session.add(OutbreakEvent(start_date=synth.SIM_DATE - timedelta(days=9), end_date=synth.SIM_DATE,
-                                 facility_ids=[f.id for f in facs], therapeutic_group="fever", multiplier=4.0,
-                                 source="SCENARIO"))
+    db_session.add(
+        OutbreakEvent(
+            start_date=synth.SIM_DATE - timedelta(days=9),
+            end_date=synth.SIM_DATE,
+            facility_ids=[f.id for f in facs],
+            therapeutic_group="fever",
+            multiplier=4.0,
+            source="SCENARIO",
+        )
+    )
     db_session.commit()
     run = run_pipeline(db_session, only=["validate", "forecast", "spikes"])
     summ = {s["name"]: s["summary"] for s in run.steps}["spikes"]
@@ -134,10 +149,19 @@ def test_nearby_cluster_and_evaluate(db_session) -> None:
     facs = {f.id: f for f in [*near, far]}
     members, centre = nearby_cluster(sorted(facs), facs)
     assert members == sorted(f.id for f in near) and centre == near[1].id
-    ev = OutbreakEvent(start_date=synth.SIM_DATE - timedelta(days=10), end_date=synth.SIM_DATE - timedelta(days=2),
-                       facility_ids=[near[0].id], therapeutic_group="fever", multiplier=2.5)
-    hit = {"kind": "OUTBREAK", "therapeutic_group": "fever", "date": synth.SIM_DATE - timedelta(days=5),
-           "details": {"facility_ids": [near[0].id, near[1].id]}}
+    ev = OutbreakEvent(
+        start_date=synth.SIM_DATE - timedelta(days=10),
+        end_date=synth.SIM_DATE - timedelta(days=2),
+        facility_ids=[near[0].id],
+        therapeutic_group="fever",
+        multiplier=2.5,
+    )
+    hit = {
+        "kind": "OUTBREAK",
+        "therapeutic_group": "fever",
+        "date": synth.SIM_DATE - timedelta(days=5),
+        "details": {"facility_ids": [near[0].id, near[1].id]},
+    }
     miss = {**hit, "therapeutic_group": "diarrhoea"}
     out = evaluate([hit, miss], [ev], synth.SIM_DATE - timedelta(days=60), synth.SIM_DATE)
     assert out == {"precision": 0.5, "recall": 1.0, "n_events": 1, "n_signals": 2}

@@ -42,19 +42,24 @@ def test_approving_every_proposal_moves_no_shortage_to_a_donor(problem_world: Wo
         buy1 = api.get("/procurement/suggestions")["items"]
 
     warned = ("CRITICAL", "HIGH")
-    hurt = {f"{r['facility']['code']} x {r['medicine']['code']}": r["level"]
-            for k in donors if (r := risks1[k])["level"] in warned}
+    hurt = {
+        f"{r['facility']['code']} x {r['medicine']['code']}": r["level"]
+        for k in donors
+        if (r := risks1[k])["level"] in warned
+    }
     assert not hurt, f"donors at risk after all transfers were approved: {hurt}"
-    still = {f"{r['facility']['code']} x {r['medicine']['code']}": r["level"]
-             for k in receivers if (r := risks1[k])["level"] in warned}
+    still = {
+        f"{r['facility']['code']} x {r['medicine']['code']}": r["level"]
+        for k in receivers
+        if (r := risks1[k])["level"] in warned
+    }
     assert not still, f"receivers still at risk after all transfers were approved: {still}"
     n0 = sum(1 for r in risks0 if r["level"] in warned)
     n1 = sum(1 for r in risks1.values() if r["level"] in warned)
     assert n1 < n0, (n0, n1)
 
     def units(items: list[dict], keys: set[tuple[int, int]] | None = None) -> int:
-        return sum(int(i["qty"]) for i in items
-                   if keys is None or (i["facility"]["id"], i["medicine"]["id"]) in keys)
+        return sum(int(i["qty"]) for i in items if keys is None or (i["facility"]["id"], i["medicine"]["id"]) in keys)
 
     # The saving measured with the transfers only PROPOSED holds once they are approved: donors buy no more.
     assert units(buy1) <= units(buy0), (units(buy0), units(buy1))
@@ -106,20 +111,27 @@ def test_lead_time_rule_fires_on_the_seed(problem_world: World) -> None:
         lt_only = [r for r in api.get("/risks", limit=1000) if r["level"] == "CRITICAL" and r["p_stockout_7d"] < 0.5]
     assert lt_only, "no seed series is CRITICAL through the lead-time rule alone"
     first = lt_only[0]
-    phrase = (f"{len(lt_only)} CRITICAL series with P(7 days) under 0.5 ({first['facility']['code']} x "
-              f"{first['medicine']['code']}, P(7 days) {first['p_stockout_7d']:g}, {first['on_hand']} on hand")
+    phrase = (
+        f"{len(lt_only)} CRITICAL series with P(7 days) under 0.5 ({first['facility']['code']} x "
+        f"{first['medicine']['code']}, P(7 days) {first['p_stockout_7d']:g}, {first['on_hand']} on hand"
+    )
     assert phrase in DOC.read_text(encoding="utf-8"), f"row 4 of the coverage doc does not state: {phrase}"
     with f() as s:
         today = s.get(SimState, 1).current_sim_date  # type: ignore[union-attr]
         for r in lt_only:
             lt = float(r["lead_time_days"])
-            inc = s.scalars(select(IncomingShipment).where(
-                IncomingShipment.facility_id == r["facility"]["id"], IncomingShipment.medicine_id == r["medicine"]["id"],
-                IncomingShipment.status == "PENDING"))
+            inc = s.scalars(
+                select(IncomingShipment).where(
+                    IncomingShipment.facility_id == r["facility"]["id"],
+                    IncomingShipment.medicine_id == r["medicine"]["id"],
+                    IncomingShipment.status == "PENDING",
+                )
+            )
             # risk.py: overdue receipts count as tomorrow; "within the lead time" = days 0..floor(L).
             # Lead-time demand is approximated by the API's mean daily demand x L (the engine uses the
             # forecast mean over the lead-time window), so this re-derivation is close, not exact.
             within = sum(int(x.qty) for x in inc if max(1, (x.expected_date - today).days) <= math.floor(lt))
             assert r["on_hand"] + within < r["daily_p50"] * lt, (
                 f"{r['facility']['code']} x {r['medicine']['code']}: {r['on_hand']} on hand + {within} arriving "
-                f"within {lt} days covers the lead-time demand, yet CRITICAL at P(7 days) {r['p_stockout_7d']}")
+                f"within {lt} days covers the lead-time demand, yet CRITICAL at P(7 days) {r['p_stockout_7d']}"
+            )

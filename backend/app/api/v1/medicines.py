@@ -32,15 +32,26 @@ def list_medicines(_user: User = Depends(get_current_user), db: Session = Depend
 
 
 @router.patch("/{medicine_id}")
-def patch_medicine(medicine_id: IdPath, body: MedicinePatch, user: User = Depends(require_permission("medicine:edit")),
-                   db: Session = Depends(get_db)) -> dict:
+def patch_medicine(
+    medicine_id: IdPath,
+    body: MedicinePatch,
+    user: User = Depends(require_permission("medicine:edit")),
+    db: Session = Depends(get_db),
+) -> dict:
     """Change a medicine's VED class (perm medicine:edit; audited; 404 if unknown)."""
     m = db.get(Medicine, medicine_id)
     if m is None:
         raise HTTPException(404, "Medicine not found")
     before = {"ved_class": m.ved_class}
     m.ved_class = body.ved_class
-    write_audit(db, user_id=user.id, action="MEDICINE_EDIT", entity="medicine", entity_id=m.id,
-                before=before, after={"ved_class": m.ved_class})
+    write_audit(
+        db,
+        user_id=user.id,
+        action="MEDICINE_EDIT",
+        entity="medicine",
+        entity_id=m.id,
+        before=before,
+        after={"ved_class": m.ved_class},
+    )
     db.commit()
     return medicine_out(m)

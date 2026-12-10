@@ -32,13 +32,35 @@ SHORT_CACHE = "public, max-age=3600"  # un-hashed files next to index.html (favi
 
 # Router modules under app.api.v1; each defines `router = APIRouter(prefix="/<name>", ...)`.
 ROUTER_MODULES = [
-    "auth", "engine", "settings",  # auth, engine runs and settings
-    "facilities", "medicines", "inventory", "availability", "sim",  # network, stock and simulation clock
-    "forecasts", "risks", "expiry", "models",  # forecasting and risk
-    "proposals", "transfers", "procurement",  # transfers and procurement
-    "explanations", "briefing", "alerts", "dashboard", "audit",  # insights and audit
-    "impact", "uploads", "copilot",  # impact, uploads and copilot
-    "routing", "whatif", "trace", "methodology", "signals", "quality",  # analysis and trust
+    "auth",
+    "engine",
+    "settings",  # auth, engine runs and settings
+    "facilities",
+    "medicines",
+    "inventory",
+    "availability",
+    "sim",  # network, stock and simulation clock
+    "forecasts",
+    "risks",
+    "expiry",
+    "models",  # forecasting and risk
+    "proposals",
+    "transfers",
+    "procurement",  # transfers and procurement
+    "explanations",
+    "briefing",
+    "alerts",
+    "dashboard",
+    "audit",  # insights and audit
+    "impact",
+    "uploads",
+    "copilot",  # impact, uploads and copilot
+    "routing",
+    "whatif",
+    "trace",
+    "methodology",
+    "signals",
+    "quality",  # analysis and trust
 ]
 
 LOADED: list[str] = []
@@ -91,8 +113,13 @@ def health() -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001
         log.warning("health: no sim date (%s)", exc)
     return {
-        "status": "ok", "version": VERSION, "sim_date": sim_date, "demo_mode": st.demo_mode,
-        "llm_enabled": st.llm_enabled, "routers": LOADED, "routers_failed": FAILED,
+        "status": "ok",
+        "version": VERSION,
+        "sim_date": sim_date,
+        "demo_mode": st.demo_mode,
+        "llm_enabled": st.llm_enabled,
+        "routers": LOADED,
+        "routers_failed": FAILED,
     }
 
 
@@ -134,8 +161,13 @@ def _mount_spa(app: FastAPI, static: Path | None) -> None:
 def create_app(static_dir: Path | None = None) -> FastAPI:
     """Build the application. static_dir: the built SPA (default: find_static_dir())."""
     static = static_dir if static_dir is not None else find_static_dir()
-    application = FastAPI(title="MedRelay API", version=VERSION, lifespan=lifespan,
-                          docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json")
+    application = FastAPI(
+        title="MedRelay API",
+        version=VERSION,
+        lifespan=lifespan,
+        docs_url=f"{API_PREFIX}/docs",
+        openapi_url=f"{API_PREFIX}/openapi.json",
+    )
     index_html = (static / "index.html").read_text(encoding="utf-8") if static is not None else None
     application.state.csp = install_http_hardening(application, get_settings(), index_html)
     application.add_api_route(f"{API_PREFIX}/health", health, methods=["GET"], tags=["meta"])

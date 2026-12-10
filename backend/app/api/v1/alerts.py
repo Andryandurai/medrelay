@@ -26,11 +26,16 @@ SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 def alert_out(a: Alert, user: User, facs: dict, meds: dict) -> dict[str, Any]:
     """One alert as returned by the API, with its read state for this user."""
     return {
-        "id": a.id, "type": a.type, "severity": a.severity,
+        "id": a.id,
+        "type": a.type,
+        "severity": a.severity,
         "facility": facility_ref(facs.get(a.facility_id)) if a.facility_id else None,
         "medicine": medicine_ref(meds.get(a.medicine_id)) if a.medicine_id else None,
-        "message": a.message, "message_key": a.message_key, "params": a.params or {},
-        "subject_type": a.subject_type, "subject_id": a.subject_id,
+        "message": a.message,
+        "message_key": a.message_key,
+        "params": a.params or {},
+        "subject_type": a.subject_type,
+        "subject_id": a.subject_id,
         "created_sim_date": a.created_sim_date.isoformat() if a.created_sim_date else None,
         "read": user.id in (a.read_by or []),
     }
@@ -45,20 +50,31 @@ def _visible(user: User) -> Select[Alert]:
 
 
 @router.get("")
-def list_alerts(unread_only: bool = False, limit: int = Query(50, ge=1, le=500),
-                user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+def list_alerts(
+    unread_only: bool = False,
+    limit: int = Query(50, ge=1, le=500),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[dict[str, Any]]:
     """Alerts, newest first; pharmacists see their facility's alerts plus network-wide ones."""
     rows = list(db.scalars(_visible(user).order_by(Alert.created_sim_date.desc(), Alert.id.desc())))
     if unread_only:
         rows = [a for a in rows if user.id not in (a.read_by or [])]
-    rows.sort(key=lambda a: (-(a.created_sim_date.toordinal() if a.created_sim_date else 0),
-                             SEVERITY_RANK.get(a.severity, 9), -a.id))
+    rows.sort(
+        key=lambda a: (
+            -(a.created_sim_date.toordinal() if a.created_sim_date else 0),
+            SEVERITY_RANK.get(a.severity, 9),
+            -a.id,
+        )
+    )
     facs, meds = load_refs(db)
     return [alert_out(a, user, facs, meds) for a in rows[:limit]]
 
 
 @router.post("/{alert_id}/read")
-def mark_read(alert_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+def mark_read(
+    alert_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict[str, Any]:
     """Mark an alert as read by the caller (404 for an unknown alert or one outside the caller's scope)."""
     a = db.scalars(_visible(user).where(Alert.id == alert_id)).first()
     if a is None:

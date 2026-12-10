@@ -14,23 +14,38 @@ from app.engines.pipeline import latest_run_id
 from app.tests.api_contract_rbac.conftest import API, SeedIds, headers
 
 
-def test_purchase_order_flow_and_scope(app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                                       fresh_db: Path) -> None:
+def test_purchase_order_flow_and_scope(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     with SessionLocal() as s:
         run = latest_run_id(s)
-        sug = {f: [x.id for x in s.scalars(select(PurchaseSuggestion).where(
-            PurchaseSuggestion.run_id == run, PurchaseSuggestion.facility_id == seed_ids.fac[f],
-            PurchaseSuggestion.qty > 0, PurchaseSuggestion.status == "SUGGESTED").order_by(PurchaseSuggestion.id))]
-            for f in ("A", "C")}
+        sug = {
+            f: [
+                x.id
+                for x in s.scalars(
+                    select(PurchaseSuggestion)
+                    .where(
+                        PurchaseSuggestion.run_id == run,
+                        PurchaseSuggestion.facility_id == seed_ids.fac[f],
+                        PurchaseSuggestion.qty > 0,
+                        PurchaseSuggestion.status == "SUGGESTED",
+                    )
+                    .order_by(PurchaseSuggestion.id)
+                )
+            ]
+            for f in ("A", "C")
+        }
     assert sug["A"] and sug["C"], sug
     officer, ph_a = headers(tokens, "officer"), headers(tokens, "pharmacist_a")
 
     # error branches first (nothing is created)
     assert app_client.post(f"{API}/procurement/po", json={"suggestion_ids": []}, headers=officer).status_code == 422
-    assert app_client.post(f"{API}/procurement/po", json={"suggestion_ids": [999_999]},
-                           headers=officer).status_code == 404
-    r = app_client.post(f"{API}/procurement/po", json={"suggestion_ids": sug["C"][:1], "budget_inr": 0.01},
-                        headers=officer)
+    assert (
+        app_client.post(f"{API}/procurement/po", json={"suggestion_ids": [999_999]}, headers=officer).status_code == 404
+    )
+    r = app_client.post(
+        f"{API}/procurement/po", json={"suggestion_ids": sug["C"][:1], "budget_inr": 0.01}, headers=officer
+    )
     assert r.status_code == 409 and "budget" in r.json()["detail"].lower()
     assert app_client.get(f"{API}/procurement/pos", headers=officer).json() == []
 

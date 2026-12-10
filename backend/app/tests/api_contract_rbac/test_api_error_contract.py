@@ -25,10 +25,20 @@ CASES: list[tuple[str, Case]] = [
     ("forecast-404", ("admin", "GET", "/forecasts/999999/1", NONE, 404)),
     ("backtest-404", ("admin", "GET", "/models/backtest/999999/1", NONE, 404)),
     ("availability-404", ("admin", "GET", "/availability", lambda i: {"params": {"medicine_id": 999999}}, 404)),
-    ("availability-near-404", ("admin", "GET", "/availability",
-                               lambda i: {"params": {"medicine_id": i.med["X"], "near_facility_id": 999999}}, 404)),
-    ("whatif-404", ("admin", "GET", "/whatif/risk", lambda i: {"params": {"facility_id": 999999, "medicine_id": 1}},
-                    404)),
+    (
+        "availability-near-404",
+        (
+            "admin",
+            "GET",
+            "/availability",
+            lambda i: {"params": {"medicine_id": i.med["X"], "near_facility_id": 999999}},
+            404,
+        ),
+    ),
+    (
+        "whatif-404",
+        ("admin", "GET", "/whatif/risk", lambda i: {"params": {"facility_id": 999999, "medicine_id": 1}}, 404),
+    ),
     ("proposal-404", ("admin", "GET", "/proposals/999999", NONE, 404)),
     ("proposal-approve-404", ("admin", "POST", "/proposals/999999/approve", NONE, 404)),
     ("transfer-dispatch-404", ("admin", "POST", "/transfers/999999/dispatch", NONE, 404)),
@@ -42,8 +52,10 @@ CASES: list[tuple[str, Case]] = [
     ("trace-forecast-404", ("admin", "GET", "/trace/forecast/999999:999999", NONE, 404)),
     ("audit-chain-404", ("auditor", "GET", "/audit/chain/999999", NONE, 404)),
     ("scenario-404", ("admin", "POST", "/sim/scenarios/bogus", NONE, 404)),
-    ("upload-kind-404", ("admin", "POST", "/uploads/bogus", lambda i: {"files": {"file": ("x.csv", b"a\n", "text/csv")}},
-                         404)),
+    (
+        "upload-kind-404",
+        ("admin", "POST", "/uploads/bogus", lambda i: {"files": {"file": ("x.csv", b"a\n", "text/csv")}}, 404),
+    ),
     ("upload-template-404", ("admin", "GET", "/uploads/templates/bogus", NONE, 404)),
     ("upload-detail-404", ("auditor", "GET", "/uploads/999999", NONE, 404)),
     ("upload-apply-404", ("admin", "POST", "/uploads/999999/apply", NONE, 404)),
@@ -58,12 +70,52 @@ CASES: list[tuple[str, Case]] = [
     ("reject-needs-reason", ("officer", "POST", "/proposals/{p}/reject", lambda i: {"json": {"reason": ""}}, 422)),
     ("cancel-needs-reason", ("officer", "POST", "/transfers/{p}/cancel", lambda i: {"json": {"reason": ""}}, 422)),
     ("edit-qty-zero", ("officer", "PATCH", "/proposals/{p}", lambda i: {"json": {"qty": 0}}, 422)),
-    ("request-same-facility", ("officer", "POST", "/proposals", lambda i: {"json": {
-        "medicine_id": i.med["X"], "from_facility_id": i.fac["A"], "to_facility_id": i.fac["A"], "qty": 1}}, 422)),
-    ("request-warehouse", ("officer", "POST", "/proposals", lambda i: {"json": {
-        "medicine_id": i.med["X"], "from_facility_id": i.fac["WH"], "to_facility_id": i.fac["A"], "qty": 1}}, 422)),
-    ("request-unknown-medicine", ("officer", "POST", "/proposals", lambda i: {"json": {
-        "medicine_id": 999999, "from_facility_id": i.fac["B"], "to_facility_id": i.fac["A"], "qty": 1}}, 404)),
+    (
+        "request-same-facility",
+        (
+            "officer",
+            "POST",
+            "/proposals",
+            lambda i: {
+                "json": {
+                    "medicine_id": i.med["X"],
+                    "from_facility_id": i.fac["A"],
+                    "to_facility_id": i.fac["A"],
+                    "qty": 1,
+                }
+            },
+            422,
+        ),
+    ),
+    (
+        "request-warehouse",
+        (
+            "officer",
+            "POST",
+            "/proposals",
+            lambda i: {
+                "json": {
+                    "medicine_id": i.med["X"],
+                    "from_facility_id": i.fac["WH"],
+                    "to_facility_id": i.fac["A"],
+                    "qty": 1,
+                }
+            },
+            422,
+        ),
+    ),
+    (
+        "request-unknown-medicine",
+        (
+            "officer",
+            "POST",
+            "/proposals",
+            lambda i: {
+                "json": {"medicine_id": 999999, "from_facility_id": i.fac["B"], "to_facility_id": i.fac["A"], "qty": 1}
+            },
+            404,
+        ),
+    ),
     ("audit-partial-receipt", ("auditor", "GET", "/audit/verify", lambda i: {"params": {"head_id": 1}}, 422)),
     ("copilot-empty-question", ("officer", "POST", "/copilot/ask", lambda i: {"json": {"question": ""}}, 422)),
     ("login-malformed", ("anon", "POST", "/auth/login", lambda i: {"json": {"email": "x"}}, 422)),
@@ -81,8 +133,15 @@ def contract_db(params_seed: Path, tmp_path_factory: pytest.TempPathFactory) -> 
 
 
 @pytest.mark.parametrize("case", [c for _, c in CASES], ids=[n for n, _ in CASES])
-def test_error_contract(case: Case, app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds,
-                        params_seed: Path, contract_db: Path, tmp_path: Path) -> None:
+def test_error_contract(
+    case: Case,
+    app_client: TestClient,
+    tokens: dict[str, str],
+    seed_ids: SeedIds,
+    params_seed: Path,
+    contract_db: Path,
+    tmp_path: Path,
+) -> None:
     who, method, path, kwargs, status = case
     url = API + path.replace("{p}", str(seed_ids.p_x_ba))
     db = contract_db if method == "GET" else copy_seed(params_seed, tmp_path)
@@ -93,8 +152,9 @@ def test_error_contract(case: Case, app_client: TestClient, tokens: dict[str, st
     assert "detail" in r.json()
 
 
-def test_state_errors_leave_the_proposal_untouched(app_client: TestClient, tokens: dict[str, str],
-                                                   seed_ids: SeedIds, fresh_db: Path) -> None:
+def test_state_errors_leave_the_proposal_untouched(
+    app_client: TestClient, tokens: dict[str, str], seed_ids: SeedIds, fresh_db: Path
+) -> None:
     pid, h = seed_ids.p_x_ba, headers(tokens, "admin")
     before = app_client.get(f"{API}/proposals/{pid}", headers=h).json()
     assert app_client.post(f"{API}/transfers/{pid}/dispatch", headers=h).status_code == 409

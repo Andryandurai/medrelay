@@ -31,8 +31,13 @@ def _edge_series() -> dict[str, np.ndarray]:
     new10 = np.zeros(T)
     new10[-10:] = rng.poisson(3, 10)
     return {
-        "zeros": np.zeros(T), "const": np.full(T, 5.0), "spike": spike, "noisy_spike": noisy_spike,
-        "new_facility_10_days": new10, "huge": np.full(T, 1e6), "negative_rows": np.where(np.arange(T) % 9 == 0, -4.0, 3.0),
+        "zeros": np.zeros(T),
+        "const": np.full(T, 5.0),
+        "spike": spike,
+        "noisy_spike": noisy_spike,
+        "new_facility_10_days": new10,
+        "huge": np.full(T, 1e6),
+        "negative_rows": np.where(np.arange(T) % 9 == 0, -4.0, 3.0),
     }
 
 
@@ -62,16 +67,22 @@ H = 60
 def _assess(stock: float, rate: float, spread: float) -> dict:
     p50 = np.full(H, rate)
     batches = [(400, float(stock))] if stock > 0 else []
-    return assess(np.maximum(p50 - spread, 0.0), p50, p50 + spread, batches, np.zeros(H), 7.0, 400,
-                  rng_for("review", "risk"))
+    return assess(
+        np.maximum(p50 - spread, 0.0), p50, p50 + spread, batches, np.zeros(H), 7.0, 400, rng_for("review", "risk")
+    )
 
 
 LEVEL_RANK = {"LOW": 0, "MEDIUM": 1, "HIGH": 2, "CRITICAL": 3}
 
 
 @settings(max_examples=60, deadline=None)
-@given(stock=st.integers(0, 300), rate=st.floats(0.0, 20.0), more=st.floats(0.0, 5.0), spread=st.floats(0.0, 15.0),
-       extra=st.integers(1, 60))
+@given(
+    stock=st.integers(0, 300),
+    rate=st.floats(0.0, 20.0),
+    more=st.floats(0.0, 5.0),
+    spread=st.floats(0.0, 15.0),
+    extra=st.integers(1, 60),
+)
 def test_risk_monotonic_property(stock: int, rate: float, more: float, spread: float, extra: int) -> None:
     base = _assess(stock, rate, spread)
     more_demand = _assess(stock, rate + more, spread)
@@ -98,23 +109,36 @@ def _two_facilities(db_session):
 
 
 def _approve(db_session, mx, src, dst, qty: int, batch_id: int | None) -> None:
-    db_session.add(TransferProposal(medicine_id=mx.id, batch_id=batch_id, from_facility_id=src.id,
-                                    to_facility_id=dst.id, qty=qty, status="APPROVED",
-                                    created_sim_date=synth.SIM_DATE, approved_sim_date=synth.SIM_DATE))
+    db_session.add(
+        TransferProposal(
+            medicine_id=mx.id,
+            batch_id=batch_id,
+            from_facility_id=src.id,
+            to_facility_id=dst.id,
+            qty=qty,
+            status="APPROVED",
+            created_sim_date=synth.SIM_DATE,
+            approved_sim_date=synth.SIM_DATE,
+        )
+    )
 
 
 def test_surplus_does_not_reoffer_units_of_an_approved_batch_transfer(db_session) -> None:
     fa, fb, mx, near = _two_facilities(db_session)
     db_session.commit()
     before = run_pipeline(db_session, only=ENGINES_I)
-    ne_before = {s.batch_id: s.shareable_units for s in db_session.scalars(
-        select(Surplus).where(Surplus.run_id == before.id, Surplus.reason == "NEAR_EXPIRY"))}
+    ne_before = {
+        s.batch_id: s.shareable_units
+        for s in db_session.scalars(select(Surplus).where(Surplus.run_id == before.id, Surplus.reason == "NEAR_EXPIRY"))
+    }
     assert ne_before.get(near.id, 0) > 0
     _approve(db_session, mx, fb, fa, ne_before[near.id], near.id)
     db_session.commit()
     after = run_pipeline(db_session, only=ENGINES_I)
-    ne_after = {s.batch_id: s.shareable_units for s in db_session.scalars(
-        select(Surplus).where(Surplus.run_id == after.id, Surplus.reason == "NEAR_EXPIRY"))}
+    ne_after = {
+        s.batch_id: s.shareable_units
+        for s in db_session.scalars(select(Surplus).where(Surplus.run_id == after.id, Surplus.reason == "NEAR_EXPIRY"))
+    }
     assert ne_after.get(near.id, 0) == 0  # the at-risk units are already on their way
 
 
@@ -127,8 +151,10 @@ def test_surplus_total_respects_reservations_and_safety_stock(db_session) -> Non
     summary = {s["name"]: s["summary"] for s in run.steps}
     assert summary["surplus"]["series"] >= 1
     m = db_session.get(ForecastMetric, (run.id, fb.id, mx.id))
-    shared = sum(s.shareable_units for s in db_session.scalars(
-        select(Surplus).where(Surplus.run_id == run.id, Surplus.facility_id == fb.id)))
+    shared = sum(
+        s.shareable_units
+        for s in db_session.scalars(select(Surplus).where(Surplus.run_id == run.id, Surplus.facility_id == fb.id))
+    )
     safety = 1.65 * m.sd_daily * math.sqrt(7.0)
     assert shared <= 500 - 150 - safety + 1e-6
 
@@ -137,13 +163,15 @@ def test_risk_counts_approved_outgoing_transfer_at_the_donor(db_session) -> None
     fa, fb, mx, near = _two_facilities(db_session)
     db_session.commit()
     r1 = run_pipeline(db_session, only=["validate", "forecast", "risk"])
-    donor1 = db_session.scalars(select(StockoutRisk).where(StockoutRisk.run_id == r1.id,
-                                                           StockoutRisk.facility_id == fb.id)).one()
+    donor1 = db_session.scalars(
+        select(StockoutRisk).where(StockoutRisk.run_id == r1.id, StockoutRisk.facility_id == fb.id)
+    ).one()
     _approve(db_session, mx, fb, fa, 480, near.id)
     db_session.commit()
     r2 = run_pipeline(db_session, only=["validate", "forecast", "risk"])
-    donor2 = db_session.scalars(select(StockoutRisk).where(StockoutRisk.run_id == r2.id,
-                                                           StockoutRisk.facility_id == fb.id)).one()
+    donor2 = db_session.scalars(
+        select(StockoutRisk).where(StockoutRisk.run_id == r2.id, StockoutRisk.facility_id == fb.id)
+    ).one()
     assert donor1.on_hand == 500 and donor2.on_hand == 20
     assert donor2.p_stockout_30d > donor1.p_stockout_30d
     assert donor2.level in ("CRITICAL", "HIGH")

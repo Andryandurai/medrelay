@@ -61,8 +61,9 @@ def fefo_projection(batches: list[dict[str, Any]], cum: np.ndarray) -> list[dict
     return out
 
 
-def decide_action(days_to_expiry: int, units_at_risk: int, qty: float, min_shelf_days: int, own_cum: np.ndarray,
-                  can_transfer: bool) -> str:
+def decide_action(
+    days_to_expiry: int, units_at_risk: int, qty: float, min_shelf_days: int, own_cum: np.ndarray, can_transfer: bool
+) -> str:
     if days_to_expiry <= 0:
         return "WRITE_OFF"
     if units_at_risk <= 0:
@@ -78,8 +79,9 @@ def decide_action(days_to_expiry: int, units_at_risk: int, qty: float, min_shelf
     return "NONE"
 
 
-def _batches_by_series(rows: Sequence[Any], sim_date: date
-                       ) -> tuple[dict[tuple[int, int], list[dict[str, Any]]], dict[tuple[int, int], float]]:
+def _batches_by_series(
+    rows: Sequence[Any], sim_date: date
+) -> tuple[dict[tuple[int, int], list[dict[str, Any]]], dict[tuple[int, int], float]]:
     """Batch dicts per (facility, medicine), and the units per series that have not expired yet."""
     by_key: dict[tuple[int, int], list[dict[str, Any]]] = {}
     usable_on_hand: dict[tuple[int, int], float] = {}
@@ -88,16 +90,16 @@ def _batches_by_series(rows: Sequence[Any], sim_date: date
         t = (exp - sim_date).days
         if t > 0:
             usable_on_hand[key] = usable_on_hand.get(key, 0.0) + float(qty)
-        by_key.setdefault(key, []).append({"id": int(bid), "qty": float(qty), "days_to_expiry": t,
-                                           "expiry_date": exp})
+        by_key.setdefault(key, []).append({"id": int(bid), "qty": float(qty), "days_to_expiry": t, "expiry_date": exp})
     return by_key, usable_on_hand
 
 
-def _receivers_by_medicine(series_keys: Iterable[tuple[int, int]],
-                           facilities: dict[int, Facility]) -> dict[int, list[int]]:
+def _receivers_by_medicine(
+    series_keys: Iterable[tuple[int, int]], facilities: dict[int, Facility]
+) -> dict[int, list[int]]:
     """Non-warehouse facilities with a forecast, per medicine id: the possible receivers of a transfer."""
     receivers_by_med: dict[int, list[int]] = {}
-    for (f, m) in series_keys:
+    for f, m in series_keys:
         if f in facilities and facilities[f].type != "WAREHOUSE":
             receivers_by_med.setdefault(m, []).append(f)
     return receivers_by_med
@@ -118,8 +120,9 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
     facilities = {f.id: f for f in s.scalars(select(Facility))}
     medicines = {m.id: m for m in s.scalars(select(Medicine))}
     rows = s.execute(
-        select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand)
-        .where(Batch.qty_on_hand > 0)
+        select(Batch.id, Batch.facility_id, Batch.medicine_id, Batch.expiry_date, Batch.qty_on_hand).where(
+            Batch.qty_on_hand > 0
+        )
     ).all()
     by_key, usable_on_hand = _batches_by_series(rows, sim_date)
     cum_cache: dict[tuple[int, int], np.ndarray] = {}
@@ -165,22 +168,44 @@ def run_step(ctx: PipelineContext) -> dict[str, Any]:
             t = int(b["days_to_expiry"])
             if t > PROJECTION_DAYS:
                 continue
-            action = decide_action(t, b["units_at_risk"], b["qty"], min_shelf, cum,
-                                   b["units_at_risk"] > 0 and t > 0 and can_transfer(fid, med, t, b["units_at_risk"]))
+            action = decide_action(
+                t,
+                b["units_at_risk"],
+                b["qty"],
+                min_shelf,
+                cum,
+                b["units_at_risk"] > 0 and t > 0 and can_transfer(fid, med, t, b["units_at_risk"]),
+            )
             b["action"] = action
             actions[action] = actions.get(action, 0) + 1
             value = round(b["units_at_risk"] * float(med.unit_cost_inr), 2)
-            out_rows.append({
-                "run_id": ctx.run_id, "batch_id": b["id"], "facility_id": fid, "medicine_id": mid,
-                "expiry_date": b["expiry_date"], "days_to_expiry": t, "qty_on_hand": int(b["qty"]),
-                "expected_consumed_before_expiry": round(b["expected_consumed_before_expiry"], 2),
-                "units_at_risk": int(b["units_at_risk"]), "value_at_risk_inr": value, "action": action,
-            })
-            cache.setdefault(key, []).append({
-                "batch_id": b["id"], "days_to_expiry": t, "qty": int(b["qty"]), "expiry_date": b["expiry_date"],
-                "expected_consumed_before_expiry": b["expected_consumed_before_expiry"],
-                "units_at_risk": int(b["units_at_risk"]), "action": action, "value_at_risk_inr": value,
-            })
+            out_rows.append(
+                {
+                    "run_id": ctx.run_id,
+                    "batch_id": b["id"],
+                    "facility_id": fid,
+                    "medicine_id": mid,
+                    "expiry_date": b["expiry_date"],
+                    "days_to_expiry": t,
+                    "qty_on_hand": int(b["qty"]),
+                    "expected_consumed_before_expiry": round(b["expected_consumed_before_expiry"], 2),
+                    "units_at_risk": int(b["units_at_risk"]),
+                    "value_at_risk_inr": value,
+                    "action": action,
+                }
+            )
+            cache.setdefault(key, []).append(
+                {
+                    "batch_id": b["id"],
+                    "days_to_expiry": t,
+                    "qty": int(b["qty"]),
+                    "expiry_date": b["expiry_date"],
+                    "expected_consumed_before_expiry": b["expected_consumed_before_expiry"],
+                    "units_at_risk": int(b["units_at_risk"]),
+                    "action": action,
+                    "value_at_risk_inr": value,
+                }
+            )
     if out_rows:
         s.execute(insert(ExpiryRisk), out_rows)
     ctx.cache["expiry"] = cache

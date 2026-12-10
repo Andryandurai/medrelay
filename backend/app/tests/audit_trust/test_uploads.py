@@ -36,12 +36,23 @@ def _ledger_mismatches(s: Session) -> int:
 def _lot(s: Session) -> tuple[Facility, Medicine, Batch, int]:
     """A non-warehouse lot with stock (its batch rows summed), deterministic."""
     today = get_sim_date(s)
-    b = s.scalars(select(Batch).join(Facility, Facility.id == Batch.facility_id).where(
-        Batch.qty_on_hand > 20, Batch.expiry_date > today + timedelta(days=90), Facility.type != "WAREHOUSE")
-        .order_by(Batch.id)).first()
-    total = int(s.scalar(select(func.sum(Batch.qty_on_hand)).where(
-        Batch.facility_id == b.facility_id, Batch.medicine_id == b.medicine_id, Batch.lot_no == b.lot_no,
-        Batch.expiry_date == b.expiry_date)) or 0)
+    b = s.scalars(
+        select(Batch)
+        .join(Facility, Facility.id == Batch.facility_id)
+        .where(Batch.qty_on_hand > 20, Batch.expiry_date > today + timedelta(days=90), Facility.type != "WAREHOUSE")
+        .order_by(Batch.id)
+    ).first()
+    total = int(
+        s.scalar(
+            select(func.sum(Batch.qty_on_hand)).where(
+                Batch.facility_id == b.facility_id,
+                Batch.medicine_id == b.medicine_id,
+                Batch.lot_no == b.lot_no,
+                Batch.expiry_date == b.expiry_date,
+            )
+        )
+        or 0
+    )
     return s.get(Facility, b.facility_id), s.get(Medicine, b.medicine_id), b, total
 
 
@@ -109,11 +120,24 @@ def test_negative_result_for_a_backdated_count(tclient: TestClient, tdb: Session
     c = today - timedelta(days=10)
     found = None
     for b in tdb.scalars(select(Batch).where(Batch.qty_on_hand > 0, Batch.expiry_date > today).order_by(Batch.id)):
-        ids = list(tdb.scalars(select(Batch.id).where(Batch.facility_id == b.facility_id,
-                                                      Batch.medicine_id == b.medicine_id, Batch.lot_no == b.lot_no,
-                                                      Batch.expiry_date == b.expiry_date)))
-        book_c = int(tdb.scalar(select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
-            StockLedger.batch_id.in_(ids), StockLedger.sim_date <= c)) or 0)
+        ids = list(
+            tdb.scalars(
+                select(Batch.id).where(
+                    Batch.facility_id == b.facility_id,
+                    Batch.medicine_id == b.medicine_id,
+                    Batch.lot_no == b.lot_no,
+                    Batch.expiry_date == b.expiry_date,
+                )
+            )
+        )
+        book_c = int(
+            tdb.scalar(
+                select(func.coalesce(func.sum(StockLedger.qty), 0)).where(
+                    StockLedger.batch_id.in_(ids), StockLedger.sim_date <= c
+                )
+            )
+            or 0
+        )
         cur = int(tdb.scalar(select(func.sum(Batch.qty_on_hand)).where(Batch.id.in_(ids))) or 0)
         if book_c > cur + 5:
             found = (b, book_c, cur)
@@ -136,8 +160,10 @@ def test_apply_stock_count_keeps_ledger_reconciled(tclient: TestClient, tdb: Ses
     assert _ledger_mismatches(tdb) == 0
     fac.last_data_update = today - timedelta(days=3)
     tdb.commit()
-    body = (f"{SC_HEAD}\n{fac.code},{med.code},{b.lot_no},{b.expiry_date},{total - 7},{today}\n"
-            f"{fac.code},{med.code},NEWLOT-9,{today + timedelta(days=300)},25,{today}\n")
+    body = (
+        f"{SC_HEAD}\n{fac.code},{med.code},{b.lot_no},{b.expiry_date},{total - 7},{today}\n"
+        f"{fac.code},{med.code},NEWLOT-9,{today + timedelta(days=300)},25,{today}\n"
+    )
     rep = _post(tclient, "stock_count", body, ha).json()
     assert rep["applicable"] is True, rep["rows"]
     out = tclient.post(f"/api/v1/uploads/{rep['id']}/apply", headers=ha)
@@ -147,12 +173,20 @@ def test_apply_stock_count_keeps_ledger_reconciled(tclient: TestClient, tdb: Ses
     assert applied["ledger_check"]["mismatches"] == 0
     tdb.expire_all()
     assert _ledger_mismatches(tdb) == 0
-    lot_total = int(tdb.scalar(select(func.sum(Batch.qty_on_hand)).where(
-        Batch.facility_id == fac.id, Batch.medicine_id == med.id, Batch.lot_no == b.lot_no)) or 0)
+    lot_total = int(
+        tdb.scalar(
+            select(func.sum(Batch.qty_on_hand)).where(
+                Batch.facility_id == fac.id, Batch.medicine_id == med.id, Batch.lot_no == b.lot_no
+            )
+        )
+        or 0
+    )
     assert lot_total == total - 7
     nb = tdb.scalars(select(Batch).where(Batch.lot_no == "NEWLOT-9")).one()
     assert nb.qty_on_hand == 25 and nb.facility_id == fac.id
-    adj = tdb.scalars(select(StockLedger).where(StockLedger.ref_type == "UPLOAD", StockLedger.ref_id == rep["id"])).all()
+    adj = tdb.scalars(
+        select(StockLedger).where(StockLedger.ref_type == "UPLOAD", StockLedger.ref_id == rep["id"])
+    ).all()
     assert {a.txn_type for a in adj} == {"ADJUSTMENT"} and sum(a.qty for a in adj) == 18
     assert all(a.sim_date == today for a in adj)
     assert tdb.get(Facility, fac.id).last_data_update == today
@@ -173,8 +207,18 @@ def test_apply_revalidates_against_current_data(tclient: TestClient, tdb: Sessio
     assert rep["applicable"] is True and eff["new_qty"] == 0 and eff["variance"] == -total
     # after validation 5 units are issued today: the count (0 at yesterday's close) would now go negative
     tdb.get(Batch, b.id).qty_on_hand -= 5
-    tdb.add(StockLedger(sim_date=today, facility_id=fac.id, medicine_id=med.id, batch_id=b.id, txn_type="ISSUE",
-                        qty=-5, ref_type="SIM", note="issued after validation"))
+    tdb.add(
+        StockLedger(
+            sim_date=today,
+            facility_id=fac.id,
+            medicine_id=med.id,
+            batch_id=b.id,
+            txn_type="ISSUE",
+            qty=-5,
+            ref_type="SIM",
+            note="issued after validation",
+        )
+    )
     tdb.commit()
     r = tclient.post(f"/api/v1/uploads/{rep['id']}/apply", headers=ha)
     assert r.status_code == 409 and "changed since validation" in r.json()["detail"]
@@ -189,8 +233,11 @@ def test_consumption_rules_and_apply(tclient: TestClient, tdb: Session) -> None:
     ha = login(tclient, "admin@medrelay.demo")
     today = get_sim_date(tdb)
     y = today - timedelta(days=1)
-    ex = tdb.scalars(select(ConsumptionDaily).where(ConsumptionDaily.date == y, ConsumptionDaily.qty_issued > 3)
-                     .order_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)).first()
+    ex = tdb.scalars(
+        select(ConsumptionDaily)
+        .where(ConsumptionDaily.date == y, ConsumptionDaily.qty_issued > 3)
+        .order_by(ConsumptionDaily.facility_id, ConsumptionDaily.medicine_id)
+    ).first()
     fac, med = tdb.get(Facility, ex.facility_id), tdb.get(Medicine, ex.medicine_id)
     q0 = int(ex.qty_issued)  # ex is refreshed after the apply below
     d2 = today - timedelta(days=2)
@@ -217,8 +264,7 @@ def test_consumption_rules_and_apply(tclient: TestClient, tdb: Session) -> None:
     assert "MISSING_FIELD" in _codes(rep, 9)
     assert next(x for x in rep["rows"] if x["row"] == 10)["status"] in ("OK", "WARNING")
     assert rep["applicable"] is False
-    good = (f"{CO_HEAD}\n{fac.code},{med.code},{y},{ex.qty_issued + 1},2\n"
-            f"{fac.code},{med.code},{d2},{ex.qty_issued},0\n")
+    good = f"{CO_HEAD}\n{fac.code},{med.code},{y},{ex.qty_issued + 1},2\n{fac.code},{med.code},{d2},{ex.qty_issued},0\n"
     rep2 = _post(tclient, "consumption", good, ha).json()
     assert rep2["applicable"] is True
     res = tclient.post(f"/api/v1/uploads/{rep2['id']}/apply?recompute=true", headers=ha).json()
@@ -255,8 +301,12 @@ def test_file_level_checks(tclient: TestClient) -> None:
 
 def test_upload_rbac_and_scope(tclient: TestClient, tdb: Session) -> None:
     tpl = tclient.get("/api/v1/uploads/templates/stock_count", headers=login(tclient, "admin@medrelay.demo")).text
-    for email in ("officer@medrelay.demo", "pharmacist.a@medrelay.demo", "warehouse@medrelay.demo",
-                  "auditor@medrelay.demo"):
+    for email in (
+        "officer@medrelay.demo",
+        "pharmacist.a@medrelay.demo",
+        "warehouse@medrelay.demo",
+        "auditor@medrelay.demo",
+    ):
         h = login(tclient, email)
         assert _post(tclient, "stock_count", tpl, h).status_code == 403
         assert tclient.post("/api/v1/uploads/1/apply", headers=h).status_code == 403
@@ -277,8 +327,9 @@ def test_scope_rule_in_service(tdb: Session) -> None:
     facs = tdb.scalars(select(Facility).order_by(Facility.id)).all()
     med = tdb.scalars(select(Medicine).order_by(Medicine.id)).first()
     d = (get_sim_date(tdb) - timedelta(days=1)).isoformat()
-    rows = [(2, {"facility_code": facs[1].code, "medicine_code": med.code, "date": d, "qty_issued": "1",
-                 "unmet_qty": "0"})]
+    rows = [
+        (2, {"facility_code": facs[1].code, "medicine_code": med.code, "date": d, "qty_issued": "1", "unmet_qty": "0"})
+    ]
     out = validate_rows(tdb, "consumption", rows, scope=facs[2].id)
     assert {i["code"] for i in out["rows"][0]["errors"]} == {"OUT_OF_SCOPE"}
 
@@ -307,8 +358,9 @@ def test_validator_evaluation_endpoint(tclient: TestClient) -> None:
     rates = co["injected_spikes"]["detection_rate"]
     assert rates["10x_mean"] >= rates["5x_mean"] >= rates["2x_mean"]  # monotone in spike size
     sweep = co["threshold_sweep"]
-    assert [s["flag_rate_on_real_days"] for s in sweep] == sorted((s["flag_rate_on_real_days"] for s in sweep),
-                                                                  reverse=True)
+    assert [s["flag_rate_on_real_days"] for s in sweep] == sorted(
+        (s["flag_rate_on_real_days"] for s in sweep), reverse=True
+    )
     assert tclient.get("/api/v1/uploads/evaluation", headers=login(tclient, "officer@medrelay.demo")).status_code == 403
     again = tclient.get("/api/v1/uploads/evaluation?per_rule=3&clean_rows=30", headers=ha).json()
     assert again == body  # deterministic per sim date

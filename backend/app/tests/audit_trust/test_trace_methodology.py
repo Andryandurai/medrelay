@@ -25,15 +25,25 @@ from app.tests.conftest import login
 
 def _ids(s: Session) -> dict[str, str]:
     run = get_sim_state(s).latest_run_id
-    risk = s.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run, StockoutRisk.level == "CRITICAL")
-                     .order_by(StockoutRisk.id)).first()
-    prop = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
-                     .order_by(TransferProposal.id)).first()
+    risk = s.scalars(
+        select(StockoutRisk)
+        .where(StockoutRisk.run_id == run, StockoutRisk.level == "CRITICAL")
+        .order_by(StockoutRisk.id)
+    ).first()
+    prop = s.scalars(
+        select(TransferProposal).where(TransferProposal.status == "PROPOSED").order_by(TransferProposal.id)
+    ).first()
     exp = s.scalars(select(ExpiryRisk).where(ExpiryRisk.run_id == run).order_by(ExpiryRisk.id)).first()
-    sug = s.scalars(select(PurchaseSuggestion).where(PurchaseSuggestion.run_id == run)
-                    .order_by(PurchaseSuggestion.id)).first()
-    return {"risk": str(risk.id), "proposal": str(prop.id), "expiry": str(exp.id), "suggestion": str(sug.id),
-            "forecast": f"{risk.facility_id}:{risk.medicine_id}"}
+    sug = s.scalars(
+        select(PurchaseSuggestion).where(PurchaseSuggestion.run_id == run).order_by(PurchaseSuggestion.id)
+    ).first()
+    return {
+        "risk": str(risk.id),
+        "proposal": str(prop.id),
+        "expiry": str(exp.id),
+        "suggestion": str(sug.id),
+        "forecast": f"{risk.facility_id}:{risk.medicine_id}",
+    }
 
 
 def test_trace_every_subject_type(tclient: TestClient, tdb: Session) -> None:
@@ -74,9 +84,16 @@ def test_trace_numbers_match_the_tables(tclient: TestClient, tdb: Session) -> No
     assert (v["p_stockout_7d"], v["on_hand"], v["level"]) == (risk.p_stockout_7d, risk.on_hand, risk.level)
     f = body["inputs"]["series"][0]["forecast"]
     assert (f["demand_class"], f["mean_daily"], f["backtest"]["mase"]) == (m.demand_class, m.mean_daily, m.mase)
-    total = int(tdb.scalar(select(func.coalesce(func.sum(ConsumptionDaily.qty_issued), 0)).where(
-        ConsumptionDaily.facility_id == risk.facility_id, ConsumptionDaily.medicine_id == risk.medicine_id,
-        ConsumptionDaily.date >= body["inputs"]["series"][0]["history"]["window"]["from"])) or 0)
+    total = int(
+        tdb.scalar(
+            select(func.coalesce(func.sum(ConsumptionDaily.qty_issued), 0)).where(
+                ConsumptionDaily.facility_id == risk.facility_id,
+                ConsumptionDaily.medicine_id == risk.medicine_id,
+                ConsumptionDaily.date >= body["inputs"]["series"][0]["history"]["window"]["from"],
+            )
+        )
+        or 0
+    )
     assert body["inputs"]["series"][0]["history"]["total_issued"] == total
 
 
@@ -100,20 +117,34 @@ def test_trace_scope_and_errors(tclient: TestClient, tdb: Session) -> None:
     assert tclient.get(f"/api/v1/trace/risk/{other.id}", headers=hp).status_code == 404
     assert tclient.get(f"/api/v1/trace/forecast/{other.facility_id}:{other.medicine_id}", headers=hp).status_code == 404
     assert tclient.get(f"/api/v1/trace/forecast/{mine.facility_id}:{mine.medicine_id}", headers=hp).status_code == 200
-    prop = tdb.scalars(select(TransferProposal).where(
-        (TransferProposal.from_facility_id == own) | (TransferProposal.to_facility_id == own))).first()
+    prop = tdb.scalars(
+        select(TransferProposal).where(
+            (TransferProposal.from_facility_id == own) | (TransferProposal.to_facility_id == own)
+        )
+    ).first()
     if prop is not None:
         assert tclient.get(f"/api/v1/trace/proposal/{prop.id}", headers=hp).status_code == 200
     ha = login(tclient, "auditor@medrelay.demo")
-    for path in ("/trace/nope/1", "/trace/risk/999999", "/trace/risk/abc", "/trace/forecast/abc",
-                 "/trace/forecast/1:999999", f"/trace/risk/{2**70}"):
+    for path in (
+        "/trace/nope/1",
+        "/trace/risk/999999",
+        "/trace/risk/abc",
+        "/trace/forecast/abc",
+        "/trace/forecast/1:999999",
+        f"/trace/risk/{2**70}",
+    ):
         assert tclient.get("/api/v1" + path, headers=ha).status_code == 404, path
     assert tclient.get(f"/api/v1/trace/risk/{mine.id}").status_code == 401
 
 
 def test_methodology_is_live_and_consistent(tclient: TestClient, tdb: Session) -> None:
-    for email in ("admin@medrelay.demo", "officer@medrelay.demo", "pharmacist.a@medrelay.demo",
-                  "warehouse@medrelay.demo", "auditor@medrelay.demo"):
+    for email in (
+        "admin@medrelay.demo",
+        "officer@medrelay.demo",
+        "pharmacist.a@medrelay.demo",
+        "warehouse@medrelay.demo",
+        "auditor@medrelay.demo",
+    ):
         assert tclient.get("/api/v1/methodology", headers=login(tclient, email)).status_code == 200
     assert tclient.get("/api/v1/methodology").status_code == 401
     body = tclient.get("/api/v1/methodology", headers=login(tclient, "auditor@medrelay.demo")).json()
@@ -121,8 +152,17 @@ def test_methodology_is_live_and_consistent(tclient: TestClient, tdb: Session) -
     run = tdb.get(EngineRun, run_id)
     assert body["run"]["id"] == run_id
     eng = {e["key"]: e for e in body["engines"]}
-    assert list(eng) == ["forecasting", "risk", "expiry", "optimisation", "procurement", "signals", "explanations",
-                         "impact", "governance"]
+    assert list(eng) == [
+        "forecasting",
+        "risk",
+        "expiry",
+        "optimisation",
+        "procurement",
+        "signals",
+        "explanations",
+        "impact",
+        "governance",
+    ]
     for e in eng.values():
         assert e["formulas"] and e["technique"] and "live" in e
     n_series = tdb.scalar(select(func.count()).select_from(ForecastMetric).where(ForecastMetric.run_id == run_id))
