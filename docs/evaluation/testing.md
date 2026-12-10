@@ -10,8 +10,8 @@ What a reviewer can check in a few minutes:
 | Every API route has a declared access policy, and the code enforces it for every role | **73 routes x 7 principals = 511 RBAC cases, 511 pass.** A new route without a policy entry fails the build. The table is also checked against the plan's own Section 7 "Roles" column (9 broader-than-plan routes, each listed with its reason; 0 narrower) and against docs/API.md | `pytest app/tests/api_contract_rbac/test_rbac_matrix.py app/tests/api_contract_rbac/test_independent_oracles.py` |
 | Pharmacists are confined to their own facility | 21 cross-facility probes (403 for an explicit other facility, 404 for hidden objects), each paired with a passing admin control request; list endpoints filtered | `pytest app/tests/api_contract_rbac/test_rbac_scope.py` |
 | Every test named in plan Section 13 exists with real assertions | 9 / 9 names present (table in section 3) | `pytest app/tests/api_contract_rbac -k "scenario0_end_to_end or ledger_reconciles or redistribution_constraints or risk_monotonic or fefo_projection or procurement_after_transfers or numeric_guard or rbac_matrix or state_machine"` |
-| Backend test suite | **1,320 tests: 1,319 passed, 1 xfailed, 0 failed** (full run on 10 Dec 2026, after the code-quality pass). The demo-token check (`api_contract_rbac/test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`) passes, because the defect it documented is fixed (section 7). The remaining xfail documents a known risk-engine defect, also in section 7: `problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`. When this testing work was first measured (`52603b4`) the suite had 1,182 tests (547 before it, 635 added) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
-| Branch coverage of the backend | **96.6 % of lines, 89.7 % of branches** (coverage.py combined 95.0 %; before this testing work 95.9 % / 88.6 % / 94.3 %). Target was >= 85 % lines. | `scripts\coverage.ps1` |
+| Backend test suite | **1,320 tests: 1,319 passed, 1 xfailed, 0 failed** (full run on 10 Dec 2026, after the code-quality pass). One test was added after that run, the strict CSP check (`security/test_headers_csp_cache.py::test_spa_csp_allows_no_inline_code_or_style_attributes`); it passes, so 1,321 tests are collected now. The demo-token check (`api_contract_rbac/test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`) passes, because the defect it documented is fixed (section 7). The remaining xfail documents a known risk-engine defect, also in section 7: `problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`. When this testing work was first measured (`52603b4`) the suite had 1,182 tests (547 before it, 635 added) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
+| Branch coverage of the backend | **96.6 % of lines, 89.7 % of branches** (coverage.py combined 95.0 %; before this testing work 95.9 % / 88.6 % / 94.3 %). Target was >= 85 % lines. Measured on 9 Dec 2026 (section 4), before the newest test folders were added; a local run under coverage takes about 35 min and was not repeated. CI measures coverage again on every push and fails below 90 % (coverage.py total, `--cov-fail-under=90`) | `scripts\coverage.ps1` |
 | Continuous integration | `.github/workflows/ci.yml`: backend (ruff lint and format, mypy, bandit, pip-audit, full pytest at real speed), coverage (pytest under branch coverage, fails below 90 %) and frontend (ESLint, Prettier, tsc, Vitest with a line-coverage gate, build, npm audit) on every push and pull request; its structure is also tested locally (`test_ci_workflow.py`). Status and history in section 5 | [GitHub Actions](https://github.com/Andryandurai/medrelay/actions/workflows/ci.yml) |
 
 ---
@@ -25,11 +25,11 @@ What a reviewer can check in a few minutes:
 | Engine / database integration (real SQLite, synthetic world or the full Scenario-0 seed) | pytest | 134 | `forecast_risk_expiry`, `redistribution_procurement`, `sim`, `insights`, `audit_trust`, `api_contract_rbac` |
 | API (FastAPI `TestClient`, real routing, auth and DB) | pytest | 682 (511 of them are the RBAC matrix) | every domain folder, `api_contract_rbac` |
 | Scenario 0 end to end (problem statement table -> risks -> proposals -> approval -> dispatch -> receipt -> audit) | pytest | 2 | `api_contract_rbac/test_required_tests.py::test_scenario0_end_to_end`, `optimisation_routing/test_seeded.py::test_plan_after_approving_scenario0` |
-| Frontend component / unit | Vitest + Testing Library (jsdom) | 44 files, 190 tests (line coverage 89.0 %, gate 86 %) | `frontend/src/**/*.test.ts(x)` |
+| Frontend component / unit | Vitest + Testing Library (jsdom) | 44 files, 191 tests (88.8 % of lines, 78.0 % of branches; gate: 86 % of lines) | `frontend/src/**/*.test.ts(x)` |
 | Browser end to end | Playwright on the installed Microsoft Edge | 5 specs, 34 tests (`demo-flow`, `rbac`, `pages`, `analytics-screens`, `a11y`: axe-core, zero WCAG 2.x A/AA violations on 124 page audits) | `e2e/tests/` (local only, see section 6) |
 
-**Backend total: 1,320 collected tests** (`pytest app/tests --collect-only -q`, 10 Dec 2026). The backend layer
-counts above were measured on the 1,182 tests of `52603b4`; the 138 tests added since then (test folders merged
+**Backend total: 1,321 collected tests** (`pytest app/tests --collect-only -q`, 10 Dec 2026). The backend layer
+counts above were measured on the 1,182 tests of `52603b4`; the 139 tests added since then (test folders merged
 later) are not split by layer here. The layer split is a heuristic over the collected items: Hypothesis-decorated -> property; uses a `TestClient` fixture -> API; uses a database
 or seed fixture -> integration; otherwise unit. Some "unit" tests in the engine test folders (`copilot`, `forecast_evaluation`,
 `impact_whatif`, `optimisation_routing`, `signals`, `audit_trust`) use module fixtures that build small worlds, so the integration count is a lower bound.
@@ -224,8 +224,8 @@ both values. `test_ci_workflow.py` checks locally that the YAML can run: trigger
 (= `requires-python`), dependency files that exist, npm scripts that exist in `package.json`, Node >= the
 `engines` minimum, and that every deselected test exists and really is a timing test. PyYAML is pinned in
 `requirements-dev.txt` (via bandit). The frontend job's commands were last run locally on 10 Dec 2026: `npm ci` OK,
-ESLint 0 findings, Prettier clean, `tsc` clean, **Vitest 44 files / 190 tests passed** (89.0 % of lines), `vite build`
-OK.
+ESLint 0 findings, Prettier clean, `tsc` clean, **Vitest 44 files / 191 tests passed** (88.8 % of lines, 78.0 % of
+branches), `vite build` OK.
 
 The tests are excluded from bandit on purpose: some tamper with the database deliberately (e.g. B608 in
 `audit_trust/test_audit_chain.py`). Playwright E2E is not in CI: it drives the installed Microsoft Edge against a
@@ -256,10 +256,10 @@ $env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m p
   dispatched keeps counting as arriving "tomorrow" (`app/engines/risk.py`), so the risk of the receiving facility
   stays LOW until the day it runs out. Fix: stop counting an approved transfer's incoming stock once its dispatch is
   overdue, and raise an alert for approved transfers that are not dispatched in time.
-* **E2E is local only.** Playwright drives the installed Microsoft Edge against a locally built SPA; it is not in CI (`scripts\test.ps1 -E2E` runs it).
+* **E2E is local only.** Playwright drives the installed Microsoft Edge against a locally built SPA; it is not in CI (`scripts\test.ps1 -E2E` runs it). The same holds for the axe-core accessibility sweep (`a11y.spec.ts`, 12 of the 34 tests); in CI, accessibility is checked only by the ESLint jsx-a11y rules.
 * **The matrix checks access decisions, not business results.** Eight routes use a harmless dummy id or out-of-range parameter for the allowed accounts (404/422 after the guard) to keep the matrix fast; the real behaviour of those endpoints is covered by the domain tests. Resource-dependent rules (dispatch, receive, cancel, create) are checked on the Scenario-0 transfer plus the scope tests, not on every proposal.
 * **Database-backed properties use few examples.** `test_ledger_reconciles` copies the 15 MB seed per example, so it runs 6 derandomized examples (deterministic in CI); the pure-function properties run 40-200 examples. Derandomized means CI does not explore new random cases on each run (a deliberate trade for reproducibility).
-* **Frontend coverage is not measured** (no Vitest coverage provider is installed; adding a dependency was out of scope). Frontend quality is gated by tsc, Vitest and the build.
+* **Frontend branch coverage has no gate.** `@vitest/coverage-v8` measures the application code (`frontend/vite.config.ts`). On 10 Dec 2026 the 191 tests in 44 files covered 88.8 % of lines and 78.0 % of branches. CI fails the run below 86 % of lines; the branch figure is printed but not gated.
 * **mypy on the tests.** `api_contract_rbac` itself is mypy-clean (0 errors in the package, re-checked in the review); the other test folders are not, which is why the mypy configuration (`backend/pyproject.toml`) excludes `app/tests/`.
 * **Fixed: demo tokens after `DEMO_MODE=false`.** The review found that a demo-account token issued while demo mode was on kept working after `DEMO_MODE=false` until it expired (login itself was already refused with 403, and the picker returned 404). `get_current_user` (`app/core/rbac.py`) now answers 401 for a demo account while demo mode is off, so the app signs the user out, and `test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off` runs as a normal passing test (it was a strict xfail).
 * **Login rate limiter in tests.** The process-wide login limiter (10 failed sign-ins per client IP in 5 min -> 429) would make the wrong-password and `DEMO_MODE=false` login checks order-dependent (all `TestClient` requests share one IP), so the `api_contract_rbac` conftest clears it around every test. The `create_app()` factory and the JWT claims are covered by `test_app_shell.py` and `test_auth_tokens.py`.
@@ -295,8 +295,11 @@ running them), fixed what was still wrong and re-ran every gate below.
 routes are static mounts (`test_route_discovery_skips_only_static_mounts`); state-changing matrix cases run on a
 fresh seed copy each; the Section 13 tests call the real engine and service functions (`risk.assess`,
 `expiry.fefo_projection`, `procurement`, `services.transfers`), not aliases, and `test_redistribution_constraints`
-re-derives every constraint from raw tables; the package has 0 skips and exactly 1 xfail (strict, listed);
-Hypothesis runs are derandomized; ruff, mypy and bandit are clean on the package.
+re-derives every constraint from raw tables; the package had 0 skips and exactly 1 xfail (strict, listed: the
+demo-token gap of finding 4); Hypothesis runs are derandomized; ruff, mypy and bandit are clean on the package.
+Since the demo-token fix (section 7) that check passes and the package has no xfail. The only xfail left in the
+whole suite is the known risk-engine defect in section 7:
+`problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning`.
 
 **Results of this pass** (from `backend/`, with the project's virtualenv):
 

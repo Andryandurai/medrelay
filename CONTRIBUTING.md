@@ -39,7 +39,7 @@ cd frontend && npm ci && npm run dev             # http://localhost:5173, proxie
 | Lint, types and security lint | `backend/`: `python -m ruff check app`, `python -m mypy app`, `python -m bandit -ll -q -r app -x app/tests` |
 | Backend format check | `backend/`: `python -m ruff format --check app` (`python -m ruff format app` applies it) |
 | Frontend lint and format | `frontend/`: `npm run lint`, `npm run format:check` (`npm run format` applies it) |
-| Frontend types, tests and build | `frontend/`: `npm run typecheck`, `npx vitest run`, `npm run build` |
+| Frontend types, tests and build | `frontend/`: `npm run typecheck`, `npx vitest run --coverage` (as in CI; fails below 86 % of lines), `npm run build` |
 | End-to-end tests | `e2e/`: `npx playwright test`, with the backend serving the built app on :8000 (see `e2e/README.md`) |
 | Rebuild the seed database | `backend/`: `python -m app.db.seed_demo --out data/seed.db` |
 | Problem-statement matrix | repository root: `python scripts/verify_problem_statement.py` |
@@ -90,8 +90,13 @@ CI (`.github/workflows/ci.yml`) runs on every push and pull request, and a chang
 
 - **Backend:** `ruff check` and `ruff format --check`, `mypy` (configuration in `backend/pyproject.toml`), `bandit`
   on application code, and the full pytest suite.
-- **Coverage:** the suite under branch coverage, with the threshold set in CI.
-- **Frontend:** ESLint and Prettier checks, `tsc`, Vitest and the production build.
+- **Coverage:** the suite under branch coverage; CI fails below 90 % (`--cov-fail-under=90`).
+- **Frontend:** ESLint (with the jsx-a11y rules) and Prettier checks, `tsc`, Vitest with its line-coverage gate
+  (86 %, set in `frontend/vite.config.ts`) and the production build.
+
+The Playwright end-to-end tests, including the axe-core accessibility sweep, are not in CI: they drive the
+installed Microsoft Edge against a served build. Run them locally with `scripts\test.ps1 -E2E` or as described in
+`e2e/README.md`.
 
 Rules for tests:
 

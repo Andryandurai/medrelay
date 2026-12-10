@@ -2,7 +2,9 @@
 
 Measured at commit `407e737` (9 Dec 2026; independent review on 9-10 Dec, section 11). Every number below was
 **measured** on Windows 11 (a loaded laptop, so timings are noisy; sizes are exact). Simulated data only. Commands to
-reproduce everything are in [section 8](#8-how-to-reproduce).
+reproduce everything are in [section 8](#8-how-to-reproduce). Section 3.10, the rows marked "10 Dec" in sections 1
+and 2, the bandit re-run in section 5, section 7 item 13 and the status notes in section 10 reflect the current
+`main` (10 Dec 2026, commit `fecae83`).
 
 **Before these changes** (commit `574c525`): argon2, JWT with expiry, RBAC and the audit chain already existed,
 but responses carried no security headers or CSP, CORS allowed every method/header with credentials, an
@@ -37,8 +39,9 @@ read, so a client's own line could choose its per-IP key.
 | Efficiency: gzip | `/risks` 142,822 → 9,787 B (**−93 %**), `/models/metrics` 177,889 → 13,183 B (−93 %), main JS 505,355 → 160,443 B | `app/core/middleware.py` | `test_large_json_is_gzipped` |
 | Efficiency: caching | `/assets/*` `public, max-age=31536000, immutable`; `index.html` `no-cache` | `app/main.py` | `test_hashed_assets_are_immutable_and_index_is_revalidated` |
 | Container | non-root uid 1000, read-only app dir, writable `/tmp` only, HEALTHCHECK via urllib, no compiler/Node in the runtime stage, `$PORT` (default 8080) | `Dockerfile`, `.dockerignore` | review (not built locally, see 7) |
-| Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history (reviewer re-run 23:51 IST: same gates, 406 files, 110 commits) | `scripts/security_scan.ps1` | section 5 |
+| Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); 10 Dec re-run on the current `main`: **0 issues at any severity** (`-l`), 4 suppressed by a `# nosec` with its reason (section 5); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history (reviewer re-run 23:51 IST: same gates, 406 files, 110 commits) | `scripts/security_scan.ps1` | section 5 |
 | Tests | `security`: **79** (57 by the builder + 22 review attack tests); full backend suite on the final code: **626 passed / 0 failed / 0 skipped** (review re-run, 10 Dec; the builder's run before the review: 604); existing Playwright e2e against the hardened server (CSP on, builder's run): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/security/`, `e2e/tests/` | |
+| 10 Dec hardening (current `main`) | demo tokens refused once demo mode is off (401), explicit other facility (403), reset only in demo mode (404), one simulation write at a time and transfer race (409), id, body and budget bounds (422), copilot throttle (429), strict SPA CSP | section 3.10 | one test per control, listed in 3.10 |
 
 ## 2. Threat model
 
@@ -57,12 +60,12 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
 
 | STRIDE | Threat (actor) | Controls | Residual |
 |---|---|---|---|
-| **S**poofing | Guess a password (A1); forge or replay a token (A1/A2); mint a token with the public dev secret (A1) | argon2id; sliding-window lockout per IP + per email with 429; HS256 pinned with iss/aud/exp required; placeholder secrets replaced by a random secret at startup | Demo passwords are public in demo mode (by design); 12 h token lifetime, no revocation list |
-| **T**ampering | Approve beyond threshold / other facility (A2); edit audit rows (A3); inject oversized or malformed input (A1/A2) | RBAC on every endpoint (65/65 tested) + facility scope + server-side state machine with re-checked constraints; audit hash chain + HMAC checkpoints + external receipts; Pydantic validation, bounded path ids, settings RANGES, CSV validator (dry run before apply), 3 MB body cap, 2 MB/5000-row upload caps | An insider holding both the DB and `JWT_SECRET` can re-sign checkpoints (receipts kept outside still detect it) |
-| **R**epudiation | Deny an approval or edit (A2) | Every state change writes `audit_log` (who, when, before/after, reason) inside the chain | Single-node clock |
-| **I**nformation disclosure | Account enumeration (A1); stack traces (A1); pharmacist reads other facilities (A2); PII to the LLM (A5); secrets in the public repo (all) | identical 401 text and argon2 work for unknown users; generic 500; facility scope (403/404, D23); facts-only prompts with user names/emails stripped and copilot redaction; `.env` ignored, `repr=False`, history scan; `Cache-Control: no-store` on API data; `Referrer-Policy` | Health endpoint shows router names and demo/LLM flags (used by the login page) |
-| **D**enial of service | Huge bodies (A1); login flooding to lock out the demo (A1); memory growth via email sprays (A1) | 413 before reading; bounded limiter (10,000 keys, LRU); demo accounts with the published password are exempt from the lockout in DEMO_MODE; gzip only ≥ 1 KB | One container, one worker, no global rate limit on other endpoints (all need a token) |
-| **E**levation of privilege | XSS stealing the token from localStorage (A4); clickjacking an approve button (A4); calling an admin endpoint as a pharmacist (A2) | strict CSP (no inline/eval scripts, hash-pinned pre-paint script, `object-src 'none'`, `base-uri 'self'`), React escaping, no `dangerouslySetInnerHTML` in the SPA; `frame-ancestors 'none'` + `X-Frame-Options: DENY`; `require_permission` on every mutating route | `style-src-attr 'unsafe-inline'` (needed by Leaflet markup, see 3.4) |
+| **S**poofing | Guess a password (A1); forge or replay a token (A1/A2); mint a token with the public dev secret (A1); keep using a demo token after demo mode is switched off (A1, 10 Dec) | argon2id; sliding-window lockout per IP + per email with 429; HS256 pinned with iss/aud/exp required; placeholder secrets replaced by a random secret at startup; a demo account's token gets 401 once `DEMO_MODE` is off (3.10) | Demo passwords are public in demo mode (by design); 12 h token lifetime, no revocation list |
+| **T**ampering | Approve beyond threshold / other facility (A2); edit audit rows (A3); inject oversized or malformed input (A1/A2); send the same transfer action twice at once (A2, 10 Dec) | RBAC on every endpoint (65/65 tested) + facility scope + server-side state machine with re-checked constraints; the transfer row is claimed before each transition, so a parallel duplicate gets 409 (3.10); audit hash chain + HMAC checkpoints + external receipts; Pydantic validation, bounded ids, quantities, reasons and list sizes, finite budgets (422, 3.10), settings RANGES, CSV validator (dry run before apply), 3 MB body cap, 2 MB/5000-row upload caps | An insider holding both the DB and `JWT_SECRET` can re-sign checkpoints (receipts kept outside still detect it) |
+| **R**epudiation | Deny an approval or edit (A2); erase the trail with "Reset demo" outside the demo (admin, 10 Dec) | Every state change writes `audit_log` (who, when, before/after, reason) inside the chain; `POST /sim/reset` answers 404 unless `DEMO_MODE=true` (3.10) | Single-node clock; in the public demo a reset still erases the trail (by design: it restores the seed) |
+| **I**nformation disclosure | Account enumeration (A1); stack traces (A1); pharmacist reads other facilities (A2); PII to the LLM (A5); secrets in the public repo (all) | identical 401 text and argon2 work for unknown users; generic 500; facility scope (403/404, D23; since 10 Dec an explicit other `facility_id` gets 403 on every endpoint, 3.10); facts-only prompts with user names/emails stripped and copilot redaction; `.env` ignored, `repr=False`, history scan; `Cache-Control: no-store` on API data; `Referrer-Policy` | Health endpoint shows router names and demo/LLM flags (used by the login page) |
+| **D**enial of service | Huge bodies (A1); login flooding to lock out the demo (A1); memory growth via email sprays (A1); copilot question floods (A1/A2, 10 Dec); parallel simulation writes (A2, 10 Dec) | 413 before reading; bounded limiters (10,000 keys, LRU); demo accounts with the published password are exempt from the login lockout in DEMO_MODE; copilot: 30 questions per user per minute, then 429 + `Retry-After` (3.10); one simulation write at a time, a second gets 409 (3.10); gzip only ≥ 1 KB | One container, one worker; no rate limit on the other endpoints (all need a token). The copilot limit counts per user id and the six demo accounts are shared, so one visitor can block the copilot for everyone on the same demo account (7, item 13) |
+| **E**levation of privilege | XSS stealing the token from localStorage (A4); clickjacking an approve button (A4); calling an admin endpoint as a pharmacist (A2) | strict CSP (no inline/eval scripts, hash-pinned pre-paint script, no inline style attributes, `object-src 'none'`, `base-uri 'self'`), React escaping, no `dangerouslySetInnerHTML` in the SPA; `frame-ancestors 'none'` + `X-Frame-Options: DENY`; `require_permission` on every mutating route | None in the SPA policy (no `'unsafe-inline'` since 10 Dec, 3.4); the two API docs pages keep `'unsafe-inline'` (7, item 6) |
 
 ## 3. Controls implemented (with file references)
 
@@ -204,6 +207,23 @@ user (`chmod -R a+rX,go-w`); the only writes go to `/tmp` (working DB copy, WAL 
 exit 1 on a port with no server. `.dockerignore` keeps `.env*`, keys, databases, tests, node_modules, docs, scripts and the local chat
 history out of the build context.
 
+### 3.10 Hardening of 10 Dec (current `main`)
+
+Added after the review. Each control is pinned by the test named in its row. Code paths are under `backend/app/`,
+tests under `backend/app/tests/`.
+
+| Control | Behaviour | Code | Test |
+|---|---|---|---|
+| Demo tokens after demo mode | a demo account's token gets **401** "Demo accounts are disabled" once `DEMO_MODE` is off (login already answered 403); ordinary accounts keep working | `core/rbac.py` (`get_current_user`) | `security/test_service_hardening.py::test_demo_token_is_refused_once_demo_mode_is_off` |
+| Explicit other facility | a pharmacist who names another `facility_id` gets **403** (procurement suggestions used to switch silently to their own facility); `GET /facilities/{id}` checks the scope first, so a pharmacist cannot probe which ids exist | `api/deps.py` (`scoped_facility`), `api/v1/facilities.py` | `api_contract_rbac/test_scope_consistency.py` (2 tests) |
+| Reset gate | `POST /sim/reset` copies the seed over the working database and so erases the audit chain: **404** unless `DEMO_MODE=true` | `api/v1/sim.py` | `security/test_service_hardening.py::test_reset_is_refused_outside_demo_mode` |
+| One simulation write at a time | advance, scenario switch, reset and recompute share one process lock; a second call gets **409** at once (before, parallel calls could apply the same day's stock movements twice) | `core/exclusive.py`, `api/v1/sim.py`, `api/v1/engine.py` | `security/test_service_hardening.py::test_simulation_writes_run_one_at_a_time` |
+| Transfer race | each transition first claims the proposal row (a no-op `UPDATE ... WHERE status = <the status read>`); a parallel duplicate gets **409**. Before: 4 parallel dispatches of one transfer all returned 200 and moved the stock 4 times | `services/transfers.py` (`_get`) | `api_contract_rbac/test_concurrent_transfer_actions.py::test_parallel_dispatches_move_stock_once` |
+| Id bounds and body limits | integer ids in 1..2^63-1 (above that SQLite overflowed: 500); quantities ≤ 1,000,000; reasons ≤ 500 characters; a purchase order ≤ 1,000 suggestion ids; `GET /engine/runs` `limit` ≥ 1. Anything else: **422** | `api/deps.py` (`IdPath`, `IdQuery`, `OptIdQuery`, `MAX_QTY`, `MAX_REASON`), the routers | `security/test_service_hardening.py::test_every_integer_id_parameter_is_bounded`, `::test_request_bodies_and_limits_are_bounded` |
+| Finite budget | `budget_inr` refuses NaN and infinity (**422**): `total > NaN` is always false, so a NaN budget let any purchase order past the cap | `api/v1/procurement.py` (`allow_inf_nan=False`) | `security/test_service_hardening.py::test_request_bodies_and_limits_are_bounded` |
+| Copilot throttle | 30 questions per user per minute, then **429** + `Retry-After` (each question writes a log row and, with a Gemini key, makes an API call); cleared at server start. Limit of the public demo: section 7, item 13 | `core/ratelimit.py` (`copilot_limiter`), `api/v1/copilot.py` | `security/test_service_hardening.py::test_copilot_questions_are_throttled_per_user` |
+| Strict SPA CSP | no `'unsafe-inline'` at all (described in 3.4) | `core/middleware.py` (`spa_csp`) | `security/test_headers_csp_cache.py::test_spa_csp_allows_no_inline_code_or_style_attributes` |
+
 ## 4. Platform efficiency (gzip and caching)
 
 `GZipMiddleware(minimum_size=1024, compresslevel=6)`; already-compressed types (fonts, images, PDF) are
@@ -238,6 +258,14 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 | npm audit `--omit=dev`, e2e | 1 production package (only dev deps exist), 0 vulnerabilities; including dev (5): 0 | PASS |
 | secrets, working tree (405 tracked + untracked-not-ignored files) | **0** high-confidence matches (Google/GitHub/AWS/Slack/OpenAI/Anthropic key formats, private-key blocks). Generic `key/token/password = "..."` assignments: only the allow-listed public values (`Demo@12345`, the dev placeholder) and benign literals (OAuth `"bearer"`, test fixtures, i18n labels) — values are printed masked | PASS |
 | secrets, full git history (`git log -p --all`: **101 commits** on all local branches, including the other parameter branches at scan time; every added line) | **0** high-confidence matches; generic matches are test fixtures (e.g. a wrong-secret JWT test value), version ranges and the allow-listed public values | PASS |
+
+**bandit re-run on the current `main`** (10 Dec, `fecae83`; bandit 1.9.4, from `backend/`):
+`bandit -r app -x app/tests -l` reports **no issues** (0 low, 0 medium, 0 high) in 22,938 lines of application code.
+Four findings are suppressed by a `# nosec` marker with its reason on the same line: B105 on the OAuth2 token type
+(`app/api/v1/auth.py:84`), the public JWT placeholder (`app/core/config.py:17`) and the published demo password
+(`app/db/demo_accounts.py:11`), and B701 on the plain-text Jinja2 templates (`app/engines/explain/render.py:389`).
+The 8 `assert` findings are gone (explicit exceptions since `d7db928`). bandit also logs a warning 3 times for
+`auth.py:84`: the line's 3 other strings do not trigger B105. These are log lines, not findings.
 
 ## 6. Tests
 
@@ -307,6 +335,11 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
     one of the worker threads that run sync endpoints (AnyIO's default limit is 40). Correct-password logins are not
     rate limited, and the demo password is public, so a flood of demo sign-ins slows other requests down instead
     of exhausting memory. Not measured under load; a platform-level request limit would bound it.
+13. **Copilot limit on shared demo accounts** (10 Dec): the copilot allows 30 questions per user id per minute
+    (3.10). The six demo accounts are public and shared, so one visitor who sends 30 questions a minute as Admin
+    blocks the copilot (429) for everyone else signed in as Admin, until up to a minute after they stop. This is a
+    known limitation of the public demo; with personal accounts each user has their own budget. Signing in, the
+    other pages and the other demo accounts are not affected.
 
 ## 8. How to reproduce
 
@@ -357,11 +390,11 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Author
 
 | File | Issue | Suggested fix |
 |---|---|---|
-| `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script |
-| `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O` |
+| `backend/app/engines/explain/render.py:248` | bandit B701 (Jinja2 `autoescape=False`), reviewed as intended (plain text) | add `# nosec B701` with that reason, then remove the entry from `$BanditReviewed` in the scan script. **Status 10 Dec:** the marker is on `main` (now `render.py:389`); the `$BanditReviewed` entry is still in the script, unused |
+| `backend/app/db/session.py`, `engines/procurement.py`, `engines/redistribute.py`, `engines/scan.py`, `services/transfers.py` | 8× `assert` for invariants (bandit B101): skipped under `python -O` | raise explicit exceptions if the image is ever run with `-O`. **Status 10 Dec:** done on `main` (`d7db928`); no `assert` left in application code |
 | `frontend/package.json` | `i18next` 25.10.10: GHSA-6jcc-5g8w-32mx (moderate, prod); `vitest` 3.2.7 → `tinypool` / `@vitest/mocker` advisories (critical, dev only) | upgrade i18next to 27.x and vitest to 5.x after checking the release notes |
 | deployment (one Render Docker service from `render.yaml`) | the image listens on `$PORT` (Render sets it; default 8080) and assumes one proxy (`FORWARDED_FOR_HOPS=1`); `render.yaml` already generates `JWT_SECRET` | after the first deploy, compare a login's `X-Forwarded-For` chain with `FORWARDED_FOR_HOPS` and set it to match (section 7, items 3 and 11) |
-| `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names |
+| `docs/API.md` | new behaviours not yet listed | `POST /auth/login` may return 429 + `Retry-After`; any body > 3 MB → 413; unhandled errors → 500 `{"detail":"Internal error"}`; `/health.routers_failed` values are exception type names. **Status 10 Dec:** done on `main`, with the status codes of 3.10 |
 | `e2e/tests/demo-flow.spec.ts` | every run rewrites tracked `docs/screenshots/*.png` | write to `test-results/` unless a flag asks for doc screenshots |
 
 ## 11. Independent adversarial review

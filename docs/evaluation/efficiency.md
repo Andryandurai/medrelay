@@ -6,7 +6,8 @@ measurement**, so wall
 times of unchanged endpoints moved by up to about 35 % between run averages (a single run up to 2x);
 section 2 therefore also reports
 load-independent work counters (SQL statements and JSON decoded per request), which do not depend on load.
-All data is SIMULATED (seed 42, simulated today 2026-12-09).
+All data is SIMULATED (seed 42, simulated today 2026-12-09). Section 7 was re-measured after the 10 Dec refactor;
+the last two items of section 5 describe the current `main` (10 Dec 2026, commit `fecae83`).
 
 ## 1. Method and how to reproduce
 
@@ -184,6 +185,17 @@ Evidence that outputs are unchanged:
   byte-identical response check are the load-independent evidence.
 - `EngineRun.steps` (~23 KB JSON with the per-medicine solver stats) is decoded by every request that reads
   the latest run (dashboard, methodology, solver stats); small, left as is.
+- **The Data & trust page checks the whole audit chain on every visit.** For users with `audit:read` (Admin,
+  Auditor) its header shows the chain badge, so each visit calls `GET /audit/verify` (a result younger than 30 s
+  is reused). That call reads every audit row and recomputes its SHA-256 link: O(N) in the rows. A fresh seed has
+  0 audit rows (read-only count on the seed database: `audit_log` 0, `audit_chain` 0), and every audited action
+  adds one. One `verify_chain` call on a scratch copy of the seed with synthetic audit rows (median of 5 calls,
+  shared machine): 2 ms for 0 rows, 138 ms for 1,000 rows, 990 ms for 10,000 rows. Fine for a demo session; a
+  long-lived deployment would run the full check on demand or on a schedule, not on every visit (not done).
+- **The medicine page loads two analysis panels on open.** Once the forecast is in, it also requests the what-if
+  panel (`GET /whatif/risk` with the default inputs, p50 15.2 ms in section 7) and the backtest card
+  (`GET /models/backtest/{facility}/{medicine}`), even if the user never scrolls down to them. Loading them only
+  when they come into view would save two requests per visit (not done).
 
 ## 6. Independent review (adversarial re-verification, 9-10 Dec 23:40-00:50 IST)
 
@@ -254,3 +266,23 @@ backend\.venv\Scripts\python.exe scripts\bench_api.py [--backend <base>] --seed 
   inserts 3.5 -> 16.2 s), so this is machine load, not code. No new latency is claimed from it.
 - No new latency A/B was run in this pass: the machine was saturated by the full suite (29.5 min instead of
   about 11). The latency ranges above stay the evidence of record.
+
+## 7. Re-measured after the 10 Dec refactor
+
+The 10 Dec code-quality refactor kept behaviour, apart from the security fixes it lists (`docs/CHANGELOG.md`,
+10 Dec). Five read endpoints were timed again before and after it on a quiet machine (n = 30 calls each, p50; the
+same endpoints and labels as 2.3):
+
+| Endpoint | p50 before (ms) | p50 after (ms) | change |
+|---|---:|---:|---:|
+| risks | 11.4 | 8.8 | -23 % |
+| forecast A x X | 8.5 | 6.1 | -28 % |
+| signals | 8.2 | 6.3 | -23 % |
+| routing plan | 7.0 | 4.8 | -31 % |
+| what-if A x X | 22.0 | 15.2 | -31 % |
+
+- The five responses have the same size in bytes as before, and the engine output digests (15 tables,
+  `--digest-only`) are identical to before.
+- None of the five got slower. The refactor did not aim at speed; this check shows it cost none on these reads.
+- The machine was quiet this time, so compare the two columns with each other, not with 2.2 and 2.3 (those runs
+  shared the machine with other jobs).
