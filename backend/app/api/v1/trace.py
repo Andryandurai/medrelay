@@ -21,6 +21,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref, medicine_ref
 from app.core.config import get_settings
+from app.core.formatting import iso
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import (
     AuditLog,
@@ -42,13 +43,12 @@ from app.db.models import (
 )
 from app.db.session import get_db
 from app.engines.common import get_sim_state, on_hand
-from app.engines.params import params_dict
+from app.engines.forecast import ADI_CUT, CV2_CUT, FIT_DAYS, STATS_DAYS
+from app.engines.params import load_params, params_dict
 
 router = APIRouter(prefix="/trace", tags=["trust"])
 
 SUBJECT_TYPES = ("risk", "proposal", "expiry", "suggestion", "forecast")
-FIT_DAYS = 180  # app.engines.forecast.FIT_DAYS (fitting window)
-STATS_DAYS = 90  # app.engines.forecast.STATS_DAYS (mean / sd window)
 RISK_HORIZONS = (7, 14, 30)
 
 # step -> (what it produced, output table)
@@ -85,10 +85,6 @@ PARAM_KEYS = {
 EXPLANATION_SUBJECTS = {"risk", "proposal", "expiry", "suggestion"}
 
 
-def _iso(v: Any) -> Any:
-    return v.isoformat() if hasattr(v, "isoformat") else v
-
-
 def _load(db: Session, subject_type: str, subject_id: str) -> tuple[Any, list[int], list[tuple[int, int]], str | None]:
     """-> (row, facility ids, series [(facility_id, medicine_id)], run_id)."""
     if subject_type == "forecast":
@@ -118,8 +114,6 @@ def _load(db: Session, subject_type: str, subject_id: str) -> tuple[Any, list[in
 
 def params_at_run(db: Session, run: EngineRun | None) -> tuple[dict[str, Any], str, list[str]]:
     """(params, source, keys changed since the run)."""
-    from app.engines.params import load_params
-
     current = params_dict(load_params(db))
     if run is None or run.started_at is None:
         return current, "current settings (no run)", []
@@ -138,7 +132,8 @@ def _metric(db: Session, run_id: str | None, fid: int, mid: int) -> dict[str, An
         return None
     out = {
         "model": m.model, "demand_class": m.demand_class, "adi": m.adi, "cv2": m.cv2,
-        "classification_rule": "ADI >= 1.32 -> INTERMITTENT/LUMPY; CV^2 >= 0.49 -> ERRATIC/LUMPY (Syntetos-Boylan-Croston)",
+        "classification_rule": f"ADI >= {ADI_CUT} -> INTERMITTENT/LUMPY; CV^2 >= {CV2_CUT} -> ERRATIC/LUMPY "
+                               "(Syntetos-Boylan-Croston)",
         "mean_daily": m.mean_daily, "sd_daily": m.sd_daily, "trend_pct": m.trend_pct,
         "seasonal_factor": m.seasonal_factor, "low_confidence": m.low_confidence,
         "backtest": {"mase": m.mase, "wape": m.wape, "p90_coverage": m.p90_coverage, "naive_mase": m.naive_mase,
@@ -282,7 +277,7 @@ def trace(subject_type: str, subject_id: str, user: User = Depends(get_current_u
             "history": _history(db, fid, mid, sim_date),
             "batches": _batches(db, metric_run, fid, mid),
             "incoming_shipments": _incoming(db, fid, mid, sim_date, horizon),
-            "last_data_update": _iso(facs[fid].last_data_update) if fid in facs else None,
+            "last_data_update": iso(facs[fid].last_data_update) if fid in facs else None,
             "rng_stream": f"sha256(SIM_SEED|{sim_date.isoformat()}|risk|{fid}|{mid})" if subject_type == "risk" else None,
             "stock_check": _stock_check(db, metric_run, fid, mid, state.current_sim_date),
         })
@@ -319,8 +314,8 @@ def trace(subject_type: str, subject_id: str, user: User = Depends(get_current_u
                     "medicine": medicine_ref(med), "values": _subject_summary(subject_type, row)},
         "run": None if run is None else {
             "id": run.id, "sim_date": run.sim_date.isoformat(), "trigger": run.trigger, "status": run.status,
-            "engine_version": run.engine_version, "started_at": _iso(run.started_at),
-            "finished_at": _iso(run.finished_at), "duration_ms": run.duration_ms, "is_latest": run.id == latest,
+            "engine_version": run.engine_version, "started_at": iso(run.started_at),
+            "finished_at": iso(run.finished_at), "duration_ms": run.duration_ms, "is_latest": run.id == latest,
             "steps": [{"name": s.get("name"), "status": s.get("status"), "ms": s.get("ms")} for s in run.steps or []],
         },
         "inputs": {

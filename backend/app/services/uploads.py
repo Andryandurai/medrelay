@@ -44,6 +44,7 @@ from app.db.models import (
     utcnow,
 )
 from app.engines.common import get_sim_date, get_sim_state
+from app.engines.forecast import FIT_DAYS
 from app.services.audit import write_audit
 
 COLUMNS: dict[str, list[str]] = {
@@ -57,7 +58,7 @@ MAX_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_ROWS = 5000
 MAX_QTY = 10_000_000
 STALE_COUNT_DAYS = 30  # older counts: warning (many movements since)
-FIT_WINDOW_DAYS = 180  # forecast fitting window (app.engines.forecast.FIT_DAYS)
+FIT_WINDOW_DAYS = FIT_DAYS  # forecast fitting window: older consumption rows are stored but not used
 VARIANCE_REL = 0.25  # LARGE_VARIANCE: |v| > max(25 % of book qty, 7 days of demand, 1 pack)
 VARIANCE_DAYS = 7.0
 OUTLIER_Z = 3.5  # robust (modified) z cut-off, Iglewicz & Hoaglin; chosen by the sweep in evaluate_validator

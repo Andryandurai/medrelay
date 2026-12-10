@@ -24,6 +24,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
+from app.core.formatting import iso
 from app.core.rbac import facility_scope, has_permission
 from app.db.models import (
     Batch,
@@ -614,10 +615,6 @@ def out_context(session: Session, proposals: list[TransferProposal]) -> OutConte
     return OutContext(facs, meds, users, levels, batches, load_params(session), get_sim_date(session))
 
 
-def _iso(d: date | None) -> str | None:
-    return d.isoformat() if d is not None else None
-
-
 def proposal_out(p: TransferProposal, user: User | None, ctx: OutContext) -> dict[str, Any]:
     med = ctx.meds.get(p.medicine_id)
     b = ctx.batches.get(p.batch_id) if p.batch_id is not None else None
@@ -637,9 +634,9 @@ def proposal_out(p: TransferProposal, user: User | None, ctx: OutContext) -> dic
         "requires_admin": requires_admin(p, ctx.params),
         "created_by_name": ctx.users.get(p.created_by) if p.created_by is not None else None,
         "approved_by_name": ctx.users.get(p.approved_by) if p.approved_by is not None else None,
-        "reason": p.reason, "created_sim_date": _iso(p.created_sim_date),
-        "approved_sim_date": _iso(p.approved_sim_date), "dispatched_sim_date": _iso(p.dispatched_sim_date),
-        "eta_sim_date": _iso(p.eta_sim_date), "received_sim_date": _iso(p.received_sim_date),
+        "reason": p.reason, "created_sim_date": iso(p.created_sim_date),
+        "approved_sim_date": iso(p.approved_sim_date), "dispatched_sim_date": iso(p.dispatched_sim_date),
+        "eta_sim_date": iso(p.eta_sim_date), "received_sim_date": iso(p.received_sim_date),
         "received_qty": p.received_qty, "mismatch": bool(p.mismatch),
         "allowed_actions": allowed_actions(user, p, ctx.params),
     }

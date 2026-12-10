@@ -27,12 +27,12 @@ import hashlib
 import hmac
 import json
 import time
-from datetime import date, datetime
 from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.formatting import iso
 from app.db.models import AuditChain, AuditLog, utcnow
 from app.engines.common import get_sim_date
 
@@ -46,10 +46,6 @@ MAC_ALGORITHM = "HMAC-SHA256(key = SHA-256('medrelay-audit-checkpoint|' + JWT_SE
 # ------------------------------------------------------------------ canonical form + hashing
 
 
-def _iso(v: date | datetime | None) -> str | None:
-    return None if v is None else v.isoformat()
-
-
 def _json_norm(v: Any) -> Any:
     """What the JSON column gives back after a round trip (int keys -> str, tuples -> lists)."""
     return None if v is None else json.loads(json.dumps(v))
@@ -57,7 +53,7 @@ def _json_norm(v: Any) -> Any:
 
 def canonical_payload(row: AuditLog) -> str:
     obj = {
-        "id": row.id, "ts": _iso(row.ts), "sim_date": _iso(row.sim_date), "user_id": row.user_id,
+        "id": row.id, "ts": iso(row.ts), "sim_date": iso(row.sim_date), "user_id": row.user_id,
         "action": row.action, "entity": row.entity, "entity_id": row.entity_id,
         "before": _json_norm(row.before), "after": _json_norm(row.after), "reason": row.reason,
     }
