@@ -1,4 +1,4 @@
-# Coverage for the backend test suite (docs/params/testing.md).
+# Coverage for the backend test suite (docs/evaluation/testing.md).
 # Run from backend/:  python -m pytest app/tests --cov --cov-config=.coveragerc --cov-report=term
 # or simply: scripts/coverage.ps1 (repo root).
 [run]

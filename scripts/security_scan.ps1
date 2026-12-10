@@ -1,4 +1,4 @@
-# MedRelay security scans (docs/params/security.md). Runs every scan, prints each result and a summary.
+# MedRelay security scans (docs/evaluation/security.md). Runs every scan, prints each result and a summary.
 #   1. bandit     static analysis of backend/app (application code is the gate; tests reported separately)
 #   2. pip-audit  known vulnerabilities in the pinned backend/requirements.txt (needs network)
 #   3. npm audit  production dependencies of frontend/ and e2e/ (needs network; reads package-lock.json)
@@ -143,7 +143,7 @@ try {
         $path = Join-Path $Root $rel
         if (-not (Test-Path $path -PathType Leaf)) { continue }
         if ($rel -match '\.(png|jpe?g|gif|pdf|db|woff2?|ico|lock)$' -or $rel -match 'package-lock\.json$') { continue }
-        $scanner = $rel -in @("scripts/security_scan.ps1", "backend/app/tests/params_security/test_no_secrets_in_tree.py")
+        $scanner = $rel -in @("scripts/security_scan.ps1", "backend/app/tests/security/test_no_secrets_in_tree.py")
         $text = [System.IO.File]::ReadAllText($path)
         foreach ($h in $highRx) {
             foreach ($m in $h.Rx.Matches($text)) { $treeHigh.Add("$rel : $($h.Name) ($($m.Value.Substring(0, [Math]::Min(6, $m.Value.Length)))...)") }

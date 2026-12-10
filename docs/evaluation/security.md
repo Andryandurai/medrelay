@@ -23,10 +23,10 @@ read, so a client's own line could choose its per-IP key.
 
 | Control | Result (measured) | Code | Test / evidence |
 |---|---|---|---|
-| Every API endpoint authenticated | **65 / 65** non-public `/api/v1` operations return 401 to anonymous **and** forged-token callers (68 operations; 3 public on purpose: health, login, demo cards) | `app/core/rbac.py` | `params_security/test_auth_coverage.py` walks the real route table |
+| Every API endpoint authenticated | **65 / 65** non-public `/api/v1` operations return 401 to anonymous **and** forged-token callers (68 operations; 3 public on purpose: health, login, demo cards) | `app/core/rbac.py` | `security/test_auth_coverage.py` walks the real route table |
 | JWT | HS256 pinned; `sub`, `iat`, `exp`, `iss`, `aud` required and verified; `alg:none`, HS512, tampered, foreign-key, public-dev-key, expired, wrong/missing iss/aud, malformed: **all rejected** (21 cases) | `app/core/security.py` | `test_jwt_and_secret.py` |
 | No public signing key | `JWT_SECRET` unset or a committed placeholder → random 384-bit per-process secret + warning; secret never logged (`repr=False`) | `app/core/config.py` | `test_jwt_and_secret.py` |
-| Login brute force | 10 failures / 5 min per client IP **and** per email → **429 + Retry-After** (live: 10× 401 then 429, `retry-after: 288`). Holds under parallel requests: 30 wrong passwords sent at once → exactly **10× 401 + 20× 429** (before the review fix: 24× 401). A remote client cannot choose its per-IP key: socket peer, or the proxy-appended `X-Forwarded-For` entry read across all header lines (review fix; callers on the same machine: section 7, item 3) | `app/core/ratelimit.py`, `app/api/v1/auth.py` | `test_login_rate_limit.py` (11 tests), `test_review_adversarial.py` |
+| Login brute force | 10 failures / 5 min per client IP **and** per email → **429 + Retry-After** (live: 10× 401 then 429, `retry-after: 288`). Holds under parallel requests: 30 wrong passwords sent at once → exactly **10× 401 + 20× 429** (before the review fix: 24× 401). A remote client cannot choose its per-IP key: socket peer, or the proxy-appended `X-Forwarded-For` entry read across all header lines (review fix; callers on the same machine: section 7, item 3) | `app/core/ratelimit.py`, `app/api/v1/auth.py` | `test_login_rate_limit.py` (11 tests), `test_attack_scenarios.py` |
 | No account enumeration | same status + body for unknown email and wrong password; timing equalised (below) | `app/api/v1/auth.py` | `test_unknown_email_and_wrong_password_look_identical` |
 | Memory under parallel logins | at most 2 argon2 hashes at once (each needs 64 MiB): 20 parallel checks raise the process peak by **65 MiB** (before the review fix: **1,218 MiB**); wall time 0.1 to 0.4 s longer for 20 at once (review re-runs: 1.32 to 1.85 s capped vs 1.24 to 1.45 s uncapped; noisy, loaded machine) | `app/core/security.py` | `test_parallel_password_checks_are_capped` + section 11 |
 | Security headers + CSP | on every response (API, SPA, assets, 404, 413, 500); real SPA in Edge: **15 routes, 0 CSP violations, 0 console errors, every map-tile request OK** (2 runs: 12/12 and 16/16); review re-run 10 Dec on the main tree's newer SPA build (06:03, adds `/methodology`, `/data`): **17 routes, 0 violations, 0 console errors, 16/16 tiles**. The relaxed docs CSP applies to exactly `/api/v1/docs` and `/redoc` (review fix) | `app/core/middleware.py` | `test_headers_csp_cache.py` + `csp_browser_check.mjs` + `test_docs_policy_only_on_the_docs_pages` |
@@ -38,7 +38,7 @@ read, so a client's own line could choose its per-IP key.
 | Efficiency: caching | `/assets/*` `public, max-age=31536000, immutable`; `index.html` `no-cache` | `app/main.py` | `test_hashed_assets_are_immutable_and_index_is_revalidated` |
 | Container | non-root uid 1000, read-only app dir, writable `/tmp` only, HEALTHCHECK via urllib, no compiler/Node in the runtime stage, `$PORT` (default 8080) | `Dockerfile`, `.dockerignore` | review (not built locally, see 7) |
 | Scans | bandit: 0 open HIGH/MEDIUM in app code (1 HIGH reviewed); pip-audit **0 vulns / 54 pinned packages**; npm prod: 1 moderate; secrets: **0** high-confidence hits in 405 files and **101 commits** of history (reviewer re-run 23:51 IST: same gates, 406 files, 110 commits) | `scripts/security_scan.ps1` | section 5 |
-| Tests | `params_security`: **79** (57 by the builder + 22 review attack tests); full backend suite on the final code: **626 passed / 0 failed / 0 skipped** (review re-run, 10 Dec; the builder's run before the review: 604); existing Playwright e2e against the hardened server (CSP on, builder's run): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/params_security/`, `e2e/tests/` | |
+| Tests | `security`: **79** (57 by the builder + 22 review attack tests); full backend suite on the final code: **626 passed / 0 failed / 0 skipped** (review re-run, 10 Dec; the builder's run before the review: 604); existing Playwright e2e against the hardened server (CSP on, builder's run): **9 / 9 passed** (demo flow 1-8, page sweeps incl. dark mode + Tamil, RBAC) | `backend/app/tests/security/`, `e2e/tests/` | |
 
 ## 2. Threat model
 
@@ -95,7 +95,7 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
   before, +65 MiB after, wall time 1.32 to 1.47 s before and 1.34 to 1.57 s after (argon2 already uses 4 lanes,
   so more parallel hashes gave no extra throughput). Second pass (10 Dec, same method, script run twice per
   mode in fresh processes): +1,218 MiB uncapped, +65 MiB capped, both runs identical; wall time 1.24 to 1.26 s
-  uncapped and 1.32 to 1.39 s capped; with the committed script `app/tests/params_security/argon2_memory_check.py`
+  uncapped and 1.32 to 1.39 s capped; with the committed script `backend/tools/argon2_memory_check.py`
   the same +1,218 / +65 MiB and 1.45 s vs 1.85 s. So the cap costs 0.1 to 0.4 s for 20 simultaneous logins.
   Render's free instance has 512 MB.
 - Keys: `ip:<client>` and `email:<normalised email>` (unknown emails too, so lockout behaviour does not reveal
@@ -126,8 +126,8 @@ container → Gemini API (optional, server-side only); browser → `tile.openstr
 and constraints (`app/services/transfers.py`), D23 (pharmacists: 403 for another facility, 404 for
 out-of-scope objects). New: `test_auth_coverage.py` enumerates all 68 `/api/v1` operations from the live
 OpenAPI document and asserts 401 for anonymous and tampered-token callers on the 65 non-public ones, and
-that no router hides a route from the schema. Existing role matrices: `tests/engines2/test_api.py`,
-`tests/depth_impact/test_review.py::test_rbac_every_role`, `tests/depth_trust/test_uploads.py`, …
+that no router hides a route from the schema. Existing role matrices: `tests/redistribution_procurement/test_api.py`,
+`tests/impact_whatif/test_uncertainty_properties.py::test_rbac_every_role`, `tests/audit_trust/test_uploads.py`, …
 
 ### 3.4 Headers and Content-Security-Policy: `backend/app/core/middleware.py`
 Every response (including 404/413/500 and static files) carries `X-Content-Type-Options: nosniff`,
@@ -152,7 +152,7 @@ Every response (including 404/413/500 and static files) carries `X-Content-Type-
   `divIcon` HTML with `style="transform: rotate(…)"`). React/Recharts styles use the CSSOM and are not
   affected. `<style>` elements and style sheets stay `'self'`-only, and `img-src` limits what a style
   attribute could load. Removing it needs a 1-line frontend change (section 10).
-- **Verified in a real browser**: `backend/app/tests/params_security/csp_browser_check.mjs` (installed Edge,
+- **Verified in a real browser**: `backend/tools/csp_browser_check.mjs` (installed Edge,
   headless, temporary profile) against the built SPA served by this backend on 127.0.0.1:8201 with a fresh
   seed: logged-out `/login` + one-click demo login, then `/`, `/availability`, `/expiry`, `/time-machine`,
   `/redistribution`, `/transfers`, `/procurement`, `/impact`, `/models`, `/audit`, `/settings`,
@@ -241,8 +241,8 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 
 ## 6. Tests
 
-- `python -m pytest app/tests/params_security -q -p no:cacheprovider -o addopts=""` → **57 passed** before the
-  review; the review added 22 attack tests in `test_review_adversarial.py` (79 in all, every one green in the full
+- `python -m pytest app/tests/security -q -p no:cacheprovider -o addopts=""` → **57 passed** before the
+  review; the review added 22 attack tests in `test_attack_scenarios.py` (79 in all, every one green in the full
   run below)
   (rate limit + Retry-After, per-IP and per-email windows, demo exemption, enumeration, headers on API and
   SPA responses, HSTS only on HTTPS, CSP script hash (synthetic CRLF build + the real build), cache headers
@@ -252,7 +252,7 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
   credentials in tracked files).
 - Full backend suite in this worktree, final code: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`
   → **604 passed, 0 failed, 0 skipped in 694 s** (the 547 existing tests, including the Scenario 0 checks such as
-  `engines2/test_redistribution.py::test_scenario0_proposals`, unchanged and green, plus the 57 new ones).
+  `redistribution_procurement/test_redistribution.py::test_scenario0_proposals`, unchanged and green, plus the 57 new ones).
   Review re-run on the final code (10 Dec, 06:12 to 06:37 IST, three other test suites running on the same
   machine): **626 passed, 0 failed, 0 skipped in 1,470 s** (the 604 + the 22 attack tests).
 - Existing Playwright e2e suite (`e2e/`, installed Edge, headless) against this backend serving the built SPA
@@ -313,8 +313,8 @@ re-downloads nothing until a deploy changes the hash); `index.html` and every cl
 
 ```powershell
 # backend tests (from the repo root)
-cd backend; .venv\Scripts\python.exe -m pytest app/tests/params_security -q -p no:cacheprovider -o addopts=""
-.venv\Scripts\python.exe -m ruff check app/core app/main.py app/api/v1/auth.py app/tests/params_security
+cd backend; .venv\Scripts\python.exe -m pytest app/tests/security -q -p no:cacheprovider -o addopts=""
+.venv\Scripts\python.exe -m ruff check app/core app/main.py app/api/v1/auth.py app/tests/security
 
 # all scans + summary (network needed for pip-audit / npm audit)
 powershell -ExecutionPolicy Bypass -File scripts\security_scan.ps1
@@ -326,7 +326,7 @@ Copy-Item $env:TEMP\mr\seed.db $env:TEMP\mr\work.db
 $env:DATABASE_URL="sqlite:///$($env:TEMP -replace '\\','/')/mr/work.db"; $env:SEED_DB_PATH="$env:TEMP\mr\seed.db"; $env:CORS_ORIGINS=""
 .venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8201   # leave running
 # second terminal, repo root:
-node backend\app\tests\params_security\csp_browser_check.mjs    # MEDRELAY_URL to override; exit 1 on any finding
+node backend\tools\csp_browser_check.mjs    # MEDRELAY_URL to override; exit 1 on any finding
 # another SPA build (e.g. a newer frontend/dist copied elsewhere): start the server with $env:STATIC_DIR="<that dist>";
 # the CSP hash follows its index.html. The route list includes '/methodology' and '/data' (added by the review for
 # the newer frontend; an older build shows its 404 page there). E2E_DIR=<repo>\e2e if the script is run from a copy.
@@ -336,8 +336,8 @@ curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: identity" -H "Au
 curl.exe -s -o NUL -w "%{size_download}`n" -H "Accept-Encoding: gzip" -H "Authorization: Bearer $T" http://127.0.0.1:8201/api/v1/risks
 
 # argon2 memory with and without the cap (Windows; one mode per process), from backend/
-.venv\Scripts\python.exe -m app.tests.params_security.argon2_memory_check uncapped 20
-.venv\Scripts\python.exe -m app.tests.params_security.argon2_memory_check capped 20
+.venv\Scripts\python.exe -m tools.argon2_memory_check uncapped 20
+.venv\Scripts\python.exe -m tools.argon2_memory_check capped 20
 
 # live brute-force check: ten 401s, then 429 with Retry-After
 1..11 | % { curl.exe -s -o NUL -w "%{http_code} " -X POST http://127.0.0.1:8201/api/v1/auth/login -H "Content-Type: application/json" -d '{\"email\":\"officer@medrelay.demo\",\"password\":\"wrong\"}' }
@@ -373,7 +373,7 @@ A second agent reviewed this package on 9 Dec from 23:35 to 00:50 IST, in the sa
 at `cd70724`. It tried to break each claim, re-ran each measurement and scan itself, and fixed what was really
 broken at the root. That pass was interrupted before it committed; the review was resumed on 10 Dec at 06:05 IST,
 which kept its changes after checking them, then added a second pass (11.4). The attacks are tests in
-`backend/app/tests/params_security/test_review_adversarial.py` (22 tests: 20 from the first pass, 2 from the second).
+`backend/app/tests/security/test_attack_scenarios.py` (22 tests: 20 from the first pass, 2 from the second).
 
 ### 11.1 Attacks tried
 
@@ -426,7 +426,7 @@ which kept its changes after checking them, then added a second pass (11.4). The
 
 ### 11.4 Second pass (10 Dec, 06:05 to 06:45 IST)
 
-Started from the first pass's uncommitted changes: read them, re-ran them (`params_security` 77 passed in 52 s,
+Started from the first pass's uncommitted changes: read them, re-ran them (`security` 77 passed in 52 s,
 ruff and mypy clean), kept all of them. Then:
 
 | Attack | Before | After |

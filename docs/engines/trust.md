@@ -10,7 +10,7 @@ Branch `depth/trust` (from `b01b6c5`). Written 9 Dec 2026, 21:10-22:00 IST. Simu
 | Provenance `/trace` | Run, inputs, parameters as they were at that run, lineage and explanation method behind any number | Median latency 24 ms (20 risk traces). Parameters changed after the run are rebuilt from the audit log (tested). |
 | Live methodology `/methodology` | "How it works" for 9 engines, with numbers from the latest run | Median latency 83 ms. Every number is read from the run's step summaries or output tables (consistency test). |
 
-Measurements come from `python -m app.tests.depth_trust.bench_trust --db <copy of seed.db>`, run on the development laptop while other agents were also running. Treat wall-clock times as indicative.
+Measurements come from `python -m tools.bench_trust --db <copy of seed.db>`, run on the development laptop while other agents were also running. Treat wall-clock times as indicative.
 
 ---
 
@@ -95,7 +95,7 @@ After a rewrite that also deleted the checkpoint rows: `{"ok": false, "first_bad
   * RBAC: auditor and admin get 200; officer, pharmacist and warehouse get 403; no token gets 401;
   * `PUT /settings` writes are chained;
   * a database-only attacker edits row 2, then recomputes EVERY chain entry so all links are consistent. That rewrite passes the plain chain check but fails on the signed checkpoint (`CHECKPOINT_MISMATCH`, range `[1, 5]`) while the checkpoint row is still there. Editing the checkpoint row as well gives `CHECKPOINT_FORGED`.
-* Review tests in `test_adversarial_review.py` (section 7): the same attacker who also **deletes the checkpoint row** and re-hashes passes the in-database check (`ok: true`, `checkpoints.count: 0`; this is asserted, as a documented limit). The receipt catches it (`RECEIPT_MISMATCH`). A tail truncation that removes the receipt's head row is caught the same way. A receipt pointed at the rewritten head is `RECEIPT_FORGED`.
+* Review tests in `test_trust_edge_cases.py` (section 7): the same attacker who also **deletes the checkpoint row** and re-hashes passes the in-database check (`ok: true`, `checkpoints.count: 0`; this is asserted, as a documented limit). The receipt catches it (`RECEIPT_MISMATCH`). A tail truncation that removes the receipt's head row is caught the same way. A receipt pointed at the rewritten head is `RECEIPT_FORGED`.
 
 ### Limitations
 * A plain hash chain proves integrity only relative to a head hash kept somewhere else: someone with database write access could rewrite a row *and* recompute every later hash, or delete rows from the end. Checkpoint rows stored in the database do **not** close that gap on their own, because the same attacker can delete them and re-hash. A checkpoint **receipt** (the `POST /audit/checkpoint` response) kept outside the system does close it for every row up to its `head_id`, **only while `JWT_SECRET` stays secret**. That secret lives in environment variables, never in the database; an attacker with both the database and the server environment can forge everything. Rows written after the last receipt are protected by the chain only, so receipts should be taken regularly and stored elsewhere (for example e-mailed to the auditor). Today that is manual: there is no schedule and no export. The demo's default secret is public, so on the demo the protection is illustrative until `JWT_SECRET` is set.
@@ -351,13 +351,13 @@ Live numbers on the seed (latest run `seed`):
 
 ## 5. Tests and checks
 
-* `backend/app/tests/depth_trust/` has 53 tests in 4 files:
+* `backend/app/tests/audit_trust/` has 53 tests in 4 files:
   * `test_audit_chain.py` (20);
   * `test_uploads.py` (11, on a full seed copy): template round trip, stock-count rules, back-dated `NEGATIVE_RESULT`, apply plus ledger invariant over all batches, re-validation on apply, consumption rules plus apply plus recompute, file-level checks, RBAC and scope, service-level scope rule, robust z, evaluation endpoint;
   * `test_trace_methodology.py` (5);
-  * `test_adversarial_review.py` (17, added in review): the findings in section 7. They cover double counting, the racing apply, formula and over-long lots, UTF-16, BOM + `;` + oversize, trace redaction, checkpoint deletion, tail truncation, receipts (including one taken on an empty chain) and the backfill race.
+  * `test_trust_edge_cases.py` (17, added in review): the findings in section 7. They cover double counting, the racing apply, formula and over-long lots, UTF-16, BOM + `;` + oversize, trace redaction, checkpoint deletion, tail truncation, receipts (including one taken on an empty chain) and the backfill race.
 * The session fixture builds the seed once, about 6-10 s.
-* Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_trust -q -p no:cacheprovider -o addopts=""`: 36 passed before the review. All 53 pass in the full-suite run below.
+* Command: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/audit_trust -q -p no:cacheprovider -o addopts=""`: 36 passed before the review. All 53 pass in the full-suite run below.
 * Full suite in the worktree: `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""`. The builder's run gave 312 passed in 279 s. After the review fixes (commit `1eb0c7c`, the final code): **329 passed, 0 failed, 0 skipped** in 144 s.
 * Review re-measurements on a fresh seed built from this branch:
   * The validator evaluation (`evaluate_validator`) reproduces every number in section 2 exactly: 0 / 200 false errors, 0 / 200 false warnings, 20 / 20 per rule with no other codes, 6,840 real days, and the whole sweep table.
@@ -367,7 +367,7 @@ Live numbers on the seed (latest run `seed`):
   * Cost of the new as-of query in stock-count validation: 303 existing-lot rows took 0.81 s with it and 0.94 s with it stubbed out (best of 3, machine shared with the test suite). That is within noise: no measurable overhead.
 * `ruff check` passes on every owned file.
 * Seed: `python -m app.db.seed_demo --out <tmp>/seed.db` was timed back to back under the same machine load (other agents were building): baseline `b01b6c5` took **11.0 s and 10.5 s**, this branch **10.9 s**, so there is no regression. The seed writes no audit rows, so the package adds nothing to the seed path. Machine load moved absolute times between 6 and 17 s during the session. **Scenario 0 is identical** to the baseline: A × X and B × Y are CRITICAL; the PROPOSED transfers are B→A 16 X, A→B 38 Y, C→B 21 Z and C→A 10 Z; risk levels are 8 / 10 / 17 / 213 in both.
-* Benchmark: `python -m app.tests.depth_trust.bench_trust --db <copy of seed.db>` (not collected by pytest).
+* Benchmark: `python -m tools.bench_trust --db <copy of seed.db>` (not collected by pytest).
 
 ## 6. Not done
 * Checkpoints are taken on demand (`POST /audit/checkpoint`), not on a schedule. The receipt must be kept outside the server by the auditor; the server does not export or publish it anywhere (see section 1).
@@ -377,7 +377,7 @@ Live numbers on the seed (latest run `seed`):
 
 ## 7. Adversarial review (9 Dec 2026, 21:25-22:00 IST)
 
-A second agent reviewed this package by trying to break it. Each finding below was first reproduced by a failing test in `backend/app/tests/depth_trust/test_adversarial_review.py` (17 tests, including one for a receipt taken on an empty chain), then fixed at the root. No existing test was changed or removed.
+A second agent reviewed this package by trying to break it. Each finding below was first reproduced by a failing test in `backend/app/tests/audit_trust/test_trust_edge_cases.py` (17 tests, including one for a receipt taken on an empty chain), then fixed at the root. No existing test was changed or removed.
 
 | # | Finding | Reproduced as | Fix |
 |---|---|---|---|

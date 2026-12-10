@@ -106,16 +106,16 @@ helpers (same statement order, same RNG streams):
 
 1. **`sim/clock.py::simulate_day` 26 -> below 15**: five step helpers in the original order
    (`_receive_due_shipments`, `_auto_progress_transfers`, `_write_off_expired`, `_issue_demand`,
-   `_place_orders`). Safety net: golden test `app/tests/params_quality/test_clock_refactor.py` simulates four
+   `_place_orders`). Safety net: golden test `app/tests/quality_gates/test_clock_golden_digest.py` simulates four
    days on a fresh seed and compares a SHA-256 of all events, consumption, ledger, shipment and batch rows
    with the digest of the pre-refactor code (obtained by running the same test against `574c525`), plus
    the existing time-machine tests.
 2. **`engines/redistribute.py::run_step` 24 -> below 15**: donor and receiver selection moved to
    `_collect_donors` / `_collect_receivers`. Safety net: SHA-256 of a full recompute's 33 proposals, 165
    alternatives and the optimiser summary (minus timings) on the seed, identical before/after (all 16
-   CP-SAT solves OPTIMAL), plus the engines2 / depth_optim / Scenario 0 tests.
+   CP-SAT solves OPTIMAL), plus the redistribution_procurement / optimisation_routing / Scenario 0 tests.
 3. **`engines/routing.py::solve_ortools` 15 (17 after typing) -> below 15**: the arc-matrix builder and the
-   node-load function became module helpers `_arc_matrices` / `_node_load` (covered by depth_optim routing tests).
+   node-load function became module helpers `_arc_matrices` / `_node_load` (covered by optimisation_routing routing tests).
 
 | Function | CC before | CC after | Note |
 |---|---|---|---|
@@ -140,13 +140,13 @@ the seed generator and any split must keep the exact RNG call order for the whol
 needs a digest over the full seed (not done in this window). 38 functions (39 before) exceed the stricter
 threshold 10 when test code is counted; 37 (38 before) in application code alone (review recount).
 
-## 5. Tests added (`app/tests/params_quality/`)
+## 5. Tests added (`app/tests/quality_gates/`)
 
 | Test | Guards |
 |---|---|
-| `test_clock_refactor.py` | golden digest of 4 simulated days == pre-refactor code; `simulate_day` stays small |
+| `test_clock_golden_digest.py` | golden digest of 4 simulated days == pre-refactor code; `simulate_day` stays small |
 | `test_efficiency_contracts.py` | `projected_stock` is deferred but lazily readable; `ix_ledger_ref` / `ix_audit_entity` exist and the planner uses `ix_ledger_ref`; methodology reads only scalar `forecast_eval` columns; `GET /models/eval` paging keeps `total` and order |
-| `test_review_regressions.py` (review) | indexes declared later reach an existing database through `session.create_all` (failed before the review fix); the risk list, briefing and dashboard never select the deferred `projected_stock` and the risk list's SQL count does not grow with the number of rows (no N+1) |
+| `test_regressions.py` (review) | indexes declared later reach an existing database through `session.create_all` (failed before the review fix); the risk list, briefing and dashboard never select the deferred `projected_stock` and the risk list's SQL count does not grow with the number of rows (no N+1) |
 | `test_static_gates.py` | ruff is clean on the application code this package owns (core/, main.py, auth.py and the shared tests belong to other packages: run `ruff check app` after merging); the three refactored functions stay <= 15 (C901) |
 
 Full suite on the final code: see section 7 (review run). Builder's run: 556 passed, 0 failed, 0 skipped in 10 min 53 s (547 before + 9 new).
@@ -156,7 +156,7 @@ Full suite on the final code: see section 7 (review run). Builder's run: 556 pas
 ```powershell
 cd backend
 .venv\Scripts\python.exe -m pytest app/tests -q -p no:cacheprovider -o addopts=""   # full suite (~11 min here)
-.venv\Scripts\python.exe -m pytest app/tests/params_quality -q                      # this package (~35 s)
+.venv\Scripts\python.exe -m pytest app/tests/quality_gates -q                      # this package (~35 s)
 .venv\Scripts\python.exe -m ruff check app; .venv\Scripts\python.exe -m mypy app
 .venv\Scripts\python.exe -m bandit -r app -x app/tests -q
 ```
@@ -178,7 +178,7 @@ Re-run by a second agent on the same machine; details, commands and the efficien
 Review changes: `app/db/session.py::create_all` now adds missing indexes to existing databases (defect: the
 two new indexes never reached a working DB copied from an older seed); `scripts/bench_api.py --digest-only`
 (engine-output equivalence check, reproducible by anyone); two regression tests
-(`test_review_regressions.py`); corrected statements (approve speed-up not reproduced, index users,
+(`test_regressions.py`); corrected statements (approve speed-up not reproduced, index users,
 `RUF046` / `E501` reasons, the hidden-findings count in section 3).
 
 Test-count honesty: `test_efficiency_contracts.py::test_dates_are_plain_dates` asserts a standard-library fact
@@ -199,13 +199,13 @@ third agent re-checked its uncommitted changes, kept them, and re-ran everything
 - Fixed: the code comments on the two new indexes in `db/models.py` still named dispatch and `GET /trace`
   (corrected in the docs by the first review); now they name `transfers.receive` and `GET /audit`. This is a
   comment-only change.
-- `app/tests/params_quality`: 11 passed.
+- `app/tests/quality_gates`: 11 passed.
 
 **Full backend suite, review run on the final code** (`python -m pytest app/tests -q -p no:cacheprovider
 -o addopts=""` from `backend/`): **556 passed, 2 failed, 0 skipped** of 558 (547 + 9 package + 2 review), in
 29 min 33 s on a heavily loaded machine (the builder's run took 10 min 53 s). Both failures are wall-clock
-limits, not behaviour: `depth_impact/test_replications.py::test_runtime_r20` (59.0 s against a 45 s limit) and
-`engines1/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365` (34.3 s against 30 s). Re-run alone
+limits, not behaviour: `impact_whatif/test_replications.py::test_runtime_r20` (59.0 s against a 45 s limit) and
+`forecast_risk_expiry/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365` (34.3 s against 30 s). Re-run alone
 straight after, both pass on this branch and on `574c525`, with similar times (R = 20 fixture 57.3 s vs 63.3 s
 including the world build; pipeline 21.1 s vs 18.2 s). So the failures came from machine load, not from a
 regression. On a shared machine these two limits can fail, whatever the branch.

@@ -37,7 +37,7 @@ question ─► normalise/tokenise ─► labels + alias matching (DB catalogue)
 
 Code: `backend/app/engines/copilot/` (`lexicon.py`, `nlu.py`, `tools.py`, `answer.py`, `llm.py`,
 `evaluate.py`, `__init__.py`), router `backend/app/api/v1/copilot.py`, tests
-`backend/app/tests/depth_copilot/`.
+`backend/app/tests/copilot/`.
 
 ## 2. Method
 
@@ -295,7 +295,7 @@ medicine for another. Please ask a doctor or pharmacist. ...".
 ## 5. Evaluation (measured on the seed, 9 Dec 2026)
 
 ### 5.1 Data
-`backend/app/tests/depth_copilot/evalset.py`, labels = the true meaning (codes, not ids):
+`backend/app/tests/copilot/evalset.py`, labels = the true meaning (codes, not ids):
 * **DEV**: 66 questions (45 EN, 21 TA incl. code-mixed). Written by the developer while building the
   lexicon, so it is **not blind**: while writing it these cues were added: Tamil "அனுப்ப/தர முடியுமா" ->
   availability, "budget/பட்ஜெட்" after an amount, Tamil -u sign stem rule, Tamil stop words (இருப்பு
@@ -357,13 +357,13 @@ Every error, as measured:
 | Seed and Scenario 0 | copilot code is not on the seed path (no pipeline step); fresh seed still gives A x X and B x Y CRITICAL and proposals B->A (X), A->B (Y), C->B (Z) | `python -m app.db.seed_demo` + SQL check; 6.1 s at the start of the session, 14.3 s and 21.6 s later while other agents and test suites shared the machine (the copilot adds nothing to the seed path, so the variation is load) |
 | LLM path | fabricated number (987654) rejected -> RULES; tool numbers accepted -> LLM; out-of-scope tool call returns `denied` to the model; unknown tool refused; clinical never reaches the model; SDK error -> RULES; e-mail redacted | `test_llm_*` (scripted fake driver) |
 
-Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/depth_copilot -q` (74 tests: 43 by
-the builder, 31 added by the review in `test_adversarial.py`). The metrics come from
+Reproduce: `cd backend; .venv\Scripts\python.exe -m pytest app/tests/copilot -q` (74 tests: 43 by
+the builder, 31 added by the review in `test_adversarial_inputs.py`). The metrics come from
 `app.engines.copilot.evaluate.evaluate` / `evaluate_end_to_end` on the labelled sets.
 
 ### 5.4 Adversarial review (9 Dec, 21:30-22:00 IST, independent reviewer)
 The reviewer read the code, re-ran the measurements and tried to break the copilot with new questions.
-Real defects found and fixed at the root (all with regression tests in `test_adversarial.py`):
+Real defects found and fixed at the root (all with regression tests in `test_adversarial_inputs.py`):
 
 | Defect (before the fix) | Failure seen on the seed | Fix |
 |---|---|---|

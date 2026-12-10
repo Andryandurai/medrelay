@@ -1,7 +1,7 @@
 # Depth package "impact": honest uncertainty, sensitivity and what-if
 
 Owner files: `backend/app/sim/impact.py`, `backend/app/api/v1/impact.py`, `backend/app/api/v1/whatif.py`,
-`backend/app/tests/depth_impact/**` (new tests; the original `tests/impact/**` pass unchanged).
+`backend/app/tests/impact_whatif/**` (new tests; the original `tests/impact/**` pass unchanged).
 Every number below was measured on the demo seed (`python -m app.db.seed_demo`), sim date 2026-12-09
 (replay 2026-12-09 .. 2027-03-08), sim seed 42, 12 facilities plus the district warehouse, 20 medicines,
 228 demand series. All data is simulated.
@@ -350,7 +350,7 @@ Consequence for the CURRENT UI (main tree): the Impact page auto-runs `POST /sim
 (previously one replay, ~1.2-1.4 s). The response shape it reads is unchanged. Either the UI passes
 `replications` explicitly or the server warms the cache after each engine run; neither is done here.
 
-## 7. Tests (`backend/app/tests/depth_impact`, 33 tests: 23 by the builder, 10 by the reviewer)
+## 7. Tests (`backend/app/tests/impact_whatif`, 33 tests: 23 by the builder, 10 by the reviewer)
 
 - `test_replications.py`: replication 0 = the single replay (policies identical); replications differ and are
   deterministic; interval ordering and replication-0 containment; paired statistics recomputed from the raw
@@ -364,7 +364,7 @@ Consequence for the CURRENT UI (main tree): the Impact page auto-runs `POST /sim
   levels on the seed (probabilities within 0.01); identity scenario has zero deltas; monotone in demand, stock and
   incoming; `units_for_target` minimal; FEFO / latest-first delta helpers; API scope (pharmacist own 200, other
   facility 403, officer 200), validation (422, 404), determinism and median latency < 300 ms.
-- `test_review.py` (adversarial review): replication-0 demand equals the original `demand.sample_day`
+- `test_uncertainty_properties.py` (adversarial review): replication-0 demand equals the original `demand.sample_day`
   generator; replications are uncorrelated draws; the policies of a replication share its demand; every
   interval recomputed from the raw values (mean t-interval, paired t-interval of the differences, narrower than
   the unpaired Welch interval whenever pairing removes variance, percentiles, exact sign test); the cache

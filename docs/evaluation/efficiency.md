@@ -137,18 +137,18 @@ table that already exists, with its indexes), so before the review an existing w
 `backend/data/*.db` copied from an older seed; `ensure_database()` copies the seed only when the working file
 is missing) never got them. Review fix: `app/db/session.py::create_all` (run at start-up and by "Reset demo")
 now also issues `CREATE INDEX IF NOT EXISTS` for every declared index (a no-op when present; a busy file only
-logs a warning, indexes affect speed, not results). Guarded by `params_quality/test_review_regressions.py`.
+logs a warning, indexes affect speed, not results). Guarded by `quality_gates/test_regressions.py`.
 
 Evidence that outputs are unchanged:
 - all 24 read responses are byte-identical before/after on the same seed (`--dump` + `diff -r`, re-checked
   for `models eval` / `models metrics` after the paging change), except the wall-clock `ms` fields inside
   the copilot answer;
 - `simulate_day` refactor: identical SHA-256 over 4 simulated days of events, consumption, ledger, shipments
-  and batches (golden test `params_quality/test_clock_refactor.py`, digest computed with the old code);
+  and batches (golden test `quality_gates/test_clock_golden_digest.py`, digest computed with the old code);
 - optimiser refactor: identical SHA-256 over a full recompute's 33 proposals, 165 alternatives and the step
   summary (minus timings) on the seed, all 16 CP-SAT solves OPTIMAL in both;
 - builder's run of the full backend suite on its final code: **556 passed, 0 failed, 0 skipped** in
-  10 min 53 s (`574c525`: 547 passed in 11 min 0 s; +9 tests in `app/tests/params_quality`). Review run after
+  10 min 53 s (`574c525`: 547 passed in 11 min 0 s; +9 tests in `app/tests/quality_gates`). Review run after
   the review fixes (558 tests): 556 passed, 2 failed. Both failures are wall-clock limits that ran over under
   heavy load (`test_runtime_r20`, `test_engines_i_fast_on_13x20x365`), and both pass when re-run alone on this
   branch and on `574c525`; details in `code-quality.md` section 7.
@@ -207,7 +207,7 @@ backend\.venv\Scripts\python.exe scripts\bench_api.py [--backend <base>] --seed 
 |---|---|
 | Engine outputs on the seed (risks 248, expiry 63, proposals 33, alternatives 165, procurement 32, surplus 133, forecasts 14,880, forecast_eval 248, forecast metrics 248, signals 137, alerts 29, data-quality 1, explanations 59 incl. facts, the run's step summaries, sim state) | **all 15 digests identical** between `574c525` and this branch, each from its own fresh seed build. Normalised: the run id's random suffix, `*_at` / `*_ms` / duration fields, `facts_hash` (it hashes the run id). Sensitivity check: a 1e-9 change in one risk probability, +1 on one proposal quantity or one step status changes the digest |
 | Time machine with approvals (approve the first 4 proposals, then `simulate_day` x 6, scratch script) | identical on both codes: 46 events (RECEIPT, STOCKOUT, PROPOSAL_EXPIRED), ledger 52,006 rows, batches 1,842, shipments 2,442, proposals 33 |
-| Golden digest of `test_clock_refactor.py` | recomputed by running the test's digest function against the `574c525` code: same value, so the golden was taken from the old code as claimed |
+| Golden digest of `test_clock_golden_digest.py` | recomputed by running the test's digest function against the `574c525` code: same value, so the golden was taken from the old code as claimed |
 | Work counters (section 2.1) | reproduced exactly (same SQL counts, JSON values and KB for all 24 reads). One correction: `GET /whatif/risk` also changed (6 -> 5 JSON values, 26 -> 23 KB); 2.1 now lists it |
 | Response bodies | 23 of 24 byte-identical; `copilot ask` differs only in `ms` and `tools_used[0].ms` |
 | Ledger index | 7.6 ms -> 0.057 ms (median of 50, `seed` built by each side; plan `SCAN` -> `SEARCH ... ix_ledger_ref`) |
@@ -219,7 +219,7 @@ backend\.venv\Scripts\python.exe scripts\bench_api.py [--backend <base>] --seed 
 - The new indexes never reached an existing database (`metadata.create_all` skips existing tables with their
   indexes, and `ensure_database()` keeps an existing working file). Fixed in `app/db/session.py::create_all`
   (`CREATE INDEX IF NOT EXISTS` for every declared index at start-up and on "Reset demo"); test
-  `params_quality/test_review_regressions.py::test_create_all_adds_new_indexes_to_an_existing_database`
+  `quality_gates/test_regressions.py::test_create_all_adds_new_indexes_to_an_existing_database`
   fails without the fix.
 - Overstated or wrong statements corrected: approve speed-up (above); `ix_ledger_ref` serves receive, not
   dispatch; `ix_audit_entity` serves `GET /audit`, not `GET /trace`; the what-if endpoint row in 2.1; the

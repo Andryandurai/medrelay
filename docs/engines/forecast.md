@@ -1,7 +1,7 @@
 # Depth package "forecast": probabilistic forecast rigour
 
 Branch `depth/forecast`. Owner files: `backend/app/engines/forecast.py`, `backend/app/engines/evaluation.py` (new),
-`backend/app/api/v1/models.py`, `backend/app/tests/depth_forecast/**` (new), this document.
+`backend/app/api/v1/models.py`, `backend/app/tests/forecast_evaluation/**` (new), this document.
 All data is SIMULATED. Every number below was computed by the code in this branch on the demo seed
 (`python -m app.db.seed_demo --out <tmp>/seed.db`, sim date 2026-12-09, 248 series), unless stated otherwise.
 
@@ -321,7 +321,7 @@ B->A X 16, A->B Y 37, C->B Z 18 (network-wide: 8 CRITICAL as before; 33 proposal
 35 on the base commit, because forecasts and bands of some non-Scenario-0 intermittent series changed with the
 selected model; all nine Scenario 0 facility x medicine series are SMOOTH).
 
-## 7. Tests (`backend/app/tests/depth_forecast`, 46 tests)
+## 7. Tests (`backend/app/tests/forecast_evaluation`, 46 tests)
 * `test_evaluation.py`: pinball loss vs hand-computed values; CRPS = |y - x| for point forecasts and within
   (1.0, 1.15) of the closed-form Gaussian CRPS; quantile interpolation; coverage and mid coverage with ties;
   conformal order statistics; FVA; Diebold-Mariano power and size (MA(13) Monte Carlo); t approximation vs scipy.
@@ -332,7 +332,7 @@ selected model; all nine Scenario 0 facility x medicine series are SMOOTH).
 * `test_api_models.py`: one row per series per run; `/models/metrics` additive keys and spike_eval
   pass-through; `/models/backtest` shape (4 ordered non-overlapping folds, P10 <= P50 <= P90); `/models/eval`
   filters and limit; pharmacist scope (403 / own rows only) and 401; behaviour before the first run.
-* `test_adversarial.py` (independent review, 16 tests): histories of length 0, 1, 5, 27, 41, 42, 43 and 60 days and
+* `test_backtest_edge_cases.py` (independent review, 16 tests): histories of length 0, 1, 5, 27, 41, 42, 43 and 60 days and
   degenerate series (all zero, constant, values around 1e7, demand only inside the last fold, a single spike) give
   finite, ordered, non-negative bands and strict JSON (no NaN) in the stored rows and the summary; the nested
   evaluation does not see later folds; pinball is minimised by the true quantile; CRPS identity; the
@@ -340,9 +340,9 @@ selected model; all nine Scenario 0 facility x medicine series are SMOOTH).
   full production pipeline on negative-binomial weekly data keeps P10/P90 within 0.04 of nominal; **selection
   stability** on stationary intermittent demand (refit 14 days later changes < 15 % of the selections; the pre-fix
   rule changed 25 %); TSB still wins under obsolescence (demand stops).
-* `test_adversarial_api.py`: a pharmacist's `/models/metrics` aggregates (mean pinball, FVA n, coverage by lead)
+* `test_models_api_scope.py`: a pharmacist's `/models/metrics` aggregates (mean pinball, FVA n, coverage by lead)
   equal the values recomputed from that facility's own rows only; a medicine filter stays pinned to the facility.
-* `engines1/test_api.py::test_models_metrics_shape`: exact key-set assertions relaxed to superset checks
+* `forecast_risk_expiry/test_api.py::test_models_metrics_shape`: exact key-set assertions relaxed to superset checks
   because keys were added additively (the old assertions became obsolete).
 
 ## 8. Limitations (honest)
@@ -384,7 +384,7 @@ selected model; all nine Scenario 0 facility x medicine series are SMOOTH).
 ```powershell
 cd backend
 .venv\Scripts\python.exe -m app.db.seed_demo --out $env:TEMP\seed.db       # pipeline runs at the end
-.venv\Scripts\python.exe -m pytest app/tests/depth_forecast -q -p no:cacheprovider -o addopts=""
+.venv\Scripts\python.exe -m pytest app/tests/forecast_evaluation -q -p no:cacheprovider -o addopts=""
 ```
 Network numbers: `engine_runs.steps[name="forecast"].summary.eval` of the latest run, or `GET /api/v1/models/metrics`.
 Per series: `GET /api/v1/models/backtest/{facility_id}/{medicine_id}`. To compare raw-error bands set

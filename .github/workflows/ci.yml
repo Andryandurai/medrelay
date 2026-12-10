@@ -1,4 +1,4 @@
-# MedRelay continuous integration (docs/params/testing.md "CI").
+# MedRelay continuous integration (docs/evaluation/testing.md "CI").
 # backend:  ruff, mypy and bandit on the application code, then the full pytest suite WITHOUT coverage, so the
 #           wall-clock budget tests measure real speed (plan 13 quality gate: pytest, ruff and mypy clean).
 # coverage: the same suite under branch coverage (runs in parallel), minus the wall-clock budget tests, which are
@@ -82,15 +82,15 @@ jobs:
         run: |
           mkdir -p tmp
           python -m pytest app/tests -q -p no:cacheprovider -o addopts="" -rfEs \
-            --deselect app/tests/depth_impact/test_replications.py::test_runtime_r20 \
+            --deselect app/tests/impact_whatif/test_replications.py::test_runtime_r20 \
             --deselect app/tests/impact/test_impact.py::test_runtime_under_30s \
             --deselect app/tests/impact/test_impact.py::test_cache_returns_same_result_fast \
-            --deselect app/tests/engines1/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365 \
+            --deselect app/tests/forecast_risk_expiry/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365 \
             --deselect app/tests/sim/test_seed.py::test_full_seed_under_60s \
-            --deselect app/tests/depth_copilot/test_adversarial.py::test_llm_timeout_falls_back \
-            --deselect app/tests/depth_copilot/test_adversarial.py::test_odd_and_huge_inputs \
-            --deselect app/tests/depth_forecast/test_selection_calibration.py::test_fit_speed_260_series \
-            --deselect app/tests/insights/test_review_adversarial.py::test_llm_timeout_falls_back_to_template \
+            --deselect app/tests/copilot/test_adversarial_inputs.py::test_llm_timeout_falls_back \
+            --deselect app/tests/copilot/test_adversarial_inputs.py::test_odd_and_huge_inputs \
+            --deselect app/tests/forecast_evaluation/test_selection_calibration.py::test_fit_speed_260_series \
+            --deselect app/tests/insights/test_explanation_edge_cases.py::test_llm_timeout_falls_back_to_template \
             --cov --cov-config=.coveragerc --cov-report=term:skip-covered --cov-report=xml:tmp/coverage.xml \
             --cov-fail-under=90
       - name: Coverage summary

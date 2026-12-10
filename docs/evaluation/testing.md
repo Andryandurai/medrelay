@@ -7,9 +7,9 @@ What a judge can check in a few minutes:
 
 | Claim | Evidence (measured on this branch) | Reproduce |
 |---|---|---|
-| Every API route has a declared access policy, and the code enforces it for every role | **73 routes x 7 principals = 511 RBAC cases, 511 pass.** A new route without a policy entry fails the build. The table is also checked against the plan's own Section 7 "Roles" column (9 broader-than-plan routes, each listed with its reason; 0 narrower) and against docs/API.md | `pytest app/tests/params_testing/test_rbac_matrix.py app/tests/params_testing/test_review_adversarial.py` |
-| Pharmacists are confined to their own facility | 21 cross-facility probes (403 for an explicit other facility, 404 for hidden objects), each paired with a passing admin control request; list endpoints filtered | `pytest app/tests/params_testing/test_rbac_scope.py` |
-| Every test named in plan Section 13 exists with real assertions | 9 / 9 names present (table in section 3) | `pytest app/tests/params_testing -k "scenario0_end_to_end or ledger_reconciles or redistribution_constraints or risk_monotonic or fefo_projection or procurement_after_transfers or numeric_guard or rbac_matrix or state_machine"` |
+| Every API route has a declared access policy, and the code enforces it for every role | **73 routes x 7 principals = 511 RBAC cases, 511 pass.** A new route without a policy entry fails the build. The table is also checked against the plan's own Section 7 "Roles" column (9 broader-than-plan routes, each listed with its reason; 0 narrower) and against docs/API.md | `pytest app/tests/api_contract_rbac/test_rbac_matrix.py app/tests/api_contract_rbac/test_independent_oracles.py` |
+| Pharmacists are confined to their own facility | 21 cross-facility probes (403 for an explicit other facility, 404 for hidden objects), each paired with a passing admin control request; list endpoints filtered | `pytest app/tests/api_contract_rbac/test_rbac_scope.py` |
+| Every test named in plan Section 13 exists with real assertions | 9 / 9 names present (table in section 3) | `pytest app/tests/api_contract_rbac -k "scenario0_end_to_end or ledger_reconciles or redistribution_constraints or risk_monotonic or fefo_projection or procurement_after_transfers or numeric_guard or rbac_matrix or state_machine"` |
 | Backend test suite | **1,182 tests** (547 before this package, 635 added): **1,181 passed, 1 xfailed (the strict xfail that documents the known hole, section 7), 0 failed, 0 skipped** in 25 min 26 s (review run, 10 Dec 2026 06:12-06:38 IST, with three other full suites running on the same laptop; the builder's run of the then 1,160 tests took 9 min 38 s) | `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` (from `backend\`), `scripts\test.ps1`, or CI |
 | Branch coverage of the backend | **96.6 % of lines, 89.7 % of branches** (coverage.py combined 95.0 %; before this package 95.9 % / 88.6 % / 94.3 %). Target was >= 85 % lines. | `scripts\coverage.ps1` |
 | Continuous integration | `.github/workflows/ci.yml`: backend (ruff, mypy, bandit, full pytest at real speed), coverage (pytest under branch coverage, fails below 90 %) and frontend (tsc, Vitest, build) on every push and pull request. Not yet run on GitHub (nothing pushed); its structure is tested locally (`test_ci_workflow.py`). mypy and bandit pass only once `params/quality` is merged (section 5) | GitHub Actions |
@@ -21,10 +21,10 @@ What a judge can check in a few minutes:
 | Layer | Tool | Count | Where |
 |---|---|---|---|
 | Unit (pure functions, no DB) | pytest | 348 | every `backend/app/tests/<slice>/` |
-| Property-based | pytest + Hypothesis | 16 test functions (this package: 6-200 generated examples each) | `engines1`, `engines2`, `depth_optim`, `depth_copilot`, `params_testing` |
-| Engine / database integration (real SQLite, synthetic world or the full Scenario-0 seed) | pytest | 134 | `engines1`, `engines2`, `sim`, `insights`, `depth_trust`, `params_testing` |
-| API (FastAPI `TestClient`, real routing, auth and DB) | pytest | 682 (511 of them are the RBAC matrix) | every slice, `params_testing` |
-| Scenario 0 end to end (problem statement table -> risks -> proposals -> approval -> dispatch -> receipt -> audit) | pytest | 2 | `params_testing/test_plan_section13.py::test_scenario0_end_to_end`, `depth_optim/test_seeded.py::test_plan_after_approving_scenario0` |
+| Property-based | pytest + Hypothesis | 16 test functions (this package: 6-200 generated examples each) | `forecast_risk_expiry`, `redistribution_procurement`, `optimisation_routing`, `copilot`, `api_contract_rbac` |
+| Engine / database integration (real SQLite, synthetic world or the full Scenario-0 seed) | pytest | 134 | `forecast_risk_expiry`, `redistribution_procurement`, `sim`, `insights`, `audit_trust`, `api_contract_rbac` |
+| API (FastAPI `TestClient`, real routing, auth and DB) | pytest | 682 (511 of them are the RBAC matrix) | every slice, `api_contract_rbac` |
+| Scenario 0 end to end (problem statement table -> risks -> proposals -> approval -> dispatch -> receipt -> audit) | pytest | 2 | `api_contract_rbac/test_required_tests.py::test_scenario0_end_to_end`, `optimisation_routing/test_seeded.py::test_plan_after_approving_scenario0` |
 | Frontend component / unit | Vitest + Testing Library (jsdom) | 22 files, 88 `it`/`test` blocks | `frontend/src/**/*.test.ts(x)` |
 | Browser end to end | Playwright on the installed Microsoft Edge | 3 specs, 9 tests (`demo-flow`, `rbac`, `pages`) | `e2e/tests/` (local only, see section 6) |
 
@@ -33,20 +33,20 @@ over the collected items: Hypothesis-decorated -> property; uses a `TestClient` 
 or seed fixture -> integration; otherwise unit. Some "unit" tests in the depth packages use module fixtures that
 build small worlds, so the integration count is a lower bound.
 
-### What the new package adds (`backend/app/tests/params_testing/`, 635 tests)
+### What the new package adds (`backend/app/tests/api_contract_rbac/`, 635 tests)
 
 | File | Tests | What it proves |
 |---|---|---|
 | `test_rbac_matrix.py` | 513 | Plan `test_rbac_matrix`: every route x every principal; table <-> code guard consistency; no route without a policy |
 | `test_rbac_scope.py` | 23 | Pharmacist facility scope: 21 cross-facility probes, list filtering, requester-may-cancel rule |
-| `test_plan_section13.py` | 8 | The other eight plan Section 13 tests by name (Scenario 0 end to end through the API, Hypothesis properties) |
+| `test_required_tests.py` | 8 | The other eight plan Section 13 tests by name (Scenario 0 end to end through the API, Hypothesis properties) |
 | `test_api_error_contract.py` | 44 | 404 / 422 / 409 error branches of 20 routers return JSON `{"detail"}`, never a 5xx; failed actions change nothing |
 | `test_auth_tokens.py` | 12 | Forged, expired, unsigned (`alg=none`), wrong-secret, sub-less and unknown-user tokens -> 401; the JWT role claim is not trusted (DB role wins); login errors do not reveal which part was wrong |
 | `test_pipeline_and_services.py` | 6 | Pipeline error paths (skipped / error / PARTIAL / FAILED, savepoint rollback, unrelated import errors re-raised) and transfer-service error branches (threshold, wrong facility, short receipt, auto-progress) |
 | `test_trace_and_uploads.py` | 2 | `/trace` for all 5 subject types with pharmacist redaction; CSV upload round trip (template -> validate -> apply -> 409 on re-apply; broken rows; 413 oversize) |
 | `test_app_shell.py` | 5 | SPA fallback serves the build and never a file outside it (4 path-traversal probes); unknown `/api/*` is a JSON 404; health degrades (sim_date null) instead of failing; seed CLI; Reset-demo copy incl. the Windows file-lock fallback |
 | `test_procurement_po.py` | 1 | Purchase orders: 422 / 404 / 409 (budget, already ordered) branches, PO PDF, and the pharmacist scope on POs (no line for their facility -> not listed, PDF 404) |
-| `test_review_adversarial.py` | 15 | Review (section 8): RBAC table vs the plan's Section 7 roles and vs docs/API.md (independent oracles); GET requests change no table (the shared-copy assumption); `DEMO_MODE=false`; transfer lifecycle pinned to plan 4.2; terminal states; route discovery. 14 pass, 1 strict xfail = a known hole (section 7) |
+| `test_independent_oracles.py` | 15 | Review (section 8): RBAC table vs the plan's Section 7 roles and vs docs/API.md (independent oracles); GET requests change no table (the shared-copy assumption); `DEMO_MODE=false`; transfer lifecycle pinned to plan 4.2; terminal states; route discovery. 14 pass, 1 strict xfail = a known hole (section 7) |
 | `test_engine_recompute.py` | 2 | Review (section 8): `POST /engine/recompute` returns an OK, audited run that reproduces the seed run's Scenario-0 risks exactly (determinism); `GET /engine/runs` order and `limit` cap |
 | `test_ci_workflow.py` | 4 | Review (section 8): every path, Python/Node version, npm script and deselected test the CI YAML names exists; the gates the docs promise are in it |
 
@@ -133,15 +133,15 @@ still acts as the pharmacist (the server reads the role from the database), so e
 
 | Plan test (Section 13) | What it proves | This package (by name) | Also covered in the slices |
 |---|---|---|---|
-| `test_scenario0_end_to_end` | The problem statement's example produces the expected risks and proposals | `params_testing/test_plan_section13.py::test_scenario0_end_to_end` (API: risks A-X, B-Y critical, B-Z high; expiry B-X, C-Z -> TRANSFER; proposals X B->A, Y A->B, Z C->B with all checks; explanation; pharmacist/auditor 403 on approve; officer approves, pharmacist B dispatches, pharmacist A receives; stock +qty; audit actions; chain verifies; PDF; ledger) | `sim/test_seed.py::test_scenario0_stock_values`, `depth_optim/test_seeded.py::test_plan_after_approving_scenario0`, `engines2/test_redistribution.py` (Scenario-0 world) |
-| `test_ledger_reconciles` (property) | Sum of ledger movements = on-hand stock per batch | `test_plan_section13.py::test_ledger_reconciles` (Hypothesis: random sequences of approve / dispatch / short or full receive / cancel / reject on the full seed; every batch reconciles, none negative) | `sim/test_seed.py::test_ledger_reconciles_after_seed`, `sim/test_review.py::test_ledger_reconciles_without_transfers_service` |
-| `test_redistribution_constraints` (property) | Donor safety stock kept; usable before expiry; cold chain; distance; minimum quantity | `test_plan_section13.py::test_redistribution_constraints` (every engine proposal of the seed, re-derived from raw tables: route open and <= max km, donor position minus committed minus qty >= safety stock, batch shelf life on arrival >= minimum, qty <= usable before expiry, cold chain route/fridge/transit, minimum quantity) | `engines2/test_redistribution.py::test_redistribution_constraints_cpsat` and `_greedy` (Hypothesis instances) |
-| `test_risk_monotonic` | More stock never increases stockout probability; more demand never decreases it | `test_plan_section13.py::test_risk_monotonic` (Hypothesis over stock, extra stock, rate, extra demand, spread; same random stream so the comparison is exact; P7 <= P14 <= P30) | `engines1/test_risk.py::test_risk_monotonic_in_stock`, `_in_demand`, `engines1/test_review_edges.py::test_risk_monotonic_property` |
-| `test_fefo_projection` | Units at risk in expiry order; never negative; never above quantity | `test_plan_section13.py::test_fefo_projection` (Hypothesis, 120 examples: FEFO order, 0 <= at risk <= qty, used + at risk = qty, demand consumed once, zero demand -> everything at risk) | `engines1/test_expiry_surplus.py::test_fefo_projection_*` |
-| `test_procurement_after_transfers` | Purchase quantity falls when transfers cover the need | `test_plan_section13.py::test_procurement_after_transfers` (Hypothesis, 200 examples on the max-min policy: quantity non-increasing in transfer cover; bounded reduction while still ordering; pack multiples) | `engines2/test_procurement.py::test_procurement_after_transfers` (Scenario-0 world, redistribution then procurement) |
-| `test_numeric_guard` | An LLM text with an unknown number is rejected and the template is used | `test_plan_section13.py::test_numeric_guard` (guard accepts fact numbers, rejects 12; on the seed, a fabricated LLM rewrite of the A-X explanation is rejected and the exact template text is served) | `insights/test_numeric_guard.py` (6 tests) |
-| `test_rbac_matrix` | Each role can and cannot reach each endpoint as specified | `params_testing/test_rbac_matrix.py::test_rbac_matrix` (511 cases) + guard tests + `test_rbac_scope.py` | `sim/test_review.py::test_rbac_matrix_and_audit` (9 routes), per-slice RBAC tests |
-| `test_state_machine` | Only valid transitions are allowed; each is audited | `test_plan_section13.py::test_state_machine` (all 10 statuses x 6 actions = 60 combinations; refused ones raise `InvalidTransition` and change nothing; allowed ones write audit rows whose before/after follow `TRANSITIONS`) | `engines2/test_state_machine.py` |
+| `test_scenario0_end_to_end` | The problem statement's example produces the expected risks and proposals | `api_contract_rbac/test_required_tests.py::test_scenario0_end_to_end` (API: risks A-X, B-Y critical, B-Z high; expiry B-X, C-Z -> TRANSFER; proposals X B->A, Y A->B, Z C->B with all checks; explanation; pharmacist/auditor 403 on approve; officer approves, pharmacist B dispatches, pharmacist A receives; stock +qty; audit actions; chain verifies; PDF; ledger) | `sim/test_seed.py::test_scenario0_stock_values`, `optimisation_routing/test_seeded.py::test_plan_after_approving_scenario0`, `redistribution_procurement/test_redistribution.py` (Scenario-0 world) |
+| `test_ledger_reconciles` (property) | Sum of ledger movements = on-hand stock per batch | `test_required_tests.py::test_ledger_reconciles` (Hypothesis: random sequences of approve / dispatch / short or full receive / cancel / reject on the full seed; every batch reconciles, none negative) | `sim/test_seed.py::test_ledger_reconciles_after_seed`, `sim/test_sim_edge_cases.py::test_ledger_reconciles_without_transfers_service` |
+| `test_redistribution_constraints` (property) | Donor safety stock kept; usable before expiry; cold chain; distance; minimum quantity | `test_required_tests.py::test_redistribution_constraints` (every engine proposal of the seed, re-derived from raw tables: route open and <= max km, donor position minus committed minus qty >= safety stock, batch shelf life on arrival >= minimum, qty <= usable before expiry, cold chain route/fridge/transit, minimum quantity) | `redistribution_procurement/test_redistribution.py::test_redistribution_constraints_cpsat` and `_greedy` (Hypothesis instances) |
+| `test_risk_monotonic` | More stock never increases stockout probability; more demand never decreases it | `test_required_tests.py::test_risk_monotonic` (Hypothesis over stock, extra stock, rate, extra demand, spread; same random stream so the comparison is exact; P7 <= P14 <= P30) | `forecast_risk_expiry/test_risk.py::test_risk_monotonic_in_stock`, `_in_demand`, `forecast_risk_expiry/test_edge_cases.py::test_risk_monotonic_property` |
+| `test_fefo_projection` | Units at risk in expiry order; never negative; never above quantity | `test_required_tests.py::test_fefo_projection` (Hypothesis, 120 examples: FEFO order, 0 <= at risk <= qty, used + at risk = qty, demand consumed once, zero demand -> everything at risk) | `forecast_risk_expiry/test_expiry_surplus.py::test_fefo_projection_*` |
+| `test_procurement_after_transfers` | Purchase quantity falls when transfers cover the need | `test_required_tests.py::test_procurement_after_transfers` (Hypothesis, 200 examples on the max-min policy: quantity non-increasing in transfer cover; bounded reduction while still ordering; pack multiples) | `redistribution_procurement/test_procurement.py::test_procurement_after_transfers` (Scenario-0 world, redistribution then procurement) |
+| `test_numeric_guard` | An LLM text with an unknown number is rejected and the template is used | `test_required_tests.py::test_numeric_guard` (guard accepts fact numbers, rejects 12; on the seed, a fabricated LLM rewrite of the A-X explanation is rejected and the exact template text is served) | `insights/test_numeric_guard.py` (6 tests) |
+| `test_rbac_matrix` | Each role can and cannot reach each endpoint as specified | `api_contract_rbac/test_rbac_matrix.py::test_rbac_matrix` (511 cases) + guard tests + `test_rbac_scope.py` | `sim/test_sim_edge_cases.py::test_rbac_matrix_and_audit` (9 routes), per-slice RBAC tests |
+| `test_state_machine` | Only valid transitions are allowed; each is audited | `test_required_tests.py::test_state_machine` (all 10 statuses x 6 actions = 60 combinations; refused ones raise `InvalidTransition` and change nothing; allowed ones write audit rows whose before/after follow `TRANSITIONS`) | `redistribution_procurement/test_state_machine.py` |
 | Playwright `demo-flow.spec` | Section 9.1 steps in a real browser | `e2e/tests/demo-flow.spec.ts` | local only |
 | Playwright `rbac.spec` | A pharmacist cannot approve; an auditor cannot edit | `e2e/tests/rbac.spec.ts`; the API side is in the RBAC matrix above | local only |
 
@@ -227,12 +227,12 @@ runs cancelled). Three jobs run in parallel:
 | Step | On `params/testing` (base `574c525`) | On the `params/quality` tree (`733f8e6`) |
 |---|---|---|
 | `ruff check app` | all checks passed | all checks passed (its stricter rule set; this package included) |
-| `mypy app` | 254 errors in 38 files (69 in application code, 185 in other packages' tests, 0 in `params_testing`; this branch's `pyproject.toml` does not exclude `app/tests`) | **Success: no issues found in 87 source files** (its `[tool.mypy]` excludes `app/tests/`) |
+| `mypy app` | 254 errors in 38 files (69 in application code, 185 in other packages' tests, 0 in `api_contract_rbac`; this branch's `pyproject.toml` does not exclude `app/tests`) | **Success: no issues found in 87 source files** (its `[tool.mypy]` excludes `app/tests/`) |
 | `bandit -ll -q -r app -x app/tests` | 1 High: B701 `autoescape=False` in `app/engines/explain/render.py` | **no issues** (annotated `# nosec B701` there) |
 
 So merge `params/quality` before (or with) this branch, or CI's `backend` job is red. The tests themselves are
 excluded from bandit on purpose: some tamper with the database deliberately (e.g. B608 in
-`depth_trust/test_audit_chain.py`). Playwright E2E is not in CI: it drives the installed Microsoft Edge against a
+`audit_trust/test_audit_chain.py`). Playwright E2E is not in CI: it drives the installed Microsoft Edge against a
 locally served build (see section 6). `scripts\test.ps1` runs the same backend gates as the `backend` job.
 
 ## 6. How to run everything
@@ -241,13 +241,13 @@ locally served build (see section 6). `scripts\test.ps1` runs the same backend g
 # Whole local gate (ruff, mypy, bandit, pytest, tsc, Vitest, build); exit code 0 only if all pass.
 scripts\test.ps1                 # add -SkipFrontend for the backend only, -E2E to also run Playwright (Edge)
 # Coverage: summary in the console, HTML in backend\htmlcov\index.html
-scripts\coverage.ps1             # or: scripts\coverage.ps1 -Tests app/tests/params_testing
+scripts\coverage.ps1             # or: scripts\coverage.ps1 -Tests app/tests/api_contract_rbac
 # In a git worktree without its own venv:  $env:MEDRELAY_PYTHON = "C:\...\backend\.venv\Scripts\python.exe"
 
 # Single pieces (from backend\)
 .venv\Scripts\python.exe -m pytest app/tests -q -p no:cacheprovider -o addopts=""
-.venv\Scripts\python.exe -m pytest app/tests/params_testing/test_rbac_matrix.py -q
-$env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m pytest app/tests/params_testing/test_rbac_matrix.py -q
+.venv\Scripts\python.exe -m pytest app/tests/api_contract_rbac/test_rbac_matrix.py -q
+$env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m pytest app/tests/api_contract_rbac/test_rbac_matrix.py -q
 
 # Frontend (from frontend\): npm ci; npm run typecheck; npx vitest run; npm run build
 # Browser E2E: see e2e\README.md (build the SPA, start the API on a fresh seed copy, npx playwright test)
@@ -255,17 +255,17 @@ $env:MEDRELAY_RBAC_REPORT = "$env:TEMP\rbac.json"; .venv\Scripts\python.exe -m p
 
 ## 7. Known gaps and limitations (honest)
 
-* **Wall-clock budget tests under coverage.** A few slice tests assert run times (`depth_impact/test_replications.py::test_runtime_r20` < 45 s, `impact/test_impact.py` < 30 s, `sim/test_seed.py::test_full_seed_under_60s`, `engines1/test_pipeline_perf.py` < 30 s, copilot / insights latency checks). Under coverage instrumentation on the loaded development machine `test_runtime_r20` measured **55.9 s** and failed; without coverage it passes. CI therefore runs the full suite at real speed in the `backend` job and deselects these 9 tests in the `coverage` job (`test_ci_workflow.py` fails if a deselected test is renamed or removed). Local `scripts\coverage.ps1` does not deselect them, so it can report that one timing failure on a slow machine.
+* **Wall-clock budget tests under coverage.** A few slice tests assert run times (`impact_whatif/test_replications.py::test_runtime_r20` < 45 s, `impact/test_impact.py` < 30 s, `sim/test_seed.py::test_full_seed_under_60s`, `forecast_risk_expiry/test_pipeline_perf.py` < 30 s, copilot / insights latency checks). Under coverage instrumentation on the loaded development machine `test_runtime_r20` measured **55.9 s** and failed; without coverage it passes. CI therefore runs the full suite at real speed in the `backend` job and deselects these 9 tests in the `coverage` job (`test_ci_workflow.py` fails if a deselected test is renamed or removed). Local `scripts\coverage.ps1` does not deselect them, so it can report that one timing failure on a slow machine.
 * **Bandit and mypy are red on this branch alone** (details and measurements in section 5): B701 in `app/engines/explain/render.py` and 254 mypy errors (this branch's `pyproject.toml` type-checks the tests too). Both are fixed on `params/quality` (verified on its tree: mypy clean on 87 files, bandit clean with `-x app/tests`), so CI is green for these steps only after that branch is merged.
 * **E2E is local only.** Playwright drives the installed Microsoft Edge against a locally built SPA; it is not in CI (`scripts\test.ps1 -E2E` runs it).
 * **The matrix checks access decisions, not business results.** Eight routes use a harmless dummy id or out-of-range parameter for the allowed accounts (404/422 after the guard) to keep the matrix fast; the real behaviour of those endpoints is covered by the slice tests. Resource-dependent rules (dispatch, receive, cancel, create) are checked on the Scenario-0 transfer plus the scope tests, not on every proposal.
 * **Database-backed properties use few examples.** `test_ledger_reconciles` copies the 15 MB seed per example, so it runs 6 derandomized examples (deterministic in CI); the pure-function properties run 40-200 examples. Derandomized means CI does not explore new random cases on each run (a deliberate trade for reproducibility).
 * **Frontend coverage is not measured** (no Vitest coverage provider is installed; adding a dependency was out of scope). Frontend quality is gated by tsc, Vitest and the build.
-* **mypy on the tests.** `params_testing` itself is mypy-clean (0 errors in the package, re-checked in the review); other packages' tests are not, which is why `params/quality` excludes `app/tests/` from mypy.
-* **Known hole kept visible as a strict xfail** (`test_review_adversarial.py::test_demo_token_is_refused_when_demo_mode_is_off`): `get_current_user` (`app/core/rbac.py`) does not re-check `User.is_demo` against `DEMO_MODE`, so a demo-account token issued while demo mode was on keeps working after `DEMO_MODE=false` until it expires (login itself is refused, 403, and the picker is 404: both asserted). Plan 12.1 rule 6 says demo accounts only when `DEMO_MODE=true`. Not fixed on `params/security` either (checked `cd70724`). Owner: security. Fix: in `get_current_user`, reject (401) a user with `is_demo` when `get_settings().demo_mode` is false; then remove the xfail marker (strict, so the suite tells you).
+* **mypy on the tests.** `api_contract_rbac` itself is mypy-clean (0 errors in the package, re-checked in the review); other packages' tests are not, which is why `params/quality` excludes `app/tests/` from mypy.
+* **Known hole kept visible as a strict xfail** (`test_independent_oracles.py::test_demo_token_is_refused_when_demo_mode_is_off`): `get_current_user` (`app/core/rbac.py`) does not re-check `User.is_demo` against `DEMO_MODE`, so a demo-account token issued while demo mode was on keeps working after `DEMO_MODE=false` until it expires (login itself is refused, 403, and the picker is 404: both asserted). Plan 12.1 rule 6 says demo accounts only when `DEMO_MODE=true`. Not fixed on `params/security` either (checked `cd70724`). Owner: security. Fix: in `get_current_user`, reject (401) a user with `is_demo` when `get_settings().demo_mode` is false; then remove the xfail marker (strict, so the suite tells you).
 * **After merging `params/security`.** Its process-wide login rate limiter (10 failed sign-ins per client IP in 5 min -> 429) would make this package's wrong-password and `DEMO_MODE=false` login checks order-dependent in the merged suite (all `TestClient` requests share one IP). The package conftest now clears that limiter around every test when `app.core.ratelimit` exists (a no-op until then). Its `create_app()` factory and extra JWT claims are already handled by `test_app_shell.py` and `test_auth_tokens.py`. The merged suite itself was not run here.
 * **Layer counts are a heuristic** (section 1); every test is still counted exactly once.
-* **Suite run time.** Several packages (sim, depth_*, params_testing) each build their own full seed per session (about 30-60 s each on the loaded laptop). Sharing one session seed from the root conftest would cut minutes; left to the owners.
+* **Suite run time.** Several packages (sim, copilot, forecast_evaluation, impact_whatif, optimisation_routing, signals, audit_trust, api_contract_rbac) each build their own full seed per session (about 30-60 s each on the loaded laptop). Sharing one session seed from the root conftest would cut minutes; left to the owners.
 * **RBAC table must grow with the API.** When a new router lands, `test_every_route_has_a_policy` fails until its routes get a `POLICY` entry (who, gate, request). That is the intended gate. (The `google` router name that `main` registered in `93136f4` was dropped again in `3278802`, so nothing is pending.)
 
 ## 8. Adversarial review (10 Dec 2026, 06:05-06:45 IST)
@@ -304,12 +304,12 @@ Hypothesis runs are derandomized; ruff, mypy and bandit are clean on the package
 | Check | Result |
 |---|---|
 | Full backend suite `python -m pytest app/tests -q -p no:cacheprovider -o addopts=""` | **1,181 passed, 1 xfailed, 0 failed, 0 skipped, exit 0** in 1,526 s (06:12-06:38 IST, machine shared with three other full-suite runs) |
-| Collected tests | 1,182 (547 pre-existing + 635 in `params_testing`) |
-| Review-touched files (`test_ci_workflow`, `test_review_adversarial`, `test_auth_tokens`, `test_app_shell`) | 35 passed, 1 xfailed (the listed hole) in 56 s |
+| Collected tests | 1,182 (547 pre-existing + 635 in `api_contract_rbac`) |
+| Review-touched files (`test_ci_workflow`, `test_independent_oracles`, `test_auth_tokens`, `test_app_shell`) | 35 passed, 1 xfailed (the listed hole) in 56 s |
 | `test_engine_recompute.py` + `test_ci_workflow.py` | 6 passed |
-| `ruff check app` / `ruff check app/tests/params_testing` | all checks passed |
-| `mypy app/tests/params_testing` | 0 errors in the package |
-| `bandit -ll -q -r app/tests/params_testing` | exit 0 (no medium/high findings) |
+| `ruff check app` / `ruff check app/tests/api_contract_rbac` | all checks passed |
+| `mypy app/tests/api_contract_rbac` | 0 errors in the package |
+| `bandit -ll -q -r app/tests/api_contract_rbac` | exit 0 (no medium/high findings) |
 | Coverage spot check (`test_auth_tokens.py` + `test_engine_recompute.py` only, 14 passed in 126 s) | `core/security.py` **100 %**, `api/v1/engine.py` **100 %** (now from tests that assert results), `core/rbac.py` 90.0 %: lines 86-88 (`require_roles` denial) come from the RBAC matrix, so the section 4 attribution was corrected |
 | Package linted with the stricter `params/quality` ruff rules (`E F I B UP SIM C4 PERF RUF BLE`) | all checks passed (copied into that branch's tree), so the merge does not break the `ruff check app` gate |
 

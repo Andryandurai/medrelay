@@ -2,8 +2,8 @@
 
 Branch `depth/signals`. Code: `backend/app/engines/scan.py` (new), `backend/app/engines/spikes.py`,
 `backend/app/engines/validate.py`, `backend/app/api/v1/signals.py` (new), `backend/app/api/v1/quality.py`
-(new). Tests: `backend/app/tests/depth_signals/` (24 tests, 9 of them added by the review in
-`test_review.py`). All data is SIMULATED; nothing here is clinical advice. Every number below was measured on
+(new). Tests: `backend/app/tests/signals/` (24 tests, 9 of them added by the review in
+`test_detector_prospectivity.py`). All data is SIMULATED; nothing here is clinical advice. Every number below was measured on
 the deterministic demo seed (`python -m app.db.seed_demo`, SIM_SEED default, sim date 9 Dec 2026) or on
 synthetic worlds in the tests. **An independent adversarial review (section 5.0) found two look-ahead
 leaks in the first version, fixed them, and re-measured every number in this document. The headline
@@ -299,7 +299,7 @@ A second engineer tried to break the package. What was found, fixed and re-measu
    Demonstration: with the old pooling, p for day 45 moved from 0.40 to 0.68 when only the null maxima
    after day 45 were changed (set to a large value).
    Fix: a trailing 31-day pool `[t-30, t]`, the same resolution. Test:
-   `test_review.py::test_pooled_p_value_uses_only_past_and_current_days`.
+   `test_detector_prospectivity.py::test_pooled_p_value_uses_only_past_and_current_days`.
 2. **Look-ahead in phi for the first 21 days after warm-up (fixed).** Days 63-83 had no phi estimate
    (fewer than 14 past residuals), so the first estimate (day 84, residuals up to day 76) was
    back-filled into them. Demonstration: phi on those days changed by up to 31.9 when only data after
@@ -417,7 +417,7 @@ was not tuned per event, but it is not held-out evidence either.
 
 ### 5.3b Out-of-sample power study (synthetic worlds, thresholds fixed beforehand)
 
-This answers the "in-sample" objection. Run with `python -m app.tests.depth_signals.power_study 20 199`
+This answers the "in-sample" objection. Run with `python -m tools.power_study 20 199`
 (268 s under load). Re-run after the review fixes; false alarms are now counted over the 116 days from
 the first testable day (day 84) instead of from day 63.
 

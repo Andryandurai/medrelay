@@ -4,7 +4,7 @@
     backend\\.venv\\Scripts\\python.exe scripts\\verify_problem_statement.py --only F1,PREVENT
     backend\\.venv\\Scripts\\python.exe scripts\\verify_problem_statement.py --seed backend\\data\\seed.db --json out.json
 
-Runs the executable matrix in backend/app/tests/params_problem/checks.py (the same checks the pytest
+Runs the executable matrix in backend/app/tests/problem_statement/checks.py (the same checks the pytest
 tests use) on copies of a seeded database and prints PASS/FAIL per row with the measured evidence.
 Exit code 0 only when every selected row passes. Every row works on its own copy, so --seed is
 never modified. All data is SIMULATED; GEMINI_API_KEY is cleared (template explanations), and no
@@ -74,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
 
     from app.core.config import get_settings
     from app.db.seed_demo import build_seed
-    from app.tests.params_problem import checks
+    from app.tests.problem_statement import checks
 
     only = {k.strip().upper() for k in args.only.split(",")} if args.only else None
     unknown = only - {k for k, _ in checks.CHECKS} if only else set()

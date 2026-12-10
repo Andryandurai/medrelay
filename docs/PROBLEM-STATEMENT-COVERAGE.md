@@ -7,7 +7,7 @@ test that proves it, and the number that test measured on the seeded demo networ
 
 **All data is simulated.** Facilities, people, stock and consumption are fictional ("Kaveri Valley
 District (simulated)"). Every number below was measured by the checks in
-`backend/app/tests/params_problem/checks.py` on a freshly built seed (`SIM_SEED=42`, simulated date
+`backend/app/tests/problem_statement/checks.py` on a freshly built seed (`SIM_SEED=42`, simulated date
 2026-12-09, no API key, so explanations are template text). Impact figures are simulated outcomes on
 simulated data, not real-world results.
 
@@ -18,7 +18,7 @@ requirement exists; the missing part is stated. **GAP** = not built (said plainl
 
 ```powershell
 cd backend
-.venv\Scripts\python.exe -m pytest app/tests/params_problem -q -p no:cacheprovider -o addopts=""   # 26 tests: 25 pass, 1 xfail (Section 8)
+.venv\Scripts\python.exe -m pytest app/tests/problem_statement -q -p no:cacheprovider -o addopts=""   # 26 tests: 25 pass, 1 xfail (Section 8)
 cd ..
 backend\.venv\Scripts\python.exe scripts\verify_problem_statement.py      # prints the matrix: 13/13 rows PASS
 ```
@@ -51,7 +51,7 @@ backend\.venv\Scripts\python.exe scripts\verify_problem_statement.py      # prin
 - Full backend suite, round 2, run 1 (worktree, code of commit `f3f7ae6`, 06:18-06:40 IST, while three
   other agents ran full suites on the same laptop; same command): **571 passed, 1 failed, 1 xfailed
   in 22 min 7 s** (573 tests = 547 existing + 26 of this package). The failure is a wall-clock budget
-  in a test this package does not own, `app/tests/engines1/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365`
+  in a test this package does not own, `app/tests/forecast_risk_expiry/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365`
   (engines I in under 30 s: 35.0 s under that load); alone at 06:40 it passed in 10.1 s. No
   application code differs from the base `574c525`. Every test of this package passed (the xfail is
   the open defect of Section 8).
@@ -91,7 +91,7 @@ Hospital (DH-01), B = Kingfisher Bend CHC (CHC-01), C = Lotus Pond PHC (PHC-01);
 | 4 | "Unexpected shortages of essential medicines." | Early warning: Monte Carlo stockout probability; CRITICAL when P(7 days) >= 0.5 **or** stock + incoming within the lead time < demand over the lead time; alerts; demand-spike and outbreak signal | `engines/risk.py::risk_level`, `engines/notify.py`, `engines/spikes.py`, `GET /alerts`, `GET /signals` | Command Centre alerts and top risks; Models page (signals panel) | `test_f1_predicts_which_and_when` (`F1`), `test_depth_features_serve_the_statement` (`DEPTH`), `test_early_warning_is_lead_time_aware` (review: CRITICAL with a 7-day probability of only 0.1 when stock + arrivals within the lead time cannot cover lead-time demand), `test_lead_time_rule_fires_on_the_seed` (review, round 2) | 8 CRITICAL, 11 HIGH of 248 series; the lead-time rule on seed data: 1 CRITICAL series with P(7 days) under 0.5 (PHC-01 x MGS50, P(7 days) 0.48, 0 on hand; its 10 incoming units are due on 22 Dec, after the 7-day lead time); alerts: 19 stock-out, 9 spike, 1 expiry; "Critical stock-out risk: Medicine X ... (Facility A) (5 capsules on hand, 86% chance of running out within 7 days, likely to run out in 4.0 days)"; outbreak detector precision 0.917, recall 1.0 on 5 simulated outbreaks, lag 3 days | MET |
 | 5 | "Poor visibility into medicine inventory across facilities." | Data freshness per facility; data-quality validation; CSV upload (stock count, consumption) with a dry-run validation report | `engines/validate.py`, `GET /quality/*`, `GET/POST /uploads/*` (`services/uploads.py`) | Facility freshness badges; upload screen being surfaced on `main` (Data page), not in this branch's UI | `VIS` | 13/13 facilities fresh; 1 data-quality issue on the seed; a broken CSV (unknown facility code) is reported with 1/1 rows in error and `applicable: false` (nothing applied) | **PARTIAL**: real data enters only by CSV upload; no live connector (eVIN, HMIS, e-Aushadhi) |
 | 6 | "Expiry of medicines due to poor demand planning." | FEFO projection of every batch against the demand forecast; INR at risk; action per batch | `engines/expiry.py`, `GET /expiry` | Expiry Radar; Medicine detail batches | `test_f2_expiry_actions_and_value` (`F2`) | 10 batches expire within 90 days; the 6 with units at risk hold 274 units, INR 185.8 (simulated prices), and every one of them has an action (all 6 TRANSFER, asserted); the other 4 are used up before expiry (action NONE). The plan's "stop reordering" hint (SHOULD) is not built (Section 5) | MET |
-| 7 | "Delayed procurement and replenishment." | Max-min reorder with safety stock and the replenishment lead time (+ supplier delay, D29); reorder needs appear as Procurement Planner suggestions, not as entries in the alert feed (Section 5) | `engines/procurement.py`, `engines/common.py::lead_time_days` | Procurement Planner | `test_f4_procurement_uses_lead_time_and_runs_after_transfers` (`F4`); supplier delay: `app/tests/scenario_fixes/test_scenarios.py::test_supplier_delay_raises_lead_time_and_risk_and_changes_procurement` | Every suggestion uses L = 7 days, z = 1.65, review period 7 days (row F4) | MET |
+| 7 | "Delayed procurement and replenishment." | Max-min reorder with safety stock and the replenishment lead time (+ supplier delay, D29); reorder needs appear as Procurement Planner suggestions, not as entries in the alert feed (Section 5) | `engines/procurement.py`, `engines/common.py::lead_time_days` | Procurement Planner | `test_f4_procurement_uses_lead_time_and_runs_after_transfers` (`F4`); supplier delay: `app/tests/scenarios/test_scenarios.py::test_supplier_delay_raises_lead_time_and_risk_and_changes_procurement` | Every suggestion uses L = 7 days, z = 1.65, review period 7 days (row F4) | MET |
 | 8 | "Inefficient distribution of available resources." | CP-SAT optimiser (shortfall x VED, waste, trip cost) under hard constraints; multi-stop route bundling | `engines/redistribute.py`, `engines/routing.py`, `GET /routing/plan` | Redistribution Studio (map arcs, checklist) | `F3`, `DEPTH`; `test_approving_every_proposal_moves_no_shortage_to_a_donor` (review, round 2) | 33 proposals, all solved by CP-SAT; bundled into 4 vehicle routes: 586.4 km vs 2,611.7 km for one round trip per transfer (-77.5%). The shortage is not moved elsewhere: approving all 33 proposals together, every approval passes the live re-check; after a recompute none of the 17 donor x medicine pairs is at risk (all LOW) and no receiver is CRITICAL or HIGH; network CRITICAL 8 -> 6, HIGH 11 -> 3 (the series still CRITICAL received no proposal and are left to procurement); purchase 483 -> 483 units, donors 0 -> 0 (the F4 saving is not shifted to the donors) | MET |
 | 9 | "...not visible, predicted or allocated efficiently." | Command Centre shows all three on one screen; every KPI computed by the backend | `GET /dashboard/summary` (`engines/explain/facts.py::district_kpis`) | Command Centre | `VIS` | KPIs equal an independent recount from `/risks`, `/proposals`, `/expiry`: 8 critical, 9 facilities at risk, 33 pending approvals, INR 94.6 at expiry risk in 30 days | MET |
 | 10 | "Build an AI-powered medicine supply intelligence platform..." | Web app with 6 demo accounts across 5 roles; 10-step engine pipeline with `run_id`; models and accuracy page | `app/main.py`, `core/rbac.py`, `engines/*` | All pages; Models page | `F1`, `HITL`, `test_four_data_inputs_reconcile` (`DATA`) | 248 forecast series; share beating seasonal-naive 0.871, median MASE 0.889, mean P90 coverage 0.908 | MET |
@@ -104,42 +104,42 @@ Hospital (DH-01), B = Kingfisher Bend CHC (CHC-01), C = Lotus Pond PHC (PHC-01);
 | F4 | "...based on consumption trends, available stock, expected demand and replenishment lead times." | Max-min: SS = z x sigma x sqrt(L), min = mean x L + SS, max = mean x (L + R) + SS, pack-rounded; runs **after** redistribution so only the remaining need is bought; budget filled V -> E -> D, then ABC | `engines/procurement.py`, `GET /procurement/suggestions`, `POST /procurement/po` | Procurement Planner (budget slider, PO PDF) | `F4`; `test_budget_cap_funds_a_strict_v_e_d_priority_prefix` (review, round 2) | Pipeline order `... > optimise > procure > ...`; 32 suggestions all satisfy the formulas (L 7 days, z 1.65, R 7 days); 594 units of need covered by transfers; a budget of 30%, 60% or 90% of the INR 6,358.5 required funds a strict prefix of the V -> E -> D priority list. **Counterfactual, same run without the proposed transfers: A x X would buy 30 units (0 with transfers), B x Y 50 (0), B x Z 30 (0); network 839 -> 483 units** | MET |
 | F5 | "Explain why a shortage may occur, which facilities are affected and which supply-chain action could reduce the risk." | Facts JSON -> template (EN/TA/HI) -> optional Gemini rewrite behind a numeric guard; drivers, affected facilities, recommended actions; daily briefing | `engines/explain/*` (`facts.py`, `render.py`, `numeric_guard.py`, `llm.py`), `GET /explanations/{type}/{id}`, `GET /briefing` | Why panel (facts toggle) on Medicine detail and proposals; AI briefing card | `test_f5_explanations_name_why_who_what` (`F5`) | A x X **why**: 4.1 days of cover, 86% in 7 days, stockout in 4.0 days, lead time 7.0 days, demand +24%; **who**: A and donor B; **what**: open proposal #4 (B->A). 62/62 subjects (19 CRITICAL/HIGH risks, 33 proposals, 10 expiry batches) explained with every number found in the facts; a fabricated "9137" is rejected; Tamil and Hindi text returned; the briefing starts with A x X | MET |
 | EX | Example table (A, B, C x X, Y, Z) | Scenario 0 reproduces the table exactly and must also catch the Y and Z imbalances (plan 5.4) | `sim/scenario0.py`, `sim/catalogue.py` (`S0_STOCK`, `S0_RATES`, `S0_EXPIRY_DAYS`) | Command Centre on login; "Reset to Scenario 0" in the Time Machine | `test_example_table_exact_and_expected_outputs` (`EX`); also `app/tests/sim/test_seed.py::test_scenario0_stock_values` | Stock exactly X 5/100/20, Y 80/10/15, Z 20/15/120. A x X and B x Y CRITICAL (B x Z HIGH). Proposals **B->A X 16, A->B Y 37, C->B Z 18**. INR at risk B(X) 94.6, C(Z) 33.3. Donors stay above their safety stock even if all their proposals are approved: B keeps 30.8 units of X above it (4 proposals, 67 units), A 31.0 of Y, C 17.9 of Z (6 proposals, 100 units). A x Z is LOW, so no C->A Z ("to A if A has need") | MET |
-| 14 | "...checks stock constraints and generates a transfer proposal for authorised personnel." | Engines only propose. Approve / reject (reason required) by authorised roles; dispatch only by the donor, receipt only by the receiver; every transition audited (hash chain); transfer note PDF; proposals expire after 48 simulated hours if nobody acts | `services/transfers.py`, `core/rbac.py`, `services/audit.py`, `GET /audit/verify`, `GET /transfers/{id}/note.pdf` | Redistribution Studio, Transfers board, Audit page | `HITL`, `PREVENT`; `test_quantity_edit_before_approval_is_rechecked_live_and_audited` (review: auditor, pharmacist A and pharmacist B get 403 on an edit; the officer's edit 16 -> 10 is re-checked, audited as `proposal.edit` by Arun Prakash, then approved at 10); 48-hour expiry: `app/tests/engines2/test_state_machine.py::test_auto_progress_receives_and_expires` | Seed output: 33 PROPOSED, 0 approved. Approve as pharmacist A, pharmacist B, warehouse, auditor: 403 each; officer: 200. Reject without reason: 422. Dispatch as receiver: 403, as donor: 200. Receive as donor: 403, as receiver: 200 -> CLOSED, 16/16 received. Audit: approve (Arun Prakash) -> dispatch, in transit (Ravi K.) -> receive, close (Fathima S.); hash chain verifies; transfer note PDF 4,506 bytes. 7 days with nobody acting: 0 approvals, 33 proposals expired unapproved | MET |
-| 15 | "No physical intervention is expected... using simulated data." | Seeded simulator (365 days, seasonality, outbreaks); fictional names; "SIMULATED DATA" ribbon on every page; no patient data in the schema; Scenario lab (outbreak, supplier delay, flood / road closure, cold-chain failure) | `sim/*`, `db/seed_demo.py`, `frontend/src/components/SimulatedRibbon.tsx`, `POST /sim/scenarios/{key}` | Ribbon in the app shell on every page; Impact page label; Time Machine / Scenario Lab | `test_simulated_data_only` (`SIM`); determinism: `app/tests/sim/test_seed.py::test_determinism`; ribbon rendered: `frontend/src/components/layout/AppShell.test.tsx`, `e2e/tests/demo-flow.spec.ts`; scenarios: `app/tests/scenario_fixes/test_scenarios.py::test_cold_chain_failure_evacuates_cold_chain_stock` | District "Kaveri Valley District (simulated)"; 33 tables scanned, 0 tables or columns named like "patient" (a name scan, not a content audit); ribbon rendered by `AppShell.tsx`; SIM_SEED 42; 6 users, all `@medrelay.demo` (seeded only when DEMO_MODE=true); impact label "Simulated outcome on simulated data" | MET |
+| 14 | "...checks stock constraints and generates a transfer proposal for authorised personnel." | Engines only propose. Approve / reject (reason required) by authorised roles; dispatch only by the donor, receipt only by the receiver; every transition audited (hash chain); transfer note PDF; proposals expire after 48 simulated hours if nobody acts | `services/transfers.py`, `core/rbac.py`, `services/audit.py`, `GET /audit/verify`, `GET /transfers/{id}/note.pdf` | Redistribution Studio, Transfers board, Audit page | `HITL`, `PREVENT`; `test_quantity_edit_before_approval_is_rechecked_live_and_audited` (review: auditor, pharmacist A and pharmacist B get 403 on an edit; the officer's edit 16 -> 10 is re-checked, audited as `proposal.edit` by Arun Prakash, then approved at 10); 48-hour expiry: `app/tests/redistribution_procurement/test_state_machine.py::test_auto_progress_receives_and_expires` | Seed output: 33 PROPOSED, 0 approved. Approve as pharmacist A, pharmacist B, warehouse, auditor: 403 each; officer: 200. Reject without reason: 422. Dispatch as receiver: 403, as donor: 200. Receive as donor: 403, as receiver: 200 -> CLOSED, 16/16 received. Audit: approve (Arun Prakash) -> dispatch, in transit (Ravi K.) -> receive, close (Fathima S.); hash chain verifies; transfer note PDF 4,506 bytes. 7 days with nobody acting: 0 approvals, 33 proposals expired unapproved | MET |
+| 15 | "No physical intervention is expected... using simulated data." | Seeded simulator (365 days, seasonality, outbreaks); fictional names; "SIMULATED DATA" ribbon on every page; no patient data in the schema; Scenario lab (outbreak, supplier delay, flood / road closure, cold-chain failure) | `sim/*`, `db/seed_demo.py`, `frontend/src/components/SimulatedRibbon.tsx`, `POST /sim/scenarios/{key}` | Ribbon in the app shell on every page; Impact page label; Time Machine / Scenario Lab | `test_simulated_data_only` (`SIM`); determinism: `app/tests/sim/test_seed.py::test_determinism`; ribbon rendered: `frontend/src/components/layout/AppShell.test.tsx`, `e2e/tests/demo-flow.spec.ts`; scenarios: `app/tests/scenarios/test_scenarios.py::test_cold_chain_failure_evacuates_cold_chain_stock` | District "Kaveri Valley District (simulated)"; 33 tables scanned, 0 tables or columns named like "patient" (a name scan, not a content audit); ribbon rendered by `AppShell.tsx`; SIM_SEED 42; 6 users, all `@medrelay.demo` (seeded only when DEMO_MODE=true); impact label "Simulated outcome on simulated data" | MET |
 
 ### 3.1 Test index (file::function)
 
 | Check key | Test |
 |---|---|
-| `EX` | `backend/app/tests/params_problem/test_problem_statement.py::test_example_table_exact_and_expected_outputs` |
-| `F1` | `backend/app/tests/params_problem/test_problem_statement.py::test_f1_predicts_which_and_when` |
-| `F2` | `backend/app/tests/params_problem/test_problem_statement.py::test_f2_expiry_actions_and_value` |
-| `F3` | `backend/app/tests/params_problem/test_problem_statement.py::test_f3_constraints_respected_in_proposals` |
-| `F4` | `backend/app/tests/params_problem/test_problem_statement.py::test_f4_procurement_uses_lead_time_and_runs_after_transfers` |
-| `F5` | `backend/app/tests/params_problem/test_problem_statement.py::test_f5_explanations_name_why_who_what` |
-| `HITL` | `backend/app/tests/params_problem/test_problem_statement.py::test_human_in_the_loop_no_auto_approval` |
-| `PREVENT` | `backend/app/tests/params_problem/test_problem_statement.py::test_prevents_shortage_before_it_happens` |
-| `IMPACT` | `backend/app/tests/params_problem/test_problem_statement.py::test_impact_proactive_beats_reactive` |
-| `VIS` | `backend/app/tests/params_problem/test_problem_statement.py::test_visibility_availability_and_computed_kpis` |
-| `DATA` | `backend/app/tests/params_problem/test_problem_statement.py::test_four_data_inputs_reconcile` |
-| `SIM` | `backend/app/tests/params_problem/test_problem_statement.py::test_simulated_data_only` |
-| `DEPTH` | `backend/app/tests/params_problem/test_problem_statement.py::test_depth_features_serve_the_statement` |
-| (doc) | `backend/app/tests/params_problem/test_problem_statement.py::test_matrix_doc_and_checks_stay_in_sync` |
-| review: F1 | `backend/app/tests/params_problem/test_adversarial_review.py::test_top_ranked_risk_is_facility_a_medicine_x` |
-| review: F1, 13 | `backend/app/tests/params_problem/test_adversarial_review.py::test_forecast_counts_approved_and_in_transit_transfers` |
-| review: F3 | `backend/app/tests/params_problem/test_adversarial_review.py::test_constraints_rederived_from_primary_data` |
-| review: 14 | `backend/app/tests/params_problem/test_adversarial_review.py::test_quantity_edit_before_approval_is_rechecked_live_and_audited` |
-| review: 4 | `backend/app/tests/params_problem/test_adversarial_review.py::test_early_warning_is_lead_time_aware` |
-| review: 2 | `backend/app/tests/params_problem/test_adversarial_review.py::test_idle_stock_badge_matches_consumption` |
-| review: 13 (xfail) | `backend/app/tests/params_problem/test_adversarial_review.py::test_an_undispatched_approval_does_not_silence_the_warning` |
-| review: doc | `backend/app/tests/params_problem/test_adversarial_review.py::test_doc_cites_only_tests_files_and_endpoints_that_exist` |
-| review: doc | `backend/app/tests/params_problem/test_adversarial_review.py::test_doc_headline_numbers_equal_a_fresh_seed` |
-| review 2: 8, F3, F4 | `backend/app/tests/params_problem/test_adversarial_review_2.py::test_approving_every_proposal_moves_no_shortage_to_a_donor` |
-| review 2: F4 | `backend/app/tests/params_problem/test_adversarial_review_2.py::test_budget_cap_funds_a_strict_v_e_d_priority_prefix` |
-| review 2: 4 | `backend/app/tests/params_problem/test_adversarial_review_2.py::test_lead_time_rule_fires_on_the_seed` |
+| `EX` | `backend/app/tests/problem_statement/test_problem_statement.py::test_example_table_exact_and_expected_outputs` |
+| `F1` | `backend/app/tests/problem_statement/test_problem_statement.py::test_f1_predicts_which_and_when` |
+| `F2` | `backend/app/tests/problem_statement/test_problem_statement.py::test_f2_expiry_actions_and_value` |
+| `F3` | `backend/app/tests/problem_statement/test_problem_statement.py::test_f3_constraints_respected_in_proposals` |
+| `F4` | `backend/app/tests/problem_statement/test_problem_statement.py::test_f4_procurement_uses_lead_time_and_runs_after_transfers` |
+| `F5` | `backend/app/tests/problem_statement/test_problem_statement.py::test_f5_explanations_name_why_who_what` |
+| `HITL` | `backend/app/tests/problem_statement/test_problem_statement.py::test_human_in_the_loop_no_auto_approval` |
+| `PREVENT` | `backend/app/tests/problem_statement/test_problem_statement.py::test_prevents_shortage_before_it_happens` |
+| `IMPACT` | `backend/app/tests/problem_statement/test_problem_statement.py::test_impact_proactive_beats_reactive` |
+| `VIS` | `backend/app/tests/problem_statement/test_problem_statement.py::test_visibility_availability_and_computed_kpis` |
+| `DATA` | `backend/app/tests/problem_statement/test_problem_statement.py::test_four_data_inputs_reconcile` |
+| `SIM` | `backend/app/tests/problem_statement/test_problem_statement.py::test_simulated_data_only` |
+| `DEPTH` | `backend/app/tests/problem_statement/test_problem_statement.py::test_depth_features_serve_the_statement` |
+| (doc) | `backend/app/tests/problem_statement/test_problem_statement.py::test_matrix_doc_and_checks_stay_in_sync` |
+| review: F1 | `backend/app/tests/problem_statement/test_independent_checks.py::test_top_ranked_risk_is_facility_a_medicine_x` |
+| review: F1, 13 | `backend/app/tests/problem_statement/test_independent_checks.py::test_forecast_counts_approved_and_in_transit_transfers` |
+| review: F3 | `backend/app/tests/problem_statement/test_independent_checks.py::test_constraints_rederived_from_primary_data` |
+| review: 14 | `backend/app/tests/problem_statement/test_independent_checks.py::test_quantity_edit_before_approval_is_rechecked_live_and_audited` |
+| review: 4 | `backend/app/tests/problem_statement/test_independent_checks.py::test_early_warning_is_lead_time_aware` |
+| review: 2 | `backend/app/tests/problem_statement/test_independent_checks.py::test_idle_stock_badge_matches_consumption` |
+| review: 13 (xfail) | `backend/app/tests/problem_statement/test_independent_checks.py::test_an_undispatched_approval_does_not_silence_the_warning` |
+| review: doc | `backend/app/tests/problem_statement/test_independent_checks.py::test_doc_cites_only_tests_files_and_endpoints_that_exist` |
+| review: doc | `backend/app/tests/problem_statement/test_independent_checks.py::test_doc_headline_numbers_equal_a_fresh_seed` |
+| review 2: 8, F3, F4 | `backend/app/tests/problem_statement/test_matrix_claims.py::test_approving_every_proposal_moves_no_shortage_to_a_donor` |
+| review 2: F4 | `backend/app/tests/problem_statement/test_matrix_claims.py::test_budget_cap_funds_a_strict_v_e_d_priority_prefix` |
+| review 2: 4 | `backend/app/tests/problem_statement/test_matrix_claims.py::test_lead_time_rule_fires_on_the_seed` |
 
 `test_matrix_doc_and_checks_stay_in_sync` fails if a check key has no row on this page or if this page
-cites a test that does not exist. The check functions are in `backend/app/tests/params_problem/checks.py`
+cites a test that does not exist. The check functions are in `backend/app/tests/problem_statement/checks.py`
 (registry `CHECKS`); every check copies the seed, so the order of the checks does not matter.
 The review tests add two guards on this page itself: every file, `file::function` and endpoint it cites
 must exist, and 17 headline statements (40 numbers: Scenario 0 outputs, F1-F4, KPIs, impact, data
@@ -149,15 +149,15 @@ volumes, routing) must equal what the checks measure on a fresh seed.
 
 | Plan Section 13 test | What it proves | Where it is (name in the repo) |
 |---|---|---|
-| `test_scenario0_end_to_end` | The example produces the expected risks and proposals | `backend/app/tests/params_problem/test_problem_statement.py::test_example_table_exact_and_expected_outputs`; `app/tests/engines2/test_redistribution.py::test_scenario0_proposals` |
-| `test_ledger_reconciles` (property) | Ledger movements sum to on-hand stock per batch | `app/tests/sim/test_seed.py::test_ledger_reconciles_after_seed`; `app/tests/sim/test_review.py::test_ledger_reconciles_without_transfers_service` |
-| `test_redistribution_constraints` (property) | Donor safety stock, usable before expiry, cold chain, distance, minimum quantity | `app/tests/engines2/test_redistribution.py::test_redistribution_constraints_cpsat` (and `_greedy`); review: `test_constraints_rederived_from_primary_data` |
-| `test_risk_monotonic` | More stock never raises stockout probability; more demand never lowers it | `app/tests/engines1/test_risk.py::test_risk_monotonic_in_stock`, `::test_risk_monotonic_in_demand`; `app/tests/engines1/test_review_edges.py::test_risk_monotonic_property` |
-| `test_fefo_projection` | Units at risk in expiry order; never negative; never above quantity | `app/tests/engines1/test_expiry_surplus.py::test_fefo_projection_consumes_in_expiry_order`; `F2` (0 <= units at risk <= on hand for every batch at risk on the seed) |
-| `test_procurement_after_transfers` | Purchase quantity falls when transfers cover the need | `app/tests/engines2/test_procurement.py::test_procurement_after_transfers`; counterfactual in `F4` |
+| `test_scenario0_end_to_end` | The example produces the expected risks and proposals | `backend/app/tests/problem_statement/test_problem_statement.py::test_example_table_exact_and_expected_outputs`; `app/tests/redistribution_procurement/test_redistribution.py::test_scenario0_proposals` |
+| `test_ledger_reconciles` (property) | Ledger movements sum to on-hand stock per batch | `app/tests/sim/test_seed.py::test_ledger_reconciles_after_seed`; `app/tests/sim/test_sim_edge_cases.py::test_ledger_reconciles_without_transfers_service` |
+| `test_redistribution_constraints` (property) | Donor safety stock, usable before expiry, cold chain, distance, minimum quantity | `app/tests/redistribution_procurement/test_redistribution.py::test_redistribution_constraints_cpsat` (and `_greedy`); review: `test_constraints_rederived_from_primary_data` |
+| `test_risk_monotonic` | More stock never raises stockout probability; more demand never lowers it | `app/tests/forecast_risk_expiry/test_risk.py::test_risk_monotonic_in_stock`, `::test_risk_monotonic_in_demand`; `app/tests/forecast_risk_expiry/test_edge_cases.py::test_risk_monotonic_property` |
+| `test_fefo_projection` | Units at risk in expiry order; never negative; never above quantity | `app/tests/forecast_risk_expiry/test_expiry_surplus.py::test_fefo_projection_consumes_in_expiry_order`; `F2` (0 <= units at risk <= on hand for every batch at risk on the seed) |
+| `test_procurement_after_transfers` | Purchase quantity falls when transfers cover the need | `app/tests/redistribution_procurement/test_procurement.py::test_procurement_after_transfers`; counterfactual in `F4` |
 | `test_numeric_guard` | An LLM text with an unknown number is rejected | `app/tests/insights/test_numeric_guard.py::test_guard_accepts_facts_numbers_and_rejects_fabricated` |
-| `test_rbac_matrix` | Each role can and cannot reach each endpoint | `app/tests/sim/test_review.py::test_rbac_matrix_and_audit`; `HITL` |
-| `test_state_machine` | Only valid transitions; each audited | `app/tests/engines2/test_state_machine.py::test_full_lifecycle_audited_and_ledger_reconciles` |
+| `test_rbac_matrix` | Each role can and cannot reach each endpoint | `app/tests/sim/test_sim_edge_cases.py::test_rbac_matrix_and_audit`; `HITL` |
+| `test_state_machine` | Only valid transitions; each audited | `app/tests/redistribution_procurement/test_state_machine.py::test_full_lifecycle_audited_and_ledger_reconciles` |
 | Playwright `demo-flow.spec` / `rbac.spec` | Demo steps and "a pharmacist cannot approve" in a real browser | `e2e/tests/demo-flow.spec.ts`, `e2e/tests/rbac.spec.ts` (not run by this package) |
 
 ## 4. Depth features that serve the statement (measured, `DEPTH` and linked docs)
@@ -200,7 +200,7 @@ Limits a judge should know when reading the numbers:
   Worse, an approved transfer that is never dispatched silences the receiver's warning until after the
   stockout day (Section 8).
 - **The officer approval threshold (INR 50,000)** is never reached by a seed proposal (the largest is
-  INR 416), so the admin-only approval path is exercised by `app/tests/engines2/test_api.py::test_rbac`,
+  INR 416), so the admin-only approval path is exercised by `app/tests/redistribution_procurement/test_api.py::test_rbac`,
   not by these checks.
 - **The LLM path is not measured here.** The checks run with no API key (the default deployment). The
   guarded Gemini rewrite is covered with a fake LLM by `app/tests/insights/test_numeric_guard.py`.
@@ -260,15 +260,15 @@ Suggested `docs/CHANGELOG.md` entry:
 > traceability matrix from every problem-statement line (plan Section 3) and core feature F1-F5 to
 > implementation, UI screen, test and measured seed evidence (20 MET, 1 PARTIAL: real data only via CSV
 > upload), with honest gaps and a 5-minute judge quick-check. Executable: 13 checks in
-> `backend/app/tests/params_problem/checks.py`, 14 tests in `test_problem_statement.py` (one per row plus a
+> `backend/app/tests/problem_statement/checks.py`, 14 tests in `test_problem_statement.py` (one per row plus a
 > doc-sync test), and `scripts/verify_problem_statement.py`, which builds a fresh seed and prints the matrix
 > with PASS/FAIL and evidence (13/13 PASS, 121 s on the loaded laptop). No application code changed.
-> Independent adversarial review: 9 more tests in `test_adversarial_review.py` (constraints re-derived
+> Independent adversarial review: 9 more tests in `test_independent_checks.py` (constraints re-derived
 > from the primary tables, approved and in-transit transfers in the forecast, quantity edit before
 > approval, lead-time-aware warning, idle stock, doc references and headline numbers equal a fresh seed);
 > quick-check order corrected; 1 open app defect documented with an `xfail` test (an approved transfer
 > that is never dispatched hides the receiver's warning until the stockout day). Review round 2: 3 more
-> tests in `test_adversarial_review_2.py` (approving all 33 proposals moves no shortage or purchase to
+> tests in `test_matrix_claims.py` (approving all 33 proposals moves no shortage or purchase to
 > the donors; the budget cap funds a strict V -> E -> D prefix; the lead-time rule fires on seed data),
 > `F2` asserts an action for every batch with units at risk, and the "10 batches at risk" wording is
 > corrected (10 expire within 90 days, 6 have units at risk).
@@ -276,7 +276,7 @@ Suggested `docs/CHANGELOG.md` entry:
 ## 8. Independent adversarial review (9-10 Dec 2026)
 
 A second agent re-ran every measurement of this package and tried to break it. It changed only this
-page, `backend/app/tests/params_problem/test_adversarial_review.py` (new) and
+page, `backend/app/tests/problem_statement/test_independent_checks.py` (new) and
 `scripts/verify_problem_statement.py` (finding 10); nothing in the app.
 
 **Re-measured.** `scripts/verify_problem_statement.py` on a fresh seed: 13/13 PASS in 75.6 s (seed
@@ -306,7 +306,7 @@ workflow)" because finding 2 is open. Add-ons: 3 PARTIAL, 6 GAP, 1 open defect.
 
 ```powershell
 cd backend
-.venv\Scripts\python.exe -m pytest app/tests/params_problem/test_adversarial_review.py -q -p no:cacheprovider -o addopts="" -rxX
+.venv\Scripts\python.exe -m pytest app/tests/problem_statement/test_independent_checks.py -q -p no:cacheprovider -o addopts="" -rxX
 ```
 
 Measured at 23:36-23:38 IST on the loaded laptop, first version: 1 xfailed, 7 passed and 1 failed in
@@ -323,8 +323,8 @@ measured; only seed 42 was used.
 
 The first review was interrupted before it committed its last doc lines. A third agent resumed it,
 kept its work (every claim below was re-checked) and tried to break the matrix again. Changed: this
-page, `backend/app/tests/params_problem/test_adversarial_review_2.py` (new, 3 tests), one extra
-assertion in `checks.py` (`F2`) and one corrected phrase in `test_adversarial_review.py`; nothing in
+page, `backend/app/tests/problem_statement/test_matrix_claims.py` (new, 3 tests), one extra
+assertion in `checks.py` (`F2`) and one corrected phrase in `test_independent_checks.py`; nothing in
 the app.
 
 **Re-measured.** `scripts/verify_problem_statement.py` on a fresh seed (06:04 IST): **13/13 PASS in
@@ -349,7 +349,7 @@ deletes the run's own suggestions before it writes new ones, so "without transfe
 top of "with". The 21 matrix rows match plan Section 3 row by row (13 statement lines, F1-F5, the
 example table, authorised personnel, simulated data); every plan add-on is either asserted by this
 package, listed in Section 5, or covered by an existing test outside it (upload rules:
-`app/tests/depth_trust/test_uploads.py`; all five expiry actions: `app/tests/engines1/test_expiry_surplus.py`;
+`app/tests/audit_trust/test_uploads.py`; all five expiry actions: `app/tests/forecast_risk_expiry/test_expiry_surplus.py`;
 the UI-only network map and role-aware navigation, grouped See / Predict / Act / Learn in `Sidebar.tsx`:
 `frontend/src/components/NetworkMap.test.tsx` and `frontend/src/components/layout/AppShell.test.tsx`,
 which this review did not run). The copilot answer quoted in Section 4 was read in full (the verify

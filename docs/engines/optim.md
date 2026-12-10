@@ -10,7 +10,7 @@ people decide (plan 12.1 #3). No clinical advice is given and no medicine is sub
 | Route bundling | `app/engines/routing.py`, `app/api/v1/routing.py` | Approved transfers become vehicle routes: an OR-Tools **pickup-and-delivery VRP** with capacities, cold chain, a cold-box time limit, an 8 h shift and closed roads. A heuristic is the fallback, and the plan is compared with one trip per transfer. |
 | API | `app/api/v1/proposals.py`, `app/api/v1/routing.py` | `GET /proposals/solver-stats`, `GET /proposals/{id}/alternatives`, `alternatives` added to `GET /proposals/{id}`, and `GET /routing/plan` |
 | Exactness check | `routing.exhaustive_plan()` | Exact enumeration of small instances. It proves the plan optimal for up to 4 transfers, and was used to measure how close OR-Tools and the heuristic get to the optimum. |
-| Tests | `app/tests/depth_optim/` (41 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, exactness, determinism, fallback, an end-to-end test on the seed, RBAC, and an independent adversarial review (`test_review.py`, section 6) |
+| Tests | `app/tests/optimisation_routing/` (41 tests) | One built case for each reason, property tests (hypothesis), routing feasibility, exactness, determinism, fallback, an end-to-end test on the seed, RBAC, and an independent adversarial review (`test_optimiser_edge_cases.py`, section 6) |
 
 ---
 
@@ -76,7 +76,7 @@ for the same medicine, each of them gets the same candidate rows.
 **exactly when** the optimiser's `_pairs()` has a feasible pair. Hypothesis property tests check this on
 150 random cases (`test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair`) and on 200
 wider ones (receivers without a need, evacuated cold-chain stock, donor risk levels through run_step's donor
-filter; `test_review.py`). On the **real seed**, the review re-ran the optimise step, captured the exact
+filter; `test_optimiser_edge_cases.py`). On the **real seed**, the review re-ran the optimise step, captured the exact
 solver inputs and checked all 175 stored rows: every `HIGHER_COST` row is a feasible pair whose forced
 re-solve really uses the trip, every other reason has no feasible pair, no chosen donor is listed, and the
 rows are identical to the ones the seed build wrote in another process. So the reason shown is never a
@@ -417,7 +417,7 @@ step-level measurement above puts the added cost at about 0.6 s. Both runs give 
 Scenario-0 outcomes are unchanged (the scenario tests also pass). The "under 15 s" target could not be checked
 on this loaded machine, even for the base commit. The earlier 5 to 8 s figure was measured on an idle machine.
 
-## 6. Tests (`app/tests/depth_optim`, 41 tests)
+## 6. Tests (`app/tests/optimisation_routing`, 41 tests)
 
 * `test_alternatives.py` (9 tests). Every reason key, with its numbers and precedence, on built inputs. The
   hypothesis consistency property (binding reason is None exactly when `_pairs` is feasible, 150 cases). A
@@ -437,7 +437,7 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
   optimum, and `auto` exactly optimal for ≤ 3 transfers. The savings property from section 3 (15 instances).
   Unload before load within a stop (it turns a capacity-infeasible order into a feasible one). A normal van is
   preferred over a cold-chain van at equal cost.
-* `test_review.py` (11 tests, independent adversarial review). On the real seed: re-run the optimise step
+* `test_optimiser_edge_cases.py` (11 tests, independent adversarial review). On the real seed: re-run the optimise step
   and check every stored reason against `_pairs` and a forced re-solve, plus identical rows across
   processes. The wider `binding_reason` property (200 cases). A receiver without a need. The HIGHER_COST
   wording when forcing finds a better plan. Five kinds of buggy solver output (delivery before pickup, cold
@@ -486,4 +486,4 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
 > need, honest HIGHER_COST text when forcing finds a better plan, routing comparator heuristic capped at 40
 > transfers (70 transfers: about 14 s to 4 s); 11 adversarial tests. Files: `backend/app/engines/redistribute.py`,
 > `backend/app/engines/routing.py` (new), `backend/app/api/v1/proposals.py`, `backend/app/api/v1/routing.py`
-> (new), `backend/app/tests/depth_optim/` (new), `docs/engines/optim.md` (new).
+> (new), `backend/app/tests/optimisation_routing/` (new), `docs/engines/optim.md` (new).
