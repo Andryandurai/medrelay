@@ -7,6 +7,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 import numpy as np
+import pytest
 from sqlalchemy import func, select
 
 from app.db.models import (
@@ -260,3 +261,91 @@ def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> 
         LeadTime.supplier_id == sup.id)))
     scenarios.set_scenario(s, "supplier_delay", False, rerun=False)
     assert pending() == before
+
+
+def test_dispatch_refuses_when_the_donor_no_longer_holds_the_quantity(seeded_session) -> None:
+    """An approved transfer whose donor stock fell below the approved quantity is not dispatched: the service
+    raises ConstraintFailed, the proposal stays APPROVED and no stock leaves the donor."""
+    from app.db.models import TransferProposal
+    from app.services import transfers
+
+    s = seeded_session
+    p = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
+                  .order_by(TransferProposal.id)).first()
+    assert p is not None, "the seed must hold a proposed transfer"
+    transfers.approve(s, p.id, None)
+    s.commit()
+    donor = list(s.scalars(select(Batch).where(Batch.facility_id == p.from_facility_id,
+                                               Batch.medicine_id == p.medicine_id, Batch.qty_on_hand > 0)))
+    for i, b in enumerate(donor):  # the donor now holds one unit less than the approved quantity
+        b.qty_on_hand = p.qty - 1 if i == 0 else 0
+    s.commit()
+    ledger_rows = s.scalar(select(func.count()).select_from(StockLedger))
+    with pytest.raises(transfers.ConstraintFailed, match="Cannot dispatch now: Donor keeps its safety stock"):
+        transfers.dispatch(s, p.id, None)
+    s.rollback()
+    s.refresh(p)
+    assert p.status == "APPROVED"
+    assert s.scalar(select(func.count()).select_from(StockLedger)) == ledger_rows
+
+
+def test_dispatch_never_takes_more_than_the_usable_donor_stock(seeded_session) -> None:
+    """The last guard before stock moves: when none of the donor's batches is still usable on the dispatch date,
+    dispatch raises 'Donor has only 0 usable units' and writes nothing."""
+    from app.db.models import TransferProposal
+    from app.services import transfers
+
+    s = seeded_session
+    p = s.scalars(select(TransferProposal).where(TransferProposal.status == "PROPOSED")
+                  .order_by(TransferProposal.id)).first()
+    assert p is not None, "the seed must hold a proposed transfer"
+    transfers.approve(s, p.id, None)
+    s.commit()
+    last_expiry = s.scalar(select(func.max(Batch.expiry_date)).where(
+        Batch.facility_id == p.from_facility_id, Batch.medicine_id == p.medicine_id))
+    ledger_rows = s.scalar(select(func.count()).select_from(StockLedger))
+    with pytest.raises(transfers.ConstraintFailed, match="Donor has only 0 usable units"):
+        transfers.dispatch(s, p.id, None, sim_date=last_expiry)  # every donor batch has expired by then
+    s.rollback()
+    s.refresh(p)
+    assert p.status == "APPROVED"
+    assert s.scalar(select(func.count()).select_from(StockLedger)) == ledger_rows
+
+def test_a_failing_transfer_step_is_reported_and_the_day_still_advances(seeded_session, monkeypatch) -> None:
+    """The time machine isolates a crash in the transfers auto-progress: the day advances and reports
+    TRANSFER_ERROR instead of failing."""
+    from app.services import transfers
+
+    def boom(session: object, sim_date: object) -> list[dict[str, str]]:
+        raise RuntimeError("auto-progress exploded")
+
+    monkeypatch.setattr(transfers, "auto_progress", boom)
+    s = seeded_session
+    d0 = s.get(SimState, 1).current_sim_date
+    res = clock.advance(s, 1)
+    assert res["state"].current_sim_date == d0 + timedelta(days=1)
+    assert any(e["type"] == "TRANSFER_ERROR" and "auto-progress exploded" in e["message"] for e in res["events"])
+    assert _ledger_mismatches(s) == []
+
+
+def test_replenishment_without_usable_warehouse_stock_is_cancelled(seeded_session) -> None:
+    """A due warehouse replenishment that finds no usable warehouse stock is CANCELLED with a RECEIPT_SHORT
+    event, instead of delivering stock that does not exist."""
+    s = seeded_session
+    wh = s.scalars(select(Facility).where(Facility.type == "WAREHOUSE")).one()
+    clinic = s.scalars(select(Facility).where(Facility.type != "WAREHOUSE").order_by(Facility.id)).first()
+    restocked = set(s.scalars(select(IncomingShipment.medicine_id).where(
+        IncomingShipment.facility_id == wh.id, IncomingShipment.status == "PENDING")))
+    med = s.scalars(select(Medicine).where(Medicine.id.not_in(restocked)).order_by(Medicine.id)).first()
+    assert clinic is not None and med is not None, "need a medicine with no delivery due at the warehouse"
+    for b in s.scalars(select(Batch).where(Batch.facility_id == wh.id, Batch.medicine_id == med.id)):
+        b.qty_on_hand = 0  # the warehouse has run out of this medicine
+    d0 = s.get(SimState, 1).current_sim_date
+    sh = IncomingShipment(facility_id=clinic.id, medicine_id=med.id, qty=10, source="REPLENISHMENT",
+                          expected_date=d0, status="PENDING")  # due on the next simulated day
+    s.add(sh)
+    s.commit()
+    res = clock.advance(s, 1)
+    s.refresh(sh)
+    assert sh.status == "CANCELLED"
+    assert any(e["type"] == "RECEIPT_SHORT" and clinic.name in e["message"] for e in res["events"])
