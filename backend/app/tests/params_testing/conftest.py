@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 import shutil
 import subprocess
@@ -90,6 +91,21 @@ def copy_seed(seed: Path, dst_dir: Path, name: str = "work.db") -> Path:
     dst = dst_dir / name
     shutil.copyfile(seed, dst)
     return dst
+
+
+@pytest.fixture(autouse=True)
+def _clean_login_limiter() -> Iterator[None]:
+    """Failed sign-ins made earlier in the same process (other packages' tests) must not turn this package's
+    expected 401 / 403 login answers into 429 once the params/security login rate limiter
+    (``app.core.ratelimit``, process-wide, 10 failures per client IP in 5 min) is merged. No-op without it."""
+    try:
+        ratelimit = importlib.import_module("app.core.ratelimit")
+    except ModuleNotFoundError:
+        yield
+        return
+    ratelimit.login_limiter().clear()
+    yield
+    ratelimit.login_limiter().clear()
 
 
 @pytest.fixture(scope="session")

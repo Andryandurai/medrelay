@@ -21,10 +21,16 @@ from app.tests.params_testing.conftest import ACCOUNTS, API, SeedIds
 
 
 def _token(sub: str | int, role: str = "ADMIN", minutes: int = 30, secret: str | None = None,
-           algorithm: str = ALGO, **extra: object) -> str:
+           algorithm: str = ALGO, drop: tuple[str, ...] = (), **extra: object) -> str:
+    """A JWT carrying every claim the app's own ``create_token`` sets (whatever this version requires, e.g. iss/aud),
+    then the overrides: each bad token below differs from a valid one in exactly ONE respect (the control test
+    ``test_token_helper_makes_valid_tokens`` proves the unmodified helper output is accepted)."""
     now = datetime.now(UTC)
-    payload = {"sub": str(sub), "role": role, "iat": int(now.timestamp()),
+    payload = {**jwt.decode(create_token(1, role), options={"verify_signature": False}),
+               "sub": str(sub), "role": role, "iat": int(now.timestamp()),
                "exp": int((now + timedelta(minutes=minutes)).timestamp()), **extra}
+    for claim in drop:
+        payload.pop(claim, None)
     return jwt.encode(payload, secret or get_settings().jwt_secret, algorithm=algorithm)
 
 
@@ -46,10 +52,22 @@ BAD_TOKENS = {
     "wrong-secret": lambda: _token(1, secret="another-secret-that-is-long-enough-for-hs256"),
     "expired": lambda: _token(1, minutes=-5),
     "alg-none": lambda: _unsigned(1),
-    "no-sub": lambda: jwt.encode({"role": "ADMIN", "exp": int((datetime.now(UTC) + timedelta(minutes=5)).timestamp())},
-                                 get_settings().jwt_secret, algorithm=ALGO),
+    "no-sub": lambda: _token(1, drop=("sub",)),
     "unknown-user": lambda: create_token(999_999, "ADMIN"),
 }
+
+
+def _pharmacist_a_id(tokens: dict[str, str]) -> int:
+    claims = decode_token(tokens["pharmacist_a"])
+    assert claims is not None
+    return int(claims["sub"])
+
+
+def test_token_helper_makes_valid_tokens(app_client: TestClient, tokens: dict[str, str], fresh_db: Path) -> None:
+    """Control for the bad-token cases: the helper's unmodified output IS accepted, so every 401 below is caused by
+    the one thing each case changes (not by a claim the helper forgot)."""
+    r = app_client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {_token(_pharmacist_a_id(tokens), 'PHARMACIST')}"})
+    assert r.status_code == 200 and r.json()["email"] == ACCOUNTS["pharmacist_a"], r.text[:200]
 
 
 @pytest.mark.parametrize("kind", sorted(BAD_TOKENS))
@@ -61,9 +79,10 @@ def test_bad_tokens_are_401(kind: str, app_client: TestClient, fresh_db: Path) -
     assert app_client.get(f"{API}/auth/me", headers={"Authorization": "Basic YWRtaW46eA=="}).status_code == 401
 
 
-def test_role_claim_in_token_is_not_trusted(app_client: TestClient, fresh_db: Path, seed_ids: SeedIds) -> None:
+def test_role_claim_in_token_is_not_trusted(app_client: TestClient, fresh_db: Path, seed_ids: SeedIds,
+                                            tokens: dict[str, str]) -> None:
     """A pharmacist's token re-signed with role=ADMIN still acts as the pharmacist (role comes from the DB)."""
-    pharmacist_id = 3
+    pharmacist_id = _pharmacist_a_id(tokens)
     me = app_client.get(f"{API}/auth/me", headers={"Authorization": f"Bearer {create_token(pharmacist_id, 'PHARMACIST')}"})
     assert me.status_code == 200 and me.json()["role"] == "PHARMACIST" and me.json()["email"] == ACCOUNTS["pharmacist_a"]
     forged = {"Authorization": f"Bearer {_token(pharmacist_id, role='ADMIN')}"}

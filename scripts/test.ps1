@@ -1,5 +1,6 @@
 # Full local quality gate (same steps as .github/workflows/ci.yml, plus the optional local E2E):
-#   backend: ruff, bandit (medium+), the full pytest suite;  frontend: tsc, Vitest, production build.
+#   backend: ruff, mypy, bandit (medium+, application code), the full pytest suite;
+#   frontend: tsc, Vitest, production build. (CI also runs the suite under coverage in a parallel job.)
 # Exits 0 only if every step passed; prints the failed steps otherwise.
 # Usage: scripts\test.ps1 [-SkipFrontend] [-E2E]
 #   -E2E runs the Playwright suite against the installed Microsoft Edge (local only; see e2e/README.md).
@@ -27,7 +28,8 @@ function Invoke-Step([string]$Name, [scriptblock]$Block) {
 
 Push-Location $backend
 Invoke-Step "ruff" { & $py -m ruff check app }
-Invoke-Step "bandit" { & $py -m bandit -ll -q -r app }
+Invoke-Step "mypy" { & $py -m mypy app }
+Invoke-Step "bandit" { & $py -m bandit -ll -q -r app -x app/tests }
 Invoke-Step "pytest" { & $py -m pytest app/tests -q -p no:cacheprovider -o addopts="" -rfEs }
 Pop-Location
 

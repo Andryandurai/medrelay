@@ -292,7 +292,7 @@ def test_numeric_guard(fresh_session: Session, seed_ids: SeedIds, monkeypatch: p
     assert not bad.ok and "12" in bad.unknown
 
     monkeypatch.setattr(llm, "llm_enabled", lambda: True)
-    explain._LLM_TRIED.clear()
+    monkeypatch.setattr(explain, "_LLM_TRIED", set())  # private, restored afterwards (no cache leak to later tests)
     template = get_explanation(fresh_session, "risk", seed_ids.risk_x["A"], "en", allow_llm=False)
     assert template["method"] == "TEMPLATE"
     prompts: list[str] = []

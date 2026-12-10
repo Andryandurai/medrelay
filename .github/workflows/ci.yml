@@ -1,6 +1,8 @@
 # MedRelay continuous integration (docs/params/testing.md "CI").
-# backend:  ruff, the full pytest suite under branch coverage (summary in the job log and the run summary),
-#           bandit (medium and high severity) on backend/app. Python 3.11 with the pinned requirements.
+# backend:  ruff, mypy and bandit on the application code, then the full pytest suite WITHOUT coverage, so the
+#           wall-clock budget tests measure real speed (plan 13 quality gate: pytest, ruff and mypy clean).
+# coverage: the same suite under branch coverage (runs in parallel), minus the wall-clock budget tests, which are
+#           meaningless under tracing (they run in the backend job); fails below 90 % total coverage.
 # frontend: npm ci, tsc type-check, Vitest, production build on Node 24.
 # Playwright E2E stays a local step (it drives the installed Microsoft Edge): see e2e/README.md.
 name: CI
@@ -18,7 +20,42 @@ concurrency:
 
 jobs:
   backend:
-    name: Backend - ruff, pytest + coverage, bandit
+    name: Backend - ruff, mypy, bandit, pytest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      PYTHONHASHSEED: "0"
+      DEMO_MODE: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - name: Install pinned dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+      - name: Ruff (lint)
+        run: python -m ruff check app
+      - name: Mypy (types; scope and options in pyproject.toml [tool.mypy])
+        if: always()
+        run: python -m mypy app
+      - name: Bandit (medium and high severity, application code; tests deliberately tamper and are excluded)
+        if: always()
+        run: python -m bandit -ll -q -r app -x app/tests
+      - name: Pytest (full suite, simulated data only, real-speed time budgets)
+        if: always()
+        run: python -m pytest app/tests -q -p no:cacheprovider -o addopts="" -rfEs
+
+  coverage:
+    name: Backend - branch coverage
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -41,21 +78,26 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
-      - name: Ruff (lint)
-        run: python -m ruff check app
-      - name: Pytest (full suite, simulated data only) with branch coverage
+      - name: Pytest under branch coverage (wall-clock budget tests deselected; they run in the backend job)
         run: |
           mkdir -p tmp
           python -m pytest app/tests -q -p no:cacheprovider -o addopts="" -rfEs \
-            --cov --cov-config=.coveragerc --cov-report=term:skip-covered --cov-report=xml:tmp/coverage.xml
+            --deselect app/tests/depth_impact/test_replications.py::test_runtime_r20 \
+            --deselect app/tests/impact/test_impact.py::test_runtime_under_30s \
+            --deselect app/tests/impact/test_impact.py::test_cache_returns_same_result_fast \
+            --deselect app/tests/engines1/test_pipeline_perf.py::test_engines_i_fast_on_13x20x365 \
+            --deselect app/tests/sim/test_seed.py::test_full_seed_under_60s \
+            --deselect app/tests/depth_copilot/test_adversarial.py::test_llm_timeout_falls_back \
+            --deselect app/tests/depth_copilot/test_adversarial.py::test_odd_and_huge_inputs \
+            --deselect app/tests/depth_forecast/test_selection_calibration.py::test_fit_speed_260_series \
+            --deselect app/tests/insights/test_review_adversarial.py::test_llm_timeout_falls_back_to_template \
+            --cov --cov-config=.coveragerc --cov-report=term:skip-covered --cov-report=xml:tmp/coverage.xml \
+            --cov-fail-under=90
       - name: Coverage summary
         if: always()
         run: |
           python -m coverage report --rcfile=.coveragerc --format=markdown >> "$GITHUB_STEP_SUMMARY" || true
           python -m coverage report --rcfile=.coveragerc | tail -n 3 || true
-      - name: Bandit (medium and high severity)
-        if: always()
-        run: python -m bandit -ll -q -r app
       - name: Upload coverage XML
         if: always()
         uses: actions/upload-artifact@v4
