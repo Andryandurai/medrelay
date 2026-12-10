@@ -12,12 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import http_error
+from app.api.deps import IdPath, http_error
 from app.core.rbac import facility_scope, get_current_user, has_permission, require_permission
 from app.db.models import UploadBatch, User
 from app.db.session import get_db
@@ -60,7 +60,7 @@ def evaluation(per_rule: int = Query(20, ge=1, le=100), clean_rows: int = Query(
 
 
 @router.get("/{upload_id}")
-def detail(upload_id: int = Path(..., ge=1, le=2**63 - 1), _user: User = Depends(_reader),
+def detail(upload_id: IdPath, _user: User = Depends(_reader),
            db: Session = Depends(get_db)) -> dict[str, Any]:
     """One upload with its full validation report (perm upload:manage or audit:read; 404 if unknown)."""
     ub = db.get(UploadBatch, upload_id)
@@ -86,7 +86,7 @@ def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require
 
 
 @router.post("/{upload_id}/apply")
-def apply(upload_id: int = Path(..., ge=1, le=2**63 - 1), recompute: bool = False,
+def apply(upload_id: IdPath, recompute: bool = False,
           user: User = Depends(require_permission("upload:manage")), db: Session = Depends(get_db)) -> dict[str, Any]:
     """Apply a validated upload, optionally rerunning the engines (perm upload:manage; 404 or 409 on refusal)."""
     try:

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import run_sim_date, scoped_facility
+from app.api.deps import IdPath, run_sim_date, scoped_facility
 from app.api.v1.refs import facility_ref, medicine_ref
 from app.api.v1.risks import risk_row
 from app.core.rbac import get_current_user
@@ -45,8 +45,8 @@ def model_out(m: ForecastMetric | None) -> dict[str, Any] | None:
 
 @router.get("/{facility_id}/{medicine_id}")
 def get_forecast(
-    facility_id: int,
-    medicine_id: int,
+    facility_id: IdPath,
+    medicine_id: IdPath,
     history_days: int = Query(120, ge=7, le=730),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_visible, parse_status, run_service
+from app.api.deps import IdPath, OptIdQuery, get_visible, parse_status, run_service
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import TransferProposal, User
 from app.db.session import get_db
@@ -30,7 +30,7 @@ class CancelIn(BaseModel):
 
 
 @router.get("")
-def list_transfers(status: str | None = None, medicine_id: int | None = None, facility_id: int | None = None,
+def list_transfers(status: str | None = None, medicine_id: OptIdQuery = None, facility_id: OptIdQuery = None,
                    user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
     """Approved and later transfers with status, medicine and facility filters (facility-scoped)."""
     statuses = parse_status(status) or list(svc.LIFECYCLE_AFTER_PROPOSAL)
@@ -48,7 +48,7 @@ def list_transfers(status: str | None = None, medicine_id: int | None = None, fa
 
 
 @router.post("/{proposal_id}/dispatch")
-def dispatch_transfer(proposal_id: int, user: User = Depends(require_permission("transfer:dispatch")),
+def dispatch_transfer(proposal_id: IdPath, user: User = Depends(require_permission("transfer:dispatch")),
                       db: Session = Depends(get_db)) -> dict:
     """Dispatch an approved transfer after a live re-check (perm transfer:dispatch; audited; 409 on refusal)."""
     get_visible(db, proposal_id, user)
@@ -57,7 +57,7 @@ def dispatch_transfer(proposal_id: int, user: User = Depends(require_permission(
 
 
 @router.post("/{proposal_id}/receive")
-def receive_transfer(proposal_id: int, body: ReceiveIn | None = Body(default=None),
+def receive_transfer(proposal_id: IdPath, body: ReceiveIn | None = Body(default=None),
                      user: User = Depends(require_permission("transfer:receive")),
                      db: Session = Depends(get_db)) -> dict:
     """Confirm receipt, by default of the dispatched quantity (perm transfer:receive; audited; 409/422)."""
@@ -68,7 +68,7 @@ def receive_transfer(proposal_id: int, body: ReceiveIn | None = Body(default=Non
 
 
 @router.post("/{proposal_id}/cancel")
-def cancel_transfer(proposal_id: int, body: CancelIn, user: User = Depends(get_current_user),
+def cancel_transfer(proposal_id: IdPath, body: CancelIn, user: User = Depends(get_current_user),
                     db: Session = Depends(get_db)) -> dict:
     """PROPOSED/APPROVED -> CANCELLED (approvers, or the requester); releases the reserved stock and the
     pending incoming shipment, e.g. when an approved transfer fails its re-check at dispatch time."""
@@ -78,7 +78,7 @@ def cancel_transfer(proposal_id: int, body: CancelIn, user: User = Depends(get_c
 
 
 @router.get("/{proposal_id}/note.pdf")
-def transfer_note(proposal_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def transfer_note(proposal_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
     """The transfer note as a PDF (404 if unknown or out of scope)."""
     get_visible(db, proposal_id, user)
     data = pdf.transfer_note_pdf(db, proposal_id)

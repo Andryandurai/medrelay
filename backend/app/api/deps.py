@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from datetime import date
-from typing import TypeVar
+from typing import Annotated, TypeVar
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Path, Query
 from sqlalchemy.orm import Session
 
 from app.core.errors import DomainError
@@ -17,6 +17,12 @@ from app.engines.procurement import ProcurementError
 from app.services.transfers import visible_to
 
 T = TypeVar("T")
+
+# Ids are SQLite INTEGERs: anything above 2**63 - 1 would overflow in the driver (500), so it is a 422 here.
+MAX_ID = 2**63 - 1
+IdPath = Annotated[int, Path(ge=1, le=MAX_ID)]
+IdQuery = Annotated[int, Query(ge=1, le=MAX_ID)]
+OptIdQuery = Annotated[int | None, Query(ge=1, le=MAX_ID)]
 
 
 def http_error(exc: DomainError | ProcurementError) -> HTTPException:

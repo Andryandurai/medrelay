@@ -9,6 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath
 from app.core.rbac import get_current_user, require_permission
 from app.db.models import Medicine, User
 from app.db.session import get_db
@@ -31,7 +32,7 @@ def list_medicines(_user: User = Depends(get_current_user), db: Session = Depend
 
 
 @router.patch("/{medicine_id}")
-def patch_medicine(medicine_id: int, body: MedicinePatch, user: User = Depends(require_permission("medicine:edit")),
+def patch_medicine(medicine_id: IdPath, body: MedicinePatch, user: User = Depends(require_permission("medicine:edit")),
                    db: Session = Depends(get_db)) -> dict:
     """Change a medicine's VED class (perm medicine:edit; audited; 404 if unknown)."""
     m = db.get(Medicine, medicine_id)

@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import scoped_facility
+from app.api.deps import OptIdQuery, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import get_current_user
 from app.db.models import Batch, ExpiryRisk, Facility, Medicine, User
@@ -40,8 +40,8 @@ def expiry_row(r: ExpiryRisk, fac: Facility | None, med: Medicine | None, lot_no
 @router.get("")
 def list_expiry(
     horizon: int = Query(90, ge=1, le=365),
-    facility_id: int | None = None,
-    medicine_id: int | None = None,
+    facility_id: OptIdQuery = None,
+    medicine_id: OptIdQuery = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:

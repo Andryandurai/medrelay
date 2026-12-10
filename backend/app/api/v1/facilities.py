@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import Facility, User
 from app.db.session import get_db
@@ -21,7 +22,7 @@ def list_facilities(user: User = Depends(get_current_user), db: Session = Depend
 
 
 @router.get("/{facility_id}")
-def get_facility(facility_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_facility(facility_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """One facility with its inventory (404 if unknown; pharmacists: 403 for another facility)."""
     scope = facility_scope(user)
     if scope is not None and scope != facility_id:  # checked first: the answer must not reveal which ids exist

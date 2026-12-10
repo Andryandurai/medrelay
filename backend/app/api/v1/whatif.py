@@ -37,7 +37,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import run_sim_date, scoped_facility
+from app.api.deps import IdQuery, run_sim_date, scoped_facility
 from app.api.v1.refs import facility_ref, medicine_ref
 from app.core.rbac import get_current_user
 from app.db.models import Facility, Forecast, Medicine, StockoutRisk, User
@@ -261,8 +261,8 @@ def load_series(db: Session, run_id: str, sim_date: date, fac: Facility, medicin
 
 @router.get("/risk")
 def whatif_risk(
-    facility_id: int,
-    medicine_id: int,
+    facility_id: IdQuery,
+    medicine_id: IdQuery,
     demand_mult: float = Query(1.0, ge=0.0, le=5.0, description="Multiplier on every simulated demand path"),
     lead_time_days: float | None = Query(None, gt=0.0, le=180.0, description="Replenishment lead time override"),
     on_hand_delta: int = Query(0, ge=-MAX_DELTA, le=MAX_DELTA, description="+ adds a lot, - removes units FEFO"),

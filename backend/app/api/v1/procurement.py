@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import http_error, scoped_facility
+from app.api.deps import IdPath, OptIdQuery, http_error, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
@@ -52,7 +52,7 @@ def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict 
 
 
 @router.get("/suggestions")
-def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: int | None = None,
+def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: OptIdQuery = None,
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """Reorder suggestions of the latest run within an optional budget (pharmacists: 403 for another facility)."""
     facility_id = scoped_facility(user, facility_id)
@@ -102,7 +102,7 @@ def list_pos(user: User = Depends(get_current_user), db: Session = Depends(get_d
 
 
 @router.get("/po/{po_id}.pdf")
-def po_pdf(po_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def po_pdf(po_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
     """A purchase order as a PDF (404 if unknown or outside the caller's scope)."""
     po = db.get(PurchaseOrder, po_id)
     if po is None or not po_visible(user, po):

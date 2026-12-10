@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import Alert, User
@@ -57,7 +58,7 @@ def list_alerts(unread_only: bool = False, limit: int = Query(50, ge=1, le=500),
 
 
 @router.post("/{alert_id}/read")
-def mark_read(alert_id: int = Path(ge=1, le=2**63 - 1), user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+def mark_read(alert_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     """Mark an alert as read by the caller (404 for an unknown alert or one outside the caller's scope)."""
     a = db.scalars(_visible(user).where(Alert.id == alert_id)).first()
     if a is None:

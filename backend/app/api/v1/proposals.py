@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_visible, http_error, parse_status, run_service
+from app.api.deps import IdPath, OptIdQuery, get_visible, http_error, parse_status, run_service
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission, require_roles
 from app.db.models import EngineRun, ProposalAlternative, TransferProposal, User
@@ -87,7 +87,7 @@ def alternatives_out(db: Session, p: TransferProposal, user: User) -> list[dict[
 
 
 @router.get("")
-def list_proposals(status: str | None = None, medicine_id: int | None = None, facility_id: int | None = None,
+def list_proposals(status: str | None = None, medicine_id: OptIdQuery = None, facility_id: OptIdQuery = None,
                    limit: int = Query(500, ge=1, le=2000), user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> list[dict]:
     """Transfer proposals, most urgent first, with status, medicine and facility filters (facility-scoped)."""
@@ -153,7 +153,7 @@ def solver_stats(_user: User = Depends(require_roles("ADMIN", "OFFICER", "AUDITO
 
 
 @router.get("/{proposal_id}")
-def get_proposal(proposal_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_proposal(proposal_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
     """One proposal with its checks and alternatives (404 if unknown or out of scope)."""
     p = get_visible(db, proposal_id, user)
     out = svc.one_out(db, p, user)
@@ -162,14 +162,14 @@ def get_proposal(proposal_id: int, user: User = Depends(get_current_user), db: S
 
 
 @router.get("/{proposal_id}/alternatives")
-def get_alternatives(proposal_id: int, user: User = Depends(get_current_user),
+def get_alternatives(proposal_id: IdPath, user: User = Depends(get_current_user),
                      db: Session = Depends(get_db)) -> list[dict]:
     """Other donors considered for this proposal (nearest to the receiver first) and the binding reason."""
     return alternatives_out(db, get_visible(db, proposal_id, user), user)
 
 
 @router.get("/{proposal_id}/check")
-def check_proposal(proposal_id: int, qty: int | None = Query(None, ge=1), user: User = Depends(get_current_user),
+def check_proposal(proposal_id: IdPath, qty: int | None = Query(None, ge=1), user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> dict:
     """Re-run the live constraint checks, optionally for another quantity (404 if unknown or out of scope)."""
     p = get_visible(db, proposal_id, user)
@@ -181,7 +181,7 @@ def check_proposal(proposal_id: int, qty: int | None = Query(None, ge=1), user: 
 
 
 @router.patch("/{proposal_id}")
-def edit_proposal(proposal_id: int, body: QtyIn, user: User = Depends(require_permission("proposal:edit")),
+def edit_proposal(proposal_id: IdPath, body: QtyIn, user: User = Depends(require_permission("proposal:edit")),
                   db: Session = Depends(get_db)) -> dict:
     """Change the quantity of a proposal (perm proposal:edit; audited; 409 unless PROPOSED, 422 for a bad quantity)."""
     get_visible(db, proposal_id, user)
@@ -190,7 +190,7 @@ def edit_proposal(proposal_id: int, body: QtyIn, user: User = Depends(require_pe
 
 
 @router.post("/{proposal_id}/approve")
-def approve_proposal(proposal_id: int, user: User = Depends(require_permission("proposal:approve")),
+def approve_proposal(proposal_id: IdPath, user: User = Depends(require_permission("proposal:approve")),
                      db: Session = Depends(get_db)) -> dict:
     """Approve a proposal after a live re-check (perm proposal:approve; audited; 409 on a failed check or status)."""
     get_visible(db, proposal_id, user)
@@ -199,7 +199,7 @@ def approve_proposal(proposal_id: int, user: User = Depends(require_permission("
 
 
 @router.post("/{proposal_id}/reject")
-def reject_proposal(proposal_id: int, body: RejectIn, user: User = Depends(require_permission("proposal:reject")),
+def reject_proposal(proposal_id: IdPath, body: RejectIn, user: User = Depends(require_permission("proposal:reject")),
                     db: Session = Depends(get_db)) -> dict:
     """Reject a proposal with a reason (perm proposal:reject; audited; 409 unless PROPOSED)."""
     get_visible(db, proposal_id, user)

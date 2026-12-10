@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import run_sim_date, scoped_facility
+from app.api.deps import OptIdQuery, run_sim_date, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import get_current_user
 from app.db.models import Facility, Medicine, StockoutRisk, User
@@ -38,8 +38,8 @@ def risk_row(r: StockoutRisk, fac: Facility | None, med: Medicine | None, sim_da
 @router.get("")
 def list_risks(
     level: str | None = Query(None, description="CRITICAL|HIGH|MEDIUM|LOW, or a comma list"),
-    facility_id: int | None = None,
-    medicine_id: int | None = None,
+    facility_id: OptIdQuery = None,
+    medicine_id: OptIdQuery = None,
     limit: int | None = Query(None, ge=1, le=10000),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

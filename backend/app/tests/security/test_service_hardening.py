@@ -63,3 +63,25 @@ def test_simulation_writes_run_one_at_a_time(client: TestClient, db_session: Ses
             assert r.json()["detail"] == BUSY
     with exclusive_sim_write():  # the refusals did not keep the lock
         pass
+
+
+def _int_id_params(spec: dict) -> list[tuple[str, dict]]:
+    out = []
+    for path, ops in spec["paths"].items():
+        for method, op in ops.items():
+            for prm in op.get("parameters", []):
+                schemas = [prm.get("schema", {}), *prm.get("schema", {}).get("anyOf", [])]
+                if prm["name"].endswith("_id") and any(x.get("type") == "integer" for x in schemas):
+                    out.append((f"{method.upper()} {path} {prm['name']}", next(x for x in schemas if "type" in x
+                                                                              and x["type"] == "integer")))
+    return out
+
+
+def test_every_integer_id_parameter_is_bounded(client: TestClient, db_session: Session) -> None:
+    params = _int_id_params(client.get(f"{API}/openapi.json").json())
+    assert len(params) > 30
+    assert [name for name, sch in params if sch.get("maximum") != 2**63 - 1] == []
+    h = login(client, _real_admin(db_session).email, PASSWORD)
+    for url in (f"/facilities/{2**70}", f"/proposals/{2**70}", f"/availability?medicine_id={2**70}",
+                f"/transfers/{2**70}/note.pdf", "/facilities/0"):
+        assert client.get(f"{API}{url}", headers=h).status_code == 422, url  # was 500 (SQLite overflow) / 404

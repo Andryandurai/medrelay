@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import scoped_facility
+from app.api.deps import IdPath, OptIdQuery, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import EngineRun, Facility, ForecastEval, ForecastMetric, Medicine, Signal, User
@@ -222,7 +222,7 @@ def _row_out(e: ForecastEval, fac: Facility | None, med: Medicine | None) -> dic
 
 
 @router.get("/backtest/{facility_id}/{medicine_id}")
-def backtest(facility_id: int, medicine_id: int, user: User = Depends(get_current_user),
+def backtest(facility_id: IdPath, medicine_id: IdPath, user: User = Depends(get_current_user),
              db: Session = Depends(get_db)) -> dict[str, Any]:
     """Backtest folds of one series (404 if unknown or not backtested; pharmacists: 403 for another facility)."""
     scoped_facility(user, facility_id)
@@ -249,8 +249,8 @@ def backtest(facility_id: int, medicine_id: int, user: User = Depends(get_curren
 
 @router.get("/eval")
 def eval_rows(
-    facility_id: int | None = Query(None),
-    medicine_id: int | None = Query(None),
+    facility_id: OptIdQuery = None,
+    medicine_id: OptIdQuery = None,
     limit: int = Query(100, ge=1, le=1000),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

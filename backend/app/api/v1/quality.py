@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.deps import scoped_facility
+from app.api.deps import OptIdQuery, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import DataQualityIssue, Facility, User
@@ -33,7 +33,7 @@ def _issues(db: Session, run_id: str, fid: int | None) -> list[DataQualityIssue]
 @router.get("/issues")
 def list_issues(
     severity: str | None = Query(None, description="HIGH|MEDIUM|LOW, or a comma list"),
-    facility_id: int | None = None,
+    facility_id: OptIdQuery = None,
     kind: str | None = None,
     limit: int = Query(500, ge=1, le=5000),
     user: User = Depends(get_current_user),
