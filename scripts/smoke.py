@@ -2,6 +2,7 @@
 
 Usage:  python scripts/smoke.py https://<your-app>.onrender.com
 Exit code 0 when every check passes. Leaves the demo reset to the seed (Scenario 0).
+The demo credentials are read from GET /api/v1/auth/demo-accounts (DEMO_MODE=true), as the login page does.
 """
 
 from __future__ import annotations
@@ -10,7 +11,6 @@ import sys
 
 import httpx
 
-PASSWORD = "Demo@12345"
 ACCOUNTS = [
     "admin@medrelay.demo", "officer@medrelay.demo", "pharmacist.a@medrelay.demo",
     "pharmacist.b@medrelay.demo", "warehouse@medrelay.demo", "auditor@medrelay.demo",
@@ -31,9 +31,13 @@ def main(base: str) -> int:
         r = c.get(f"{api}/health")
         check("1 health 200", r.status_code == 200, r.text[:160])
 
+        r = c.get(f"{api}/auth/demo-accounts")
+        passwords = {a["email"]: a["password"] for a in r.json()} if r.status_code == 200 else {}
         tokens: dict[str, str] = {}
         for email in ACCOUNTS:
-            r = c.post(f"{api}/auth/login", json={"email": email, "password": PASSWORD})
+            if email not in passwords:
+                continue
+            r = c.post(f"{api}/auth/login", json={"email": email, "password": passwords[email]})
             if r.status_code == 200:
                 tokens[email] = r.json()["access_token"]
         check("2 six demo logins", len(tokens) == 6, f"{len(tokens)}/6")
