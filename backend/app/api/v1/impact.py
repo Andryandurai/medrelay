@@ -1,10 +1,10 @@
-"""Impact simulator endpoint (plan 6.9): POST /api/v1/sim/impact?days=90&replications=20&sensitivity=false.
+"""Impact simulator endpoint: POST /api/v1/sim/impact?days=90&replications=20&sensitivity=false.
 
 Read-only counterfactual replay (nothing is written to the database), so no audit row is written.
 The result is cached in-process by the latest engine run id + a state fingerprint + days + replications +
 sensitivity. Top-level `policies` (with kpis and series) are replication 0, exactly the single replay the
-UI always showed; the depth package adds `replications`, `uncertainty`, `paired`, `cost_effectiveness`,
-`runtime` and, with sensitivity=true (slower), `sensitivity` (docs/depth/impact.md).
+UI always showed; the response also carries `replications`, `uncertainty`, `paired`, `cost_effectiveness`,
+`runtime` and, with sensitivity=true (slower), `sensitivity` (docs/engines/impact.md).
 """
 
 from __future__ import annotations

@@ -2,7 +2,7 @@
 
 Every engine section carries the technique, its formulas as text, the assumptions, how it is validated, and
 LIVE numbers read from the latest engine run (step summaries + output tables). Nothing here is hard-coded
-except the method descriptions and references (plan Section 16).
+except the method descriptions and their published references.
 """
 
 from __future__ import annotations
@@ -385,6 +385,7 @@ def _governance(db: Session) -> dict[str, Any]:
 
 @router.get("")
 def methodology(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """How each engine works, with live numbers from the latest run."""
     state = get_sim_state(db)
     run = db.get(EngineRun, state.latest_run_id) if state.latest_run_id else None
     run_id = run.id if run is not None else None

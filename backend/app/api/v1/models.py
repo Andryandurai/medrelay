@@ -1,4 +1,4 @@
-"""Model quality endpoints (docs/API.md; depth: docs/depth/forecast.md).
+"""Model quality endpoints (docs/API.md; method notes: docs/engines/forecast.md).
 
 GET /models/metrics                                   forecast backtest quality, probabilistic scores,
                                                       calibration, model selection + spike/outbreak signals
@@ -17,8 +17,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath, OptIdQuery, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
-from app.api.v1.risks import scoped_facility
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import EngineRun, Facility, ForecastEval, ForecastMetric, Medicine, Signal, User
 from app.db.session import get_db
@@ -136,6 +136,7 @@ def _probabilistic(rows: list[ForecastEval]) -> dict[str, Any]:
 
 @router.get("/metrics")
 def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Forecast quality of the latest run: backtest accuracy, probabilistic scores, calibration and signals."""
     run_id = latest_run_id(db)
     scope = facility_scope(user)
     empty: dict[str, Any] = {"run_id": run_id, "n_series": 0, "share_beating_naive": None, "median_mase": None,
@@ -158,7 +159,7 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
     for cls in sorted({r.demand_class for r in rows}):
         members = [r for r in rows if r.demand_class == cls]
         sc = [r for r in members if r.mase is not None]
-        by_class[cls] = {"n": len(members), "median_mase": _median([float(r.mase) for r in sc]),  # type: ignore[arg-type]
+        by_class[cls] = {"n": len(members), "median_mase": _median([float(m) for r in sc if (m := r.mase) is not None]),
                          "share_beating_naive": _share([bool(r.beats_naive) for r in sc])}
     series = []
     for r in rows:
@@ -185,7 +186,7 @@ def metrics(user: User = Depends(get_current_user), db: Session = Depends(get_db
         "run_id": run_id,
         "n_series": len(rows),
         "share_beating_naive": _share([bool(r.beats_naive) for r in scored]),
-        "median_mase": _median([float(r.mase) for r in scored]),  # type: ignore[arg-type]
+        "median_mase": _median([float(m) for r in scored if (m := r.mase) is not None]),
         "mean_wape": _mean([float(r.wape) for r in rows if r.wape is not None]),
         "mean_p90_coverage": _mean([float(r.p90_coverage) for r in rows if r.p90_coverage is not None]),
         "by_class": by_class,
@@ -221,8 +222,9 @@ def _row_out(e: ForecastEval, fac: Facility | None, med: Medicine | None) -> dic
 
 
 @router.get("/backtest/{facility_id}/{medicine_id}")
-def backtest(facility_id: int, medicine_id: int, user: User = Depends(get_current_user),
+def backtest(facility_id: IdPath, medicine_id: IdPath, user: User = Depends(get_current_user),
              db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Backtest folds of one series (404 if unknown or not backtested; pharmacists: 403 for another facility)."""
     scoped_facility(user, facility_id)
     fac = db.get(Facility, facility_id)
     med = db.get(Medicine, medicine_id)
@@ -247,12 +249,13 @@ def backtest(facility_id: int, medicine_id: int, user: User = Depends(get_curren
 
 @router.get("/eval")
 def eval_rows(
-    facility_id: int | None = Query(None),
-    medicine_id: int | None = Query(None),
+    facility_id: OptIdQuery = None,
+    medicine_id: OptIdQuery = None,
     limit: int = Query(100, ge=1, le=1000),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """Per-series probabilistic evaluation rows of the latest run (pharmacists: 403 for another facility)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     if run_id is None:

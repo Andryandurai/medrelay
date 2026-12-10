@@ -1,4 +1,4 @@
-"""GET /expiry: FEFO expiry projection of the latest engine run (docs/API.md, Engines I slice)."""
+"""GET /expiry: FEFO expiry projection of the latest engine run (docs/API.md)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import OptIdQuery, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
-from app.api.v1.risks import scoped_facility
 from app.core.rbac import get_current_user
 from app.db.models import Batch, ExpiryRisk, Facility, Medicine, User
 from app.db.session import get_db
@@ -22,10 +22,12 @@ WINDOW_30D = 30
 
 
 def iso_monday(d: date) -> str:
+    """The ISO date of the Monday of d's week (expiry is bucketed by week)."""
     return (d - timedelta(days=d.weekday())).isoformat()
 
 
 def expiry_row(r: ExpiryRisk, fac: Facility | None, med: Medicine | None, lot_no: str | None) -> dict[str, Any]:
+    """One expiry-risk row as returned by GET /expiry."""
     return {
         "id": r.id, "batch_id": r.batch_id, "lot_no": lot_no, "facility": facility_ref(fac),
         "medicine": medicine_ref(med), "expiry_date": r.expiry_date.isoformat(), "days_to_expiry": r.days_to_expiry,
@@ -38,11 +40,12 @@ def expiry_row(r: ExpiryRisk, fac: Facility | None, med: Medicine | None, lot_no
 @router.get("")
 def list_expiry(
     horizon: int = Query(90, ge=1, le=365),
-    facility_id: int | None = None,
-    medicine_id: int | None = None,
+    facility_id: OptIdQuery = None,
+    medicine_id: OptIdQuery = None,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """FEFO expiry projection of the latest run per batch (pharmacists: 403 for another facility)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     empty = {"horizon_days": horizon, "total_units_at_risk": 0, "total_value_at_risk_inr": 0.0,

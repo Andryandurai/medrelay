@@ -53,6 +53,7 @@ def _audit_text(a: AuditLog, names: dict[int, str]) -> str:
 
 @router.get("/summary")
 def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Command-centre KPIs of the latest engine run and the recent activity feed (facility-scoped)."""
     state = get_sim_state(db)
     run_id = state.latest_run_id
     scope = facility_scope(user)

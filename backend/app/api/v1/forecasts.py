@@ -1,4 +1,4 @@
-"""GET /forecasts/{facility_id}/{medicine_id}: history + forecast + risk + batches (docs/API.md, Engines I)."""
+"""GET /forecasts/{facility_id}/{medicine_id}: history + forecast + risk + batches (docs/API.md)."""
 
 from __future__ import annotations
 
@@ -9,8 +9,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath, run_sim_date, scoped_facility
 from app.api.v1.refs import facility_ref, medicine_ref
-from app.api.v1.risks import risk_row, run_sim_date, scoped_facility
+from app.api.v1.risks import risk_row
 from app.core.rbac import get_current_user
 from app.db.models import (
     Batch,
@@ -32,6 +33,7 @@ router = APIRouter(prefix="/forecasts", tags=["forecasts"])
 
 
 def model_out(m: ForecastMetric | None) -> dict[str, Any] | None:
+    """The model summary of a series (class, backtest scores), or None before the first run."""
     if m is None:
         return None
     return {
@@ -43,12 +45,13 @@ def model_out(m: ForecastMetric | None) -> dict[str, Any] | None:
 
 @router.get("/{facility_id}/{medicine_id}")
 def get_forecast(
-    facility_id: int,
-    medicine_id: int,
+    facility_id: IdPath,
+    medicine_id: IdPath,
     history_days: int = Query(120, ge=7, le=730),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """History, forecast quantiles, stockout risk and batches of one series (pharmacists: own facility, else 403)."""
     scoped_facility(user, facility_id)
     fac = db.get(Facility, facility_id)
     med = db.get(Medicine, medicine_id)

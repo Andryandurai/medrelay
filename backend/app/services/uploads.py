@@ -1,4 +1,4 @@
-"""CSV uploads (plan 3 SHOULD): templates, dry-run validation report, apply. Standard library csv only.
+"""CSV uploads: templates, dry-run validation report, apply. Standard library csv only.
 
 Flow: GET template -> POST file (parsed + validated, NOTHING applied, report stored in upload_batches)
       -> POST apply (re-validated against the current DB; applied only with zero errors).
@@ -31,6 +31,7 @@ from typing import Any, TypeVar, cast
 from sqlalchemy import CursorResult, func, select, update
 from sqlalchemy.orm import Session
 
+from app.core.errors import DomainError
 from app.db.models import (
     Batch,
     ConsumptionDaily,
@@ -44,6 +45,7 @@ from app.db.models import (
     utcnow,
 )
 from app.engines.common import get_sim_date, get_sim_state
+from app.engines.forecast import FIT_DAYS
 from app.services.audit import write_audit
 
 COLUMNS: dict[str, list[str]] = {
@@ -57,7 +59,7 @@ MAX_BYTES = 2 * 1024 * 1024  # 2 MB
 MAX_ROWS = 5000
 MAX_QTY = 10_000_000
 STALE_COUNT_DAYS = 30  # older counts: warning (many movements since)
-FIT_WINDOW_DAYS = 180  # forecast fitting window (app.engines.forecast.FIT_DAYS)
+FIT_WINDOW_DAYS = FIT_DAYS  # forecast fitting window: older consumption rows are stored but not used
 VARIANCE_REL = 0.25  # LARGE_VARIANCE: |v| > max(25 % of book qty, 7 days of demand, 1 pack)
 VARIANCE_DAYS = 7.0
 OUTLIER_Z = 3.5  # robust (modified) z cut-off, Iglewicz & Hoaglin; chosen by the sweep in evaluate_validator
@@ -100,12 +102,13 @@ WARNING_CODES = {
 }
 
 
-class UploadError(Exception):
+class UploadError(DomainError):
     """Request-level problem (unknown kind, file too large ...): status code + message."""
 
     def __init__(self, status: int, message: str) -> None:
         super().__init__(message)
         self.status = status
+        self.status_code = status
         self.message = message
 
 
@@ -324,78 +327,108 @@ def _count_adjustments_after(session: Session, batch_ids: list[int], day: date) 
     return as_of, later
 
 
-def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], seen: dict[tuple, tuple[int, tuple]],
-                        line: int) -> dict[str, Any]:
-    errs: list[dict[str, Any]] = []
-    warns: list[dict[str, Any]] = []
-    fac, med = _fac_med(lk, raw, errs)
+def _check_lot(raw: dict[str, str], errs: list[dict[str, Any]]) -> str:
+    """The lot number: required, at most LOT_MAX_LEN characters, never a spreadsheet formula."""
     lot = raw.get("lot_no", "")
     if not lot:
         errs.append(_issue("MISSING_FIELD", "lot_no"))
     elif len(lot) > LOT_MAX_LEN or lot.startswith(FORMULA_PREFIXES):
         errs.append(_issue("BAD_LOT", "lot_no", f"lot_no: {ERROR_CODES['BAD_LOT']} (got '{lot[:40]}')"))
-    expiry = _date(raw, "expiry_date", errs, warns)
-    counted = _qty(raw, "counted_qty", errs)
-    cdate = _date(raw, "count_date", errs, warns)
-    effect: dict[str, Any] | None = None
-    if cdate is not None:
-        if cdate > lk.sim_date:
-            errs.append(_issue("FUTURE_DATE", "count_date",
-                               f"count_date {cdate} is after the current simulated date {lk.sim_date}"))
-        elif (lk.sim_date - cdate).days > STALE_COUNT_DAYS:
-            warns.append(_issue("STALE_COUNT", "count_date", days_old=(lk.sim_date - cdate).days))
-    if expiry is not None and cdate is not None:
-        if expiry <= cdate:
-            errs.append(_issue("EXPIRED_AT_COUNT", "expiry_date",
-                               f"expiry {expiry} is on or before the count date {cdate}: record a write-off instead"))
-        elif expiry <= lk.sim_date:
-            errs.append(_issue("EXPIRED_SINCE_COUNT", "expiry_date",
-                               f"expiry {expiry} has passed (today {lk.sim_date}): record a write-off instead"))
-    # duplicates (key = facility, medicine, lot) among rows that are otherwise valid
-    if not errs:
-        key = (raw.get("facility_code", "").upper(), raw.get("medicine_code", "").upper(), lot)
-        sig = (raw.get("counted_qty"), raw.get("count_date"), raw.get("expiry_date"))
-        if key in seen:
-            first_line, first_sig = seen[key]
-            if first_sig == sig:
-                warns.append(_issue("DUPLICATE_ROW", None, f"exact duplicate of row {first_line} (ignored)",
-                                    first_row=first_line))
-                return {"errors": errs, "warnings": warns, "effect": {"action": "IGNORED_DUPLICATE"}}
-            errs.append(_issue("DUPLICATE_KEY", "lot_no", f"lot {lot} already counted on row {first_line} "
-                               "with different values", first_row=first_line))
-        else:
-            seen[key] = (line, sig)
-    if errs or fac is None or med is None or counted is None or cdate is None or expiry is None:
-        return {"errors": errs, "warnings": warns, "effect": effect}
-    # lot lookup
+    return lot
+
+
+def _check_count_dates(lk: _Lookups, cdate: date | None, expiry: date | None, errs: list[dict[str, Any]],
+                       warns: list[dict[str, Any]]) -> None:
+    """A count may not be in the future (old counts warn), and the lot must not have expired since."""
+    if cdate is None:
+        return
+    if cdate > lk.sim_date:
+        errs.append(_issue("FUTURE_DATE", "count_date",
+                           f"count_date {cdate} is after the current simulated date {lk.sim_date}"))
+    elif (lk.sim_date - cdate).days > STALE_COUNT_DAYS:
+        warns.append(_issue("STALE_COUNT", "count_date", days_old=(lk.sim_date - cdate).days))
+    if expiry is None:
+        return
+    if expiry <= cdate:
+        errs.append(_issue("EXPIRED_AT_COUNT", "expiry_date",
+                           f"expiry {expiry} is on or before the count date {cdate}: record a write-off instead"))
+    elif expiry <= lk.sim_date:
+        errs.append(_issue("EXPIRED_SINCE_COUNT", "expiry_date",
+                           f"expiry {expiry} has passed (today {lk.sim_date}): record a write-off instead"))
+
+
+def _is_exact_duplicate(raw: dict[str, str], lot: str, seen: dict[tuple, tuple[int, tuple]], line: int,
+                        errs: list[dict[str, Any]], warns: list[dict[str, Any]]) -> bool:
+    """Duplicates by (facility, medicine, lot): an exact repeat is ignored (True), a conflicting one is an error."""
+    key = (raw.get("facility_code", "").upper(), raw.get("medicine_code", "").upper(), lot)
+    sig = (raw.get("counted_qty"), raw.get("count_date"), raw.get("expiry_date"))
+    if key not in seen:
+        seen[key] = (line, sig)
+        return False
+    first_line, first_sig = seen[key]
+    if first_sig == sig:
+        warns.append(_issue("DUPLICATE_ROW", None, f"exact duplicate of row {first_line} (ignored)",
+                            first_row=first_line))
+        return True
+    errs.append(_issue("DUPLICATE_KEY", "lot_no", f"lot {lot} already counted on row {first_line} "
+                       "with different values", first_row=first_line))
+    return False
+
+
+def _lot_rows(session: Session, lk: _Lookups, fac: Facility, med: Medicine, lot: str) -> list[Batch]:
+    """Batch rows of this lot (a facility x medicine's batches are loaded once per upload, by expiry)."""
     bkey = (fac.id, med.id)
     if bkey not in lk.batches:
         lk.batches[bkey] = list(session.scalars(select(Batch).where(
             Batch.facility_id == fac.id, Batch.medicine_id == med.id).order_by(Batch.expiry_date, Batch.id)))
-    cands = [b for b in lk.batches[bkey] if b.lot_no == lot]
-    mean_d = lk.mean_daily.get(bkey, 0.0)
+    return [b for b in lk.batches[bkey] if b.lot_no == lot]
+
+
+def _lot_group(cands: list[Batch], lot: str, expiry: date, warns: list[dict[str, Any]]) -> list[Batch]:
+    """The rows the count applies to: those with the counted expiry, else those with the earliest system expiry.
+
+    A lot can span several batch rows (a re-receipt of a fully issued lot opens a new row with the same lot and
+    expiry), so the lot is counted as a whole: book and current quantities are summed over the group.
+    """
+    match = [b for b in cands if b.expiry_date == expiry]
+    if match:
+        return match
+    exp_kept = cands[0].expiry_date
+    group = [b for b in cands if b.expiry_date == exp_kept]
+    warns.append(_issue("EXPIRY_MISMATCH", "expiry_date",
+                        f"system expiry {exp_kept} differs from {expiry} (system expiry kept)",
+                        system_expiry=exp_kept.isoformat()))
+    if len({b.expiry_date for b in cands}) > 1:
+        warns.append(_issue("AMBIGUOUS_LOT", "lot_no",
+                            f"lot {lot} has {len({b.expiry_date for b in cands})} expiry dates; "
+                            f"using the batches expiring {exp_kept}"))
+    return group
+
+
+def _check_variance(med: Medicine, counted: int, book: int, cdate: date, variance: int, mean_d: float,
+                    warns: list[dict[str, Any]]) -> None:
+    """Warn when the variance exceeds a share of the book, a few days of demand and one pack."""
+    threshold = max(VARIANCE_REL * book, VARIANCE_DAYS * mean_d, float(med.pack_size or 1))
+    if abs(variance) > threshold:
+        warns.append(_issue("LARGE_VARIANCE", "counted_qty",
+                            f"counted {counted} vs system {book} at {cdate} (variance {variance:+d}"
+                            + (f", {abs(variance) / mean_d:.1f} days of demand" if mean_d > 0 else "") + ")",
+                            variance=variance, threshold=round(threshold, 2),
+                            days_of_demand=round(abs(variance) / mean_d, 2) if mean_d > 0 else None))
+
+
+def _count_effect(session: Session, lk: _Lookups, fac: Facility, med: Medicine, lot: str, counted: int,
+                  cdate: date, expiry: date, errs: list[dict[str, Any]], warns: list[dict[str, Any]]) -> dict[str, Any]:
+    """What applying a valid count would do: a new batch, or the variance against the book at the count date."""
+    cands = _lot_rows(session, lk, fac, med, lot)
+    mean_d = lk.mean_daily.get((fac.id, med.id), 0.0)
     if not cands:
         warns.append(_issue("LOT_NOT_FOUND", "lot_no", f"lot {lot} not found at {fac.code} for {med.code}: "
                             "a new batch will be created"))
-        effect = {"action": "NEW_BATCH" if counted > 0 else "NO_CHANGE", "batch_id": None,
-                  "system_qty_at_count": 0, "current_qty": 0, "variance": counted, "new_qty": counted,
-                  "value_inr": round(counted * med.unit_cost_inr, 2)}
-        return {"errors": errs, "warnings": warns, "effect": effect, "facility_id": fac.id, "medicine_id": med.id}
-    # A lot can span several batch rows (a re-receipt of a fully issued lot opens a new row with the same
-    # lot and expiry), so the lot is counted as a whole: book and current quantities are summed over them.
-    match = [b for b in cands if b.expiry_date == expiry]
-    if match:
-        group = match
-    else:
-        exp_kept = cands[0].expiry_date
-        group = [b for b in cands if b.expiry_date == exp_kept]
-        warns.append(_issue("EXPIRY_MISMATCH", "expiry_date",
-                            f"system expiry {exp_kept} differs from {expiry} (system expiry kept)",
-                            system_expiry=exp_kept.isoformat()))
-        if len({b.expiry_date for b in cands}) > 1:
-            warns.append(_issue("AMBIGUOUS_LOT", "lot_no",
-                                f"lot {lot} has {len({b.expiry_date for b in cands})} expiry dates; "
-                                f"using the batches expiring {exp_kept}"))
+        return {"action": "NEW_BATCH" if counted > 0 else "NO_CHANGE", "batch_id": None,
+                "system_qty_at_count": 0, "current_qty": 0, "variance": counted, "new_qty": counted,
+                "value_inr": round(counted * med.unit_cost_inr, 2)}
+    group = _lot_group(cands, lot, expiry, warns)
     ids = [b.id for b in group]
     prior, superseded_by = _count_adjustments_after(session, ids, cdate)
     if superseded_by is not None:
@@ -410,17 +443,34 @@ def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], see
         errs.append(_issue("NEGATIVE_RESULT", "counted_qty",
                            f"{-variance} units short at the count but only {current} on hand now: recount",
                            book_qty_at_count=book, current_qty=current))
-    threshold = max(VARIANCE_REL * book, VARIANCE_DAYS * mean_d, float(med.pack_size or 1))
-    if abs(variance) > threshold:
-        warns.append(_issue("LARGE_VARIANCE", "counted_qty",
-                            f"counted {counted} vs system {book} at {cdate} (variance {variance:+d}"
-                            + (f", {abs(variance) / mean_d:.1f} days of demand" if mean_d > 0 else "") + ")",
-                            variance=variance, threshold=round(threshold, 2),
-                            days_of_demand=round(abs(variance) / mean_d, 2) if mean_d > 0 else None))
-    effect = {"action": "ADJUST" if variance != 0 else "NO_CHANGE", "batch_ids": ids, "allocation": alloc,
-              "system_qty_at_count": book, "earlier_counts_posted_since": prior, "current_qty": current,
-              "variance": variance, "new_qty": new_qty,
-              "value_inr": round(variance * med.unit_cost_inr, 2)}
+    _check_variance(med, counted, book, cdate, variance, mean_d, warns)
+    return {"action": "ADJUST" if variance != 0 else "NO_CHANGE", "batch_ids": ids, "allocation": alloc,
+            "system_qty_at_count": book, "earlier_counts_posted_since": prior, "current_qty": current,
+            "variance": variance, "new_qty": new_qty,
+            "value_inr": round(variance * med.unit_cost_inr, 2)}
+
+
+def _validate_stock_row(session: Session, lk: _Lookups, raw: dict[str, str], seen: dict[tuple, tuple[int, tuple]],
+                        line: int) -> dict[str, Any]:
+    """Validate one stock-count row: every rule adds an error or a warning with its code, field and message.
+
+    The rules run in a fixed order (fields, dates, duplicates, then the lot against the book), so the report
+    lists the same issues in the same order for the same file.
+    """
+    errs: list[dict[str, Any]] = []
+    warns: list[dict[str, Any]] = []
+    fac, med = _fac_med(lk, raw, errs)
+    lot = _check_lot(raw, errs)
+    expiry = _date(raw, "expiry_date", errs, warns)
+    counted = _qty(raw, "counted_qty", errs)
+    cdate = _date(raw, "count_date", errs, warns)
+    _check_count_dates(lk, cdate, expiry, errs, warns)
+    # duplicates (key = facility, medicine, lot) among rows that are otherwise valid
+    if not errs and _is_exact_duplicate(raw, lot, seen, line, errs, warns):
+        return {"errors": errs, "warnings": warns, "effect": {"action": "IGNORED_DUPLICATE"}}
+    if errs or fac is None or med is None or counted is None or cdate is None or expiry is None:
+        return {"errors": errs, "warnings": warns, "effect": None}
+    effect = _count_effect(session, lk, fac, med, lot, counted, cdate, expiry, errs, warns)
     return {"errors": errs, "warnings": warns, "effect": effect, "facility_id": fac.id, "medicine_id": med.id}
 
 
@@ -648,7 +698,20 @@ def _reconcile(session: Session, batch_ids: set[int]) -> dict[str, Any]:
     return {"batches_checked": len(batch_ids), "mismatches": len(bad), "mismatch_ids": sorted(bad)[:20]}
 
 
-def apply_upload(session: Session, upload_id: int, user: User, scope: int | None) -> dict[str, Any]:
+@dataclass
+class _ApplyTotals:
+    """Running totals of one apply, reported in its summary and audit entry."""
+
+    ledger_rows: int = 0
+    units_net: int = 0
+    new_batches: int = 0
+    cons_rows: int = 0
+    touched: set[int] = field(default_factory=set)
+    last_by_fac: dict[int, date] = field(default_factory=dict)
+
+
+def _claim_for_apply(session: Session, upload_id: int) -> UploadBatch:
+    """Load the upload and claim it (VALIDATED -> APPLYING); refuse unknown, invalid or already claimed uploads."""
     ub = session.get(UploadBatch, upload_id)
     if ub is None:
         raise UploadError(404, f"Unknown upload {upload_id}")
@@ -664,7 +727,11 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
         session.rollback()
         raise UploadError(409, f"Upload {upload_id} is already applied or being applied")
     session.refresh(ub)
-    rep = dict(ub.report or {})
+    return ub
+
+
+def _revalidate(session: Session, ub: UploadBatch, rep: dict[str, Any], scope: int | None) -> dict[str, Any]:
+    """Validate the stored rows again; if the data changed into errors, release the claim and refuse (409)."""
     rows = [(r["row"], r["raw"]) for r in rep.get("rows", [])]
     fresh = validate_rows(session, ub.kind, rows, scope)  # the DB may have changed since validation
     if fresh["summary"]["rows_error"]:
@@ -676,68 +743,71 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
         ub.rows_ok = fresh["summary"]["rows_ok"]
         session.commit()
         raise UploadError(409, f"Data changed since validation: {ub.rows_error} row(s) now have errors (report updated)")
-    state: SimState = get_sim_state(session)
-    today = state.current_sim_date
-    ledger_rows = units_net = new_batches = cons_rows = 0
-    touched: set[int] = set()
-    last_by_fac: dict[int, date] = {}
-    meds = {m.id: m for m in session.scalars(select(Medicine))}
-    for r in fresh["rows"]:
-        eff = r.get("effect") or {}
-        act = eff.get("action")
-        fid, mid, raw = r.get("facility_id"), r.get("medicine_id"), r["raw"]
-        if ub.kind == "stock_count":
-            if fid is None or act in (None, "IGNORED_DUPLICATE"):
-                continue
-            cdate = parse_date(raw["count_date"])[0]
-            if cdate is not None:
-                last_by_fac[fid] = max(last_by_fac.get(fid, cdate), cdate)
-            if act not in ("ADJUST", "NEW_BATCH"):
-                continue
-            variance = int(eff["variance"])
-            if act == "NEW_BATCH":
-                b = Batch(medicine_id=mid, facility_id=fid, lot_no=raw["lot_no"][:32],
-                          expiry_date=parse_date(raw["expiry_date"])[0], qty_on_hand=0,
-                          received_on=cdate or today, supplier_id=None)
-                session.add(b)
-                session.flush()
-                new_batches += 1
-                moves = [(b, variance)]
-                note = f"Stock count {cdate}: new lot, counted {variance} (upload #{ub.id} row {r['row']})"
-            else:
-                moves = [(_must(session.get(Batch, int(a["batch_id"])), f"batch {a['batch_id']}"), int(a["delta"]))
-                         for a in eff["allocation"]]
-                note = (f"Stock count {cdate}: counted {raw['counted_qty']}, system {eff['system_qty_at_count']} "
-                        f"(upload #{ub.id} row {r['row']})")
-            for b, delta in moves:
-                b.qty_on_hand = int(b.qty_on_hand) + delta
-                session.add(StockLedger(sim_date=today, facility_id=fid, medicine_id=mid, batch_id=b.id,
-                                        txn_type="ADJUSTMENT", qty=delta, ref_type="UPLOAD", ref_id=ub.id,
-                                        user_id=user.id, note=note[:200]))
-                ledger_rows += 1
-                touched.add(b.id)
-            units_net += variance
-        else:
-            if fid is None or act in (None, "IGNORED_DUPLICATE"):
-                continue
-            d = date.fromisoformat(eff["date"])
-            last_by_fac[fid] = max(last_by_fac.get(fid, d), d)
-            if act == "NO_CHANGE":
-                continue
-            row = session.get(ConsumptionDaily, (fid, mid, d))
-            issued, unmet = int(eff["qty_issued"]), int(eff["unmet_qty"])
-            if row is None:
-                session.add(ConsumptionDaily(facility_id=fid, medicine_id=mid, date=d, qty_issued=issued,
-                                             demand=issued + unmet, stockout_flag=unmet > 0, unmet_qty=unmet))
-            else:
-                row.qty_issued, row.unmet_qty = issued, unmet
-                row.demand, row.stockout_flag = issued + unmet, unmet > 0
-            cons_rows += 1
-    session.flush()
-    check = _reconcile(session, touched)
-    if check["mismatches"]:
-        session.rollback()
-        raise UploadError(500, f"Ledger invariant failed for {check['mismatches']} batch(es); nothing applied")
+    return fresh
+
+
+def _apply_count_row(session: Session, ub: UploadBatch, user: User, today: date, r: dict[str, Any],
+                     tot: _ApplyTotals) -> None:
+    """Post one stock-count row: a new batch or the allocated adjustment, each as ADJUSTMENT ledger rows."""
+    eff = r.get("effect") or {}
+    act = eff.get("action")
+    fid, mid, raw = r.get("facility_id"), r.get("medicine_id"), r["raw"]
+    if fid is None or act in (None, "IGNORED_DUPLICATE"):
+        return
+    cdate = parse_date(raw["count_date"])[0]
+    if cdate is not None:
+        tot.last_by_fac[fid] = max(tot.last_by_fac.get(fid, cdate), cdate)
+    if act not in ("ADJUST", "NEW_BATCH"):
+        return
+    variance = int(eff["variance"])
+    if act == "NEW_BATCH":
+        b = Batch(medicine_id=mid, facility_id=fid, lot_no=raw["lot_no"][:32],
+                  expiry_date=parse_date(raw["expiry_date"])[0], qty_on_hand=0,
+                  received_on=cdate or today, supplier_id=None)
+        session.add(b)
+        session.flush()
+        tot.new_batches += 1
+        moves = [(b, variance)]
+        note = f"Stock count {cdate}: new lot, counted {variance} (upload #{ub.id} row {r['row']})"
+    else:
+        moves = [(_must(session.get(Batch, int(a["batch_id"])), f"batch {a['batch_id']}"), int(a["delta"]))
+                 for a in eff["allocation"]]
+        note = (f"Stock count {cdate}: counted {raw['counted_qty']}, system {eff['system_qty_at_count']} "
+                f"(upload #{ub.id} row {r['row']})")
+    for b, delta in moves:
+        b.qty_on_hand = int(b.qty_on_hand) + delta
+        session.add(StockLedger(sim_date=today, facility_id=fid, medicine_id=mid, batch_id=b.id,
+                                txn_type="ADJUSTMENT", qty=delta, ref_type="UPLOAD", ref_id=ub.id,
+                                user_id=user.id, note=note[:200]))
+        tot.ledger_rows += 1
+        tot.touched.add(b.id)
+    tot.units_net += variance
+
+
+def _apply_consumption_row(session: Session, r: dict[str, Any], tot: _ApplyTotals) -> None:
+    """Insert or overwrite one day of consumption (issued, unmet, demand and the stockout flag)."""
+    eff = r.get("effect") or {}
+    act = eff.get("action")
+    fid, mid = r.get("facility_id"), r.get("medicine_id")
+    if fid is None or act in (None, "IGNORED_DUPLICATE"):
+        return
+    d = date.fromisoformat(eff["date"])
+    tot.last_by_fac[fid] = max(tot.last_by_fac.get(fid, d), d)
+    if act == "NO_CHANGE":
+        return
+    row = session.get(ConsumptionDaily, (fid, mid, d))
+    issued, unmet = int(eff["qty_issued"]), int(eff["unmet_qty"])
+    if row is None:
+        session.add(ConsumptionDaily(facility_id=fid, medicine_id=mid, date=d, qty_issued=issued,
+                                     demand=issued + unmet, stockout_flag=unmet > 0, unmet_qty=unmet))
+    else:
+        row.qty_issued, row.unmet_qty = issued, unmet
+        row.demand, row.stockout_flag = issued + unmet, unmet > 0
+    tot.cons_rows += 1
+
+
+def _refresh_freshness(session: Session, last_by_fac: dict[int, date], today: date) -> list[dict[str, Any]]:
+    """Move each facility's last data update to the day after its newest uploaded date (never past today)."""
     freshness: list[dict[str, Any]] = []
     for fid, last in sorted(last_by_fac.items()):
         f = _must(session.get(Facility, fid), f"facility {fid}")
@@ -747,23 +817,58 @@ def apply_upload(session: Session, upload_id: int, user: User, scope: int | None
             f.last_data_update = new
             freshness.append({"facility_id": fid, "code": f.code, "from": old.isoformat() if old else None,
                               "to": new.isoformat()})
-    applied = {
+    return freshness
+
+
+def _applied_summary(ub: UploadBatch, user: User, today: date, fresh: dict[str, Any], tot: _ApplyTotals,
+                     check: dict[str, Any], freshness: list[dict[str, Any]],
+                     meds: dict[int, Medicine]) -> dict[str, Any]:
+    """The `applied` section of the report (also the API response)."""
+    return {
         "at": utcnow().isoformat(), "by": user.id, "sim_date": today.isoformat(),
-        "ledger_rows": ledger_rows, "net_units": units_net, "new_batches": new_batches,
-        "consumption_rows": cons_rows, "value_inr": round(sum(
+        "ledger_rows": tot.ledger_rows, "net_units": tot.units_net, "new_batches": tot.new_batches,
+        "consumption_rows": tot.cons_rows, "value_inr": round(sum(
             (r.get("effect") or {}).get("value_inr", 0.0) for r in fresh["rows"]
             if (r.get("effect") or {}).get("action") in ("ADJUST", "NEW_BATCH")), 2) if ub.kind == "stock_count" else None,
         "facilities_refreshed": freshness, "ledger_check": check,
         "medicines": sorted({meds[r["medicine_id"]].code for r in fresh["rows"] if r.get("medicine_id") in meds}),
     }
+
+
+def apply_upload(session: Session, upload_id: int, user: User, scope: int | None) -> dict[str, Any]:
+    """Apply a validated upload: write its ledger rows, update the batches and audit it.
+
+    Phases: claim the upload, validate it again, write the rows, check the ledger invariant, refresh data
+    freshness, then record the result and the audit entry in one commit.
+    Raises UploadError (with its HTTP status) when the upload is unknown, out of scope, invalid or already applied.
+    """
+    ub = _claim_for_apply(session, upload_id)
+    rep = dict(ub.report or {})
+    fresh = _revalidate(session, ub, rep, scope)
+    state: SimState = get_sim_state(session)
+    today = state.current_sim_date
+    tot = _ApplyTotals()
+    meds = {m.id: m for m in session.scalars(select(Medicine))}
+    for r in fresh["rows"]:
+        if ub.kind == "stock_count":
+            _apply_count_row(session, ub, user, today, r, tot)
+        else:
+            _apply_consumption_row(session, r, tot)
+    session.flush()
+    check = _reconcile(session, tot.touched)
+    if check["mismatches"]:
+        session.rollback()
+        raise UploadError(500, f"Ledger invariant failed for {check['mismatches']} batch(es); nothing applied")
+    freshness = _refresh_freshness(session, tot.last_by_fac, today)
+    applied = _applied_summary(ub, user, today, fresh, tot, check, freshness, meds)
     rep.update(fresh)
     rep["applied"] = applied
     ub.report = rep
     ub.status = "APPLIED"
     write_audit(session, user_id=user.id, action="upload.apply", entity="upload_batch", entity_id=ub.id,
                 before={"status": "VALIDATED"},
-                after={"status": "APPLIED", "kind": ub.kind, "ledger_rows": ledger_rows, "net_units": units_net,
-                       "new_batches": new_batches, "consumption_rows": cons_rows,
+                after={"status": "APPLIED", "kind": ub.kind, "ledger_rows": tot.ledger_rows,
+                       "net_units": tot.units_net, "new_batches": tot.new_batches, "consumption_rows": tot.cons_rows,
                        "facilities_refreshed": [x["code"] for x in freshness]})
     session.commit()
     return applied

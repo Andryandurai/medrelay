@@ -1,20 +1,30 @@
-"""Transfer proposals (docs/API.md, Engines II slice). Business rules live in app.services.transfers.
+"""Transfer proposals (docs/API.md). Business rules live in app.services.transfers.
 
-Depth wave (docs/depth/optim.md): GET /proposals/solver-stats (per-medicine CP-SAT transparency of the
+Optimiser transparency (docs/engines/optim.md): GET /proposals/solver-stats (per-medicine CP-SAT transparency of the
 latest run) and GET /proposals/{id}/alternatives (other donors considered and the binding reason each was
 not chosen; also embedded in GET /proposals/{id} as `alternatives`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import (
+    MAX_ID,
+    MAX_QTY,
+    MAX_REASON,
+    IdPath,
+    OptIdQuery,
+    get_visible,
+    http_error,
+    parse_status,
+    run_service,
+)
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission, require_roles
 from app.db.models import EngineRun, ProposalAlternative, TransferProposal, User
@@ -30,36 +40,24 @@ LEVEL_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
 
 class QtyIn(BaseModel):
-    qty: int = Field(ge=1)
+    """New quantity for a proposal (units)."""
+
+    qty: int = Field(ge=1, le=MAX_QTY)
 
 
 class RejectIn(BaseModel):
-    reason: str = Field(min_length=1)
+    """Reason for rejecting a proposal (stored in the audit log)."""
+
+    reason: str = Field(min_length=1, max_length=MAX_REASON)
 
 
 class CreateIn(BaseModel):
-    medicine_id: int
-    from_facility_id: int
-    to_facility_id: int
-    qty: int = Field(ge=1)
+    """A manual transfer request: medicine, donor, receiver and quantity."""
 
-
-def run_service(db: Session, fn: Callable[[], Any]) -> Any:
-    """Run a state-changing service call; map ServiceError to HTTP and commit on success."""
-    try:
-        out = fn()
-    except svc.ServiceError as exc:
-        db.rollback()
-        raise HTTPException(exc.status_code, str(exc)) from exc
-    db.commit()
-    return out
-
-
-def get_visible(db: Session, proposal_id: int, user: User) -> TransferProposal:
-    p = db.get(TransferProposal, proposal_id)
-    if p is None or not svc.visible_to(user, p):
-        raise HTTPException(404, f"Proposal {proposal_id} not found")
-    return p
+    medicine_id: int = Field(ge=1, le=MAX_ID)
+    from_facility_id: int = Field(ge=1, le=MAX_ID)
+    to_facility_id: int = Field(ge=1, le=MAX_ID)
+    qty: int = Field(ge=1, le=MAX_QTY)
 
 
 # Facility-scoped users (pharmacists) see other facilities only in aggregate: the reason category and
@@ -78,6 +76,7 @@ GENERIC_REASON = {
 
 
 def alternatives_out(db: Session, p: TransferProposal, user: User) -> list[dict[str, Any]]:
+    """Donors considered for a proposal; scoped users see only the reason category for others."""
     rows = list(db.scalars(select(ProposalAlternative).where(ProposalAlternative.proposal_id == p.id)
                            .order_by(ProposalAlternative.distance_km, ProposalAlternative.id)))
     if not rows:
@@ -97,16 +96,11 @@ def alternatives_out(db: Session, p: TransferProposal, user: User) -> list[dict[
     return out
 
 
-def parse_status(status: str | None) -> list[str] | None:
-    if not status:
-        return None
-    return [s.strip().upper() for s in status.split(",") if s.strip()]
-
-
 @router.get("")
-def list_proposals(status: str | None = None, medicine_id: int | None = None, facility_id: int | None = None,
+def list_proposals(status: str | None = None, medicine_id: OptIdQuery = None, facility_id: OptIdQuery = None,
                    limit: int = Query(500, ge=1, le=2000), user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> list[dict]:
+    """Transfer proposals, most urgent first, with status, medicine and facility filters (facility-scoped)."""
     q = select(TransferProposal)
     statuses = parse_status(status)
     if statuses:
@@ -131,13 +125,14 @@ def list_proposals(status: str | None = None, medicine_id: int | None = None, fa
 @router.post("")
 def create_proposal(body: CreateIn, user: User = Depends(require_permission("proposal:create")),
                     db: Session = Depends(get_db)) -> dict:
+    """Request a transfer by hand; the live constraint checks apply (perm proposal:create)."""
     p = run_service(db, lambda: svc.create_request(db, user, body.medicine_id, body.from_facility_id,
                                                    body.to_facility_id, body.qty))
     return svc.one_out(db, p, user)
 
 
 @router.get("/solver-stats")
-def solver_stats(user: User = Depends(require_roles("ADMIN", "OFFICER", "AUDITOR", "WAREHOUSE")),
+def solver_stats(_user: User = Depends(require_roles("ADMIN", "OFFICER", "AUDITOR", "WAREHOUSE")),
                  db: Session = Depends(get_db)) -> dict:
     """Latest run's optimiser transparency: per medicine model size, time, status, objective terms and the
     greedy objective on the same instance; totals with the CP-SAT vs greedy improvement (%)."""
@@ -168,7 +163,8 @@ def solver_stats(user: User = Depends(require_roles("ADMIN", "OFFICER", "AUDITOR
 
 
 @router.get("/{proposal_id}")
-def get_proposal(proposal_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+def get_proposal(proposal_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """One proposal with its checks and alternatives (404 if unknown or out of scope)."""
     p = get_visible(db, proposal_id, user)
     out = svc.one_out(db, p, user)
     out["alternatives"] = alternatives_out(db, p, user)
@@ -176,42 +172,46 @@ def get_proposal(proposal_id: int, user: User = Depends(get_current_user), db: S
 
 
 @router.get("/{proposal_id}/alternatives")
-def get_alternatives(proposal_id: int, user: User = Depends(get_current_user),
+def get_alternatives(proposal_id: IdPath, user: User = Depends(get_current_user),
                      db: Session = Depends(get_db)) -> list[dict]:
     """Other donors considered for this proposal (nearest to the receiver first) and the binding reason."""
     return alternatives_out(db, get_visible(db, proposal_id, user), user)
 
 
 @router.get("/{proposal_id}/check")
-def check_proposal(proposal_id: int, qty: int | None = Query(None, ge=1), user: User = Depends(get_current_user),
+def check_proposal(proposal_id: IdPath, qty: int | None = Query(None, ge=1, le=MAX_QTY), user: User = Depends(get_current_user),
                    db: Session = Depends(get_db)) -> dict:
+    """Re-run the live constraint checks, optionally for another quantity (404 if unknown or out of scope)."""
     p = get_visible(db, proposal_id, user)
     try:
         checks = svc.check(db, p, qty)
     except svc.ServiceError as exc:
-        raise HTTPException(exc.status_code, str(exc)) from exc
+        raise http_error(exc) from exc
     return {"checks": checks, "all_passed": svc.all_passed(checks)}
 
 
 @router.patch("/{proposal_id}")
-def edit_proposal(proposal_id: int, body: QtyIn, user: User = Depends(require_permission("proposal:edit")),
+def edit_proposal(proposal_id: IdPath, body: QtyIn, user: User = Depends(require_permission("proposal:edit")),
                   db: Session = Depends(get_db)) -> dict:
+    """Change the quantity of a proposal (perm proposal:edit; audited; 409 unless PROPOSED, 422 for a bad quantity)."""
     get_visible(db, proposal_id, user)
     p = run_service(db, lambda: svc.edit_qty(db, proposal_id, user, body.qty))
     return svc.one_out(db, p, user)
 
 
 @router.post("/{proposal_id}/approve")
-def approve_proposal(proposal_id: int, user: User = Depends(require_permission("proposal:approve")),
+def approve_proposal(proposal_id: IdPath, user: User = Depends(require_permission("proposal:approve")),
                      db: Session = Depends(get_db)) -> dict:
+    """Approve a proposal after a live re-check (perm proposal:approve; audited; 409 on a failed check or status)."""
     get_visible(db, proposal_id, user)
     p = run_service(db, lambda: svc.approve(db, proposal_id, user))
     return svc.one_out(db, p, user)
 
 
 @router.post("/{proposal_id}/reject")
-def reject_proposal(proposal_id: int, body: RejectIn, user: User = Depends(require_permission("proposal:reject")),
+def reject_proposal(proposal_id: IdPath, body: RejectIn, user: User = Depends(require_permission("proposal:reject")),
                     db: Session = Depends(get_db)) -> dict:
+    """Reject a proposal with a reason (perm proposal:reject; audited; 409 unless PROPOSED)."""
     get_visible(db, proposal_id, user)
     p = run_service(db, lambda: svc.reject(db, proposal_id, user, body.reason))
     return svc.one_out(db, p, user)

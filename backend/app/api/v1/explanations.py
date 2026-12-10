@@ -1,4 +1,4 @@
-"""Explanations (plan 6.7): GET /explanations/{subject_type}/{subject_id}?lang=en|ta|hi."""
+"""Explanations: GET /explanations/{subject_type}/{subject_id}?lang=en|ta|hi."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ router = APIRouter(prefix="/explanations", tags=["insights"])
 @router.get("/{subject_type}/{subject_id}")
 def explanation(subject_type: str, subject_id: str, lang: str = Query("en", pattern="^(en|ta|hi)$"),
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Plain-language explanation of a risk, proposal, expiry or suggestion (404 if unknown or out of scope)."""
     try:
         out = get_explanation(db, subject_type, subject_id, lang=lang, scope_facility_id=facility_scope(user))
     except SubjectNotFound as exc:

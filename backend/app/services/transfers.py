@@ -1,4 +1,4 @@
-"""Transfer workflow (plan 4.2): state machine, live constraint re-checks, ledger and audit.
+"""Transfer workflow: state machine, live constraint re-checks, ledger and audit.
 
 One `transfer_proposals` row is both the proposal and the transfer it becomes (DECISIONS D4):
 
@@ -14,16 +14,17 @@ Errors derive from ServiceError; routers map `status_code` to the HTTP response.
 
 from __future__ import annotations
 
-import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
+from app.core.errors import BadRequestError, ConflictError, DomainError, ForbiddenError, NotFoundError
+from app.core.formatting import iso
 from app.core.rbac import facility_scope, has_permission
 from app.db.models import (
     Batch,
@@ -73,27 +74,39 @@ LIFECYCLE_AFTER_PROPOSAL = ("APPROVED", "DISPATCHED", "IN_TRANSIT", "RECEIVED", 
 # ---------------------------------------------------------------- errors
 
 
-class ServiceError(Exception):
+class ServiceError(DomainError):
+    """Base error of the transfer workflow; status_code is the HTTP status the routers return."""
+
     status_code = 409
 
 
-class NotFound(ServiceError):
+class NotFound(ServiceError, NotFoundError):
+    """Unknown proposal, facility or medicine (404)."""
+
     status_code = 404
 
 
-class Forbidden(ServiceError):
+class Forbidden(ServiceError, ForbiddenError):
+    """The caller may not act on this transfer (403)."""
+
     status_code = 403
 
 
-class BadRequest(ServiceError):
+class BadRequest(ServiceError, BadRequestError):
+    """Invalid input, such as a quantity out of range (422)."""
+
     status_code = 422
 
 
-class InvalidTransition(ServiceError):
+class InvalidTransition(ServiceError, ConflictError):
+    """The action is not allowed in the proposal's current status (409)."""
+
     status_code = 409
 
 
-class ConstraintFailed(ServiceError):
+class ConstraintFailed(ServiceError, ConflictError):
+    """A live constraint check failed (409); `checks` lists every check with its result."""
+
     status_code = 409
 
     def __init__(self, message: str, checks: list[dict[str, Any]]):
@@ -101,17 +114,26 @@ class ConstraintFailed(ServiceError):
         self.checks = checks
 
 
-# Backwards-friendly alias used by routers.
-TransferError = ServiceError
-
-
 # ---------------------------------------------------------------- helpers
 
 
 def _get(session: Session, proposal_id: int) -> TransferProposal:
+    """Load a proposal and claim its row for this transaction before any status check.
+
+    SQLite starts the write transaction only at the first write, so two concurrent requests could both read
+    APPROVED and both dispatch. The no-op UPDATE takes the write lock now: the second request waits, then
+    matches no row (the status has changed) and gets 409.
+    """
     p = session.get(TransferProposal, int(proposal_id))
     if p is None:
         raise NotFound(f"Proposal {proposal_id} not found")
+    claimed = cast(CursorResult[Any], session.execute(
+        update(TransferProposal)
+        .where(TransferProposal.id == p.id, TransferProposal.status == p.status)
+        .values(status=p.status)
+        .execution_options(synchronize_session=False))).rowcount
+    if claimed != 1:
+        raise InvalidTransition(f"Transfer {p.id} was changed by another request; reload and try again")
     return p
 
 
@@ -155,6 +177,8 @@ def _failed_text(checks: Iterable[dict[str, Any]]) -> str:
 
 @dataclass
 class CheckInputs:
+    """Everything the live constraint check reads for one donor -> receiver transfer."""
+
     params: EngineParams
     sim_date: date
     receiver: ReceiverInfo
@@ -570,6 +594,8 @@ def visible_to(user: User, p: TransferProposal) -> bool:
 
 @dataclass
 class OutContext:
+    """Lookups shared by the proposal serializer (facilities, medicines, users, risk levels, batches)."""
+
     facs: dict[int, Facility]
     meds: dict[int, Medicine]
     users: dict[int, str]
@@ -598,10 +624,6 @@ def out_context(session: Session, proposals: list[TransferProposal]) -> OutConte
     return OutContext(facs, meds, users, levels, batches, load_params(session), get_sim_date(session))
 
 
-def _iso(d: date | None) -> str | None:
-    return d.isoformat() if d is not None else None
-
-
 def proposal_out(p: TransferProposal, user: User | None, ctx: OutContext) -> dict[str, Any]:
     med = ctx.meds.get(p.medicine_id)
     b = ctx.batches.get(p.batch_id) if p.batch_id is not None else None
@@ -621,9 +643,9 @@ def proposal_out(p: TransferProposal, user: User | None, ctx: OutContext) -> dic
         "requires_admin": requires_admin(p, ctx.params),
         "created_by_name": ctx.users.get(p.created_by) if p.created_by is not None else None,
         "approved_by_name": ctx.users.get(p.approved_by) if p.approved_by is not None else None,
-        "reason": p.reason, "created_sim_date": _iso(p.created_sim_date),
-        "approved_sim_date": _iso(p.approved_sim_date), "dispatched_sim_date": _iso(p.dispatched_sim_date),
-        "eta_sim_date": _iso(p.eta_sim_date), "received_sim_date": _iso(p.received_sim_date),
+        "reason": p.reason, "created_sim_date": iso(p.created_sim_date),
+        "approved_sim_date": iso(p.approved_sim_date), "dispatched_sim_date": iso(p.dispatched_sim_date),
+        "eta_sim_date": iso(p.eta_sim_date), "received_sim_date": iso(p.received_sim_date),
         "received_qty": p.received_qty, "mismatch": bool(p.mismatch),
         "allowed_actions": allowed_actions(user, p, ctx.params),
     }
@@ -636,7 +658,3 @@ def proposals_out(session: Session, proposals: list[TransferProposal], user: Use
 
 def one_out(session: Session, p: TransferProposal, user: User | None) -> dict[str, Any]:
     return proposals_out(session, [p], user)[0]
-
-
-def ceil_div(a: float, b: float) -> int:
-    return int(math.ceil(a / b)) if b else 0

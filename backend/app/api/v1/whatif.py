@@ -1,4 +1,4 @@
-"""What-if stockout risk for one facility x medicine (depth package "impact", docs/depth/impact.md).
+"""What-if stockout risk for one facility x medicine (docs/engines/impact.md).
 
 GET /api/v1/whatif/risk?facility_id=&medicine_id=&demand_mult=1.0&lead_time_days=&on_hand_delta=0&incoming_delta=0
 
@@ -37,8 +37,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdQuery, run_sim_date, scoped_facility
 from app.api.v1.refs import facility_ref, medicine_ref
-from app.api.v1.risks import run_sim_date, scoped_facility
 from app.core.rbac import get_current_user
 from app.db.models import Facility, Forecast, Medicine, StockoutRisk, User
 from app.db.session import get_db
@@ -62,6 +62,8 @@ METHOD = ("Risk-engine Monte Carlo re-run for one series: baseline and scenario 
 
 @dataclass
 class SeriesInputs:
+    """Inputs of one facility x medicine series: forecast quantiles, FEFO batches, incoming stock, lead time."""
+
     dates: list[date]
     p10: np.ndarray
     p50: np.ndarray
@@ -237,6 +239,7 @@ def compute_whatif(inp: SeriesInputs, sim_date: date, rng: np.random.Generator, 
 
 
 def load_series(db: Session, run_id: str, sim_date: date, fac: Facility, medicine_id: int) -> SeriesInputs | None:
+    """The what-if inputs of one series from a run, or None when the run has no forecast for it."""
     rows = db.execute(select(Forecast.date, Forecast.p10, Forecast.p50, Forecast.p90)
                       .where(Forecast.run_id == run_id, Forecast.facility_id == fac.id,
                              Forecast.medicine_id == medicine_id)
@@ -258,8 +261,8 @@ def load_series(db: Session, run_id: str, sim_date: date, fac: Facility, medicin
 
 @router.get("/risk")
 def whatif_risk(
-    facility_id: int,
-    medicine_id: int,
+    facility_id: IdQuery,
+    medicine_id: IdQuery,
     demand_mult: float = Query(1.0, ge=0.0, le=5.0, description="Multiplier on every simulated demand path"),
     lead_time_days: float | None = Query(None, gt=0.0, le=180.0, description="Replenishment lead time override"),
     on_hand_delta: int = Query(0, ge=-MAX_DELTA, le=MAX_DELTA, description="+ adds a lot, - removes units FEFO"),
@@ -268,6 +271,7 @@ def whatif_risk(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    """Stockout risk of one series under changed demand or stock (pharmacists: 403 for another facility; 404/409)."""
     scoped_facility(user, facility_id)  # 403 for a pharmacist asking about another facility
     fac, med = db.get(Facility, facility_id), db.get(Medicine, medicine_id)
     if fac is None or med is None:

@@ -1,4 +1,4 @@
-"""Availability finder (simulation slice): where can a medicine be obtained nearby? Any logged-in user."""
+"""Availability finder: where can a medicine be obtained nearby? Any logged-in user."""
 
 from __future__ import annotations
 
@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdQuery, OptIdQuery
 from app.api.v1.refs import facility_ref
 from app.core.rbac import get_current_user
 from app.db.models import Batch, Facility, Medicine, Route, Surplus, User
@@ -19,8 +20,9 @@ router = APIRouter(prefix="/availability", tags=["availability"])
 
 
 @router.get("")
-def availability(medicine_id: int, near_facility_id: int | None = None, user: User = Depends(get_current_user),
+def availability(medicine_id: IdQuery, near_facility_id: OptIdQuery = None, user: User = Depends(get_current_user),
                  db: Session = Depends(get_db)) -> list[dict]:
+    """Facilities holding a medicine, nearest first, with shareable units (404 for an unknown medicine or facility)."""
     if db.get(Medicine, medicine_id) is None:
         raise HTTPException(404, "Medicine not found")
     state = get_sim_state(db)

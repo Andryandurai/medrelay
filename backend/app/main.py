@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.core.config import BACKEND_DIR, REPO_DIR, get_settings
 from app.core.middleware import IMMUTABLE, NO_CACHE, install_http_hardening
-from app.core.ratelimit import login_limiter
+from app.core.ratelimit import copilot_limiter, login_limiter
 from app.db.session import ensure_database
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -32,13 +32,13 @@ SHORT_CACHE = "public, max-age=3600"  # un-hashed files next to index.html (favi
 
 # Router modules under app.api.v1; each defines `router = APIRouter(prefix="/<name>", ...)`.
 ROUTER_MODULES = [
-    "auth", "engine", "settings",  # foundation
-    "facilities", "medicines", "inventory", "availability", "sim",  # simulation slice
-    "forecasts", "risks", "expiry", "models",  # engines I slice
-    "proposals", "transfers", "procurement",  # engines II slice
-    "explanations", "briefing", "alerts", "dashboard", "audit",  # insights slice
-    "impact", "uploads", "copilot",  # later / optional
-    "routing", "whatif", "trace", "methodology", "signals", "quality",  # depth wave
+    "auth", "engine", "settings",  # auth, engine runs and settings
+    "facilities", "medicines", "inventory", "availability", "sim",  # network, stock and simulation clock
+    "forecasts", "risks", "expiry", "models",  # forecasting and risk
+    "proposals", "transfers", "procurement",  # transfers and procurement
+    "explanations", "briefing", "alerts", "dashboard", "audit",  # insights and audit
+    "impact", "uploads", "copilot",  # impact, uploads and copilot
+    "routing", "whatif", "trace", "methodology", "signals", "quality",  # analysis and trust
 ]
 
 LOADED: list[str] = []
@@ -57,11 +57,11 @@ def _load_routers() -> list[APIRouter]:
             mod = importlib.import_module(mod_path)
         except ModuleNotFoundError as exc:
             if exc.name == mod_path:
-                continue  # slice not built yet
+                continue  # optional router module absent: skip
             FAILED[name] = type(exc).__name__
             log.exception("router %s failed to import", name)
             continue
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             FAILED[name] = type(exc).__name__
             log.exception("router %s failed to import", name)
             continue
@@ -75,6 +75,7 @@ def _load_routers() -> list[APIRouter]:
 async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
     ensure_database()
     login_limiter().clear()  # in-memory state starts empty with every server start (also per TestClient)
+    copilot_limiter().clear()
     yield
 
 
@@ -137,7 +138,10 @@ def create_app(static_dir: Path | None = None) -> FastAPI:
                           docs_url=f"{API_PREFIX}/docs", openapi_url=f"{API_PREFIX}/openapi.json")
     index_html = (static / "index.html").read_text(encoding="utf-8") if static is not None else None
     application.state.csp = install_http_hardening(application, get_settings(), index_html)
-    application.add_api_route(f"{API_PREFIX}/health", health, methods=["GET", "HEAD"], tags=["meta"])
+    application.add_api_route(f"{API_PREFIX}/health", health, methods=["GET"], tags=["meta"])
+    # HEAD (uptime probes) is a separate, unlisted route: one route with both methods gives the two operations
+    # the same OpenAPI operationId.
+    application.add_api_route(f"{API_PREFIX}/health", health, methods=["HEAD"], include_in_schema=False)
     for router in _load_routers():
         application.include_router(router, prefix=API_PREFIX)
     _mount_spa(application, static)

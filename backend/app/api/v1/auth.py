@@ -1,3 +1,9 @@
+"""Sign-in and identity: POST /auth/login, GET /auth/me, GET /auth/demo-accounts.
+
+Login is rate-limited per client IP and per email and returns a JWT. Demo accounts sign in only when
+DEMO_MODE=true, and the demo-account list is 404 otherwise.
+"""
+
 from __future__ import annotations
 
 import hmac
@@ -22,11 +28,14 @@ TOO_MANY = "Too many failed sign-in attempts. Try again later."
 
 
 class LoginIn(BaseModel):
+    """Sign-in request body."""
+
     email: str = Field(max_length=254)
     password: str = Field(max_length=1024)
 
 
 def user_out(db: Session, u: User) -> dict:
+    """The signed-in user as returned by /auth/login and /auth/me (never the password hash)."""
     fac = db.get(Facility, u.facility_id) if u.facility_id else None
     return {
         "id": u.id, "email": u.email, "name": u.name, "title": u.title, "role": u.role,
@@ -67,16 +76,18 @@ def login(body: LoginIn, request: Request, db: Session = Depends(get_db)) -> dic
         raise HTTPException(403, "Demo accounts are disabled")
     limiter.reset(keys[1])  # a successful sign-in clears that account's failures (not the IP's)
     token = create_token(u.id, u.role)
-    return {"access_token": token, "token_type": "bearer", "user": user_out(db, u)}  # OAuth2 token type, not a password  # nosec B105
+    return {"access_token": token, "token_type": "bearer", "user": user_out(db, u)}  # OAuth2 token type, not a password
 
 
 @router.get("/me")
 def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    """The signed-in user with role, permissions and facility."""
     return user_out(db, user)
 
 
 @router.get("/demo-accounts")
 def demo_accounts(db: Session = Depends(get_db)) -> list[dict]:
+    """The demo accounts for the sign-in cards (404 unless DEMO_MODE=true)."""
     if not get_settings().demo_mode:
         raise HTTPException(404, "Not found")
     out = []

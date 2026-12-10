@@ -1,14 +1,15 @@
-"""Procurement planning endpoints (docs/API.md, Engines II slice)."""
+"""Procurement planning endpoints (docs/API.md)."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import MAX_ID, IdPath, OptIdQuery, http_error, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user, require_permission
 from app.db.models import PurchaseOrder, User
@@ -20,12 +21,15 @@ router = APIRouter(prefix="/procurement", tags=["procurement"])
 
 
 class PoIn(BaseModel):
-    suggestion_ids: list[int]
-    budget_inr: float | None = None
+    """Purchase-order request: the suggestions to order and an optional budget cap (INR)."""
+
+    suggestion_ids: list[Annotated[int, Field(ge=1, le=MAX_ID)]] = Field(max_length=1000)
+    budget_inr: float | None = Field(default=None, ge=0, allow_inf_nan=False)  # NaN would disable the cap
 
 
 def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict | None = None,
            users: dict[int, str] | None = None) -> dict[str, Any]:
+    """A purchase order as returned by the API, with facility, medicine and creator names."""
     if facs is None or meds is None:
         facs, meds = load_refs(db)
     name = None
@@ -48,11 +52,10 @@ def po_out(db: Session, po: PurchaseOrder, facs: dict | None = None, meds: dict 
 
 
 @router.get("/suggestions")
-def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: int | None = None,
+def suggestions(budget_inr: float | None = Query(None, ge=0, allow_inf_nan=False), facility_id: OptIdQuery = None,
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
-    scope = facility_scope(user)
-    if scope is not None:
-        facility_id = scope
+    """Reorder suggestions of the latest run within an optional budget (pharmacists: 403 for another facility)."""
+    facility_id = scoped_facility(user, facility_id)
     res = proc.suggestions_with_budget(db, budget_inr, facility_id=facility_id)
     facs, meds = load_refs(db)
     items = []
@@ -73,11 +76,12 @@ def suggestions(budget_inr: float | None = Query(None, ge=0), facility_id: int |
 @router.post("/po")
 def create_po(body: PoIn, user: User = Depends(require_permission("procurement:manage")),
               db: Session = Depends(get_db)) -> dict:
+    """Create a purchase order from suggestions within an optional budget (perm procurement:manage; 404/409/422)."""
     try:
         po = proc.create_po(db, user, body.suggestion_ids, body.budget_inr)
     except proc.ProcurementError as exc:
         db.rollback()
-        raise HTTPException(exc.status_code, str(exc)) from exc
+        raise http_error(exc) from exc
     db.commit()
     return po_out(db, po)
 
@@ -90,6 +94,7 @@ def po_visible(user: User, po: PurchaseOrder) -> bool:
 
 @router.get("/pos")
 def list_pos(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict]:
+    """Purchase orders, newest first (pharmacists: orders with a line for their facility)."""
     facs, meds = load_refs(db)
     users = {u.id: u.name for u in db.scalars(select(User))}
     rows = db.scalars(select(PurchaseOrder).order_by(PurchaseOrder.id.desc()).limit(200))
@@ -97,13 +102,14 @@ def list_pos(user: User = Depends(get_current_user), db: Session = Depends(get_d
 
 
 @router.get("/po/{po_id}.pdf")
-def po_pdf(po_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+def po_pdf(po_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """A purchase order as a PDF (404 if unknown or outside the caller's scope)."""
     po = db.get(PurchaseOrder, po_id)
     if po is None or not po_visible(user, po):
         raise HTTPException(404, f"Purchase order {po_id} not found")
     try:
         data = pdf.purchase_order_pdf(db, po_id)
     except pdf.PdfNotFound as exc:
-        raise HTTPException(404, str(exc)) from exc
+        raise http_error(exc) from exc
     return Response(content=data, media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="medrelay-po-{po_id}.pdf"'})

@@ -1,5 +1,5 @@
 """GET /quality/issues, GET /quality/summary: data-quality issues of the latest run (validate step)
-and a per-facility data trust score. See docs/depth/signals.md for the detectors and the formula."""
+and a per-facility data trust score. See docs/engines/signals.md for the detectors and the formula."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import OptIdQuery, scoped_facility
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
-from app.api.v1.risks import scoped_facility
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import DataQualityIssue, Facility, User
 from app.db.session import get_db
@@ -33,12 +33,13 @@ def _issues(db: Session, run_id: str, fid: int | None) -> list[DataQualityIssue]
 @router.get("/issues")
 def list_issues(
     severity: str | None = Query(None, description="HIGH|MEDIUM|LOW, or a comma list"),
-    facility_id: int | None = None,
+    facility_id: OptIdQuery = None,
     kind: str | None = None,
     limit: int = Query(500, ge=1, le=5000),
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    """Data-quality issues of the latest run (pharmacists: 403 for another facility; 422 for an unknown severity)."""
     fid = scoped_facility(user, facility_id)
     run_id = latest_run_id(db)
     if run_id is None:
@@ -64,6 +65,7 @@ def list_issues(
 
 @router.get("/summary")
 def summary(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Data trust score per facility from the latest run's issues (facility-scoped)."""
     scope = facility_scope(user)
     run_id = latest_run_id(db)
     out: dict[str, Any] = {"run_id": run_id, "total": 0, "by_kind": {}, "by_severity": {}, "facilities": [],

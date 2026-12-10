@@ -3,7 +3,7 @@
 Each key (``ip:<addr>``, ``email:<address>``) keeps the timestamps of its recent failures. Once a key has
 ``max_events`` failures inside ``window_s`` seconds, further attempts are refused with 429 until the oldest
 counted failure leaves the window; ``retry_after`` returns that wait in whole seconds (the Retry-After
-header). State lives in this process only (one container instance, plan 4) and the number of tracked keys
+header). State lives in this process only (one container instance) and the number of tracked keys
 is bounded, so a spray of random emails cannot grow memory without limit.
 """
 
@@ -21,6 +21,7 @@ from app.core.config import get_settings
 
 
 class SlidingWindowLimiter:
+    """In-memory sliding-window counter per key (bounded number of keys, oldest evicted first)."""
     def __init__(self, max_events: int, window_s: float, max_keys: int = 10_000,
                  clock: Callable[[], float] = time.monotonic) -> None:
         if max_events < 1 or window_s <= 0:
@@ -112,6 +113,9 @@ class SlidingWindowLimiter:
 
 
 _login_limiter: SlidingWindowLimiter | None = None
+_copilot_limiter: SlidingWindowLimiter | None = None
+COPILOT_MAX_QUESTIONS = 30  # per user and minute: every question writes a log row and may call the LLM
+COPILOT_WINDOW_SECONDS = 60
 
 
 def login_limiter() -> SlidingWindowLimiter:
@@ -121,6 +125,14 @@ def login_limiter() -> SlidingWindowLimiter:
         st = get_settings()
         _login_limiter = SlidingWindowLimiter(st.login_max_failures, st.login_window_seconds)
     return _login_limiter
+
+
+def copilot_limiter() -> SlidingWindowLimiter:
+    """The process-wide limiter for copilot questions (per user)."""
+    global _copilot_limiter
+    if _copilot_limiter is None:
+        _copilot_limiter = SlidingWindowLimiter(COPILOT_MAX_QUESTIONS, COPILOT_WINDOW_SECONDS)
+    return _copilot_limiter
 
 
 def client_ip(request: Request) -> str:

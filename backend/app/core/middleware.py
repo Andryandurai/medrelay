@@ -18,6 +18,9 @@ import logging
 import re
 
 from fastapi import FastAPI, HTTPException
+from fastapi.encoders import jsonable_encoder
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.middleware.cors import CORSMiddleware
@@ -207,11 +210,23 @@ async def internal_error_handler(request: Request, exc: Exception) -> JSONRespon
     return JSONResponse({"detail": "Internal error"}, status_code=500, headers=headers)
 
 
+async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    """FastAPI's 422 response; an input that strict JSON cannot carry (NaN, infinity) is echoed as text."""
+    if not isinstance(exc, RequestValidationError):  # registered for RequestValidationError only
+        raise exc
+    try:
+        return await request_validation_exception_handler(request, exc)
+    except ValueError:  # "Out of range float values are not JSON compliant"
+        errors = [{**e, "input": str(e.get("input"))} for e in exc.errors()]
+        return JSONResponse({"detail": jsonable_encoder(errors)}, status_code=422)
+
+
 def install_http_hardening(app: FastAPI, settings: Settings, index_html: str | None) -> str:
     """Install the middleware stack (outermost first: security headers -> gzip -> CORS -> body limit) and
     the 500 handler. Returns the SPA Content-Security-Policy in force."""
     policy = spa_csp(inline_script_hashes(index_html) if index_html else [])
     app.add_exception_handler(Exception, internal_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
     app.add_middleware(BodySizeLimitMiddleware, max_bytes=settings.max_body_bytes)
     origins = settings.cors_origin_list
     if origins:  # dev servers only; production is same-origin (CORS_ORIGINS="")

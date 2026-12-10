@@ -1,4 +1,4 @@
-"""CSV uploads (plan 3 SHOULD). See app/services/uploads.py for the rules.
+"""CSV uploads. See app/services/uploads.py for the rules.
 
 GET  /uploads/templates/{kind}        CSV template (header + 2 example rows from the current data); any user
 POST /uploads/{kind}                  multipart `file` -> validation report (nothing applied); upload:manage
@@ -12,11 +12,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath, http_error
 from app.core.rbac import facility_scope, get_current_user, has_permission, require_permission
 from app.db.models import UploadBatch, User
 from app.db.session import get_db
@@ -33,16 +34,13 @@ def _reader(user: User = Depends(get_current_user)) -> User:
     return user
 
 
-def _raise(exc: svc.UploadError) -> None:
-    raise HTTPException(exc.status, exc.message) from exc
-
-
 @router.get("/templates/{kind}")
 def template(kind: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> Response:
+    """A CSV template for an upload kind, with example rows from the caller's scope (404 for an unknown kind)."""
     try:
         text = svc.template_csv(db, kind, facility_scope(user))
     except svc.UploadError as exc:
-        _raise(exc)
+        raise http_error(exc) from exc
     return Response(content=text, media_type="text/csv; charset=utf-8",
                     headers={"Content-Disposition": f'attachment; filename="medrelay_{kind}_template.csv"'})
 
@@ -50,6 +48,7 @@ def template(kind: str, user: User = Depends(get_current_user), db: Session = De
 @router.get("")
 def history(limit: int = Query(50, ge=1, le=500), kind: str | None = Query(None, pattern=KIND_PATTERN),
             _user: User = Depends(_reader), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Recent uploads, newest first (perm upload:manage or audit:read)."""
     return svc.uploads_history(db, limit=limit, kind=kind)
 
 
@@ -61,8 +60,9 @@ def evaluation(per_rule: int = Query(20, ge=1, le=100), clean_rows: int = Query(
 
 
 @router.get("/{upload_id}")
-def detail(upload_id: int = Path(..., ge=1, le=2**63 - 1), _user: User = Depends(_reader),
+def detail(upload_id: IdPath, _user: User = Depends(_reader),
            db: Session = Depends(get_db)) -> dict[str, Any]:
+    """One upload with its full validation report (perm upload:manage or audit:read; 404 if unknown)."""
     ub = db.get(UploadBatch, upload_id)
     if ub is None:
         raise HTTPException(404, f"Unknown upload {upload_id}")
@@ -73,24 +73,26 @@ def detail(upload_id: int = Path(..., ge=1, le=2**63 - 1), _user: User = Depends
 @router.post("/{kind}")
 def upload(kind: str, file: UploadFile = File(...), user: User = Depends(require_permission("upload:manage")),
            db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Upload a CSV and get its dry-run validation report (perm upload:manage; 404 unknown kind, 413 too large)."""
     if kind not in svc.KINDS:
         raise HTTPException(404, f"Unknown upload kind '{kind}' (expected {', '.join(svc.KINDS)})")
     content = file.file.read(svc.MAX_BYTES + 1)
     try:
         ub = svc.create_upload(db, kind, file.filename, content, user, facility_scope(user))
     except svc.UploadError as exc:
-        _raise(exc)
+        raise http_error(exc) from exc
     db.commit()
     return svc.upload_out(ub, {user.id: user.name}, full=True)
 
 
 @router.post("/{upload_id}/apply")
-def apply(upload_id: int = Path(..., ge=1, le=2**63 - 1), recompute: bool = False,
+def apply(upload_id: IdPath, recompute: bool = False,
           user: User = Depends(require_permission("upload:manage")), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Apply a validated upload, optionally rerunning the engines (perm upload:manage; 404 or 409 on refusal)."""
     try:
         applied = svc.apply_upload(db, upload_id, user, facility_scope(user))
     except svc.UploadError as exc:
-        _raise(exc)
+        raise http_error(exc) from exc
     ub = db.get(UploadBatch, upload_id)
     if ub is None:  # apply_upload already raised 404 for an unknown id; this only narrows the type
         raise HTTPException(404, f"Unknown upload {upload_id}")

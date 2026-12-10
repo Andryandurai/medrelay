@@ -1,5 +1,5 @@
 """GET /signals, GET /signals/eval: spike / outbreak signals of the latest run and the detector
-comparison (space-time scan vs CUSUM vs EWMA vs the D20 rule). See docs/depth/signals.md."""
+comparison (space-time scan vs CUSUM vs EWMA vs the D20 rule). See docs/engines/signals.md."""
 
 from __future__ import annotations
 
@@ -40,6 +40,7 @@ def list_signals(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[dict[str, Any]]:
+    """Spike and outbreak signals of the latest run (facility-scoped; 422 for an unknown kind)."""
     run_id = latest_run_id(db)
     if run_id is None:
         return []
@@ -74,7 +75,7 @@ def list_signals(
 
 
 @router.get("/eval")
-def signal_eval(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+def signal_eval(_user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     """Detector comparison of the latest run (outbreak level, full loaded history; network-wide
     metrics computed on simulated ground truth, so they are visible to every role)."""
     run_id = latest_run_id(db)

@@ -12,12 +12,14 @@ from app.engines.common import medicine_label
 
 
 def facility_ref(f: Facility | None) -> dict[str, Any] | None:
+    """The short facility reference used in API bodies (id, code, name, scenario label)."""
     if f is None:
         return None
     return {"id": f.id, "code": f.code, "name": f.name, "label": f.scenario_label}
 
 
 def facility_ref_geo(f: Facility | None) -> dict[str, Any] | None:
+    """facility_ref plus the coordinates, for maps."""
     d = facility_ref(f)
     if d is not None and f is not None:
         d.update(lat=f.lat, lon=f.lon)
@@ -25,6 +27,7 @@ def facility_ref_geo(f: Facility | None) -> dict[str, Any] | None:
 
 
 def medicine_ref(m: Medicine | None) -> dict[str, Any] | None:
+    """The short medicine reference used in API bodies."""
     if m is None:
         return None
     return {

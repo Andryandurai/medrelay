@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import Select, or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import IdPath
 from app.api.v1.refs import facility_ref, load_refs, medicine_ref
 from app.core.rbac import facility_scope, get_current_user
 from app.db.models import Alert, User
@@ -23,6 +24,7 @@ SEVERITY_RANK = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3, "INFO": 4}
 
 
 def alert_out(a: Alert, user: User, facs: dict, meds: dict) -> dict[str, Any]:
+    """One alert as returned by the API, with its read state for this user."""
     return {
         "id": a.id, "type": a.type, "severity": a.severity,
         "facility": facility_ref(facs.get(a.facility_id)) if a.facility_id else None,
@@ -45,6 +47,7 @@ def _visible(user: User) -> Select[Alert]:
 @router.get("")
 def list_alerts(unread_only: bool = False, limit: int = Query(50, ge=1, le=500),
                 user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> list[dict[str, Any]]:
+    """Alerts, newest first; pharmacists see their facility's alerts plus network-wide ones."""
     rows = list(db.scalars(_visible(user).order_by(Alert.created_sim_date.desc(), Alert.id.desc())))
     if unread_only:
         rows = [a for a in rows if user.id not in (a.read_by or [])]
@@ -55,7 +58,8 @@ def list_alerts(unread_only: bool = False, limit: int = Query(50, ge=1, le=500),
 
 
 @router.post("/{alert_id}/read")
-def mark_read(alert_id: int = Path(ge=1, le=2**63 - 1), user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+def mark_read(alert_id: IdPath, user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Mark an alert as read by the caller (404 for an unknown alert or one outside the caller's scope)."""
     a = db.scalars(_visible(user).where(Alert.id == alert_id)).first()
     if a is None:
         raise HTTPException(404, "Alert not found")
