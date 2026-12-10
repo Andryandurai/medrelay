@@ -1,11 +1,11 @@
-"""POST /engine/recompute and GET /engine/runs with real assertions (adversarial review, docs/evaluation/testing.md
-section 8). The RBAC matrix took app/api/v1/engine.py from 72.7 % to 100 % coverage, but it only checks the
-access decision (status code); this pins what the endpoints return and record:
+"""POST /engine/recompute and GET /engine/runs with real assertions (docs/evaluation/testing.md section 8).
+The RBAC matrix covers every line of app/api/v1/engine.py, but it only checks the access decision (status
+code); this pins what the endpoints return and record:
 
 * the new run is OK, every pipeline step reports "ok", and it is returned first by GET /engine/runs;
 * the recompute is audited (ENGINE_RECOMPUTE by the calling officer, entity_id = the run id);
 * recomputing an unchanged world on the same simulated date reproduces the seed run's Scenario-0 risks exactly
-  (plan Section 12 rule 7: seeded, deterministic simulation);
+  (the simulation is seeded and deterministic);
 * ``limit`` is honoured and capped at 100.
 """
 

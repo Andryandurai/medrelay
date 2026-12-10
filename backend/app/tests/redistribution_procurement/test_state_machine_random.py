@@ -1,4 +1,4 @@
-"""Independent review: random action sequences against the transfer state machine.
+"""Random action sequences against the transfer state machine.
 
 Invariants after every step: statuses only move along svc.TRANSITIONS; every status change is audited;
 the ledger reconciles per batch; no batch goes negative; a dispatch never leaves the donor below the

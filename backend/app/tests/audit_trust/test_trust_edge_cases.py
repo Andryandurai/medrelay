@@ -1,6 +1,6 @@
-"""Adversarial review of the trust package: attacks and edge cases the first test pass did not cover.
+"""Audit-trail and data-trust edge cases: attacks and corner cases beyond the main trust tests.
 
-Each test documents a defect found in review (fixed in the same commit) or an attack that must keep failing.
+Each test pins a fixed defect or an attack that must keep failing.
 """
 
 from __future__ import annotations

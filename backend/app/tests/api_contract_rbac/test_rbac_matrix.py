@@ -1,4 +1,4 @@
-"""Plan Section 13 ``test_rbac_matrix``: EVERY route of the FastAPI app x {anonymous + the 6 demo accounts}.
+"""``test_rbac_matrix``: EVERY route of the FastAPI app x {anonymous + the 6 demo accounts}.
 
 The expected policy is declared explicitly in ``POLICY`` (one entry per "METHOD path"). The test suite FAILS if:
 

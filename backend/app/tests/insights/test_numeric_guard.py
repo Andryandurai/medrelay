@@ -1,3 +1,5 @@
+"""Numeric guard: explanations state only numbers from their facts; failing LLM text falls back to the template."""
+
 from __future__ import annotations
 
 from decimal import Decimal

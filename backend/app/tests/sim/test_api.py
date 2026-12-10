@@ -1,4 +1,4 @@
-"""Simulation-slice endpoints: shapes, scope and RBAC on the seeded database."""
+"""Simulation endpoints: shapes, scope and RBAC on the seeded database."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Reviewer edge cases for Engines I: degenerate series, approved reservations, settings guards."""
+"""Forecast, risk and expiry edge cases: degenerate series, approved reservations, settings guards."""
 
 from __future__ import annotations
 

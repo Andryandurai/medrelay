@@ -1,3 +1,5 @@
+"""Template explanations for risks, proposals, expiry and suggestions: facts, languages, scope and wording."""
+
 from __future__ import annotations
 
 import re

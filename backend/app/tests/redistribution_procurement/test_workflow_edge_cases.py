@@ -1,4 +1,4 @@
-"""Independent review: adversarial workflow, scope, ledger and contract tests for the Engines II slice."""
+"""Redistribution and procurement edge cases: adversarial workflow, scope, ledger and contract tests."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
-"""Adversarial review of the security package (independent reviewer, 9 Dec 2026).
+"""Attack scenarios against the security controls.
 
-Attempts to break what the package claims: bypass the login limiter (parallel requests, email variants, spoofed
+Attempts to break what the controls claim: bypass the login limiter (parallel requests, email variants, spoofed
 forwarding headers), lock the one-click demo login out, find responses without the security headers, leak the
 signing secret or a bearer token into the server log, and exhaust memory with parallel argon2 work.
 """

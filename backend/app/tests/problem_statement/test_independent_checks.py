@@ -1,11 +1,11 @@
-"""Independent adversarial review of the problem-statement package (9 Dec 2026).
+"""Independent checks of the problem-statement matrix.
 
-The builder's checks (`checks.py`) assert each row of docs/PROBLEM-STATEMENT-COVERAGE.md. These tests try
+The row checks (`checks.py`) assert each row of docs/PROBLEM-STATEMENT-COVERAGE.md. These tests try
 to break the matrix instead:
 
 - constraints re-derived from the primary tables (batches, routes, medicines, facilities), not from the
   values the engine reports in its own checklist;
-- plan Section 3 add-ons the matrix relies on that no check executed: the forecast counts approved and
+- specification add-ons the matrix relies on that no check executed: the forecast counts approved and
   in-transit transfers (F1), quantity edit before approval with a live re-check (row 14), the lead-time
   rule of the early warning (row 4), the "idle stock" badge (row 2), the receipt date claimed in row 13;
 - the doc cites only tests, files and endpoints that exist, and its headline numbers equal a fresh seed.
@@ -232,7 +232,7 @@ def test_doc_headline_numbers_equal_a_fresh_seed(problem_world: World) -> None:
         f"{net['CRITICAL']} CRITICAL, {net['HIGH']} HIGH of {net['series_scored']} series",
         *(f"{ev['F2'][fm]['units_at_risk']} at risk (plan: \"about {ev['F2'][fm]['plan_says_about']}\"), "
           f"INR {ev['F2'][fm]['value_at_risk_inr']}" for fm in ("BxX", "CxZ")),
-        # round 2: "10 batches at risk" counted the batches that merely expire within 90 days
+        # "10 batches at risk" once counted the batches that merely expire within 90 days
         f"{ev['F2']['network']['batches_at_risk']} batches expire within 90 days; the "
         f"{ev['F2']['network']['batches_with_units_at_risk']} with units at risk hold "
         f"{ev['F2']['network']['units_at_risk']} units, INR {ev['F2']['network']['value_at_risk_inr']}",

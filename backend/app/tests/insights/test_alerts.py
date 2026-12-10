@@ -1,3 +1,5 @@
+"""Alerts: the notify step creates and de-duplicates them; the endpoints are scoped and track read state."""
+
 from __future__ import annotations
 
 from fastapi.testclient import TestClient

@@ -1,4 +1,4 @@
-"""Scenario lab effects (plan 5.5) on the seeded Scenario-0 network: supplier delay and cold-chain failure.
+"""Scenario lab effects on the seeded Scenario-0 network: supplier delay and cold-chain failure.
 
 All data simulated. Each test toggles a scenario on (pipeline rerun) and off again and checks that the
 engines react and then return to the Scenario-0 outcome.

@@ -1,4 +1,4 @@
-"""Impact simulator (plan 6.9): shape, determinism, the MedRelay-vs-reactive claim, no DB writes, RBAC."""
+"""Impact simulator: shape, determinism, the MedRelay-vs-reactive claim, no DB writes, RBAC."""
 
 from __future__ import annotations
 
@@ -59,7 +59,7 @@ def test_medrelay_not_worse_than_reactive(impact_run) -> None:  # type: ignore[n
     assert mr["stockout_days"] <= re_["stockout_days"]
     assert mr["unmet_units"] <= re_["unmet_units"]
     assert mr["service_level"] >= re_["service_level"]
-    # transfers move soon-expiring stock to where it is used before expiry (plan 9.1 step 6)
+    # transfers move soon-expiring stock to where it is used before expiry
     assert mr["units_expired"] <= re_["units_expired"]
 
 

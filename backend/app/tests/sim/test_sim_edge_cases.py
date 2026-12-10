@@ -1,4 +1,4 @@
-"""Reviewer tests for the simulation slice: adversarial checks on the time machine, scenarios and contract."""
+"""Simulator edge cases: adversarial checks on the time machine, scenarios and contract."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def _codes(s) -> dict[str, Facility]:  # type: ignore[no-untyped-def]
 
 
 def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """Time machine works (and the ledger reconciles) when the transfers slice is absent."""
+    """Time machine works (and the ledger reconciles) when the transfers service is absent."""
     monkeypatch.setitem(sys.modules, "app.services.transfers", None)  # import -> ImportError
     s = seeded_session
     d0 = s.get(SimState, 1).current_sim_date
@@ -87,7 +87,7 @@ def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:  # type
 
 
 def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:  # type: ignore[no-untyped-def]
-    """Plan 5.5: when a fridge fails its cold-chain stock must move -> routes OUT of the facility stay
+    """Cold-chain failure: when a fridge fails its cold-chain stock must move -> routes OUT of the facility stay
     cold-chain capable (receiver checks), routes INTO it do not."""
     s = seeded_session
     by = _codes(s)

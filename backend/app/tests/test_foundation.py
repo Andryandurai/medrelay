@@ -1,3 +1,5 @@
+"""App foundation: health, demo sign-in, the pipeline on an empty database, DB reset and HEAD requests."""
+
 from __future__ import annotations
 
 from fastapi.testclient import TestClient

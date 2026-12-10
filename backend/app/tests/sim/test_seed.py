@@ -212,7 +212,7 @@ def _labels(s):  # type: ignore[no-untyped-def]
 
 
 def test_seed_scenario0_expected_proposals(seeded_session) -> None:  # type: ignore[no-untyped-def]
-    """Plan 5.4 expected engine output on the seeded DB: B->A (X), A->B (Y), C->B (Z)."""
+    """Scenario 0 expected engine output on the seeded DB: B->A (X), A->B (Y), C->B (Z)."""
     from app.db.models import TransferProposal
 
     s = seeded_session

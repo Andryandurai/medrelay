@@ -1,7 +1,7 @@
-"""Adversarial review of the copilot (9 Dec): scope sweeps, prompt injection, false-positive entity matches,
+"""Copilot adversarial inputs: scope sweeps, prompt injection, false-positive entity matches,
 budget phrasings, network roles, LLM-path failures, odd inputs, and a blind paraphrase set (REVIEW).
 
-Every case here failed or was untested before the review fixes, or guards a property the review checked."""
+Every case pins a fixed defect or a property the copilot must keep."""
 
 from __future__ import annotations
 
@@ -207,7 +207,7 @@ def test_odd_and_huge_inputs(cp_client) -> None:  # type: ignore[no-untyped-def]
 
 
 def test_review_paraphrase_set_is_reported_not_tuned(cp_session) -> None:  # type: ignore[no-untyped-def]
-    """Measured once after the review fixes (9 Dec 21:45): intent 0.676 (25/37), entity F1 0.990.
+    """Measured once, after the lexicon was frozen: intent 0.676 (25/37), entity F1 0.990.
     Well below the in-distribution DEV/HELDOUT numbers; documented in docs/engines/copilot.md. Regression floor only."""
     r = evaluate(Catalogue.from_session(cp_session), REVIEW)
     assert r["intent_accuracy"] >= 0.67, r["failures"]

@@ -1,4 +1,4 @@
-"""Reviewer: every subject x language renders real text whose numbers pass the guard (no 'None', no blanks)."""
+"""Every subject x language renders real text whose numbers pass the guard (no 'None', no blanks)."""
 
 from __future__ import annotations
 

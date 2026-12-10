@@ -120,7 +120,7 @@ def test_dev_set_intent_accuracy_and_entity_f1(cp_session) -> None:  # type: ign
 
 
 def test_heldout_set_is_reported_not_tuned(cp_session) -> None:  # type: ignore[no-untyped-def]
-    """Held-out numbers as measured on 9 Dec (intent 0.917, entity F1 1.0); this guards against regressions."""
+    """Held-out numbers as measured (intent 0.917, entity F1 1.0); this guards against regressions."""
     r = evaluate(_cat(cp_session), HELDOUT)
     assert r["intent_accuracy"] >= 0.875, r["failures"]
     assert r["entity"]["f1"] >= 0.9, r["failures"]

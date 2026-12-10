@@ -60,10 +60,10 @@ ROLE_EMAILS = {
     "pharmacist_a": "pharmacist.a@medrelay.demo", "pharmacist_b": "pharmacist.b@medrelay.demo",
     "warehouse": "warehouse@medrelay.demo", "auditor": "auditor@medrelay.demo",
 }
-# The constraint checklist every transfer proposal carries (plan 6.5).
+# The constraint checklist every transfer proposal carries.
 CHECK_KEYS = {"donor_safety_stock", "shelf_life_on_arrival", "usable_before_expiry", "cold_chain", "distance",
               "min_quantity", "receiver_not_flooded"}
-# Plan 5.4: "about 40 units" of B x X and "about 75 units" of C x Z expire unused.
+# Scenario 0: "about 40 units" of B x X and "about 75 units" of C x Z expire unused.
 EXPIRY_PLAN = {("B", "X"): {"days": 30, "qty": 100, "about": 40}, ("C", "Z"): {"days": 45, "qty": 120, "about": 75}}
 FABRICATED = "9137"  # a number that appears nowhere in the seed facts (numeric-guard probe)
 T = TypeVar("T")
@@ -363,7 +363,7 @@ def check_f2_expiry(world: World) -> Result:
                        f"{fl} x {ml}: the expiry explanation does not point to a transfer")
         bad = [r["id"] for r in items if not 0 <= r["units_at_risk"] <= r["qty_on_hand"]]
         res.expect(not bad, f"expiry rows with units at risk outside [0, on hand]: {bad}")
-        # "recommend inventory actions": every batch that will waste units gets an action (review, round 2)
+        # "recommend inventory actions": every batch that will waste units gets an action
         at_risk = [r for r in items if r["units_at_risk"] > 0]
         silent = [r["id"] for r in at_risk if r["action"] == "NONE"]
         res.expect(not silent, f"batches with units at risk but no recommended action: {silent}")

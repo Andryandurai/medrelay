@@ -1,4 +1,4 @@
-"""Adversarial review of the params/quality package: regressions the builder's own tests did not cover.
+"""Regressions of the database optimisations that the other quality tests do not cover.
 
 1. Indexes added to the models later (ix_ledger_ref, ix_audit_entity) must reach an EXISTING database (a working
    copy of an older seed): `metadata.create_all` skips existing tables together with their indexes.

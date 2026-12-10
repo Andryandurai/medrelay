@@ -1,4 +1,4 @@
-"""Fixtures for the simulation slice: one full seed per test session, copied per test that mutates it."""
+"""Simulator fixtures: one full seed per test session, copied per test that mutates it."""
 
 from __future__ import annotations
 

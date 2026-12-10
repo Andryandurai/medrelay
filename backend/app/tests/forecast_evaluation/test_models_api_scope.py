@@ -1,4 +1,4 @@
-"""Adversarial review of the model-quality endpoints: a pharmacist's aggregates use only their own facility."""
+"""Model-quality endpoints are facility-scoped: a pharmacist's aggregates use only their own facility."""
 
 from __future__ import annotations
 

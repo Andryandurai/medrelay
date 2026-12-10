@@ -1,4 +1,4 @@
-"""Adversarial review tests for the signals package: prospectivity (no future data in the baseline,
+"""Signal detectors: prospectivity (no future data in the baseline,
 the scan statistic or its alarm p-value), evaluation matching rules, and known failure modes."""
 
 from __future__ import annotations

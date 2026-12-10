@@ -1,7 +1,7 @@
 """Shared test fixtures. Every test gets an isolated SQLite DB in a temp folder.
 
 The environment is pointed at a temp DB BEFORE app modules are imported, so tests never touch
-backend/data/*.db (several agents/processes may run tests concurrently).
+backend/data/*.db (several processes may run tests concurrently).
 """
 
 from __future__ import annotations
