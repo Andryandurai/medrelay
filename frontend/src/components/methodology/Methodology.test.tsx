@@ -97,7 +97,7 @@ const data: MethodologyOut = {
   references: [
     { group: 'Methods', items: [{ title: 'Forecasting: Principles and Practice', url: 'https://otexts.com/fpp3/' }] },
   ],
-  references_source: 'plan Section 16',
+  references_source: 'curated reading list',
 }
 
 const signalsEval: SignalsEvalOut = {

@@ -607,5 +607,5 @@ def methodology(_user: User = Depends(get_current_user), db: Session = Depends(g
             _governance(db),
         ],
         "references": REFERENCES,
-        "references_source": "plan Section 16 (checked 9 Dec 2026)",
+        "references_source": "curated reading list (links checked 9 Dec 2026)",
     }

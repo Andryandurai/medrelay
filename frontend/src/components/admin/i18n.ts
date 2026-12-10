@@ -33,7 +33,7 @@ addStrings(
     settings: {
       description: 'Engine parameters and medicine VED classes. Changes are audited; engines use them on the next run.',
       params: 'Engine parameters',
-      paramsHint: 'Defaults from the plan (Section 12.3). Modified values are marked.',
+      paramsHint: 'Each parameter starts at its default. Modified values are marked.',
       readOnly: 'Read only: your role cannot change settings (needs settings:manage).',
       default: 'Default {{value}}',
       modified: 'Modified',
@@ -98,7 +98,7 @@ addStrings(
     settings: {
       description: 'இயந்திர அளவுருக்கள் மற்றும் மருந்து VED வகைகள். மாற்றங்கள் தணிக்கை செய்யப்படும்; அடுத்த ஓட்டத்தில் பயன்படுத்தப்படும்.',
       params: 'இயந்திர அளவுருக்கள்',
-      paramsHint: 'திட்டத்தின் இயல்புநிலைகள் (பிரிவு 12.3). மாற்றப்பட்ட மதிப்புகள் குறிக்கப்பட்டுள்ளன.',
+      paramsHint: 'ஒவ்வொரு அளவுருவும் அதன் இயல்புநிலையில் தொடங்குகிறது. மாற்றப்பட்ட மதிப்புகள் குறிக்கப்பட்டுள்ளன.',
       readOnly: 'படிக்க மட்டும்: உங்கள் பங்கு அமைப்புகளை மாற்ற முடியாது (settings:manage தேவை).',
       default: 'இயல்புநிலை {{value}}',
       modified: 'மாற்றப்பட்டது',
