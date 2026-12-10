@@ -162,7 +162,7 @@ Evidence that outputs are unchanged:
 | Space-time scan (spikes / outbreaks) | 2 groups; circular zones of radius 15 km around each of F facilities (Z <= F^2); W = 6 windows (2-7 days); T days; R = 199 null worlds | O(R x Z x W x T) per group; the largest step (~3 s) |
 | CP-SAT transfer optimisation | 16 medicines with feasible pairs; 4-66 variables and 8-105 constraints per medicine (520 / 905 in total); 110 ms total solve, all OPTIMAL | one small model per medicine (time cap `opt_time_limit_s` per solve): variables ~ feasible (donor batch, receiver) pairs + trip booleans |
 | Vehicle routing (OR-Tools pickup and delivery) | n = depots + 2 x approved transfers nodes, 4 vans; seed has none approved (`NO_TRANSFERS`) | n^2 arc matrices built in Python once, evaluated in C++; search capped at 5 s; exact enumeration only up to a small job count |
-| Impact simulator | 90 days x 3 policies (+ ablation) x R replications; MedRelay policy re-optimises daily | R = 1: ~3-4 s; R = 20: 45-50 s here under load (docs/depth/impact.md: 6.8 s idle for 60 replays) |
+| Impact simulator | 90 days x 3 policies (+ ablation) x R replications; MedRelay policy re-optimises daily | R = 1: ~3-4 s; R = 20: 45-50 s here under load (docs/engines/impact.md: 6.8 s idle for 60 replays) |
 
 ## 5. Honest limits and what is left
 

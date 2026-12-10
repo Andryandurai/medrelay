@@ -164,7 +164,7 @@ cd backend
 ## 7. Independent review (adversarial re-verification)
 
 Re-run by a second agent on the same machine; details, commands and the efficiency side in
-`docs/params/efficiency.md` section 6.
+`docs/evaluation/efficiency.md` section 6.
 
 | Claim | Re-measured |
 |---|---|

@@ -195,7 +195,7 @@ type AuditOut = { id; ts; sim_date; user_id; user_name: string|null; action; ent
 - `surplus.reason` may be `COLD_CHAIN` (fridge offline).
 
 ## Depth wave endpoints (as built, 9 Dec)
-Full request/response examples live in `docs/depth/<pkg>.md`:
+Full request/response examples live in `docs/engines/<pkg>.md`:
 - forecast: `GET /models/metrics` (extended), `GET /models/backtest/{facility_id}/{medicine_id}`, `GET /models/eval`.
 - signals: `GET /signals`, `GET /signals/eval`, `GET /quality/issues`, `GET /quality/summary`.
 - optim: `GET /proposals/{id}` (+ `alternatives`), `GET /proposals/{id}/alternatives`, `GET /proposals/solver-stats`, `GET /routing/plan`.

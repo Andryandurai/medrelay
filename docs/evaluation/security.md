@@ -171,7 +171,7 @@ Every response (including 404/413/500 and static files) carries `X-Content-Type-
   `POST /uploads/{kind}` as well (its own validator caps files at 2 MB / 5000 rows, `app/services/uploads.py`).
 - Pydantic models on every body; path ids bounded (`Path(..., ge=1, le=2**63-1)`); `PUT /settings`
   validates every value against `RANGES` (D33); uploads are a dry-run validation report first and only an
-  error-free batch can be applied (`docs/depth/trust.md`).
+  error-free batch can be applied (`docs/engines/trust.md`).
 
 ### 3.6 Audit trail: `backend/app/services/audit.py`
 Tamper-evident SHA-256 hash chain over every audit row, `GET /audit/verify`, HMAC-signed checkpoints and

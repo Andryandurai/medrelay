@@ -119,7 +119,7 @@ Observations recorded for the owners (not holes):
 * `GET /auth/demo-accounts` is public and returns the shared demo password while `DEMO_MODE=true`. This is by
   design (one-click demo login); with `DEMO_MODE=false` it returns 404 and demo logins are refused (403).
 * `POST /audit/checkpoint` is a write gated by `audit:read`, so the read-only auditor can seal the audit hash
-  chain. It changes no business data (documented in `docs/depth/trust.md`).
+  chain. It changes no business data (documented in `docs/engines/trust.md`).
 * `GET /api/v1/openapi.json`, `/api/v1/docs`, `/redoc` are public (API schema only, no data).
 * 401 responses carry no `WWW-Authenticate: Bearer` header (RFC 7235 asks for one); clients are unaffected.
 

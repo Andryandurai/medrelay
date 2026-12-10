@@ -486,4 +486,4 @@ on this loaded machine, even for the base commit. The earlier 5 to 8 s figure wa
 > need, honest HIGHER_COST text when forcing finds a better plan, routing comparator heuristic capped at 40
 > transfers (70 transfers: about 14 s to 4 s); 11 adversarial tests. Files: `backend/app/engines/redistribute.py`,
 > `backend/app/engines/routing.py` (new), `backend/app/api/v1/proposals.py`, `backend/app/api/v1/routing.py`
-> (new), `backend/app/tests/depth_optim/` (new), `docs/depth/optim.md` (new).
+> (new), `backend/app/tests/depth_optim/` (new), `docs/engines/optim.md` (new).

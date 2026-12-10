@@ -164,18 +164,18 @@ volumes, routing) must equal what the checks measure on a fresh seed.
 
 | Depth feature | Serves | Measured | Where |
 |---|---|---|---|
-| Forecast evaluation (rolling-origin backtest, calibration, model selection) | F1: the "when" can be trusted | 248 series: share beating seasonal-naive 0.871, median MASE 0.889, mean P90 coverage 0.908 | `docs/depth/forecast.md`; `GET /models/metrics`; `DEPTH` |
-| Outbreak signal (scan / CUSUM / EWMA, compared with simulator ground truth) | "Unexpected shortages" | EWMA: precision 0.917, recall 1.0 on 5 simulated outbreaks, lag 3 days, 0.11 false alarms per 30 days (small sample: 5 events) | `docs/depth/signals.md`; `GET /models/metrics`, `GET /signals`; `DEPTH` |
-| Route bundling (pickup-and-delivery vehicle routing) | "Inefficient distribution" | 33 transfers (approved + proposed) in 4 vehicles: 586.4 km and INR 11,755, vs one round trip each (2,611.7 km, INR 56,910): saves 2,025 km (77.5%) and INR 45,155 (79.3%) | `docs/depth/optim.md`; `GET /routing/plan`; `DEPTH` |
-| Decision copilot (read-only tools, numeric guard) | "No effective way to identify this availability" | "Where can Facility A get Medicine X?" -> 3 read-only tools (nearest_availability, get_risk, list_proposals); the answer names B's 67 capsules at 18.4 km and the pending 16-capsule transfer (RULES method, no key) | `docs/depth/copilot.md`; `POST /copilot/ask`; `DEPTH` |
-| Uncertainty of the impact (20 demand replications, paired) | "Prevent ... rather than reacting", honestly | Stockout days per 90 days: reactive 635.7, static max-min 29.95, MedRelay **11.7** [p05-p95 6.9-18.1]; MedRelay wins 20/20 replications against both (sign test p = 1.9e-6). Quoted from the depth doc, not re-run by these checks (slow) | `docs/depth/impact.md`; `POST /sim/impact?replications=20` |
-| Trust: tamper-evident audit chain, provenance trace, upload validation | "Authorised personnel", "poor visibility" | Audit chain verifies after the B->A lifecycle (5 rows checked); `GET /trace/risk/{id}` returns subject, run, inputs, lineage and method for A x X | `docs/depth/trust.md`; `HITL`, `DEPTH` |
+| Forecast evaluation (rolling-origin backtest, calibration, model selection) | F1: the "when" can be trusted | 248 series: share beating seasonal-naive 0.871, median MASE 0.889, mean P90 coverage 0.908 | `docs/engines/forecast.md`; `GET /models/metrics`; `DEPTH` |
+| Outbreak signal (scan / CUSUM / EWMA, compared with simulator ground truth) | "Unexpected shortages" | EWMA: precision 0.917, recall 1.0 on 5 simulated outbreaks, lag 3 days, 0.11 false alarms per 30 days (small sample: 5 events) | `docs/engines/signals.md`; `GET /models/metrics`, `GET /signals`; `DEPTH` |
+| Route bundling (pickup-and-delivery vehicle routing) | "Inefficient distribution" | 33 transfers (approved + proposed) in 4 vehicles: 586.4 km and INR 11,755, vs one round trip each (2,611.7 km, INR 56,910): saves 2,025 km (77.5%) and INR 45,155 (79.3%) | `docs/engines/optim.md`; `GET /routing/plan`; `DEPTH` |
+| Decision copilot (read-only tools, numeric guard) | "No effective way to identify this availability" | "Where can Facility A get Medicine X?" -> 3 read-only tools (nearest_availability, get_risk, list_proposals); the answer names B's 67 capsules at 18.4 km and the pending 16-capsule transfer (RULES method, no key) | `docs/engines/copilot.md`; `POST /copilot/ask`; `DEPTH` |
+| Uncertainty of the impact (20 demand replications, paired) | "Prevent ... rather than reacting", honestly | Stockout days per 90 days: reactive 635.7, static max-min 29.95, MedRelay **11.7** [p05-p95 6.9-18.1]; MedRelay wins 20/20 replications against both (sign test p = 1.9e-6). Quoted from the depth doc, not re-run by these checks (slow) | `docs/engines/impact.md`; `POST /sim/impact?replications=20` |
+| Trust: tamper-evident audit chain, provenance trace, upload validation | "Authorised personnel", "poor visibility" | Audit chain verifies after the B->A lifecycle (5 rows checked); `GET /trace/risk/{id}` returns subject, run, inputs, lineage and method for A x X | `docs/engines/trust.md`; `HITL`, `DEPTH` |
 
 ## 5. Honest gaps and partials (plan add-ons and limits)
 
 | Item | Status | What exists / why |
 |---|---|---|
-| Real inventory data ingestion | PARTIAL | CSV upload of stock counts and consumption with a validation report and an explicit apply step (`/uploads/*`, `docs/depth/trust.md`). No live integration with a real inventory or HMIS system; the demo runs only on the simulator. The upload screen is being added on `main` (Data page) and is not in this branch's UI. The plan says "CSV/Excel": an Excel workbook (`.xlsx`) is not parsed; it must be saved as CSV (comma, semicolon or tab) or as Excel "Unicode Text", which the decoder reads (`services/uploads.py::decode`; found in review round 2). |
+| Real inventory data ingestion | PARTIAL | CSV upload of stock counts and consumption with a validation report and an explicit apply step (`/uploads/*`, `docs/engines/trust.md`). No live integration with a real inventory or HMIS system; the demo runs only on the simulator. The upload screen is being added on `main` (Data page) and is not in this branch's UI. The plan says "CSV/Excel": an Excel workbook (`.xlsx`) is not parsed; it must be saved as CSV (comma, semicolon or tab) or as Excel "Unicode Text", which the decoder reads (`services/uploads.py::decode`; found in review round 2). |
 | Hindi | PARTIAL | Explanations and the briefing accept `lang=hi` and return Hindi text that passes the numeric guard (`F5`). The UI language switch offers English and Tamil only; Hindi UI strings were cut (plan 0.4, `frontend/src/i18n/index.ts`). |
 | In-app messages between facilities on each transfer (plan 3, SHOULD) | GAP | Not built. Coordination happens through the transfer states, the reject / cancel reason, the transfer note PDF and the audit log. |
 | Email / WhatsApp notifications | GAP | Cut (plan 0.4). In-app alerts and the daily briefing only. |
@@ -194,7 +194,7 @@ Limits a judge should know when reading the numbers:
   MedRelay is stockout days avoided (635 -> 12, and 30 -> 12 against a well-run static max-min), not rupees.
 - **Most of the gain against "reactive" comes from max-min ordering itself**: static max-min already
   reaches 30 stockout days; MedRelay's forecasts and transfers take it to 12. See the ablation in
-  `docs/depth/impact.md`.
+  `docs/engines/impact.md`.
 - **The time machine needs a human at each step.** Approval alone does not move stock: the donor must
   dispatch (demo script step 5). Without approval, proposals expire after 48 simulated hours (D32).
   Worse, an approved transfer that is never dispatched silences the receiver's warning until after the
