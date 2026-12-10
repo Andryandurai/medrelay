@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
@@ -85,7 +87,10 @@ def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypat
             sess._engine.dispose()
 
 
-def test_head_requests_are_served(client: TestClient) -> None:
+def test_head_requests_are_served(client: TestClient, tmp_path: Path) -> None:
     """Link checkers often use HEAD: health and the SPA fallback must not answer 405."""
+    from app.main import create_app
+
     assert client.head("/api/v1/health").status_code == 200
-    assert client.head("/").status_code in (200, 404)  # 404 only when the SPA is not built in the test env
+    (tmp_path / "index.html").write_text("<!doctype html><title>MedRelay</title>", encoding="utf-8")
+    assert TestClient(create_app(static_dir=tmp_path)).head("/").status_code == 200  # a built SPA, as deployed
