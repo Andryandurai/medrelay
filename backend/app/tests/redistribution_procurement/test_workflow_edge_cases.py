@@ -235,7 +235,9 @@ def test_pharmacist_scope_on_transfers_and_procurement(client, db_session, sc) -
     other = _find(db_session, sc, "X", "B", "A").id
     assert client.get(f"/api/v1/transfers/{other}/note.pdf", headers=h_c).status_code == 404
     assert client.get(f"/api/v1/proposals/{other}/check", headers=h_c).status_code == 404
-    sug = client.get(f"/api/v1/procurement/suggestions?facility_id={sc.fac['A'].id}", headers=h_c).json()
+    other_fac = client.get(f"/api/v1/procurement/suggestions?facility_id={sc.fac['A'].id}", headers=h_c)
+    assert other_fac.status_code == 403  # an explicit other facility is refused, not replaced
+    sug = client.get("/api/v1/procurement/suggestions", headers=h_c).json()
     assert all(i["facility"]["id"] == c_id for i in sug["items"])
     assert client.post("/api/v1/procurement/po", json={"suggestion_ids": [1]}, headers=h_c).status_code == 403
     # a pharmacist may only see purchase orders that include their own facility

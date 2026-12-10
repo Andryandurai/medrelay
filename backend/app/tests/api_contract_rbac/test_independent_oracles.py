@@ -102,7 +102,7 @@ PLAN_DEVIATIONS: dict[str, tuple[frozenset[str], str]] = {
                                                       "'Everything' persona of the specification can act for a facility; audited"),
     "POST /api/v1/transfers/{proposal_id}/receive": (ADMIN, "admin holds transfer:receive (same reason); audited"),
     "GET /api/v1/procurement/suggestions": (_PHARM_WH_AUD, "read-only; pharmacists get only their own facility "
-                                            "(an explicit other facility_id is replaced by their own)"),
+                                            "(an explicit other facility_id gets 403)"),
     "GET /api/v1/briefing": (frozenset({"warehouse", "auditor"}), "briefing:read is granted to WAREHOUSE and AUDITOR "
                              "in rbac.PERMISSIONS (network roles, read-only)"),
     "GET /api/v1/engine/runs": (_PHARM_WH_AUD, "read-only run log (data freshness in the app shell); no facility data"),

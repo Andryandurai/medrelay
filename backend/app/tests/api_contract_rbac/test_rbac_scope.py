@@ -112,10 +112,11 @@ def test_pharmacist_lists_are_filtered_to_own_facility(app_client: TestClient, t
         for path in ("/expiry", "/quality/issues", "/signals"):
             assert _facility_ids(get(path)) <= {a, None}, path  # may be empty; never another facility
         assert _facility_ids(get("/alerts")) <= {a, None}  # district-wide alerts have no facility
-        # procurement: an explicit other facility is silently replaced by the pharmacist's own
-        for params in ({}, {"facility_id": b}):
-            ids = _facility_ids(get("/procurement/suggestions", **params))
-            assert ids <= {a}, (params, ids)
+        # procurement: the own list is filtered; an explicit other facility is refused (403)
+        ids = _facility_ids(get("/procurement/suggestions"))
+        assert ids <= {a}, ids
+        other = app_client.get(f"{API}/procurement/suggestions", headers=h, params={"facility_id": b})
+        assert other.status_code == 403, other.text[:300]
         # proposals / transfers: only those where Facility A is the donor or the receiver
         lists: tuple[tuple[str, dict[str, Any]], ...] = (("/proposals", {}), ("/transfers", {"status": "PROPOSED,APPROVED"}))
         for path, params in lists:
