@@ -27,5 +27,6 @@ export function Textarea({ className, invalid, ...rest }: ComponentProps<'textar
 }
 
 export function Label({ className, ...rest }: ComponentProps<'label'>) {
+  // eslint-disable-next-line jsx-a11y/label-has-associated-control -- primitive: callers pass htmlFor or nest the control
   return <label className={cn('mb-1.5 block text-sm font-medium text-ink', className)} {...rest} />
 }

@@ -16,6 +16,9 @@ import { cn } from '@/lib/utils'
 
 type Group = 'inventory' | 'forecast' | 'redistribution' | 'workflow' | 'procurement' | 'network' | 'data' | 'other'
 
+/** Stable fallback while /settings loads, so the memos below do not recompute on every render. */
+const NO_VALUES: Record<string, number> = {}
+
 const GROUP_ORDER: Group[] = ['inventory', 'forecast', 'redistribution', 'workflow', 'procurement', 'network', 'data', 'other']
 
 export function groupOf(key: string): Group {
@@ -47,8 +50,8 @@ export function ParamsEditor({ canEdit, canRecompute }: { canEdit: boolean; canR
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [savedOnce, setSavedOnce] = useState(false)
 
-  const params = q.data?.params ?? {}
-  const defaults = q.data?.defaults ?? {}
+  const params = q.data?.params ?? NO_VALUES
+  const defaults = q.data?.defaults ?? NO_VALUES
   const keys = useMemo(() => Array.from(new Set([...Object.keys(defaults), ...Object.keys(params)])), [params, defaults])
   const grouped = useMemo(() => {
     const m = new Map<Group, string[]>()

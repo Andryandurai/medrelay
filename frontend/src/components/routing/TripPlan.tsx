@@ -96,6 +96,7 @@ function SolverBadges({ plan }: { plan: RoutingPlanOut }) {
     <div className="flex flex-wrap items-center gap-2 text-xs">
       {s.proved_optimal === true ? (
         <Tooltip content={t('wf.trip.provenHint')} side="bottom" align="start">
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tooltip trigger: keyboard focus shows the hint */}
           <span tabIndex={0} className="inline-flex rounded-full focus-visible:outline-2">
             <Badge tone="brand" className="font-semibold">
               <ShieldCheck className="size-3.5" aria-hidden />

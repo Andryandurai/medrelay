@@ -147,6 +147,7 @@ function TourRunner() {
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- Escape closes the non-modal tour panel; its controls are buttons
     <div
       ref={panelRef}
       role="dialog"

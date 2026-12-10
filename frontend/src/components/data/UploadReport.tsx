@@ -21,6 +21,8 @@ import './i18n'
 type Row = UploadRow & { raw?: Record<string, string> }
 type Filter = 'all' | 'ERROR' | 'WARNING' | 'OK'
 const PAGE = 100
+/** Stable fallback for a report without rows, so the memos below do not recompute on every render. */
+const NO_ROWS: Row[] = []
 const ACTIONS = ['ADJUST', 'NEW_BATCH', 'NO_CHANGE', 'IGNORED_DUPLICATE', 'INSERT', 'REPLACE']
 
 function signed(n: number | null): string {
@@ -215,7 +217,7 @@ export function UploadReportView({
   const [recompute, setRecompute] = useState(false)
   const [conflict, setConflict] = useState<string | null>(null)
   const [result, setResult] = useState<UploadApplyOut | null>(null)
-  const rows = (report.rows ?? []) as Row[]
+  const rows = (report.rows ?? NO_ROWS) as Row[]
   const s = report.summary ?? {}
   const stock = report.kind === 'stock_count'
   const kindLabel = t(`dataTrust.uploads.kind.${report.kind}`)

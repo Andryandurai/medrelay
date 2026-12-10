@@ -93,7 +93,6 @@ export function ProposalActions({ proposal: p, className }: { proposal: Proposal
   useEffect(() => {
     if (prevStatus.current === 'PROPOSED' && p.status === 'APPROVED' && approve.isPending) showSuccess(p)
     prevStatus.current = p.status
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [p, approve.isPending])
 
   const can = (a: Proposal['allowed_actions'][number]) => p.allowed_actions.includes(a)

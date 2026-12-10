@@ -63,6 +63,7 @@ function LangToggle({ value, onChange }: { value: CopilotLang; onChange: (l: Cop
         {t('copilot.answerLang')}
       </span>
       {/* role="radio", not buttons: E2E finds the top-bar language buttons by the names "English" / "தமிழ்". */}
+      {/* eslint-disable-next-line jsx-a11y/interactive-supports-focus -- focus sits on the radios inside (roving tabindex); their arrow keys bubble to onKey */}
       <div
         role="radiogroup"
         aria-labelledby={labelId}

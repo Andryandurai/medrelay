@@ -343,6 +343,7 @@ function PalettePanel({ onClose }: { onClose: () => void }) {
                 {t(`palette.${g.key}`)}
               </p>
               {g.items.map(({ item, index }) => (
+                // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/interactive-supports-focus -- options are driven by the search input (arrow keys, Enter, aria-activedescendant)
                 <div
                   key={item.id}
                   id={optId(index)}

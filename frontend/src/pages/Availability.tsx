@@ -174,6 +174,7 @@ export default function Availability() {
         )
         return disabledReason ? (
           <Tooltip content={disabledReason}>
+            {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- tooltip trigger: keyboard focus shows why the button is disabled */}
             <span tabIndex={0} className="inline-flex rounded-lg">
               {btn}
             </span>

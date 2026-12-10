@@ -45,6 +45,7 @@ export function TopRisksTable({
       cell: (r) => (
         <span className="flex max-w-[17rem] min-w-40 flex-col gap-0.5">
           <MedicineName medicine={r.medicine} className="font-medium" />
+          {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- only stops the row click; the facility link inside is the control */}
           <span onClick={(e) => e.stopPropagation()} className="min-w-0 text-xs text-muted">
             <FacilityName facility={r.facility} />
           </span>

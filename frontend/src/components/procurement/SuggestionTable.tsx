@@ -70,6 +70,7 @@ export function SuggestionTable({
       className: 'w-12',
       cell: (r) =>
         r.status === 'IN_PO' ? null : (
+          // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the row click; the checkbox inside is the control
           <label
             className="-m-2 inline-flex size-11 cursor-pointer items-center justify-center"
             onClick={(e) => e.stopPropagation()}

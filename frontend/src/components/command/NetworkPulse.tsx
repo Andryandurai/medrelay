@@ -225,6 +225,7 @@ export function NetworkPulse({ focusFacilityId, className }: { focusFacilityId?:
   const loading = <MapLoading height={HEIGHT} label={t('command.mapLoading')} className="rounded-none rounded-b-xl" />
 
   const legend = (
+    // eslint-disable-next-line jsx-a11y/no-redundant-roles -- role="list" restores the list semantics Safari drops when list-style is none
     <ul role="list" aria-label={t('command.legend')} className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
       {counts.map(([l, n]) => (
         <li key={l} className="inline-flex items-center gap-1">
