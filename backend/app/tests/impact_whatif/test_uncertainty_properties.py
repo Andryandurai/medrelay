@@ -25,7 +25,7 @@ POL = ("REACTIVE", "STATIC_MAXMIN", "MEDRELAY")
 # ---------------------------------------------------------------- replications
 
 
-def test_replication0_demand_is_the_original_generator(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_replication0_demand_is_the_original_generator(depth_session) -> None:
     """Replication 0 must be the ORIGINAL single-run demand (demand.sample_day with rng_for('impact', seed,
     date)), not only equal to the new code's own R = 1 run."""
     base = impact._load_base(depth_session, 21)
@@ -38,7 +38,7 @@ def test_replication0_demand_is_the_original_generator(depth_session) -> None:  
         )
 
 
-def test_replications_are_independent_draws(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_replications_are_independent_draws(depth_session) -> None:
     """Not just 'different': the noise of two replications is uncorrelated (a reused or shifted stream would
     give a correlation near 1), while every replication keeps the model's expected level."""
     base = impact._load_base(depth_session, 90)
@@ -52,7 +52,7 @@ def test_replications_are_independent_draws(depth_session) -> None:  # type: ign
         assert abs(float(d.sum()) / expected - 1.0) < 0.05
 
 
-def test_policies_share_the_demand_of_a_replication(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_policies_share_the_demand_of_a_replication(depth_session) -> None:
     base = impact._load_base(depth_session, 14)
     rep = impact._with_demand(base, impact._demand_paths(base, 3))
     out = impact._run_jobs([(rep, k, False) for k in (*POL, impact.ABLATION_KEY)])
@@ -60,7 +60,7 @@ def test_policies_share_the_demand_of_a_replication(depth_session) -> None:  # t
     assert out[0]["_extra"]["demand_units"] == int(rep.demand.sum())
 
 
-def test_intervals_are_paired_and_labelled(rep_run) -> None:  # type: ignore[no-untyped-def]
+def test_intervals_are_paired_and_labelled(rep_run) -> None:
     """Recompute every interval from the raw replication values: the mean CI is a t-interval of the MEAN, the
     paired CI is a t-interval of the per-replication DIFFERENCES (narrower than the unpaired Welch interval
     whenever common random numbers remove variance), p05/p95 are percentiles, the sign test is exact."""
@@ -103,7 +103,7 @@ def test_intervals_are_paired_and_labelled(rep_run) -> None:  # type: ignore[no-
 # ---------------------------------------------------------------- cache
 
 
-def test_impact_cache_follows_settings_changes(depth_client) -> None:  # type: ignore[no-untyped-def]
+def test_impact_cache_follows_settings_changes(depth_client) -> None:
     """Review finding (fixed): PUT /settings changes the replay's inputs without a new engine run, and the
     cached result computed under the old settings used to be served."""
     impact.clear_cache()
@@ -129,7 +129,7 @@ def test_impact_cache_follows_settings_changes(depth_client) -> None:  # type: i
         impact.clear_cache()
 
 
-def test_fingerprint_covers_medicine_and_facility_edits(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_fingerprint_covers_medicine_and_facility_edits(depth_session) -> None:
     fp0 = impact.state_fingerprint(depth_session)
     med = depth_session.scalars(select(Medicine).order_by(Medicine.id)).first()
     med.ved_class = "D" if med.ved_class != "D" else "V"  # PATCH /medicines (no engine run)
@@ -147,7 +147,7 @@ def test_fingerprint_covers_medicine_and_facility_edits(depth_session) -> None: 
 # ---------------------------------------------------------------- what-if
 
 
-def test_whatif_at_multiplier_one_is_the_risk_engine(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_whatif_at_multiplier_one_is_the_risk_engine(depth_session) -> None:
     """demand_mult = 1.0 with every other input at its baseline value is EXACTLY risk.assess on the same series
     inputs and the risk step's RNG key (baseline and scenario alike)."""
     run_id, sd, paths = _ctx(depth_session)
@@ -176,14 +176,14 @@ def test_whatif_at_multiplier_one_is_the_risk_engine(depth_session) -> None:  # 
         assert (b["days_p10"], b["days_p50"], b["days_p90"]) == (ref["days_p10"], ref["days_p50"], ref["days_p90"])
 
 
-def test_whatif_demand_multiplier_is_unbiased(depth_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_whatif_demand_multiplier_is_unbiased(depth_session, monkeypatch) -> None:
     """Review finding (fixed): round-half-up scaling floor(m x D + 0.5) of the small daily counts of most series
     realised demand x0.5 as x0.66 (median series) and x1.2 as x1.13 (x1.0 on some series), while the scenario's
     daily rate and CRITICAL rule used exactly m x mean. The scenario paths must carry m x the baseline demand."""
     seen: list[float] = []
     real_evaluate = whatif.evaluate
 
-    def spy(paths, *a, **k):  # type: ignore[no-untyped-def]
+    def spy(paths, *a, **k):
         seen.append(float(np.asarray(paths).sum()))
         return real_evaluate(paths, *a, **k)
 
@@ -205,7 +205,7 @@ def _inf(x: float | None) -> float:
     return math.inf if x is None else float(x)
 
 
-def test_whatif_monotone_on_every_output(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_whatif_monotone_on_every_output(depth_session) -> None:
     """More demand never lowers the level, the probabilities, the sort score or the units needed, and never
     moves the stockout-day quantiles later (None = beyond the horizon)."""
     for r in _rows(depth_session)[5::12]:
@@ -232,7 +232,7 @@ def test_whatif_monotone_on_every_output(depth_session) -> None:  # type: ignore
 # ---------------------------------------------------------------- RBAC
 
 
-def test_rbac_every_role(depth_client) -> None:  # type: ignore[no-untyped-def]
+def test_rbac_every_role(depth_client) -> None:
     impact.clear_cache()
     url = f"{API}/sim/impact?days=7&replications=1"
     for email in ("warehouse@medrelay.demo", "auditor@medrelay.demo", "pharmacist.b@medrelay.demo"):

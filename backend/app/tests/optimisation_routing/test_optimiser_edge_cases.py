@@ -34,7 +34,7 @@ COLD = rd.MedInfo(id=2, ved_class="V", cold_chain=True, pack_size=10, min_remain
 # ---------------------------------------------------------------- binding reasons on the real seed
 
 
-def _row(p, a):  # type: ignore[no-untyped-def]
+def _row(p, a):
     return (
         p.medicine_id,
         p.from_facility_id,
@@ -49,7 +49,7 @@ def _row(p, a):  # type: ignore[no-untyped-def]
     )
 
 
-def test_seed_reasons_match_the_optimisers_feasible_pairs(seeded_factory, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_seed_reasons_match_the_optimisers_feasible_pairs(seeded_factory, monkeypatch) -> None:
     s = seeded_factory()
     stored = sorted(
         _row(p, a)
@@ -60,7 +60,7 @@ def test_seed_reasons_match_the_optimisers_feasible_pairs(seeded_factory, monkey
     captured = []
     orig = rd._write_alternatives
 
-    def spy(session, run_id, props, **kw):  # type: ignore[no-untyped-def]
+    def spy(session, run_id, props, **kw):
         captured.append((list(props), kw))
         return orig(session, run_id, props, **kw)
 
@@ -138,7 +138,7 @@ def test_seed_reasons_match_the_optimisers_feasible_pairs(seeded_factory, monkey
 )
 def test_binding_reason_matches_run_step_and_pairs_on_wider_inputs(
     on_hand, committed, ss, shares, need, daily, km, minutes, available, cc_ok, cold, has_cc, level, evacuating
-) -> None:  # type: ignore[no-untyped-def]
+) -> None:
     """Receivers without a need, evacuated cold-chain batches and donor risk levels included. A donor reaches
     _pairs only through run_step's filter (not CRITICAL/HIGH unless evacuating, capacity > 0)."""
     med = COLD if cold else MED
@@ -182,7 +182,7 @@ def test_receiver_without_need_gets_a_reason_unless_evacuated_stock_can_go() -> 
 # ---------------------------------------------------------------- HIGHER_COST wording
 
 
-def _one_receiver_case():  # type: ignore[no-untyped-def]
+def _one_receiver_case():
     med = rd.MedInfo(id=3, ved_class="E", pack_size=10, min_remaining_shelf_days=15)
     batches = [rd.DonorBatch(11, 1, 50, 200), rd.DonorBatch(12, 2, 50, 200)]
     donors = {1: rd.DonorInfo(1, 120, 10.0), 2: rd.DonorInfo(2, 120, 10.0)}
@@ -219,7 +219,7 @@ COORDS = {1: (0.0, 0.0), 2: (10.0, 0.0), 3: (10.0, 10.0), 4: (0.0, 10.0), 5: (60
 COST = R.CostModel(fixed_inr=300.0, per_km_inr=18.0)
 
 
-def _legs(closed=()):  # type: ignore[no-untyped-def]
+def _legs(closed=()):
     return {
         (a, b): R.Leg(
             round(math.hypot(xa - xb, ya - yb), 3), round(2.0 * math.hypot(xa - xb, ya - yb), 3), (a, b) not in closed
@@ -243,7 +243,7 @@ BUGS = {  # what a buggy solver could return for JOBS (job index, P/D) on vehicl
 
 
 @pytest.mark.parametrize("bug", sorted(BUGS))
-def test_every_kind_of_infeasible_solver_output_is_rejected(bug, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_every_kind_of_infeasible_solver_output_is_rejected(bug, monkeypatch) -> None:
     legs = _legs(closed={(2, 3)} if bug == "closed road driven" else ())
     routes = {v.id: [] for v in VANS}
     routes.update(BUGS[bug])
@@ -284,7 +284,7 @@ def test_cold_box_is_enforced_by_every_method() -> None:
 # ---------------------------------------------------------------- routing: bounded comparator
 
 
-def test_comparator_heuristic_is_skipped_above_the_cap_but_still_the_fallback(monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_comparator_heuristic_is_skipped_above_the_cap_but_still_the_fallback(monkeypatch) -> None:
     legs = _legs()
     rp = R.RoutingParams(max_cold_min=240.0)
     monkeypatch.setattr(R, "HEURISTIC_COMPARATOR_MAX_JOBS", 2)
@@ -295,7 +295,7 @@ def test_comparator_heuristic_is_skipped_above_the_cap_but_still_the_fallback(mo
     assert calls == [] and plan.solver["heuristic_skipped"] is True and "heuristic_cost_inr" not in plan.solver
     assert not plan.unassigned and plan.solver["proved_optimal"] is True
 
-    def boom(*_a, **_k):  # type: ignore[no-untyped-def]
+    def boom(*_a, **_k):
         raise RuntimeError("routing unavailable")
 
     monkeypatch.setattr(R, "solve_ortools", boom)

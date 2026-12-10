@@ -12,7 +12,7 @@ from app.engines.params import EngineParams
 from app.tests.redistribution_procurement import scenario
 
 
-def _by_pair(session, sc):  # type: ignore[no-untyped-def]
+def _by_pair(session, sc):
     out = {}
     inv_f = {f.id: k for k, f in sc.fac.items()}
     inv_m = {m.id: k for k, m in sc.med.items()}
@@ -21,7 +21,7 @@ def _by_pair(session, sc):  # type: ignore[no-untyped-def]
     return out
 
 
-def test_scenario0_proposals(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_scenario0_proposals(db_session) -> None:
     sc = scenario.build(db_session, with_users=False)
     summary = rd.run_step(sc.ctx(db_session))
     assert summary["proposals"] >= 3
@@ -55,7 +55,7 @@ def test_scenario0_proposals(db_session) -> None:  # type: ignore[no-untyped-def
     assert sum(p.waste_avoided_inr for p in bx) > 0
 
 
-def test_rerun_supersedes_previous_engine_proposals(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_rerun_supersedes_previous_engine_proposals(db_session) -> None:
     sc = scenario.build(db_session, with_users=False)
     rd.run_step(sc.ctx(db_session))
     first = {p.id for p in db_session.scalars(select(TransferProposal))}
@@ -76,10 +76,10 @@ def test_rerun_supersedes_previous_engine_proposals(db_session) -> None:  # type
     assert db_session.scalars(select(AuditLog).where(AuditLog.action == "proposal.supersede")).first() is not None
 
 
-def test_greedy_fallback_when_cpsat_fails(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_greedy_fallback_when_cpsat_fails(db_session, monkeypatch) -> None:
     sc = scenario.build(db_session, with_users=False)
 
-    def boom(*_a, **_k):  # type: ignore[no-untyped-def]
+    def boom(*_a, **_k):
         raise RuntimeError("solver unavailable")
 
     monkeypatch.setattr(rd, "_solve_cpsat", boom)
@@ -98,7 +98,7 @@ PARAMS = EngineParams(opt_time_limit_s=2.0)
 
 
 @st.composite
-def instances(draw):  # type: ignore[no-untyped-def]
+def instances(draw):
     cold = draw(st.booleans())
     med = rd.MedInfo(
         id=1,
@@ -150,7 +150,7 @@ def instances(draw):  # type: ignore[no-untyped-def]
     return med, batches, donors, receivers, routes
 
 
-def _assert_valid(med, batches, donors, receivers, routes, res) -> None:  # type: ignore[no-untyped-def]
+def _assert_valid(med, batches, donors, receivers, routes, res) -> None:
     bmap = {b.batch_id: b for b in batches}
     dmap = {d.facility_id: d for d in donors}
     rmap = {r.facility_id: r for r in receivers}
@@ -201,7 +201,7 @@ def _assert_valid(med, batches, donors, receivers, routes, res) -> None:  # type
 
 @settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(instances())
-def test_redistribution_constraints_cpsat(inst) -> None:  # type: ignore[no-untyped-def]
+def test_redistribution_constraints_cpsat(inst) -> None:
     med, batches, donors, receivers, routes = inst
     res = rd.solve_medicine(med, batches, donors, receivers, routes, PARAMS, method="auto", seed=7)
     assert res.solver in ("CP-SAT", "GREEDY", "NONE")
@@ -210,7 +210,7 @@ def test_redistribution_constraints_cpsat(inst) -> None:  # type: ignore[no-unty
 
 @settings(max_examples=60, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(instances())
-def test_redistribution_constraints_greedy(inst) -> None:  # type: ignore[no-untyped-def]
+def test_redistribution_constraints_greedy(inst) -> None:
     med, batches, donors, receivers, routes = inst
     res = rd.solve_medicine(med, batches, donors, receivers, routes, PARAMS, method="greedy")
     assert res.solver in ("GREEDY", "NONE")

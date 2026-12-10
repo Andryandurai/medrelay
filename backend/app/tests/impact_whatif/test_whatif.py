@@ -21,12 +21,12 @@ from app.tests.conftest import login
 API = "/api/v1"
 
 
-def _ctx(db):  # type: ignore[no-untyped-def]
+def _ctx(db):
     run_id = latest_run_id(db)
     return run_id, run_sim_date(db, run_id), max(1, int(load_params(db).mc_paths))
 
 
-def _wi(db, row: StockoutRisk, **kw):  # type: ignore[no-untyped-def]
+def _wi(db, row: StockoutRisk, **kw):
     run_id, sd, paths = _ctx(db)
     fac, med = db.get(Facility, row.facility_id), db.get(Medicine, row.medicine_id)
     inp = whatif.load_series(db, run_id, sd, fac, row.medicine_id)
@@ -35,7 +35,7 @@ def _wi(db, row: StockoutRisk, **kw):  # type: ignore[no-untyped-def]
     )
 
 
-def _rows(db) -> list[StockoutRisk]:  # type: ignore[no-untyped-def]
+def _rows(db) -> list[StockoutRisk]:
     run_id = latest_run_id(db)
     return list(db.scalars(select(StockoutRisk).where(StockoutRisk.run_id == run_id).order_by(StockoutRisk.id)))
 
@@ -61,7 +61,7 @@ def test_evaluate_matches_risk_assess() -> None:
     assert np.array_equal(got["projected"], ref["projected"])
 
 
-def test_baseline_reproduces_the_stored_risk_rows(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_baseline_reproduces_the_stored_risk_rows(depth_session) -> None:
     """Measured on the seed: every level matches; probabilities differ by <= 0.003 because the forecasts are
     stored rounded to 3 decimals (the risk step used the unrounded values)."""
     rows = _rows(depth_session)
@@ -78,14 +78,14 @@ def test_baseline_reproduces_the_stored_risk_rows(depth_session) -> None:  # typ
     assert worst <= 0.01
 
 
-def test_identity_scenario_has_zero_delta(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_identity_scenario_has_zero_delta(depth_session) -> None:
     r = _rows(depth_session)[0]
     out = _wi(depth_session, r)
     assert out["baseline"] == out["scenario"]
     assert all(v in (0, 0.0, None) for k, v in out["delta"].items() if k not in ("level_from", "level_to"))
 
 
-def test_monotone_in_demand_and_stock(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_monotone_in_demand_and_stock(depth_session) -> None:
     rows = _rows(depth_session)[::12]
     for r in rows:
         prev = None
@@ -108,7 +108,7 @@ def test_monotone_in_demand_and_stock(depth_session) -> None:  # type: ignore[no
             prev = cur
 
 
-def test_units_for_target_is_minimal(depth_session) -> None:  # type: ignore[no-untyped-def]
+def test_units_for_target_is_minimal(depth_session) -> None:
     crit = [r for r in _rows(depth_session) if r.level == "CRITICAL"][:3]
     assert crit
     for r in crit:
@@ -134,7 +134,7 @@ def test_stock_delta_helpers() -> None:
     assert whatif.scale_paths(paths, 1.0) is paths
 
 
-def test_api_scope_validation_and_speed(depth_client, depth_factory) -> None:  # type: ignore[no-untyped-def]
+def test_api_scope_validation_and_speed(depth_client, depth_factory) -> None:
     s = depth_factory()
     try:
         pharm = s.scalars(select(User).where(User.email == "pharmacist.a@medrelay.demo")).one()
@@ -180,7 +180,7 @@ def test_api_scope_validation_and_speed(depth_client, depth_factory) -> None:  #
 
 
 @pytest.mark.parametrize("mult", [0.5, 2.0])
-def test_demand_multiplier_moves_daily_rate(depth_session, mult: float) -> None:  # type: ignore[no-untyped-def]
+def test_demand_multiplier_moves_daily_rate(depth_session, mult: float) -> None:
     r = [x for x in _rows(depth_session) if x.daily_p50 > 1][0]
     out = _wi(depth_session, r, demand_mult=mult)
     assert abs(out["scenario"]["daily_p50"] - mult * out["baseline"]["daily_p50"]) < 1e-3

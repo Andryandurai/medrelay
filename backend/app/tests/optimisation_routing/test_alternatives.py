@@ -34,7 +34,7 @@ ROUTE = rd.RouteInfo(distance_km=20.0, travel_minutes=40.0, cold_chain_ok=True, 
 BATCH = rd.DonorBatch(batch_id=1, facility_id=5, shareable=40, days_to_expiry=200)
 
 
-def why(**kw):  # type: ignore[no-untyped-def]
+def why(**kw):
     args = {
         "level": None,
         "evacuating": False,
@@ -48,7 +48,7 @@ def why(**kw):  # type: ignore[no-untyped-def]
     return rd.binding_reason(med, recv, route, P, **args)
 
 
-def key(**kw):  # type: ignore[no-untyped-def]
+def key(**kw):
     out = why(**kw)
     return None if out is None else out[0]
 
@@ -121,7 +121,7 @@ def test_precedence_facility_then_route_then_batch() -> None:
 )
 def test_binding_reason_is_none_exactly_when_the_optimiser_has_a_feasible_pair(
     on_hand, committed, ss, shares, need, daily, km, minutes, available, cc_ok, cold, fridge
-) -> None:  # type: ignore[no-untyped-def]
+) -> None:
     med = COLD if cold else MED
     batches = [rd.DonorBatch(i + 1, 5, s, d) for i, (s, d) in enumerate(shares)]
     recv = rd.ReceiverInfo(9, need, daily, has_cold_chain=fridge, fridge_online=True)
@@ -192,7 +192,7 @@ EXPECTED = {
 }
 
 
-def build_world(session):  # type: ignore[no-untyped-def]
+def build_world(session):
     sc = scenario.build(session, with_users=True)
     a, x = sc.fac["A"], sc.med["X"]
     for k, (lat, lon, qty, dte, units, km, mins, cost, open_) in EXTRA.items():
@@ -313,7 +313,7 @@ def build_world(session):  # type: ignore[no-untyped-def]
     return sc
 
 
-def _alts_for_receiver_a(session, sc):  # type: ignore[no-untyped-def]
+def _alts_for_receiver_a(session, sc):
     inv = {f.id: k for k, f in sc.fac.items()}
     props = list(
         session.scalars(
@@ -327,7 +327,7 @@ def _alts_for_receiver_a(session, sc):  # type: ignore[no-untyped-def]
     return props, {inv[r.facility_id]: r for r in rows}, inv
 
 
-def test_pipeline_writes_the_binding_reason_for_each_candidate(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_pipeline_writes_the_binding_reason_for_each_candidate(db_session, monkeypatch) -> None:
     sc = build_world(db_session)
     monkeypatch.setattr(rd, "MAX_ALTERNATIVES", 20)
     summary = rd.run_step(sc.ctx(db_session))
@@ -356,7 +356,7 @@ def test_pipeline_writes_the_binding_reason_for_each_candidate(db_session, monke
         assert all(r.reason_key in rd.ALT_REASON_KEYS for r in rows)
 
 
-def test_default_keeps_the_five_nearest(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_default_keeps_the_five_nearest(db_session) -> None:
     sc = build_world(db_session)
     rd.run_step(sc.ctx(db_session))
     for p in db_session.scalars(select(TransferProposal)):
@@ -374,7 +374,7 @@ def test_default_keeps_the_five_nearest(db_session) -> None:  # type: ignore[no-
     assert set(alts) == {"D1", "D2", "D3", "D5", "D6"}  # the five nearest of the eight candidates
 
 
-def test_api_alternatives_and_pharmacist_redaction(db_session, client) -> None:  # type: ignore[no-untyped-def]
+def test_api_alternatives_and_pharmacist_redaction(db_session, client) -> None:
     sc = build_world(db_session)
     rd.run_step(sc.ctx(db_session))
     db_session.commit()

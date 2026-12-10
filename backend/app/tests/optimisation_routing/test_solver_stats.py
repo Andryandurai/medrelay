@@ -11,7 +11,7 @@ from app.tests.conftest import login
 from app.tests.redistribution_procurement import scenario
 
 
-def _run(db_session):  # type: ignore[no-untyped-def]
+def _run(db_session):
     sc = scenario.build(db_session, with_users=True)
     summary = rd.run_step(sc.ctx(db_session))
     run = db_session.get(EngineRun, scenario.RUN)
@@ -20,7 +20,7 @@ def _run(db_session):  # type: ignore[no-untyped-def]
     return sc, summary
 
 
-def test_summary_records_per_medicine_stats(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_summary_records_per_medicine_stats(db_session) -> None:
     _sc, summary = _run(db_session)
     stats = summary["solver_stats"]
     meds = stats["medicines"]
@@ -43,10 +43,10 @@ def test_summary_records_per_medicine_stats(db_session) -> None:  # type: ignore
     assert abs(t["objective_greedy"] - summary["greedy_baseline"]["greedy_objective"]) < 0.5
 
 
-def test_greedy_only_run_is_reported_honestly(db_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_greedy_only_run_is_reported_honestly(db_session, monkeypatch) -> None:
     sc = scenario.build(db_session, with_users=False)
 
-    def boom(*_a, **_k):  # type: ignore[no-untyped-def]
+    def boom(*_a, **_k):
         raise RuntimeError("solver unavailable")
 
     monkeypatch.setattr(rd, "_solve_cpsat", boom)
@@ -57,7 +57,7 @@ def test_greedy_only_run_is_reported_honestly(db_session, monkeypatch) -> None: 
     assert t["greedy_medicines"] == len(meds) and t["cpsat_medicines"] == 0 and t["improvement_pct"] == 0.0
 
 
-def test_solver_stats_endpoint_and_rbac(db_session, client) -> None:  # type: ignore[no-untyped-def]
+def test_solver_stats_endpoint_and_rbac(db_session, client) -> None:
     sc, summary = _run(db_session)
     admin = login(client, "admin@medrelay.demo")
     r = client.get("/api/v1/proposals/solver-stats", headers=admin)
