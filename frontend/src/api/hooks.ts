@@ -7,7 +7,7 @@
 // medicine edits also refresh impact, trace and methodology (their numbers depend on the parameters).
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { api, downloadFile, isApiError, openFileInNewTab, type Query } from './client'
+import { api, downloadFile, isApiError, openFileInNewTab } from './client'
 import type {
   AlertFilters,
   AlertOut,
@@ -274,7 +274,7 @@ export function useUpdateMedicine() {
 export const useInventory = (filters: InventoryFilters = {}, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.inventory(filters),
-    queryFn: () => api.get<InventoryRow[]>('/inventory', filters as Query),
+    queryFn: () => api.get<InventoryRow[]>('/inventory', filters),
     ...o(opts),
   })
 
@@ -282,7 +282,7 @@ export const useInventory = (filters: InventoryFilters = {}, opts?: QueryOpts) =
 export const useAvailability = (filters: AvailabilityFilters, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.availability(filters),
-    queryFn: () => api.get<AvailabilityRow[]>('/availability', filters as Query),
+    queryFn: () => api.get<AvailabilityRow[]>('/availability', filters),
     ...o(opts, isId(filters.medicine_id)),
   })
 
@@ -343,12 +343,12 @@ export const useForecast = (
   })
 
 export const useRisks = (filters: RiskFilters = {}, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.risks(filters), queryFn: () => api.get<RiskRow[]>('/risks', filters as Query), ...o(opts) })
+  useQuery({ queryKey: qk.risks(filters), queryFn: () => api.get<RiskRow[]>('/risks', filters), ...o(opts) })
 
 export const useExpiry = (filters: ExpiryFilters = {}, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.expiry(filters),
-    queryFn: () => api.get<ExpiryOut>('/expiry', { horizon: 90, ...filters } as Query),
+    queryFn: () => api.get<ExpiryOut>('/expiry', { horizon: 90, ...filters }),
     ...o(opts),
   })
 
@@ -360,7 +360,7 @@ export const useModelMetrics = (opts?: QueryOpts) =>
 export const useProposals = (filters: ProposalFilters = {}, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.proposals(filters),
-    queryFn: () => api.get<Proposal[]>('/proposals', filters as Query),
+    queryFn: () => api.get<Proposal[]>('/proposals', filters),
     ...o(opts),
   })
 
@@ -443,7 +443,7 @@ export const useDownloadTransferNote = () => useMutation({ mutationFn: (id: numb
 export const useProcurementSuggestions = (filters: ProcurementFilters = {}, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.procurement(filters),
-    queryFn: () => api.get<ProcurementOut>('/procurement/suggestions', filters as Query),
+    queryFn: () => api.get<ProcurementOut>('/procurement/suggestions', filters),
     placeholderData: keepPreviousData,
     ...o(opts),
   })
@@ -503,7 +503,7 @@ export function useBriefing(lang?: Lang, opts?: QueryOpts) {
 export const useAlerts = (filters: AlertFilters = { limit: 50 }, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.alerts(filters),
-    queryFn: () => api.get<AlertOut[]>('/alerts', filters as Query),
+    queryFn: () => api.get<AlertOut[]>('/alerts', filters),
     refetchInterval: 60_000,
     ...o(opts),
   })
@@ -521,7 +521,7 @@ export const useDashboardSummary = (opts?: QueryOpts) =>
 
 /** Audit log (perm audit:read). */
 export const useAudit = (filters: AuditFilters = { limit: 200 }, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.audit(filters), queryFn: () => api.get<AuditOut[]>('/audit', filters as Query), ...o(opts) })
+  useQuery({ queryKey: qk.audit(filters), queryFn: () => api.get<AuditOut[]>('/audit', filters), ...o(opts) })
 
 // ------------------------------------------------------------------ Impact (integration wave + depth/impact)
 /** Normalises impact params: replications is explicit (1 = fast first view), sensitivity only when true. */
@@ -565,7 +565,7 @@ export const useImpact = (params: ImpactRunParams | undefined, opts?: QueryOpts)
 export const useWhatIfRisk = (params: WhatIfParams | undefined, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.whatIf(params ?? ({ facility_id: -1, medicine_id: -1 } as WhatIfParams)),
-    queryFn: () => api.get<WhatIfOut>('/whatif/risk', params as unknown as Query),
+    queryFn: () => api.get<WhatIfOut>('/whatif/risk', params),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
     ...o(opts, !!params && isId(params.facility_id) && isId(params.medicine_id)),
@@ -585,7 +585,7 @@ export const useModelBacktest = (facilityId: number | undefined, medicineId: num
 export const useModelEval = (filters: ModelsEvalFilters = {}, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.modelEval(filters),
-    queryFn: () => api.get<ModelsEvalOut>('/models/eval', filters as Query),
+    queryFn: () => api.get<ModelsEvalOut>('/models/eval', filters),
     staleTime: 5 * 60_000,
     ...o(opts),
   })
@@ -593,7 +593,7 @@ export const useModelEval = (filters: ModelsEvalFilters = {}, opts?: QueryOpts) 
 // ------------------------------------------------------------------ Depth wave: signals + data quality
 /** GET /signals?kind=&since=&limit=: latest run's SPIKE / OUTBREAK signals, newest first. */
 export const useSignals = (filters: SignalsFilters = {}, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.signals(filters), queryFn: () => api.get<SignalRow[]>('/signals', filters as Query), ...o(opts) })
+  useQuery({ queryKey: qk.signals(filters), queryFn: () => api.get<SignalRow[]>('/signals', filters), ...o(opts) })
 
 /** GET /signals/eval: detector comparison (scan, CUSUM, EWMA, rule + the stored union). Any role. */
 export const useSignalsEval = (opts?: QueryOpts) =>
@@ -603,7 +603,7 @@ export const useSignalsEval = (opts?: QueryOpts) =>
 export const useQualityIssues = (filters: QualityFilters = {}, opts?: QueryOpts) =>
   useQuery({
     queryKey: qk.qualityIssues(filters),
-    queryFn: () => api.get<QualityIssue[]>('/quality/issues', filters as Query),
+    queryFn: () => api.get<QualityIssue[]>('/quality/issues', filters),
     ...o(opts),
   })
 
@@ -767,7 +767,7 @@ export function useApplyUpload() {
 
 /** GET /uploads?limit=&kind= (upload:manage or audit:read): newest first. */
 export const useUploads = (filters: UploadsFilters = { limit: 50 }, opts?: QueryOpts) =>
-  useQuery({ queryKey: qk.uploads(filters), queryFn: () => api.get<UploadOut[]>('/uploads', filters as Query), ...o(opts) })
+  useQuery({ queryKey: qk.uploads(filters), queryFn: () => api.get<UploadOut[]>('/uploads', filters), ...o(opts) })
 
 /** GET /uploads/{id}: the full report. */
 export const useUpload = (id: number | undefined, opts?: QueryOpts) =>
