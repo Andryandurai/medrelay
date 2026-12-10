@@ -1,4 +1,5 @@
-"""API hardening of the routers and services: demo tokens and DEMO_MODE, facility scope, simulation guards."""
+"""API hardening: demo tokens after DEMO_MODE is off, unique OpenAPI ids, the reset gate, one simulation write
+at a time, bounded ids and request bodies, and the copilot throttle."""
 
 from __future__ import annotations
 

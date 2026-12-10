@@ -17,9 +17,9 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Any
+from typing import Any, cast
 
-from sqlalchemy import select
+from sqlalchemy import CursorResult, select, update
 from sqlalchemy.orm import Session
 
 from app.api.v1.refs import facility_ref_geo, load_refs, medicine_ref
@@ -118,9 +118,22 @@ class ConstraintFailed(ServiceError, ConflictError):
 
 
 def _get(session: Session, proposal_id: int) -> TransferProposal:
+    """Load a proposal and claim its row for this transaction before any status check.
+
+    SQLite starts the write transaction only at the first write, so two concurrent requests could both read
+    APPROVED and both dispatch. The no-op UPDATE takes the write lock now: the second request waits, then
+    matches no row (the status has changed) and gets 409.
+    """
     p = session.get(TransferProposal, int(proposal_id))
     if p is None:
         raise NotFound(f"Proposal {proposal_id} not found")
+    claimed = cast(CursorResult[Any], session.execute(
+        update(TransferProposal)
+        .where(TransferProposal.id == p.id, TransferProposal.status == p.status)
+        .values(status=p.status)
+        .execution_options(synchronize_session=False))).rowcount
+    if claimed != 1:
+        raise InvalidTransition(f"Transfer {p.id} was changed by another request; reload and try again")
     return p
 
 
