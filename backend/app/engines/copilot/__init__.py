@@ -20,8 +20,8 @@ from sqlalchemy.orm import Session
 
 from app.db.models import CopilotLog, User
 from app.engines.copilot import llm as copilot_llm
-from app.engines.copilot import tools as T
-from app.engines.copilot.answer import answer, t
+from app.engines.copilot import tools
+from app.engines.copilot.answer import answer, phrase
 from app.engines.copilot.nlu import Catalogue, parse
 from app.engines.explain import numeric_guard
 
@@ -42,14 +42,14 @@ def ask(session: Session, user: User | None, question: str, lang: str = "en", lo
     question = (question or "").strip()[:MAX_QUESTION_CHARS]
     cat = Catalogue.from_session(session)
     p = parse(question, cat, lang)
-    ctx = T.ToolContext(session, user, lang)
+    ctx = tools.ToolContext(session, user, lang)
     a = answer(ctx, p, cat)
     text = a.text()
     method = "RULES"
     verdict = numeric_guard.check(text, copilot_llm.guard_facts(ctx))
     if not verdict.ok:  # a template bug: never show an unsupported number
         log.error("copilot rules text failed the numeric guard (%s) for intent %s", verdict.unknown, p.intent)
-        text = t(lang, "help")
+        text = phrase(lang, "help")
         verdict = numeric_guard.check(text, {})
     llm_info: dict[str, Any] = {"attempted": False}
     if allow_llm and copilot_llm.llm_enabled() and p.intent not in ("clinical", "help"):
@@ -108,14 +108,14 @@ def examples(session: Session, user: User | None, lang: str = "en") -> dict[str,
     """Static examples per role plus data-driven ones from the caller's own most urgent risks."""
     lang = _norm_lang(lang)
     role = user.role if user is not None else "OFFICER"
-    ctx = T.ToolContext(session, user, lang)
+    ctx = tools.ToolContext(session, user, lang)
     dynamic: list[str] = []
-    for r in T.get_risk(ctx, limit=2).get("items", []):
+    for r in tools.get_risk(ctx, limit=2).get("items", []):
         med, fac = r["medicine"]["name"], r["facility"]["name"]
         if ctx.scope is not None:
-            dynamic.append(t(lang, "s_where_me", med=med))
+            dynamic.append(phrase(lang, "s_where_me", med=med))
         else:
-            dynamic.append(t(lang, "s_where", fac=fac, med=med))
-        dynamic.append(t(lang, "s_why", med=med, fac=fac, level=r["level_word"]))
+            dynamic.append(phrase(lang, "s_where", fac=fac, med=med))
+        dynamic.append(phrase(lang, "s_why", med=med, fac=fac, level=r["level_word"]))
     return {"role": role, "lang": lang, "examples": EXAMPLES[lang].get(role, EXAMPLES[lang]["OFFICER"]),
             "from_your_data": dynamic[:4], "by_role": EXAMPLES[lang]}
