@@ -14,6 +14,7 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.security import decode_token
 from app.db.models import User
 from app.db.session import get_db
@@ -69,6 +70,8 @@ def get_current_user(
     user = db.get(User, int(payload["sub"]))
     if user is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Unknown user")
+    if user.is_demo and not get_settings().demo_mode:  # a demo token stops working when demo mode is switched off
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Demo accounts are disabled")
     return user
 
 
