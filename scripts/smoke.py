@@ -20,7 +20,6 @@ ACCOUNTS = [
 def main(base: str) -> int:
     base = base.rstrip("/")
     api = f"{base}/api/v1"
-    c = httpx.Client(timeout=60, follow_redirects=True)
     results: list[tuple[str, bool, str]] = []
 
     def check(name: str, ok: bool, info: str = "") -> bool:
@@ -28,49 +27,51 @@ def main(base: str) -> int:
         print(f"[{'PASS' if ok else 'FAIL'}] {name} {info}")
         return ok
 
-    r = c.get(f"{api}/health")
-    check("1 health 200", r.status_code == 200, r.text[:160])
+    with httpx.Client(timeout=60, follow_redirects=True) as c:
+        r = c.get(f"{api}/health")
+        check("1 health 200", r.status_code == 200, r.text[:160])
 
-    tokens: dict[str, str] = {}
-    for email in ACCOUNTS:
-        r = c.post(f"{api}/auth/login", json={"email": email, "password": PASSWORD})
-        if r.status_code == 200:
-            tokens[email] = r.json()["access_token"]
-    check("2 six demo logins", len(tokens) == 6, f"{len(tokens)}/6")
+        tokens: dict[str, str] = {}
+        for email in ACCOUNTS:
+            r = c.post(f"{api}/auth/login", json={"email": email, "password": PASSWORD})
+            if r.status_code == 200:
+                tokens[email] = r.json()["access_token"]
+        check("2 six demo logins", len(tokens) == 6, f"{len(tokens)}/6")
 
-    def h(email: str) -> dict[str, str]:
-        return {"Authorization": f"Bearer {tokens.get(email, '')}"}
+        def h(email: str) -> dict[str, str]:
+            return {"Authorization": f"Bearer {tokens.get(email, '')}"}
 
-    admin = "admin@medrelay.demo"
-    officer = "officer@medrelay.demo"
-    r = c.post(f"{api}/sim/reset", headers=h(admin))  # start from the seed
-    r = c.get(f"{api}/risks", params={"level": "CRITICAL"}, headers=h(admin))
-    rows = r.json() if r.status_code == 200 else []
-    ax = [x for x in rows if x["facility"].get("label") == "A" and x["medicine"].get("label") == "X"]
-    check("3 CRITICAL includes Facility A x Medicine X", bool(ax), f"{len(rows)} critical rows")
+        admin = "admin@medrelay.demo"
+        officer = "officer@medrelay.demo"
+        r = c.post(f"{api}/sim/reset", headers=h(admin))  # start from the seed
+        check("0 reset to Scenario 0", r.status_code == 200, f"HTTP {r.status_code}")
+        r = c.get(f"{api}/risks", params={"level": "CRITICAL"}, headers=h(admin))
+        rows = r.json() if r.status_code == 200 else []
+        ax = [x for x in rows if x["facility"].get("label") == "A" and x["medicine"].get("label") == "X"]
+        check("3 CRITICAL includes Facility A x Medicine X", bool(ax), f"{len(rows)} critical rows")
 
-    r = c.get(f"{api}/proposals", params={"status": "PROPOSED"}, headers=h(officer))
-    props = r.json() if r.status_code == 200 else []
-    ba = [p for p in props if p["from_facility"].get("label") == "B" and p["to_facility"].get("label") == "A"
-          and p["medicine"].get("label") == "X"]
-    ok = check("4a proposal B->A for X exists", bool(ba), f"{len(props)} proposals")
-    pid = ba[0]["id"] if ok else None
-    if pid is not None:
-        r = c.post(f"{api}/proposals/{pid}/approve", headers=h(officer))
-        check("4b officer approves B->A", r.status_code == 200, f"HTTP {r.status_code}")
-        r = c.get(f"{api}/transfers/{pid}/note.pdf", headers=h(officer))
-        check("5 transfer note PDF", r.status_code == 200 and r.content[:4] == b"%PDF", f"{len(r.content)} bytes")
-    else:
-        check("4b officer approves B->A", False, "no proposal")
-        check("5 transfer note PDF", False, "no proposal")
+        r = c.get(f"{api}/proposals", params={"status": "PROPOSED"}, headers=h(officer))
+        props = r.json() if r.status_code == 200 else []
+        ba = [p for p in props if p["from_facility"].get("label") == "B" and p["to_facility"].get("label") == "A"
+              and p["medicine"].get("label") == "X"]
+        ok = check("4a proposal B->A for X exists", bool(ba), f"{len(props)} proposals")
+        pid = ba[0]["id"] if ok else None
+        if pid is not None:
+            r = c.post(f"{api}/proposals/{pid}/approve", headers=h(officer))
+            check("4b officer approves B->A", r.status_code == 200, f"HTTP {r.status_code}")
+            r = c.get(f"{api}/transfers/{pid}/note.pdf", headers=h(officer))
+            check("5 transfer note PDF", r.status_code == 200 and r.content[:4] == b"%PDF", f"{len(r.content)} bytes")
+        else:
+            check("4b officer approves B->A", False, "no proposal")
+            check("5 transfer note PDF", False, "no proposal")
 
-    r = c.get(f"{base}/")
-    check("6 GET / returns the SPA", r.status_code == 200 and "<html" in r.text.lower(), f"HTTP {r.status_code}")
+        r = c.get(f"{base}/")
+        check("6 GET / returns the SPA", r.status_code == 200 and "<html" in r.text.lower(), f"HTTP {r.status_code}")
 
-    r = c.post(f"{api}/sim/reset", headers=h(admin))
-    after = c.get(f"{api}/proposals", params={"status": "PROPOSED"}, headers=h(officer))
-    restored = after.status_code == 200 and any(p["id"] == pid for p in after.json()) if pid else False
-    check("7 reset restores the seed", r.status_code == 200 and restored, f"HTTP {r.status_code}")
+        r = c.post(f"{api}/sim/reset", headers=h(admin))
+        after = c.get(f"{api}/proposals", params={"status": "PROPOSED"}, headers=h(officer))
+        restored = pid is not None and after.status_code == 200 and any(p["id"] == pid for p in after.json())
+        check("7 reset restores the seed", r.status_code == 200 and restored, f"HTTP {r.status_code}")
 
     failed = [n for n, ok, _ in results if not ok]
     print(f"\n{len(results) - len(failed)}/{len(results)} checks passed")
