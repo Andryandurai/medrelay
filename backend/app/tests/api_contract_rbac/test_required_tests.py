@@ -282,8 +282,7 @@ def test_procurement_after_transfers(mean: float, sd: float, lead: float, on_han
 # --------------------------------------------------------------------------- test_numeric_guard
 def test_numeric_guard(fresh_session: Session, seed_ids: SeedIds, monkeypatch: pytest.MonkeyPatch) -> None:
     """An LLM text with an unknown number is rejected and the template is used; a faithful rewrite passes."""
-    from app.engines import explain
-    from app.engines.explain import get_explanation, llm, numeric_guard
+    from app.engines.explain import get_explanation, llm, numeric_guard, service
 
     facts = {"values": {"on_hand": {"value": 5, "unit": "tablet", "text": "5"},
                         "days": {"value": 4.1, "unit": "days", "text": "4.1"}}}
@@ -292,7 +291,7 @@ def test_numeric_guard(fresh_session: Session, seed_ids: SeedIds, monkeypatch: p
     assert not bad.ok and "12" in bad.unknown
 
     monkeypatch.setattr(llm, "llm_enabled", lambda: True)
-    monkeypatch.setattr(explain, "_LLM_TRIED", set())  # private, restored afterwards (no cache leak to later tests)
+    monkeypatch.setattr(service, "_LLM_TRIED", set())  # private, restored afterwards (no cache leak to later tests)
     template = get_explanation(fresh_session, "risk", seed_ids.risk_x["A"], "en", allow_llm=False)
     assert template["method"] == "TEMPLATE"
     prompts: list[str] = []

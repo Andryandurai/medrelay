@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 
 from app.db.models import Alert, Explanation, StockoutRisk
 from app.engines import notify
-from app.engines.explain import _LLM_TRIED, build_briefing, get_explanation, llm, numeric_guard
+from app.engines.explain import build_briefing, get_explanation, llm, numeric_guard
 from app.engines.explain.render import fmt_dec, fmt_inr, fmt_int, render
+from app.engines.explain.service import _LLM_TRIED
 from app.tests.conftest import login
 from app.tests.insights.world import build_world, ctx_for
 
