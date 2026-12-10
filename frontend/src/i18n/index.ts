@@ -30,6 +30,7 @@ void i18n.use(initReactI18next).init({
   supportedLngs: ['en', 'ta'],
   interpolation: { escapeValue: false },
   returnNull: false,
+  showSupportNotice: false,
 })
 
 i18n.on('languageChanged', (lng) => {
