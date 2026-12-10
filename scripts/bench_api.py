@@ -60,7 +60,8 @@ def _stats(ms: list[float]) -> dict[str, float | int]:
             "max_ms": round(max(ms), 1), "mean_ms": round(statistics.fmean(ms), 1)}
 
 
-def main(argv: list[str] | None = None) -> int:
+# One flat CLI flow (parse, seed, time each endpoint, report): splitting it would only thread `args` around.
+def main(argv: list[str] | None = None) -> int:  # noqa: C901
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--backend", default=str(REPO / "backend"), help="backend folder to benchmark")
     ap.add_argument("--n", type=int, default=30, help="timed calls per read endpoint")
@@ -133,11 +134,12 @@ def main(argv: list[str] | None = None) -> int:
         shutil.rmtree(tmp, ignore_errors=True)
         return 0
 
+    from app.db.demo_accounts import DEMO_PASSWORD
     from app.main import app
 
     client = TestClient(app)
     client.__enter__()
-    tok = client.post("/api/v1/auth/login", json={"email": "admin@medrelay.demo", "password": "Demo@12345"})
+    tok = client.post("/api/v1/auth/login", json={"email": "admin@medrelay.demo", "password": DEMO_PASSWORD})
     tok.raise_for_status()
     hdr = {"Authorization": f"Bearer {tok.json()['access_token']}"}
 
