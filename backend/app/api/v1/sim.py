@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.api.deps import run_out
+from app.core.config import get_settings
 from app.core.rbac import get_current_user, require_permission
 from app.db.models import User
 from app.db.session import SessionLocal, get_db, reset_database
@@ -54,7 +55,9 @@ def toggle_scenario(key: str, active: bool = True, user: User = Depends(require_
 
 @router.post("/reset")
 def reset(user: User = Depends(require_permission("sim:control")), db: Session = Depends(get_db)) -> dict:
-    """Restore the working database from the seed (perm sim:control; 409 if no seed database exists)."""
+    """Restore the working database from the seed (perm sim:control; demo mode only, else 404; 409 without a seed)."""
+    if not get_settings().demo_mode:  # a reset erases the audit chain: never outside the demo
+        raise HTTPException(404, "Not found")
     user_id = user.id
     db.close()  # release our connection so the SQLite file can be replaced (Windows)
     if not reset_database():

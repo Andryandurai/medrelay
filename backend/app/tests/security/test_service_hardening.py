@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.security import hash_password
 from app.db.models import User
 from app.tests.conftest import login
 from app.tests.security.conftest import DEMO_PASSWORD, PASSWORD
@@ -31,3 +33,21 @@ def test_openapi_operation_ids_are_unique_and_health_answers_head(client: TestCl
     assert len(ids) == len(set(ids)), sorted(i for i in ids if ids.count(i) > 1)
     assert "head" not in spec["paths"][f"{API}/health"]
     assert client.head(f"{API}/health").status_code == 200  # uptime probes keep working
+
+
+def _real_admin(db_session: Session) -> User:
+    """An ordinary (non-demo) admin: demo tokens stop working once demo mode is off."""
+    admin = User(email="admin.real@medrelay.test", name="Test Admin", title="Admin", role="ADMIN",
+                 password_hash=hash_password(PASSWORD), is_demo=False)
+    db_session.add(admin)
+    db_session.commit()
+    return admin
+
+
+def test_reset_is_refused_outside_demo_mode(client: TestClient, db_session: Session,
+                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    h = login(client, _real_admin(db_session).email, PASSWORD)
+    monkeypatch.setattr(get_settings(), "demo_mode", False)
+    r = client.post(f"{API}/sim/reset", headers=h)
+    assert r.status_code == 404  # the seed is never copied over a production database
+    assert r.json()["detail"] == "Not found"
