@@ -24,8 +24,9 @@ cd backend
 python3.11 -m venv .venv && . .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 python -m app.db.seed_demo --out data/seed.db    # simulated district plus a full engine run
-uvicorn app.main:app --port 8000 --reload        # copies the seed to the working database on first start
-cd ../frontend && npm ci && npm run dev          # http://localhost:5173, proxies /api to :8000
+uvicorn app.main:app --port 8000 --reload        # API; copies the seed to the working database on first start
+# in a second terminal, from the repository root:
+cd frontend && npm ci && npm run dev             # http://localhost:5173, proxies /api to :8000
 ```
 
 ## Commands
@@ -54,8 +55,8 @@ hooks only check, they never rewrite files). Editor settings are in `.editorconf
   `STEPS` in `backend/app/engines/pipeline.py`. It writes only its own tables, tags every row with `ctx.run_id`,
   takes randomness only from `rng_for(...)`, and returns a small JSON summary.
 - **Routers.** A new API area is a module `backend/app/api/v1/<name>.py` with `router = APIRouter(prefix=...)`,
-  appended to `ROUTER_MODULES` in `backend/app/main.py`. Every route declares its permission through the RBAC
-  dependency and applies the facility scope for pharmacists; the access-control matrix test fails for a route
+  appended to `ROUTER_MODULES` in `backend/app/main.py`. Every route declares who may call it (the signed-in-user
+  dependency, plus a permission or role dependency where needed) and applies the facility scope for pharmacists; the access-control matrix test fails for a route
   without a policy entry. Document the route in `docs/API.md`.
 - **Data model.** `backend/app/db/models.py` changes additively only: new tables and columns, never renames or
   type changes. Stock changes go through `stock_ledger`.
@@ -78,9 +79,10 @@ These rules are part of the product, not preferences. A change that breaks one i
 5. **No clinical advice.** No dosing advice and no therapeutic substitution, in the UI, the explanations or the
    copilot.
 6. **Works without API keys.** Explanations fall back to templates and the copilot to rule-based understanding. An
-   LLM may only reword text, behind the numeric guard that rejects any number not present in the facts.
+   optional LLM only phrases the text, behind the numeric guard that rejects any number not present in the facts or
+   the tool results.
 7. **Secrets stay out of the repository.** Use `.env` locally and the platform's secret store in deployment; never
-   log or print a secret. Demo accounts exist only when `DEMO_MODE=true`.
+   log or print a secret. Demo accounts work only while `DEMO_MODE=true`.
 
 ## Quality gates
 
