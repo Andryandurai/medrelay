@@ -35,7 +35,7 @@ NO_UPPER = ["officer_approval_threshold_inr", "default_budget_inr"]
 
 
 @pytest.fixture
-def admin(client, db_session):  # type: ignore[no-untyped-def]
+def admin(client, db_session):
     seed_demo_users(db_session)
     db_session.commit()
     return login(client, "admin@medrelay.demo")
@@ -49,7 +49,7 @@ def test_every_param_has_a_range_and_defaults_are_valid() -> None:
 
 
 @pytest.mark.parametrize(("key", "below", "lo", "hi", "above"), BOUNDS)
-def test_range_bounds(client, admin, key, below, lo, hi, above) -> None:  # type: ignore[no-untyped-def]
+def test_range_bounds(client, admin, key, below, lo, hi, above) -> None:
     for bad in (below, above):
         r = client.put(API, json={key: bad}, headers=admin)
         assert r.status_code == 422, (key, bad, r.text)
@@ -61,7 +61,7 @@ def test_range_bounds(client, admin, key, below, lo, hi, above) -> None:  # type
 
 
 @pytest.mark.parametrize("key", NO_UPPER)
-def test_money_params_non_negative(client, admin, key) -> None:  # type: ignore[no-untyped-def]
+def test_money_params_non_negative(client, admin, key) -> None:
     assert client.put(API, json={key: -1}, headers=admin).status_code == 422
     for good in (0, 12345678.5):
         r = client.put(API, json={key: good}, headers=admin)
@@ -70,12 +70,12 @@ def test_money_params_non_negative(client, admin, key) -> None:  # type: ignore[
 
 
 @pytest.mark.parametrize("bad", ["1000", True, None, [1], {"v": 1}, 1000.5])
-def test_malformed_values_rejected(client, admin, bad) -> None:  # type: ignore[no-untyped-def]
+def test_malformed_values_rejected(client, admin, bad) -> None:
     r = client.put(API, json={"mc_paths": bad}, headers=admin)
     assert r.status_code == 422, (bad, r.text)
 
 
-def test_invalid_batch_saves_nothing(client, admin, db_session) -> None:  # type: ignore[no-untyped-def]
+def test_invalid_batch_saves_nothing(client, admin, db_session) -> None:
     r = client.put(API, json={"mc_paths": 2000, "z": 9.0, "unknown_key": 1}, headers=admin)
     assert r.status_code == 422
     r = client.put(API, json={"mc_paths": 2000, "z": 9.0}, headers=admin)
@@ -86,7 +86,7 @@ def test_invalid_batch_saves_nothing(client, admin, db_session) -> None:  # type
     assert client.get(API, headers=admin).json()["params"]["mc_paths"] == EngineParams().mc_paths
 
 
-def test_valid_update_is_stored_with_the_right_type(client, admin) -> None:  # type: ignore[no-untyped-def]
+def test_valid_update_is_stored_with_the_right_type(client, admin) -> None:
     r = client.put(API, json={"mc_paths": 2000.0, "z": 2, "facility_lead_time_days": 10}, headers=admin)
     assert r.status_code == 200, r.text
     p = r.json()["params"]
@@ -94,7 +94,7 @@ def test_valid_update_is_stored_with_the_right_type(client, admin) -> None:  # t
     assert p["z"] == 2.0 and p["facility_lead_time_days"] == 10.0
 
 
-def test_non_admin_cannot_put(client, admin, db_session) -> None:  # type: ignore[no-untyped-def]
+def test_non_admin_cannot_put(client, admin, db_session) -> None:
     h = login(client, "officer@medrelay.demo")
     assert client.put(API, json={"mc_paths": 2000}, headers=h).status_code == 403
     assert client.put(API, json={"mc_paths": 1}, headers=h).status_code == 403

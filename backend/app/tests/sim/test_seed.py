@@ -23,7 +23,7 @@ from app.db.models import (
 from app.sim import catalogue, clock, scenarios
 
 
-def _ledger_mismatches(s) -> list:  # type: ignore[no-untyped-def]
+def _ledger_mismatches(s) -> list:
     led = dict(s.execute(select(StockLedger.batch_id, func.sum(StockLedger.qty)).group_by(StockLedger.batch_id)).all())
     bad = []
     for b in s.scalars(select(Batch)):
@@ -33,7 +33,7 @@ def _ledger_mismatches(s) -> list:  # type: ignore[no-untyped-def]
 
 
 @pytest.mark.slow
-def test_full_seed_under_60s(seed_info) -> None:  # type: ignore[no-untyped-def]
+def test_full_seed_under_60s(seed_info) -> None:
     assert seed_info["elapsed_s"] < 60, seed_info["timings"]
     c = seed_info["counts"]
     assert c["facilities"] == 13 and c["medicines"] == 20 and c["routes"] == 13 * 12
@@ -41,7 +41,7 @@ def test_full_seed_under_60s(seed_info) -> None:  # type: ignore[no-untyped-def]
     assert c["consumption_daily"] > 300 * 13
 
 
-def test_network_shape(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_network_shape(seeded_session) -> None:
     s = seeded_session
     facs = list(s.scalars(select(Facility)))
     types = sorted(f.type for f in facs)
@@ -62,11 +62,11 @@ def test_network_shape(seeded_session) -> None:  # type: ignore[no-untyped-def]
     assert r is not None and r.travel_minutes == r.base_travel_minutes
 
 
-def test_ledger_reconciles_after_seed(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_ledger_reconciles_after_seed(seeded_session) -> None:
     assert _ledger_mismatches(seeded_session) == []
 
 
-def test_consumption_identity(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_consumption_identity(seeded_session) -> None:
     bad = seeded_session.scalar(select(func.count()).select_from(ConsumptionDaily).where(
         ConsumptionDaily.qty_issued + ConsumptionDaily.unmet_qty != ConsumptionDaily.demand))
     assert bad == 0
@@ -74,7 +74,7 @@ def test_consumption_identity(seeded_session) -> None:  # type: ignore[no-untype
     assert days == 365
 
 
-def test_scenario0_stock_values(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_scenario0_stock_values(seeded_session) -> None:
     s = seeded_session
     today = s.get(SimState, 1).current_sim_date
     assert today == date.fromisoformat(get_settings().sim_start_date)
@@ -100,7 +100,7 @@ def test_scenario0_stock_values(seeded_session) -> None:  # type: ignore[no-unty
     assert adj and adj >= 9
 
 
-def test_scenario0_history_rates(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_scenario0_history_rates(seeded_session) -> None:
     s = seeded_session
     facs = {f.scenario_label: f for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
     meds = {m.scenario_label: m for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
@@ -111,7 +111,7 @@ def test_scenario0_history_rates(seeded_session) -> None:  # type: ignore[no-unt
             assert abs(float(mean) - rate) < 0.15 * rate + 0.1, (ml, fl, mean)
 
 
-def test_catalogue(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_catalogue(seeded_session) -> None:
     meds = list(seeded_session.scalars(select(Medicine)))
     assert {m.scenario_label for m in meds if m.scenario_label} == {"X", "Y", "Z"}
     assert all(m.abc_class in ("A", "B", "C") for m in meds)
@@ -122,7 +122,7 @@ def test_catalogue(seeded_session) -> None:  # type: ignore[no-untyped-def]
         assert 10 <= lt.mean_lead_days <= 30 and 2 <= lt.sd_lead_days <= 6 and lt.delay_days == 0
 
 
-def test_determinism(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_determinism(tmp_path) -> None:
     from sqlalchemy.orm import sessionmaker
 
     from app.db.seed_demo import build_seed
@@ -142,7 +142,7 @@ def test_determinism(tmp_path) -> None:  # type: ignore[no-untyped-def]
     assert totals[0] == totals[1]
 
 
-def test_advance_3_days_keeps_ledger(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_advance_3_days_keeps_ledger(seeded_session) -> None:
     s = seeded_session
     d0 = s.get(SimState, 1).current_sim_date
     res = clock.advance(s, 3)
@@ -156,7 +156,7 @@ def test_advance_3_days_keeps_ledger(seeded_session) -> None:  # type: ignore[no
     assert all(f.last_data_update == d0 + timedelta(days=3) for f in s.scalars(select(Facility)))
 
 
-def _snapshot(s) -> dict:  # type: ignore[no-untyped-def]
+def _snapshot(s) -> dict:
     return {
         "routes": sorted((r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
                          for r in s.scalars(select(Route))),
@@ -166,7 +166,7 @@ def _snapshot(s) -> dict:  # type: ignore[no-untyped-def]
     }
 
 
-def test_scenarios_toggle_restore(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_scenarios_toggle_restore(seeded_session) -> None:
     s = seeded_session
     before = _snapshot(s)
     for key in scenarios.SCENARIOS:
@@ -183,7 +183,7 @@ def test_scenarios_toggle_restore(seeded_session) -> None:  # type: ignore[no-un
     assert _snapshot(s) == before
 
 
-def test_advance_receives_dispatched_transfer(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_advance_receives_dispatched_transfer(seeded_session) -> None:
     from app.db.models import TransferProposal
 
     transfers = pytest.importorskip("app.services.transfers")
@@ -205,13 +205,13 @@ def test_advance_receives_dispatched_transfer(seeded_session) -> None:  # type: 
     assert _ledger_mismatches(s) == []
 
 
-def _labels(s):  # type: ignore[no-untyped-def]
+def _labels(s):
     facs = {f.scenario_label: f for f in s.scalars(select(Facility).where(Facility.scenario_label.is_not(None)))}
     meds = {m.scenario_label: m for m in s.scalars(select(Medicine).where(Medicine.scenario_label.is_not(None)))}
     return facs, meds
 
 
-def test_seed_scenario0_expected_proposals(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_seed_scenario0_expected_proposals(seeded_session) -> None:
     """Scenario 0 expected engine output on the seeded DB: B->A (X), A->B (Y), C->B (Z)."""
     from app.db.models import TransferProposal
 
@@ -227,7 +227,7 @@ def test_seed_scenario0_expected_proposals(seeded_session) -> None:  # type: ign
     assert (meds["Z"].id, facs["C"].id, facs["B"].id) in props
 
 
-def test_no_stockout_at_a_for_x_7_days_after_approving(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_no_stockout_at_a_for_x_7_days_after_approving(seeded_session) -> None:
     """Plan P9: +7 days after approving Scenario 0's transfers shows no stockout at A for X."""
     from app.db.models import TransferProposal
 
@@ -252,7 +252,7 @@ def test_no_stockout_at_a_for_x_7_days_after_approving(seeded_session) -> None: 
     assert _ledger_mismatches(s) == []
 
 
-def test_fever_outbreak_scenario_raises_signal(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_fever_outbreak_scenario_raises_signal(seeded_session) -> None:
     from app.db.models import Signal
 
     s = seeded_session

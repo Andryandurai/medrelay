@@ -26,7 +26,7 @@ from app.db.session import get_db, make_engine  # noqa: E402
 
 
 @pytest.fixture
-def db_engine(tmp_path) -> Iterator[Engine]:  # type: ignore[no-untyped-def]
+def db_engine(tmp_path) -> Iterator[Engine]:
     eng = make_engine("sqlite:///" + (tmp_path / "test.db").as_posix())
     Base.metadata.create_all(eng)
     yield eng

@@ -17,7 +17,7 @@ def _by_key(res: dict) -> dict[str, dict]:
     return {p["key"]: p for p in res["policies"]}
 
 
-def test_shape_and_label(impact_run) -> None:  # type: ignore[no-untyped-def]
+def test_shape_and_label(impact_run) -> None:
     res = impact_run["result"]
     assert res["days"] == 90
     assert isinstance(res["seed"], int)
@@ -44,7 +44,7 @@ def test_shape_and_label(impact_run) -> None:  # type: ignore[no-untyped-def]
     assert len({p["details"]["demand_units"] for p in res["policies"]}) == 1
 
 
-def test_only_medrelay_transfers(impact_run) -> None:  # type: ignore[no-untyped-def]
+def test_only_medrelay_transfers(impact_run) -> None:
     by = _by_key(impact_run["result"])
     for key in ("REACTIVE", "STATIC_MAXMIN"):
         assert by[key]["kpis"]["transfers"] == 0
@@ -53,7 +53,7 @@ def test_only_medrelay_transfers(impact_run) -> None:  # type: ignore[no-untyped
     assert mr["transfers"] > 0 and mr["transport_cost_inr"] > 0
 
 
-def test_medrelay_not_worse_than_reactive(impact_run) -> None:  # type: ignore[no-untyped-def]
+def test_medrelay_not_worse_than_reactive(impact_run) -> None:
     by = _by_key(impact_run["result"])
     mr, re_ = by["MEDRELAY"]["kpis"], by["REACTIVE"]["kpis"]
     assert mr["stockout_days"] <= re_["stockout_days"]
@@ -63,11 +63,11 @@ def test_medrelay_not_worse_than_reactive(impact_run) -> None:  # type: ignore[n
     assert mr["units_expired"] <= re_["units_expired"]
 
 
-def test_runtime_under_30s(impact_run) -> None:  # type: ignore[no-untyped-def]
+def test_runtime_under_30s(impact_run) -> None:
     assert impact_run["elapsed_s"] < 30.0
 
 
-def test_deterministic_and_read_only(impact_session) -> None:  # type: ignore[no-untyped-def]
+def test_deterministic_and_read_only(impact_session) -> None:
     fp0 = impact.state_fingerprint(impact_session)
     a = impact.simulate(impact_session, 21)
     b = impact.simulate(impact_session, 21)
@@ -76,7 +76,7 @@ def test_deterministic_and_read_only(impact_session) -> None:  # type: ignore[no
     assert impact.state_fingerprint(impact_session) == fp0
 
 
-def test_days_bounds(impact_session) -> None:  # type: ignore[no-untyped-def]
+def test_days_bounds(impact_session) -> None:
     import pytest
 
     for bad in (6, 181):
@@ -84,7 +84,7 @@ def test_days_bounds(impact_session) -> None:  # type: ignore[no-untyped-def]
             impact.simulate(impact_session, bad)
 
 
-def test_cache_returns_same_result_fast(impact_session) -> None:  # type: ignore[no-untyped-def]
+def test_cache_returns_same_result_fast(impact_session) -> None:
     impact.clear_cache()
     first = impact.cached_simulate(impact_session, 14)
     t0 = time.perf_counter()
@@ -107,7 +107,7 @@ def test_world_fefo_and_write_off() -> None:
     assert w.issue((1, 1), 5, t=10) == []  # expired lots are never issued
 
 
-def test_api_rbac_and_response(impact_client) -> None:  # type: ignore[no-untyped-def]
+def test_api_rbac_and_response(impact_client) -> None:
     assert impact_client.post(f"{API}/sim/impact?days=14").status_code == 401
     officer = login(impact_client, "officer@medrelay.demo")
     assert impact_client.post(f"{API}/sim/impact?days=14", headers=officer).status_code == 403
@@ -142,7 +142,7 @@ def test_receive_from_warehouse_and_write_off() -> None:
     assert w.on_hand((1, 1), 2) == 8
 
 
-def test_cache_follows_state_changes(impact_session) -> None:  # type: ignore[no-untyped-def]
+def test_cache_follows_state_changes(impact_session) -> None:
     from sqlalchemy import select
 
     from app.db.models import Batch

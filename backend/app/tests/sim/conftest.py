@@ -15,7 +15,7 @@ from app.db.session import get_db, make_engine
 
 
 @pytest.fixture(scope="session")
-def seed_info(tmp_path_factory) -> dict:  # type: ignore[no-untyped-def]
+def seed_info(tmp_path_factory) -> dict:
     from app.db.seed_demo import build_seed
 
     out = tmp_path_factory.mktemp("seed") / "seed.db"
@@ -27,7 +27,7 @@ def seed_info(tmp_path_factory) -> dict:  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-def seeded_factory(seed_info, tmp_path) -> Iterator[sessionmaker[Session]]:  # type: ignore[no-untyped-def]
+def seeded_factory(seed_info, tmp_path) -> Iterator[sessionmaker[Session]]:
     dst = tmp_path / "work.db"
     shutil.copyfile(Path(seed_info["path"]), dst)
     eng = make_engine("sqlite:///" + dst.as_posix())
@@ -36,14 +36,14 @@ def seeded_factory(seed_info, tmp_path) -> Iterator[sessionmaker[Session]]:  # t
 
 
 @pytest.fixture
-def seeded_session(seeded_factory) -> Iterator[Session]:  # type: ignore[no-untyped-def]
+def seeded_session(seeded_factory) -> Iterator[Session]:
     s = seeded_factory()
     yield s
     s.close()
 
 
 @pytest.fixture
-def seeded_client(seeded_factory) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
+def seeded_client(seeded_factory) -> Iterator[TestClient]:
     from app.main import app
 
     def _get_db() -> Iterator[Session]:
@@ -59,5 +59,5 @@ def seeded_client(seeded_factory) -> Iterator[TestClient]:  # type: ignore[no-un
     app.dependency_overrides.clear()
 
 
-def pytest_configure(config) -> None:  # type: ignore[no-untyped-def]
+def pytest_configure(config) -> None:
     config.addinivalue_line("markers", "slow: long-running test (full seed build)")

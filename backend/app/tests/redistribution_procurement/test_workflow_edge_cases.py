@@ -24,7 +24,7 @@ PH_A, PH_B, PH_C = "pharmacist.a@medrelay.demo", "pharmacist.b@medrelay.demo", "
 
 
 @pytest.fixture
-def sc(db_session):  # type: ignore[no-untyped-def]
+def sc(db_session):
     s = scenario.build(db_session)
     # a fictional pharmacist at facility C (not one of the six demo accounts)
     u = User(email=PH_C, password_hash=hash_password("Demo@12345"), name="Test Pharmacist C", role="PHARMACIST",
@@ -38,18 +38,18 @@ def sc(db_session):  # type: ignore[no-untyped-def]
     return s
 
 
-def _find(session, sc, med, src, dst) -> TransferProposal:  # type: ignore[no-untyped-def]
+def _find(session, sc, med, src, dst) -> TransferProposal:
     return session.scalars(select(TransferProposal).where(
         TransferProposal.medicine_id == sc.med[med].id, TransferProposal.from_facility_id == sc.fac[src].id,
         TransferProposal.to_facility_id == sc.fac[dst].id, TransferProposal.status == "PROPOSED")).first()
 
 
-def _set_sim_date(session, d) -> None:  # type: ignore[no-untyped-def]
+def _set_sim_date(session, d) -> None:
     session.get(SimState, 1).current_sim_date = d
     session.flush()
 
 
-def _adjust(session, batch: Batch, new_qty: int) -> None:  # type: ignore[no-untyped-def]
+def _adjust(session, batch: Batch, new_qty: int) -> None:
     """Change a batch's stock the way the ledger would (keeps the ledger invariant)."""
     session.add(StockLedger(sim_date=scenario.SIM, facility_id=batch.facility_id, medicine_id=batch.medicine_id,
                             batch_id=batch.id, txn_type="ADJUSTMENT", qty=new_qty - batch.qty_on_hand,
@@ -61,7 +61,7 @@ def _adjust(session, batch: Batch, new_qty: int) -> None:  # type: ignore[no-unt
 # ---------------------------------------------------------------- hard rule: never send stock that expires before use
 
 
-def test_dispatch_refused_when_stock_no_longer_usable_before_expiry(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_dispatch_refused_when_stock_no_longer_usable_before_expiry(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "X", "B", "A")
     svc.approve(db_session, p.id, admin)
@@ -82,7 +82,7 @@ def test_dispatch_refused_when_stock_no_longer_usable_before_expiry(db_session, 
 # ---------------------------------------------------------------- re-checks against current stock
 
 
-def test_approve_accounts_for_other_approved_transfers(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_approve_accounts_for_other_approved_transfers(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p1 = _find(db_session, sc, "Y", "A", "B")
     svc.approve(db_session, p1.id, admin)
@@ -98,7 +98,7 @@ def test_approve_accounts_for_other_approved_transfers(db_session, sc) -> None: 
     assert req.status == "PROPOSED"
 
 
-def test_approve_after_donor_stock_drop_returns_409_via_api(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_approve_after_donor_stock_drop_returns_409_via_api(client, db_session, sc) -> None:
     p = _find(db_session, sc, "X", "B", "A")
     pid = p.id
     _adjust(db_session, sc.batch[("B", "X")], 8)
@@ -115,7 +115,7 @@ def test_approve_after_donor_stock_drop_returns_409_via_api(client, db_session, 
 # ---------------------------------------------------------------- illegal transitions / double actions via the API
 
 
-def test_double_and_out_of_order_actions_via_api(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_double_and_out_of_order_actions_via_api(client, db_session, sc) -> None:
     pid = _find(db_session, sc, "Z", "C", "B").id
     h_admin, h_b, h_c = login(client, ADMIN), login(client, PH_B), login(client, PH_C)
     assert client.post(f"/api/v1/transfers/{pid}/dispatch", headers=h_admin).status_code == 409  # not approved
@@ -140,7 +140,7 @@ def test_double_and_out_of_order_actions_via_api(client, db_session, sc) -> None
     assert scenario.ledger_reconciles(db_session) == []
 
 
-def test_partial_receipt_ledger_and_audit(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_partial_receipt_ledger_and_audit(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "Z", "C", "B")
     svc.approve(db_session, p.id, admin)
@@ -162,7 +162,7 @@ def test_partial_receipt_ledger_and_audit(db_session, sc) -> None:  # type: igno
                        "transfer.close"]
 
 
-def test_cancel_after_approval_releases_shipment(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_cancel_after_approval_releases_shipment(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "Y", "A", "B")
     svc.approve(db_session, p.id, admin)
@@ -179,7 +179,7 @@ def test_cancel_after_approval_releases_shipment(db_session, sc) -> None:  # typ
 # ---------------------------------------------------------------- time machine hooks
 
 
-def test_auto_progress_timing(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_auto_progress_timing(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "Y", "A", "B")
     svc.approve(db_session, p.id, admin)
@@ -204,10 +204,10 @@ def test_auto_progress_timing(db_session, sc) -> None:  # type: ignore[no-untype
 # ---------------------------------------------------------------- allowed_actions / scope
 
 
-def test_allowed_actions_by_role_and_state(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_allowed_actions_by_role_and_state(client, db_session, sc) -> None:
     pid = _find(db_session, sc, "X", "B", "A").id
 
-    def acts(email):  # type: ignore[no-untyped-def]
+    def acts(email):
         r = client.get(f"/api/v1/proposals/{pid}", headers=login(client, email))
         return r.json()["allowed_actions"] if r.status_code == 200 else r.status_code
 
@@ -224,7 +224,7 @@ def test_allowed_actions_by_role_and_state(client, db_session, sc) -> None:  # t
     assert acts(ADMIN) == [] and acts(PH_A) == []
 
 
-def test_pharmacist_scope_on_transfers_and_procurement(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_pharmacist_scope_on_transfers_and_procurement(client, db_session, sc) -> None:
     h_c = login(client, PH_C)
     c_id = sc.fac["C"].id
     rows = client.get("/api/v1/transfers?status=PROPOSED", headers=h_c).json()
@@ -256,7 +256,7 @@ def test_pharmacist_scope_on_transfers_and_procurement(client, db_session, sc) -
 # ---------------------------------------------------------------- PDFs and procurement contract
 
 
-def test_pdfs_are_valid_documents(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_pdfs_are_valid_documents(client, db_session, sc) -> None:
     h = login(client, OFFICER)
     p = _find(db_session, sc, "X", "B", "A")
     r = client.get(f"/api/v1/transfers/{p.id}/note.pdf", headers=h)
@@ -271,7 +271,7 @@ def test_pdfs_are_valid_documents(client, db_session, sc) -> None:  # type: igno
     assert po["po_number"] in text and "SIMULATED DATA" in text
 
 
-def test_po_rules(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_po_rules(client, db_session, sc) -> None:
     h = login(client, OFFICER)
     sug = client.get("/api/v1/procurement/suggestions", headers=h).json()
     ids = [i["id"] for i in sug["items"]]
@@ -291,7 +291,7 @@ def test_po_rules(client, db_session, sc) -> None:  # type: ignore[no-untyped-de
     assert after["funded_inr"] + after["unfunded_inr"] == pytest.approx(after["total_required_inr"])
 
 
-def test_stuck_approved_transfer_can_be_cancelled_via_api(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_stuck_approved_transfer_can_be_cancelled_via_api(client, db_session, sc) -> None:
     pid = _find(db_session, sc, "X", "B", "A").id
     h_off, h_b = login(client, OFFICER), login(client, PH_B)
     assert client.post(f"/api/v1/proposals/{pid}/approve", headers=h_off).status_code == 200
@@ -322,7 +322,7 @@ def test_stuck_approved_transfer_can_be_cancelled_via_api(client, db_session, sc
 @given(mean=st.floats(0.01, 50), sd=st.floats(0, 20), lead=st.floats(0, 30), review=st.integers(0, 30),
        on_hand=st.integers(0, 2000), incoming=st.integers(0, 500), committed=st.integers(0, 300),
        t_in=st.integers(0, 500), extra=st.integers(1, 500), pack=st.sampled_from([1, 10, 30]))
-def test_policy_properties(mean, sd, lead, review, on_hand, incoming, committed, t_in, extra, pack) -> None:  # type: ignore[no-untyped-def]
+def test_policy_properties(mean, sd, lead, review, on_hand, incoming, committed, t_in, extra, pack) -> None:
     kw = dict(mean_daily=mean, sd_daily=sd, lead_days=lead, review_days=review, z=1.65, on_hand=on_hand,
               incoming=incoming, committed_out=committed, pack_size=pack)
     base = proc.policy(transfer_in=t_in, **kw)
@@ -336,7 +336,7 @@ def test_policy_properties(mean, sd, lead, review, on_hand, incoming, committed,
     assert base.reorder_point <= base.max_level + 1e-9
 
 
-def test_second_transfer_of_same_lot_merges_into_receiver_batch(db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_second_transfer_of_same_lot_merges_into_receiver_batch(db_session, sc) -> None:
     admin = sc.users["ADMIN"]
     p = _find(db_session, sc, "X", "B", "A")
     for fn in (svc.approve, svc.dispatch, svc.receive):

@@ -27,12 +27,12 @@ from app.tests.conftest import login
 API = "/api/v1"
 
 
-def _ledger_mismatches(s) -> list:  # type: ignore[no-untyped-def]
+def _ledger_mismatches(s) -> list:
     led = dict(s.execute(select(StockLedger.batch_id, func.sum(StockLedger.qty)).group_by(StockLedger.batch_id)).all())
     return [(b.id, b.qty_on_hand, led.get(b.id)) for b in s.scalars(select(Batch)) if int(led.get(b.id, 0)) != b.qty_on_hand]
 
 
-def _state_snapshot(s) -> tuple:  # type: ignore[no-untyped-def]
+def _state_snapshot(s) -> tuple:
     return (
         sorted((r.from_facility_id, r.to_facility_id, r.travel_minutes, r.available, r.cold_chain_ok)
                for r in s.scalars(select(Route))),
@@ -41,11 +41,11 @@ def _state_snapshot(s) -> tuple:  # type: ignore[no-untyped-def]
     )
 
 
-def _codes(s) -> dict[str, Facility]:  # type: ignore[no-untyped-def]
+def _codes(s) -> dict[str, Facility]:
     return {f.code: f for f in s.scalars(select(Facility))}
 
 
-def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch) -> None:
     """Time machine works (and the ledger reconciles) when the transfers service is absent."""
     monkeypatch.setitem(sys.modules, "app.services.transfers", None)  # import -> ImportError
     s = seeded_session
@@ -57,7 +57,7 @@ def test_ledger_reconciles_without_transfers_service(seeded_session, monkeypatch
     assert s.scalar(select(func.count()).select_from(Batch).where(Batch.qty_on_hand < 0)) == 0
 
 
-def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:
     """Several days with every scenario active keep the invariants; toggling off restores routes,
     lead times and fridge state even after time has passed; freshness follows the data gap."""
     s = seeded_session
@@ -86,7 +86,7 @@ def test_advance_with_all_scenarios_then_revert(seeded_session) -> None:  # type
     assert ob.end_date == today - timedelta(days=1)
 
 
-def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:
     """Cold-chain failure: when a fridge fails its cold-chain stock must move -> routes OUT of the facility stay
     cold-chain capable (receiver checks), routes INTO it do not."""
     s = seeded_session
@@ -106,7 +106,7 @@ def test_cold_chain_failure_allows_evacuation(seeded_session) -> None:  # type: 
     assert route(dh, failed).cold_chain_ok is True
 
 
-def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None:
     import shutil
 
     from sqlalchemy.orm import sessionmaker
@@ -135,7 +135,7 @@ def test_advance_is_deterministic(seeded_factory, seed_info, tmp_path) -> None: 
     assert totals[0] == totals[1]
 
 
-def test_history_realism(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_history_realism(seeded_session) -> None:
     s = seeded_session
     assert s.scalar(select(func.count()).select_from(Batch).where(Batch.qty_on_hand < 0)) == 0
     facs = {f.id: f for f in s.scalars(select(Facility))}
@@ -161,7 +161,7 @@ def test_history_realism(seeded_session) -> None:  # type: ignore[no-untyped-def
     assert 0.8 < mean("chronic", 11) / mean("chronic", 5) < 1.2  # chronic baseline: no seasonal swing
 
 
-def test_no_real_or_unlabelled_names(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_no_real_or_unlabelled_names(seeded_session) -> None:
     names = [f.name for f in seeded_session.scalars(select(Facility))]
     assert sorted(names) == sorted(spec.name for spec in network.FACILITY_SPECS)
     from app.db.models import Supplier
@@ -169,7 +169,7 @@ def test_no_real_or_unlabelled_names(seeded_session) -> None:  # type: ignore[no
     assert all("(simulated)" in sp.name for sp in seeded_session.scalars(select(Supplier)))
 
 
-def test_contract_shapes(seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_contract_shapes(seeded_client) -> None:
     h = login(seeded_client, "admin@medrelay.demo")
     st = seeded_client.get(f"{API}/sim/state", headers=h).json()
     assert set(st) >= {"current_sim_date", "seed", "scenario0_loaded", "active_scenarios", "latest_run_id",
@@ -199,7 +199,7 @@ def test_contract_shapes(seeded_client) -> None:  # type: ignore[no-untyped-def]
         assert all(b["days_to_expiry"] > 0 for b in row["batches"])
 
 
-def test_availability_cold_chain_direction(seeded_client) -> None:  # type: ignore[no-untyped-def]
+def test_availability_cold_chain_direction(seeded_client) -> None:
     """With CHC-02's fridge down, insulin held there can still go to the hospital (cold-chain ok),
     but nothing cold-chain can be sent to CHC-02."""
     h = login(seeded_client, "admin@medrelay.demo")
@@ -217,7 +217,7 @@ def test_availability_cold_chain_direction(seeded_client) -> None:  # type: igno
     assert rows and not any(r["cold_chain_ok"] for r in rows)
 
 
-def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:  # type: ignore[no-untyped-def]
+def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:
     from app.db.models import AuditLog
 
     for path, method in (("/facilities", "get"), ("/facilities/1", "get"), ("/medicines", "get"),
@@ -240,7 +240,7 @@ def test_rbac_matrix_and_audit(seeded_client, seeded_factory) -> None:  # type: 
     assert {"SCENARIO_ON", "MEDICINE_EDIT"} <= actions
 
 
-def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> None:  # type: ignore[no-untyped-def]
+def test_supplier_delay_slips_pending_deliveries_and_reverts(seeded_session) -> None:
     from app.db.models import Supplier
 
     s = seeded_session

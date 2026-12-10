@@ -28,7 +28,7 @@ def _index_names(eng: Engine) -> set[str]:
         return {r[0] for r in c.execute(text("SELECT name FROM sqlite_master WHERE type = 'index'"))}
 
 
-def test_create_all_adds_new_indexes_to_an_existing_database(tmp_path) -> None:  # type: ignore[no-untyped-def]
+def test_create_all_adds_new_indexes_to_an_existing_database(tmp_path) -> None:
     eng = make_engine("sqlite:///" + (tmp_path / "older-seed.db").as_posix())
     try:
         Base.metadata.create_all(eng)
@@ -50,7 +50,7 @@ def test_create_all_adds_new_indexes_to_an_existing_database(tmp_path) -> None: 
 def _statements(eng: Engine) -> Iterator[list[str]]:
     seen: list[str] = []
 
-    def grab(_conn, _cur, statement, *_a) -> None:  # type: ignore[no-untyped-def]
+    def grab(_conn, _cur, statement, *_a) -> None:
         seen.append(statement)
 
     event.listen(eng, "before_cursor_execute", grab)

@@ -14,7 +14,7 @@ from app.db.session import get_db, make_engine
 
 
 @pytest.fixture(scope="session")
-def sig_seed(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
+def sig_seed(tmp_path_factory) -> Path:
     from app.db.seed_demo import build_seed
 
     out = tmp_path_factory.mktemp("sigseed") / "seed.db"

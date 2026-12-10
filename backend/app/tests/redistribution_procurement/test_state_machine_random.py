@@ -76,7 +76,7 @@ ACTIONS = st.lists(st.tuples(
 @settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @example(FORWARD)
 @given(ACTIONS)
-def test_random_action_sequences_keep_invariants(actions) -> None:  # type: ignore[no-untyped-def]
+def test_random_action_sequences_keep_invariants(actions) -> None:
     work = Path(tempfile.mkdtemp(prefix="medrelay-review-run-")) / "w.db"
     shutil.copy(_template(), work)
     eng = make_engine("sqlite:///" + work.as_posix())

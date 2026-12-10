@@ -43,7 +43,7 @@ def test_pipeline_runs_with_missing_steps(db_session: Session) -> None:
     assert {s["name"] for s in run.steps} >= {"forecast", "risk"}
 
 
-def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_reset_works_while_another_connection_holds_the_file(tmp_path, monkeypatch) -> None:
     """Regression: on Windows, deleting the working DB failed (WinError 32) when a concurrent
     request still had it open. Reset now restores the seed in place with SQLite's backup API."""
     import shutil

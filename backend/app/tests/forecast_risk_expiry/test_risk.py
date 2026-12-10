@@ -103,7 +103,7 @@ def test_sampled_demand_matches_mean() -> None:
     assert abs(d2.var() - 4.0) < 0.6  # Poisson when variance <= mean
 
 
-def test_pipeline_scenario0_like_critical(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_pipeline_scenario0_like_critical(db_session) -> None:
     rng = np.random.default_rng(11)
     synth.add_state(db_session)
     fa = synth.add_facility(db_session, "FA", "DISTRICT_HOSPITAL", label="A")

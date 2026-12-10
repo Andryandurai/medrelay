@@ -94,7 +94,7 @@ def test_p90_over_exceeds_mean() -> None:
     assert p90_over(p50, p50, p50, 14) == 42.0
 
 
-def test_pipeline_expiry_and_surplus(db_session) -> None:  # type: ignore[no-untyped-def]
+def test_pipeline_expiry_and_surplus(db_session) -> None:
     rng = np.random.default_rng(5)
     synth.add_state(db_session)
     wh = synth.add_facility(db_session, "WH", "WAREHOUSE")

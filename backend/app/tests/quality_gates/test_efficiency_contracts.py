@@ -46,7 +46,7 @@ def test_methodology_reads_only_scalar_forecast_eval_columns(db_session: Session
     seen: list[str] = []
     eng = db_session.get_bind()
 
-    def grab(_conn, _cur, statement, *_a) -> None:  # type: ignore[no-untyped-def]
+    def grab(_conn, _cur, statement, *_a) -> None:
         seen.append(statement)
 
     event.listen(eng, "before_cursor_execute", grab)

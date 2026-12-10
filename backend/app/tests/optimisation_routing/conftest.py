@@ -14,7 +14,7 @@ from app.db.session import get_db, make_engine
 
 
 @pytest.fixture(scope="session")
-def optim_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
+def optim_seed_path(tmp_path_factory) -> Path:
     from app.db.seed_demo import build_seed
 
     out = tmp_path_factory.mktemp("optim-seed") / "seed.db"
@@ -23,7 +23,7 @@ def optim_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
 
 
 @pytest.fixture
-def seeded_factory(optim_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:  # type: ignore[no-untyped-def]
+def seeded_factory(optim_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:
     dst = tmp_path / "work.db"
     shutil.copyfile(optim_seed_path, dst)
     eng = make_engine("sqlite:///" + dst.as_posix())
@@ -32,7 +32,7 @@ def seeded_factory(optim_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]
 
 
 @pytest.fixture
-def seeded_client(seeded_factory) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
+def seeded_client(seeded_factory) -> Iterator[TestClient]:
     from app.main import app
 
     def _get_db() -> Iterator[Session]:

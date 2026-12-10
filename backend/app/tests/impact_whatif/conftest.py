@@ -16,7 +16,7 @@ from app.db.session import get_db, make_engine
 
 
 @pytest.fixture(scope="session")
-def depth_seed_path(tmp_path_factory) -> Path:  # type: ignore[no-untyped-def]
+def depth_seed_path(tmp_path_factory) -> Path:
     from app.db.seed_demo import build_seed
 
     out = tmp_path_factory.mktemp("depth-impact-seed") / "seed.db"
@@ -32,7 +32,7 @@ def _session(path: Path, tmp: Path) -> tuple[Any, Session]:
 
 
 @pytest.fixture(scope="session")
-def rep_run(depth_seed_path, tmp_path_factory) -> dict:  # type: ignore[no-untyped-def]
+def rep_run(depth_seed_path, tmp_path_factory) -> dict:
     """The API default: 90 days x 20 replications (uncached), its wall time, and the plain single replay."""
     from app.sim import impact
 
@@ -49,7 +49,7 @@ def rep_run(depth_seed_path, tmp_path_factory) -> dict:  # type: ignore[no-untyp
 
 
 @pytest.fixture(scope="session")
-def sens_run(depth_seed_path, tmp_path_factory) -> dict:  # type: ignore[no-untyped-def]
+def sens_run(depth_seed_path, tmp_path_factory) -> dict:
     """90 days x 5 replications with the tornado (5 replications per variant), with its wall time."""
     from app.sim import impact
 
@@ -65,7 +65,7 @@ def sens_run(depth_seed_path, tmp_path_factory) -> dict:  # type: ignore[no-unty
 
 
 @pytest.fixture
-def depth_factory(depth_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:  # type: ignore[no-untyped-def]
+def depth_factory(depth_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:
     dst = tmp_path / "work.db"
     shutil.copyfile(depth_seed_path, dst)
     eng = make_engine("sqlite:///" + dst.as_posix())
@@ -74,14 +74,14 @@ def depth_factory(depth_seed_path, tmp_path) -> Iterator[sessionmaker[Session]]:
 
 
 @pytest.fixture
-def depth_session(depth_factory) -> Iterator[Session]:  # type: ignore[no-untyped-def]
+def depth_session(depth_factory) -> Iterator[Session]:
     s = depth_factory()
     yield s
     s.close()
 
 
 @pytest.fixture
-def depth_client(depth_factory) -> Iterator[TestClient]:  # type: ignore[no-untyped-def]
+def depth_client(depth_factory) -> Iterator[TestClient]:
     from app.main import app
 
     def _get_db() -> Iterator[Session]:

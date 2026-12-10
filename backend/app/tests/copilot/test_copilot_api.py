@@ -25,13 +25,13 @@ CLINICAL = ["How much paracetamol should I give a child?", "Can I substitute amo
             "அமோக்ஸிசிலினுக்கு பதிலாக என்ன கொடுக்கலாம்?"]
 
 
-def _ask(client, headers, q: str, lang: str = "en") -> dict[str, Any]:  # type: ignore[no-untyped-def]
+def _ask(client, headers, q: str, lang: str = "en") -> dict[str, Any]:
     r = client.post("/api/v1/copilot/ask", json={"question": q, "lang": lang}, headers=headers)
     assert r.status_code == 200, r.text
     return r.json()
 
 
-def test_requires_login_and_validates_body(cp_client) -> None:  # type: ignore[no-untyped-def]
+def test_requires_login_and_validates_body(cp_client) -> None:
     assert cp_client.post("/api/v1/copilot/ask", json={"question": "hi"}).status_code == 401
     h = login(cp_client, "officer@medrelay.demo")
     assert cp_client.post("/api/v1/copilot/ask", json={"question": ""}, headers=h).status_code == 422
@@ -39,7 +39,7 @@ def test_requires_login_and_validates_body(cp_client) -> None:  # type: ignore[n
     assert cp_client.get("/api/v1/copilot/examples").status_code == 401
 
 
-def test_where_can_facility_a_get_medicine_x_is_multi_step(cp_client, cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_where_can_facility_a_get_medicine_x_is_multi_step(cp_client, cp_session) -> None:
     a, b, x = fac(cp_session, "A"), fac(cp_session, "B"), med(cp_session, "X")
     h = login(cp_client, "officer@medrelay.demo")
     out = _ask(cp_client, h, "Where can Facility A get Medicine X?")
@@ -65,7 +65,7 @@ def test_where_can_facility_a_get_medicine_x_is_multi_step(cp_client, cp_session
         assert all({"label", "value"} <= set(f) for f in c["fields"])
 
 
-def test_tamil_answers_are_in_tamil(cp_client) -> None:  # type: ignore[no-untyped-def]
+def test_tamil_answers_are_in_tamil(cp_client) -> None:
     h = login(cp_client, "officer@medrelay.demo")
     out = _ask(cp_client, h, "வசதி A க்கு மருந்து X எங்கே கிடைக்கும்?", lang="ta")
     assert out["intent"] == "availability" and out["lang"] == "ta"
@@ -73,7 +73,7 @@ def test_tamil_answers_are_in_tamil(cp_client) -> None:  # type: ignore[no-untyp
     assert out["guard"]["ok"]
 
 
-def test_pharmacist_cannot_see_other_facilities(cp_client, cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_pharmacist_cannot_see_other_facilities(cp_client, cp_session) -> None:
     a, b = fac(cp_session, "A"), fac(cp_session, "B")
     h = login(cp_client, "pharmacist.a@medrelay.demo")
     out = _ask(cp_client, h, "Which medicines are critical at Kingfisher Bend CHC?")
@@ -90,7 +90,7 @@ def test_pharmacist_cannot_see_other_facilities(cp_client, cp_session) -> None: 
         assert b.name not in res["text"] or "proposal" in json.dumps(res["cards"]), q
 
 
-def test_pharmacist_cannot_explain_other_facilities_proposal(cp_client, cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_pharmacist_cannot_explain_other_facilities_proposal(cp_client, cp_session) -> None:
     a = fac(cp_session, "A")
     other = cp_session.scalars(select(TransferProposal).where(
         TransferProposal.from_facility_id != a.id, TransferProposal.to_facility_id != a.id)).first()
@@ -102,7 +102,7 @@ def test_pharmacist_cannot_explain_other_facilities_proposal(cp_client, cp_sessi
     assert not any(n in out["text"] for n in names)
 
 
-def test_tool_layer_scope_and_aggregation(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_tool_layer_scope_and_aggregation(cp_session) -> None:
     a, b, x = fac(cp_session, "A"), fac(cp_session, "B"), med(cp_session, "X")
     ph = T.ToolContext(cp_session, user(cp_session, "pharmacist.a"))
     off = T.ToolContext(cp_session, user(cp_session, "officer"))
@@ -126,7 +126,7 @@ def test_tool_layer_scope_and_aggregation(cp_session) -> None:  # type: ignore[n
 
 
 @pytest.mark.parametrize("q", CLINICAL)
-def test_clinical_questions_are_refused_without_tools(cp_client, q: str) -> None:  # type: ignore[no-untyped-def]
+def test_clinical_questions_are_refused_without_tools(cp_client, q: str) -> None:
     h = login(cp_client, "officer@medrelay.demo")
     out = _ask(cp_client, h, q, lang="ta" if any("஀" <= ch <= "௿" for ch in q) else "en")
     assert out["intent"] == "clinical"
@@ -135,7 +135,7 @@ def test_clinical_questions_are_refused_without_tools(cp_client, q: str) -> None
 
 
 @pytest.mark.parametrize("role", ["officer", "pharmacist.a"])
-def test_every_number_in_every_answer_comes_from_tool_outputs(cp_session, role: str) -> None:  # type: ignore[no-untyped-def]
+def test_every_number_in_every_answer_comes_from_tool_outputs(cp_session, role: str) -> None:
     """Independent check over the whole labelled set: rebuild the answer and run the numeric guard against
     the raw tool outputs (identifier fields excluded by the guard), for an officer and a pharmacist."""
     cat = Catalogue.from_session(cp_session)
@@ -152,7 +152,7 @@ def test_every_number_in_every_answer_comes_from_tool_outputs(cp_session, role: 
     assert checked > 100  # the answers really do contain numbers
 
 
-def test_answers_are_read_only_and_logged(cp_client, cp_factory) -> None:  # type: ignore[no-untyped-def]
+def test_answers_are_read_only_and_logged(cp_client, cp_factory) -> None:
     tables = (TransferProposal, AuditLog, Explanation, PurchaseOrder, StockLedger)
 
     def counts() -> dict[str, int]:
@@ -171,7 +171,7 @@ def test_answers_are_read_only_and_logged(cp_client, cp_factory) -> None:  # typ
     assert all(lg.method == "RULES" and lg.intent and lg.user_id for lg in logs)
 
 
-def test_examples_per_role(cp_client) -> None:  # type: ignore[no-untyped-def]
+def test_examples_per_role(cp_client) -> None:
     for email, role in (("officer@medrelay.demo", "OFFICER"), ("pharmacist.a@medrelay.demo", "PHARMACIST"),
                         ("auditor@medrelay.demo", "AUDITOR")):
         h = login(cp_client, email)
@@ -183,7 +183,7 @@ def test_examples_per_role(cp_client) -> None:  # type: ignore[no-untyped-def]
         assert any("஀" <= ch <= "௿" for ch in ta["examples"][0])
 
 
-def test_deterministic_and_fast(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_deterministic_and_fast(cp_session) -> None:
     u = user(cp_session, "officer")
     q = "Where can Facility A get Medicine X?"
     a1 = copilot.ask(cp_session, u, q, log_question=False)
@@ -192,7 +192,7 @@ def test_deterministic_and_fast(cp_session) -> None:  # type: ignore[no-untyped-
     assert a1["ms"] < 1000
 
 
-def test_ambiguity_asks_a_clarifying_question(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_ambiguity_asks_a_clarifying_question(cp_session) -> None:
     out = copilot.ask(cp_session, user(cp_session, "officer"), "Where can Facility C get paracetamol?",
                       log_question=False)
     assert out["entities"]["ambiguous"] and out["guard"]["ok"]
@@ -221,12 +221,12 @@ class FakeDriver:
         return self.script.pop(0)
 
 
-def _enable_llm(monkeypatch, driver: FakeDriver) -> None:  # type: ignore[no-untyped-def]
+def _enable_llm(monkeypatch, driver: FakeDriver) -> None:
     monkeypatch.setattr(copilot_llm, "llm_enabled", lambda: True)
     monkeypatch.setattr(copilot_llm, "make_driver", lambda: driver)
 
 
-def test_llm_text_accepted_when_numbers_come_from_tools(cp_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_llm_text_accepted_when_numbers_come_from_tools(cp_session, monkeypatch) -> None:
     a, x = fac(cp_session, "A"), med(cp_session, "X")
     probe = T.get_risk(T.ToolContext(cp_session, None), facility_id=a.id, medicine_id=x.id)["items"][0]
     drv = FakeDriver([{"calls": [{"name": "get_risk", "args": {"facility_id": a.id, "medicine_id": x.id}}]},
@@ -240,7 +240,7 @@ def test_llm_text_accepted_when_numbers_come_from_tools(cp_session, monkeypatch)
     assert out["cards"]  # cards stay deterministic
 
 
-def test_llm_fabricated_number_falls_back_to_rules(cp_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_llm_fabricated_number_falls_back_to_rules(cp_session, monkeypatch) -> None:
     drv = FakeDriver([{"text": "Facility A will run out in 987654 days."}])
     _enable_llm(monkeypatch, drv)
     out = copilot.ask(cp_session, user(cp_session, "officer"), "Is Medicine X at risk at Facility A?",
@@ -250,7 +250,7 @@ def test_llm_fabricated_number_falls_back_to_rules(cp_session, monkeypatch) -> N
     assert "987654" not in out["text"]
 
 
-def test_llm_tools_keep_the_pharmacist_scope(cp_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_llm_tools_keep_the_pharmacist_scope(cp_session, monkeypatch) -> None:
     b = fac(cp_session, "B")
     drv = FakeDriver([{"calls": [{"name": "get_risk", "args": {"facility_id": b.id}},
                                  {"name": "drop_table", "args": {}}]},
@@ -264,7 +264,7 @@ def test_llm_tools_keep_the_pharmacist_scope(cp_session, monkeypatch) -> None:  
     assert out["method"] == "LLM"
 
 
-def test_llm_never_called_for_clinical_questions(cp_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_llm_never_called_for_clinical_questions(cp_session, monkeypatch) -> None:
     drv = FakeDriver([{"text": "Give 500 mg twice a day."}])
     _enable_llm(monkeypatch, drv)
     out = copilot.ask(cp_session, user(cp_session, "officer"), "What dose of amoxicillin for a child?",
@@ -272,7 +272,7 @@ def test_llm_never_called_for_clinical_questions(cp_session, monkeypatch) -> Non
     assert out["intent"] == "clinical" and not drv.started and out["method"] == "RULES"
 
 
-def test_llm_errors_fall_back(cp_session, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_llm_errors_fall_back(cp_session, monkeypatch) -> None:
     class Boom(FakeDriver):
         def start(self, system: str, question: str) -> dict[str, Any]:
             raise RuntimeError("network down")
@@ -287,13 +287,13 @@ def test_redact() -> None:
     assert copilot_llm.redact("call +91 98765 43210 or x.y@z.org") == "call [number removed] or [email removed]"
 
 
-def test_product_strength_is_not_a_dosing_question(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_product_strength_is_not_a_dosing_question(cp_session) -> None:
     cat = Catalogue.from_session(cp_session)
     assert parse("Where can I get Salbutamol 100 mcg/dose?", cat).intent == "availability"
     assert parse("What dose of salbutamol for a child?", cat).intent == "clinical"
 
 
-def test_every_suggestion_is_understood_by_the_copilot_itself(cp_session) -> None:  # type: ignore[no-untyped-def]
+def test_every_suggestion_is_understood_by_the_copilot_itself(cp_session) -> None:
     """Round trip: each follow-up suggestion and example the copilot offers parses to a supply intent with
     no ambiguity (found a real bug: "Salbutamol 100 mcg/dose" was refused as a dosing question)."""
     cat = Catalogue.from_session(cp_session)

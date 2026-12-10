@@ -13,7 +13,7 @@ from app.tests.redistribution_procurement import scenario
 
 
 @pytest.fixture
-def sc(db_session):  # type: ignore[no-untyped-def]
+def sc(db_session):
     s = scenario.build(db_session)
     ctx = s.ctx(db_session)
     rd.run_step(ctx)
@@ -22,7 +22,7 @@ def sc(db_session):  # type: ignore[no-untyped-def]
     return s
 
 
-def _pid(db_session, sc, med, src, dst) -> int:  # type: ignore[no-untyped-def]
+def _pid(db_session, sc, med, src, dst) -> int:
     return db_session.scalars(select(TransferProposal.id).where(
         TransferProposal.medicine_id == sc.med[med].id, TransferProposal.from_facility_id == sc.fac[src].id,
         TransferProposal.to_facility_id == sc.fac[dst].id)).first()
@@ -32,7 +32,7 @@ ADMIN, OFFICER, AUDITOR = "admin@medrelay.demo", "officer@medrelay.demo", "audit
 PH_A, PH_B = "pharmacist.a@medrelay.demo", "pharmacist.b@medrelay.demo"
 
 
-def test_list_and_get_shape(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_list_and_get_shape(client, db_session, sc) -> None:
     h = login(client, OFFICER)
     r = client.get("/api/v1/proposals?status=PROPOSED", headers=h)
     assert r.status_code == 200, r.text
@@ -56,7 +56,7 @@ def test_list_and_get_shape(client, db_session, sc) -> None:  # type: ignore[no-
     assert client.get("/api/v1/proposals/999999", headers=h).status_code == 404
 
 
-def test_rbac(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_rbac(client, db_session, sc) -> None:
     pid = _pid(db_session, sc, "X", "B", "A")
     assert client.post(f"/api/v1/proposals/{pid}/approve", headers=login(client, PH_A)).status_code == 403
     assert client.patch(f"/api/v1/proposals/{pid}", json={"qty": 12},
@@ -75,7 +75,7 @@ def test_rbac(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
     assert client.post(f"/api/v1/proposals/{pid}/approve", headers=login(client, ADMIN)).status_code == 409
 
 
-def test_pharmacist_scope_and_request(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_pharmacist_scope_and_request(client, db_session, sc) -> None:
     h = login(client, PH_A)
     a_id = sc.fac["A"].id
     rows = client.get("/api/v1/proposals", headers=h).json()
@@ -91,7 +91,7 @@ def test_pharmacist_scope_and_request(client, db_session, sc) -> None:  # type: 
     assert r.json()["source"] == "USER" and r.json()["created_by_name"]
 
 
-def test_transfer_flow_via_api(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_transfer_flow_via_api(client, db_session, sc) -> None:
     pid = _pid(db_session, sc, "Y", "A", "B")
     h_off = login(client, OFFICER)
     r = client.patch(f"/api/v1/proposals/{pid}", json={"qty": 30}, headers=h_off)
@@ -115,7 +115,7 @@ def test_transfer_flow_via_api(client, db_session, sc) -> None:  # type: ignore[
     assert scenario.ledger_reconciles(db_session) == []
 
 
-def test_pdfs(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_pdfs(client, db_session, sc) -> None:
     h = login(client, OFFICER)
     pid = _pid(db_session, sc, "X", "B", "A")
     r = client.get(f"/api/v1/transfers/{pid}/note.pdf", headers=h)
@@ -132,7 +132,7 @@ def test_pdfs(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
     assert client.get("/api/v1/procurement/po/9999.pdf", headers=h).status_code == 404
 
 
-def test_procurement_endpoints(client, db_session, sc) -> None:  # type: ignore[no-untyped-def]
+def test_procurement_endpoints(client, db_session, sc) -> None:
     h = login(client, OFFICER)
     r = client.get("/api/v1/procurement/suggestions?budget_inr=0", headers=h)
     assert r.status_code == 200
