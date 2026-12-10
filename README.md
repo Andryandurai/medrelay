@@ -184,6 +184,9 @@ e2e/           Playwright end-to-end tests
 docs/          problem-statement coverage, evaluation evidence (evaluation/), engine write-ups (engines/), API, decisions, change log
 ```
 
+How the code is organised, the layers and the extension contracts: [`ARCHITECTURE.md`](ARCHITECTURE.md). Setup,
+commands, product rules and quality gates for changes: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Limitations and future work
 
 Single-instance SQLite (PostgreSQL-ready schema); free-tier hosting is slow for heavy simulations; uploads accept CSV
