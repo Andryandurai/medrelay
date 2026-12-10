@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.exclusive import BUSY, exclusive_sim_write
 from app.core.security import hash_password
 from app.db.models import User
 from app.tests.conftest import login
@@ -51,3 +52,14 @@ def test_reset_is_refused_outside_demo_mode(client: TestClient, db_session: Sess
     r = client.post(f"{API}/sim/reset", headers=h)
     assert r.status_code == 404  # the seed is never copied over a production database
     assert r.json()["detail"] == "Not found"
+
+
+def test_simulation_writes_run_one_at_a_time(client: TestClient, db_session: Session) -> None:
+    h = login(client, _real_admin(db_session).email, PASSWORD)
+    with exclusive_sim_write():  # another simulation step is running
+        for path in ("/sim/advance", "/sim/scenarios/flood", "/sim/reset", "/engine/recompute"):
+            r = client.post(f"{API}{path}", headers=h)
+            assert r.status_code == 409, (path, r.status_code)
+            assert r.json()["detail"] == BUSY
+    with exclusive_sim_write():  # the refusals did not keep the lock
+        pass
